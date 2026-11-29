@@ -837,17 +837,20 @@ fn open_dialog(
     let declared_w = style_px(&node.style, "width");
     let declared_h = style_px(&node.style, "height");
     let mut style = node.style.clone();
-    let initial = resizable.then(|| {
-        let size = size(
-            style_px(&style, "width").unwrap_or(px(560.)),
-            style_px(&style, "height").unwrap_or(px(400.)),
-        );
-        for (key, value) in &mut style {
-            if key == "width" || key == "height" {
-                *value = Value::Enum("full".into());
-            }
+    // A declared width/height sizes the CARD through `dialog.w` /
+    // `ResizableDialog`, not the child's root — keeping the px value on both
+    // makes the child overflow the card by the chrome's padding. The root
+    // fills whatever card it lands in.
+    for (key, value) in &mut style {
+        if (key == "width" && declared_w.is_some()) || (key == "height" && declared_h.is_some()) {
+            *value = Value::Enum("full".into());
         }
-        size
+    }
+    let initial = resizable.then(|| {
+        size(
+            declared_w.unwrap_or(px(560.)),
+            declared_h.unwrap_or(px(400.)),
+        )
     });
     // The prefs dialog edits `studio.hl_list` rows — rebuild them from the
     // persisted shorthand before the dialog's state copy is taken.
