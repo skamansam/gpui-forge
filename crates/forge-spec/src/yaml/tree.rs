@@ -5,7 +5,8 @@
 //! which carries the quoting style the write path needs, resolves `<<` merge
 //! keys, and rejects YAML features Forge does not support (tags).
 
-use saphyr::{LoadableYamlNode, MarkedYamlOwned, ScalarStyle, YamlDataOwned};
+use saphyr::{MarkedYamlOwned, ScalarStyle, YamlDataOwned, YamlLoader};
+use saphyr_parser::{BufferedInput, Parser};
 
 use crate::diagnostic::{Diagnostic, Pos};
 use crate::value::Quoting;
@@ -51,7 +52,7 @@ fn pos(span: &saphyr_parser::Span) -> Pos {
 /// `YNode` tree plus the marked root, which keeps source spans for the
 /// lossless writer.
 pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagnostic> {
-    let docs = MarkedYamlOwned::load_from_str(src).map_err(|e| {
+    let map_err = |e: saphyr_parser::ScanError| {
         Diagnostic::new(
             Pos {
                 line: e.marker().line(),
@@ -59,7 +60,17 @@ pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagn
             },
             e.info().to_owned(),
         )
-    })?;
+    };
+    // Keep scalar representations: quoting decides how `parse_value` types
+    // text (literal single-quoted strings, colors, interpolation).
+    let mut parser = Parser::new(BufferedInput::new(src.chars()));
+    let mut loader = YamlLoader::<MarkedYamlOwned>::default();
+    loader.early_parse(false);
+    parser.load(&mut loader, true).map_err(map_err)?;
+    if let Some(e) = loader.error() {
+        return Err(map_err(e.clone()));
+    }
+    let docs = loader.into_documents();
     let mut root = None;
     for doc in docs {
         if is_empty_document(&doc) {

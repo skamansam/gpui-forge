@@ -1,0 +1,477 @@
+# Forgify — a spotify clone. Hamburger menu in the titlebar, a favorites
+# sidebar, an album grid, a now-playing panel, and a bottom transport bar.
+# The `state:` block preseeds values. `on <event>:` calls reach the app's hook
+# sink — the generated skeleton prints `unhandled doc call: name(...)`.
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+
+meta:
+  title: Forgify — a spotify clone
+  description: Library sidebar, album grid, now-playing panel, transport bar.
+
+state:
+  q: string        # titlebar search.
+  sel: number      # library row — bound to the List.
+  pos: number      # track position (seconds) — bound to the scrubber.
+  vol: number      # volume 0–100 — bound to the volume slider.
+  playing: bool    # transport state — swaps play/pause icons.
+
+root:
+  VStack#app-window:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 8px, padding: 6px}
+          children:
+            - DropdownMenu#main-menu:
+              icon: menu
+              size: Small
+              variant: Ghost
+              children:
+                - MenuItem: Home
+                  icon: house
+                  on click: go_home()
+                - MenuItem: Your Library
+                  icon: library
+                  on click: go_library()
+                - MenuSeparator:
+                - MenuItem: New Playlist
+                  icon: list-music
+                  on click: new_playlist()
+                - MenuItem: Liked Songs
+                  icon: heart
+                  on click: open_playlist('liked')
+                - MenuSeparator:
+                - MenuItem: Settings…
+                  icon: settings
+                  on click: open_dialog("settings")
+            - Label: Forgify
+              style: {weight: semibold}
+            - Tag: a spotify clone
+              outline: true
+            - Box:
+              style: {grow: true}
+            - Input#search:
+              value: bind $q
+              placeholder: What do you want to play?
+              style: {width: 280px}
+            - Avatar:
+              name: ST
+    - Separator:
+    - HStack#body:
+      style: {grow: true, min-height: 0}
+      children:
+        - VStack#library:
+          style: {width: 240px, min-height: 0, padding: 12px, gap: 10px}
+          children:
+            - HStack:
+              style: {align: center, justify: between}
+              children:
+                - Label: Your Library
+                  style: {size: sm, color: $theme.muted_foreground}
+                - Button:
+                  icon: plus
+                  size: XSmall
+                  variant: Ghost
+                  tooltip: Create playlist
+                  on click: new_playlist()
+            - Scrollable:
+              style: {grow: true, min-height: 0}
+              children:
+                - VStack:
+                  style: {gap: 2px}
+                  children:
+                    - List#favorites:
+                      selected: bind $sel
+                      on select: open_playlist()
+                      children:
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - VStack:
+                              style: {width: 40px, height: 40px, radius: 6px, background: "#7c3aed", align: center, justify: center}
+                              children:
+                                - Icon: heart
+                                  size: Small
+                            - VStack:
+                              children:
+                                - Label: Liked Songs
+                                - Text: "Playlist · 128 songs"
+                                  style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - VStack:
+                              style: {width: 40px, height: 40px, radius: 6px, background: "#0ea5e9", align: center, justify: center}
+                              children:
+                                - Icon: sparkles
+                                  size: Small
+                            - VStack:
+                              children:
+                                - Label: Discover Weekly
+                                - Text: "Playlist · Forgify"
+                                  style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - VStack:
+                              style: {width: 40px, height: 40px, radius: 6px, background: "#f59e0b", align: center, justify: center}
+                              children:
+                                - Icon: eighth-note
+                                  size: Small
+                            - VStack:
+                              children:
+                                - Label: Daily Mix 01
+                                - Text: "Pendulum, Black Sun Empire"
+                                  style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - VStack:
+                              style: {width: 40px, height: 40px, radius: 6px, background: "#10b981", align: center, justify: center}
+                              children:
+                                - Icon: radio
+                                  size: Small
+                            - VStack:
+                              children:
+                                - Label: Synthwave Overdrive
+                                - Text: "Playlist · 64 songs"
+                                  style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - VStack:
+                              style: {width: 40px, height: 40px, radius: 6px, background: "#ef4444", align: center, justify: center}
+                              children:
+                                - Icon: keyboard-music
+                                  size: Small
+                            - VStack:
+                              children:
+                                - Label: Late Night Coding
+                                - Text: "Playlist · 42 songs"
+                                  style: {size: xs, color: $theme.muted_foreground}
+                    - Label: Artists
+                      style: {size: sm, color: $theme.muted_foreground}
+                    - VStack:
+                      style: {gap: 2px}
+                      children:
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - Avatar:
+                              name: Pendulum
+                            - Label: Pendulum
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - Avatar:
+                              name: Danny Byrd
+                            - Label: Danny Byrd
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - Avatar:
+                              name: Nine Inch Nails
+                            - Label: Nine Inch Nails
+                        - HStack:
+                          style: {gap: 10px, align: center, padding: 4px}
+                          children:
+                            - Avatar:
+                              name: Black Sun Empire
+                            - Label: Black Sun Empire
+        - Separator:
+          orientation: Vertical
+        - Scrollable#albums:
+          style: {grow: true, min-width: 0, padding: 16px}
+          children:
+            - VStack:
+              style: {gap: 12px}
+              children:
+                - HStack:
+                  style: {align: center, justify: between}
+                  children:
+                    - Label: Made for Skaman Sam
+                      style: {size: lg, weight: semibold}
+                    - Button: Show all
+                      variant: Ghost
+                      size: Small
+                      on click: show_all('made-for-you')
+                - Grid#album-grid:
+                  columns: 3
+                  style: {gap: 12px}
+                  children:
+                    - VStack:
+                      style: {gap: 6px, padding: 12px, radius: 8px, background: "#1f2430"}
+                      children:
+                        - VStack:
+                          style: {height: 120px, radius: 6px, background: "#e11d48", align: center, justify: center}
+                          children:
+                            - Icon: disc-album
+                              size: Large
+                        - Label: "Daily Mix 01"
+                        - Text: "DJ Javi26, QR Moe, TEENWXVE"
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {justify: end}
+                          children:
+                            - Button:
+                              icon: play
+                              size: Small
+                              tooltip: Play
+                              on click: play_album('daily-01')
+                    - VStack:
+                      style: {gap: 6px, padding: 12px, radius: 8px, background: "#1f2430"}
+                      children:
+                        - VStack:
+                          style: {height: 120px, radius: 6px, background: "#8b5cf6", align: center, justify: center}
+                          children:
+                            - Icon: disc-album
+                              size: Large
+                        - Label: "Daily Mix 02"
+                        - Text: "Nine Inch Nails, Marilyn Manson"
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {justify: end}
+                          children:
+                            - Button:
+                              icon: play
+                              size: Small
+                              tooltip: Play
+                              on click: play_album('daily-02')
+                    - VStack:
+                      style: {gap: 6px, padding: 12px, radius: 8px, background: "#1f2430"}
+                      children:
+                        - VStack:
+                          style: {height: 120px, radius: 6px, background: "#0ea5e9", align: center, justify: center}
+                          children:
+                            - Icon: radio
+                              size: Large
+                        - Label: "Pendulum Radio"
+                        - Text: "Playlist · Spotify"
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {justify: end}
+                          children:
+                            - Button:
+                              icon: play
+                              size: Small
+                              tooltip: Play
+                              on click: play_album('pendulum-radio')
+                    - VStack:
+                      style: {gap: 6px, padding: 12px, radius: 8px, background: "#1f2430"}
+                      children:
+                        - VStack:
+                          style: {height: 120px, radius: 6px, background: "#f97316", align: center, justify: center}
+                          children:
+                            - Icon: turntable
+                              size: Large
+                        - Label: "Rave Digger"
+                        - Text: "Danny Byrd"
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {justify: end}
+                          children:
+                            - Button:
+                              icon: play
+                              size: Small
+                              tooltip: Play
+                              on click: play_album('rave-digger')
+                    - VStack:
+                      style: {gap: 6px, padding: 12px, radius: 8px, background: "#1f2430"}
+                      children:
+                        - VStack:
+                          style: {height: 120px, radius: 6px, background: "#14b8a6", align: center, justify: center}
+                          children:
+                            - Icon: eighth-note
+                              size: Large
+                        - Label: "Native Echo"
+                        - Text: "Mephiskapheles and more"
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {justify: end}
+                          children:
+                            - Button:
+                              icon: play
+                              size: Small
+                              tooltip: Play
+                              on click: play_album('native-echo')
+                    - VStack:
+                      style: {gap: 6px, padding: 12px, radius: 8px, background: "#1f2430"}
+                      children:
+                        - VStack:
+                          style: {height: 120px, radius: 6px, background: "#a855f7", align: center, justify: center}
+                          children:
+                            - Icon: mic-vocal
+                              size: Large
+                        - Label: "In the Days of My Youth"
+                        - Text: "Kiss Me, Kiss Me Kiss Me"
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {justify: end}
+                          children:
+                            - Button:
+                              icon: play
+                              size: Small
+                              tooltip: Play
+                              on click: play_album('days-of-youth')
+        - Separator:
+          orientation: Vertical
+        - VStack#now-playing:
+          style: {width: 250px, min-height: 0, padding: 14px, gap: 10px}
+          children:
+            - Label: Liked Songs
+              style: {size: sm, color: $theme.muted_foreground}
+            - VStack:
+              style: {height: 190px, radius: 8px, background: "#dc2626", align: center, justify: center}
+              children:
+                - Icon: disc-album
+                  size: Large
+                - Text: "DANNY BYRD"
+                  style: {weight: semibold}
+                - Text: "RAVE DIGGER"
+                  style: {weight: semibold}
+            - VStack:
+              style: {gap: 2px}
+              children:
+                - Label: Planet Earth
+                - Text: "Danny Byrd, Dennis Wint"
+                  style: {size: xs, color: $theme.muted_foreground}
+            - Separator:
+            - Label: About the artist
+              style: {size: sm}
+            - HStack:
+              style: {gap: 10px, align: center}
+              children:
+                - Avatar:
+                  name: Danny Byrd
+                - VStack:
+                  children:
+                    - Label: Danny Byrd
+                    - Text: "323,035 monthly listeners"
+                      style: {size: xs, color: $theme.muted_foreground}
+            - Button: Follow
+              variant: Secondary
+              size: Small
+              on click: follow_artist()
+            - Separator:
+            - Label: Up next
+              style: {size: sm}
+            - HStack:
+              style: {gap: 8px, align: center}
+              children:
+                - Icon: eighth-note
+                  size: Small
+                - Text: "Selecta — Danny Byrd, D Double E"
+                  style: {size: xs}
+    - Separator:
+    - HStack#transport:
+      style: {padding: [8px, 14px], gap: 14px, align: center}
+      children:
+        - HStack:
+          style: {gap: 10px, align: center, width: 230px}
+          children:
+            - VStack:
+              style: {width: 44px, height: 44px, radius: 6px, background: "#dc2626", align: center, justify: center}
+              children:
+                - Icon: disc-album
+                  size: Small
+            - VStack:
+              children:
+                - Label: Planet Earth
+                  style: {size: sm}
+                - Text: "Danny Byrd"
+                  style: {size: xs, color: $theme.muted_foreground}
+            - Button:
+              icon: heart
+              variant: Ghost
+              size: Small
+              tooltip: Save to Liked Songs
+              on click: like_track()
+        - VStack:
+          style: {grow: true, gap: 4px, align: center}
+          children:
+            - HStack:
+              style: {gap: 10px, align: center}
+              children:
+                - Button:
+                  icon: shuffle
+                  variant: Ghost
+                  size: Small
+                  tooltip: Shuffle
+                  on click: toggle_shuffle()
+                - Button:
+                  icon: skip-back
+                  variant: Ghost
+                  size: Small
+                  tooltip: Previous
+                  on click: prev_track()
+                - Button:
+                  icon: pause
+                  variant: Primary
+                  size: Medium
+                  if: $playing
+                  tooltip: Pause
+                  on click: pause()
+                - Button:
+                  icon: play
+                  variant: Primary
+                  size: Medium
+                  if: $playing
+                  is: false
+                  tooltip: Play
+                  on click: play()
+                - Button:
+                  icon: skip-forward
+                  variant: Ghost
+                  size: Small
+                  tooltip: Next
+                  on click: next_track()
+                - Button:
+                  icon: repeat
+                  variant: Ghost
+                  size: Small
+                  tooltip: Repeat
+                  on click: toggle_repeat()
+            - HStack:
+              style: {width: full, gap: 8px, align: center}
+              children:
+                - Text: "3:29"
+                  style: {size: xs, color: $theme.muted_foreground}
+                - Slider#scrubber:
+                  value: bind $pos
+                  min: 0
+                  max: 221
+                  style: {grow: true}
+                - Text: "3:41"
+                  style: {size: xs, color: $theme.muted_foreground}
+        - HStack:
+          style: {gap: 8px, align: center, width: 230px, justify: end}
+          children:
+            - Button:
+              icon: list-music
+              variant: Ghost
+              size: Small
+              tooltip: Queue
+              on click: open_queue()
+            - Button:
+              icon: monitor-speaker
+              variant: Ghost
+              size: Small
+              tooltip: Devices
+              on click: pick_device()
+            - Button:
+              icon: volume-2
+              variant: Ghost
+              size: Small
+              tooltip: Volume
+              on click: toggle_mute()
+            - Slider#volume:
+              value: bind $vol
+              min: 0
+              max: 100
+              style: {width: 90px}

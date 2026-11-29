@@ -1,0 +1,219 @@
+# Kanban board — a project sidebar, a board toolbar, and three card columns.
+# Cards are static `VStack`s. `on <event>: name()` calls reach the app's
+# hook sink — the generated skeleton prints `unhandled doc call: name(...)`.
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+
+meta:
+  title: kanban board
+  description: Board sidebar, filter toolbar, three card columns, status bar.
+
+state:
+  q: string         # toolbar filter field.
+
+root:
+  VStack#app-window:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 8px, padding: 6px}
+          children:
+            - Icon: kanban
+            - Label: Taskboard
+              style: {weight: semibold}
+            - Input#board-filter:
+              placeholder: Filter boards…
+              style: {width: 200px}
+            - Button: New Board
+              variant: Ghost
+              icon: plus
+              on click: new_board()
+
+    - HStack:
+      style: {grow: true, min-height: 0, width: full}
+      children:
+        - VStack#board-rail:
+          style: {width: 220px, padding: 8px, gap: 4px, height: full}
+          children:
+            - Text: BOARDS
+              style: {size: xs, color: $theme.muted_foreground, weight: semibold}
+            - Button: Sprint 14
+              icon: layout-kanban
+              variant: Ghost
+              style: {width: full, justify: start}
+              on click: board_select(0)
+            - Button: Bug triage
+              icon: bug
+              variant: Ghost
+              style: {width: full, justify: start}
+              on click: board_select(1)
+            - Button: Launch prep
+              icon: rocket
+              variant: Ghost
+              style: {width: full, justify: start}
+              on click: board_select(2)
+            - Button: Someday
+              icon: archive
+              variant: Ghost
+              style: {width: full, justify: start}
+              on click: board_select(3)
+            - Separator:
+            - HStack:
+              style: {align: center, gap: 8px, padding: 6px}
+              children:
+                - Icon: settings
+                - Text: Board settings
+                  style: {color: $theme.muted_foreground}
+
+        - VStack:
+          style: {grow: true, min-width: 0, height: full}
+          children:
+            - HStack#board-toolbar:
+              style: {align: center, gap: 8px, padding: 8px}
+              children:
+                - Label: Sprint 14
+                  style: {weight: semibold, size: lg}
+                - Tag: 12 cards
+                  variant: Secondary
+                - HStack:
+                  style: {grow: true}
+                - Input#filter:
+                  placeholder: Filter cards…
+                  value: bind $q
+                  style: {width: 220px}
+                - Button: Add card
+                  icon: plus
+                  on click: add_card()
+            - Separator:
+            - HStack#board-columns:
+              style: {grow: true, min-height: 0, gap: 12px, padding: 12px, align: start}
+              children:
+                - VStack#col-backlog:
+                  style: {grow: true, basis: 0px, gap: 8px, padding: 10px, radius: 10px, background: $theme.muted}
+                  children:
+                    - HStack:
+                      style: {align: center, justify: between}
+                      children:
+                        - Text: Backlog
+                          style: {weight: semibold}
+                        - Badge: 3
+                    - VStack#card-1:
+                      style: {gap: 6px, padding: 10px, radius: 8px, background: $theme.background}
+                      children:
+                        - Text: Drag cards between columns
+                          style: {weight: medium}
+                        - Text: Pointer tracking already exists — wire it to state.
+                          style: {size: sm, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {align: center, gap: 6px}
+                          children:
+                            - Tag: feature
+                              variant: Primary
+                            - Avatar:
+                              name: SK
+                    - VStack#card-2:
+                      style: {gap: 6px, padding: 10px, radius: 8px, background: $theme.background}
+                      children:
+                        - Text: Column scroll for long boards
+                          style: {weight: medium}
+                        - HStack:
+                          style: {align: center, gap: 6px}
+                          children:
+                            - Tag: polish
+                              variant: Info
+                            - Avatar:
+                              name: JM
+                    - VStack#card-3:
+                      style: {gap: 6px, padding: 10px, radius: 8px, background: $theme.background}
+                      children:
+                        - Text: Keyboard shortcuts sheet
+                          style: {weight: medium}
+                        - HStack:
+                          style: {align: center, gap: 6px}
+                          children:
+                            - Tag: docs
+                              variant: Secondary
+                - VStack#col-doing:
+                  style: {grow: true, basis: 0px, gap: 8px, padding: 10px, radius: 10px, background: $theme.muted}
+                  children:
+                    - HStack:
+                      style: {align: center, justify: between}
+                      children:
+                        - Text: In progress
+                          style: {weight: semibold}
+                        - Badge: 2
+                    - VStack#card-4:
+                      style: {gap: 6px, padding: 10px, radius: 8px, background: $theme.background}
+                      children:
+                        - Text: Persist board order in forge.toml
+                          style: {weight: medium}
+                        - Text: Keep card order stable across reloads.
+                          style: {size: sm, color: $theme.muted_foreground}
+                        - HStack:
+                          style: {align: center, gap: 6px}
+                          children:
+                            - Tag: bug
+                              variant: Danger
+                            - Avatar:
+                              name: RK
+                    - VStack#card-5:
+                      style: {gap: 6px, padding: 10px, radius: 8px, background: $theme.background}
+                      children:
+                        - Text: Card due dates
+                          style: {weight: medium}
+                        - HStack:
+                          style: {align: center, gap: 6px}
+                          children:
+                            - Tag: feature
+                              variant: Primary
+                            - Tag: "2.0"
+                              variant: Warning
+                - VStack#col-done:
+                  style: {grow: true, basis: 0px, gap: 8px, padding: 10px, radius: 10px, background: $theme.muted}
+                  children:
+                    - HStack:
+                      style: {align: center, justify: between}
+                      children:
+                        - Text: Done
+                          style: {weight: semibold}
+                        - Badge: 2
+                    - VStack#card-6:
+                      style: {gap: 6px, padding: 10px, radius: 8px, background: $theme.background}
+                      children:
+                        - Text: Board scaffolding template
+                          style: {weight: medium}
+                        - HStack:
+                          style: {align: center, gap: 6px}
+                          children:
+                            - Tag: shipped
+                              variant: Success
+                            - Avatar:
+                              name: SK
+                    - VStack#card-7:
+                      style: {gap: 6px, padding: 10px, radius: 8px, background: $theme.background}
+                      children:
+                        - Text: Pick gpui-kit widgets per card
+                          style: {weight: medium}
+                        - HStack:
+                          style: {align: center, gap: 6px}
+                          children:
+                            - Tag: shipped
+                              variant: Success
+
+    - StatusBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 10px, padding: [2px, 8px]}
+          children:
+            - Text: Sprint 14 · 7 cards
+              style: {size: xs}
+            - Text: "filter: {$q}"
+              if: $q
+              style: {size: xs, color: $theme.muted_foreground}
+            - Text: ready
+              style: {size: xs, color: $theme.muted_foreground}

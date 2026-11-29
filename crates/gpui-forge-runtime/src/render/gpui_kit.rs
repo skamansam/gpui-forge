@@ -4712,6 +4712,15 @@ impl ForgeView {
             Value::Bool(b) => Json::Bool(*b),
             Value::Number { value, .. } => Json::from(*value),
             Value::String(s) | Value::Enum(s) => Json::String(s.clone()),
+            // Lists/maps survive as JSON — `data: [1, 2, 3]` on charts and
+            // `options: [...]` on Select read through here.
+            Value::List(items) => Json::Array(items.iter().map(|v| self.value_json(v)).collect()),
+            Value::Map(entries) => Json::Object(
+                entries
+                    .iter()
+                    .map(|(k, v)| (k.clone(), self.value_json(v)))
+                    .collect(),
+            ),
             other => Json::String(self.text(other)),
         }
     }

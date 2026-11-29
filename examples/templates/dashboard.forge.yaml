@@ -1,0 +1,353 @@
+# Analytics dashboard — a nav sidebar, KPI stat cards, live charts
+# (LineChart/BarChart/PieChart take `data: [number]` series) and a recent
+# orders table. `on <event>: name()` calls reach the app's hook sink.
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+
+meta:
+  title: analytics dashboard
+  description: Nav sidebar, KPI cards, charts, orders table.
+
+state:
+  range: string     # range picker — bound to the Select.
+
+root:
+  VStack#app-window:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 8px, padding: 6px}
+          children:
+            - Icon: chart-no-axes-combined
+            - Label: Pulseboard
+              style: {weight: semibold}
+            - Tag: live
+              variant: Success
+            - HStack:
+              style: {grow: true}
+            - Button: Export…
+              size: Small
+              variant: Ghost
+              icon: download
+              on click: export_report()
+
+    - HStack:
+      style: {grow: true, min-height: 0, width: full}
+      children:
+        - Sidebar#nav-rail:
+          style: {height: full}
+          children:
+            - SidebarMenu:
+              children:
+                - SidebarMenuItem: Dashboard
+                  icon: layout-dashboard
+                  active: true
+                  on click: nav_dashboard()
+                - SidebarMenuItem: Revenue
+                  icon: banknote
+                  on click: nav_revenue()
+                - SidebarMenuItem: Customers
+                  icon: users
+                  on click: nav_customers()
+                - SidebarMenuItem: Products
+                  icon: package
+                  on click: nav_products()
+                - SidebarMenuItem: Reports
+                  icon: file-bar-chart
+                  on click: nav_reports()
+            - SidebarMenu:
+              children:
+                - SidebarMenuItem: Settings
+                  icon: settings
+                  on click: nav_settings()
+                - SidebarMenuItem: Help
+                  icon: circle-help
+                  on click: nav_help()
+            - SidebarFooter:
+              children:
+                - HStack:
+                  style: {align: center, gap: 8px, padding: 6px}
+                  children:
+                    - Avatar:
+                      name: AD
+                    - VStack:
+                      children:
+                        - Text: Admin
+                          style: {size: sm, weight: medium}
+                        - Text: admin@pulse.io
+                          style: {size: xs, color: $theme.muted_foreground}
+
+        - Scrollable:
+          style: {grow: true, min-width: 0, gap: 14px, padding: 14px}
+          children:
+            - HStack:
+              style: {align: center, justify: between}
+              children:
+                - Label: Overview
+                  style: {size: xl, weight: bold}
+                - Select#range:
+                  value: bind $range
+                  options: ["Last 7 days", "Last 30 days", "Last quarter"]
+                  on change: range_change()
+
+            - Grid#kpi-cards:
+              columns: 3
+              style: {gap: 12px}
+              children:
+                - VStack#kpi-revenue:
+                  style: {gap: 4px, padding: 14px, radius: 10px, background: $theme.muted}
+                  children:
+                    - HStack:
+                      style: {align: center, justify: between}
+                      children:
+                        - Text: Revenue
+                          style: {size: sm, color: $theme.muted_foreground}
+                        - Icon: banknote
+                    - Text: "$48,290"
+                      style: {size: 2xl, weight: bold}
+                    - HStack:
+                      style: {align: center, gap: 6px}
+                      children:
+                        - Tag: +12.4%
+                          variant: Success
+                        - Text: vs last week
+                          style: {size: xs, color: $theme.muted_foreground}
+                - VStack#kpi-orders:
+                  style: {gap: 4px, padding: 14px, radius: 10px, background: $theme.muted}
+                  children:
+                    - HStack:
+                      style: {align: center, justify: between}
+                      children:
+                        - Text: Orders
+                          style: {size: sm, color: $theme.muted_foreground}
+                        - Icon: shopping-cart
+                    - Text: 1,842
+                      style: {size: 2xl, weight: bold}
+                    - HStack:
+                      style: {align: center, gap: 6px}
+                      children:
+                        - Tag: +3.1%
+                          variant: Success
+                        - Text: vs last week
+                          style: {size: xs, color: $theme.muted_foreground}
+                - VStack#kpi-churn:
+                  style: {gap: 4px, padding: 14px, radius: 10px, background: $theme.muted}
+                  children:
+                    - HStack:
+                      style: {align: center, justify: between}
+                      children:
+                        - Text: Churn
+                          style: {size: sm, color: $theme.muted_foreground}
+                        - Icon: trending-down
+                    - Text: 1.9%
+                      style: {size: 2xl, weight: bold}
+                    - HStack:
+                      style: {align: center, gap: 6px}
+                      children:
+                        - Tag: -0.4%
+                          variant: Success
+                        - Text: vs last week
+                          style: {size: xs, color: $theme.muted_foreground}
+
+            - Grid#charts:
+              columns: 2
+              style: {gap: 12px}
+              children:
+                - GroupBox#weekly-revenue:
+                  title: Weekly revenue
+                  variant: Outline
+                  children:
+                    - LineChart#revenue-chart:
+                      data: [12000, 18400, 15200, 22100, 19800, 26400, 24100]
+                      style: {height: 160px, width: full}
+                - GroupBox#orders-by-day:
+                  title: Orders by day
+                  variant: Outline
+                  children:
+                    - BarChart#orders-chart:
+                      data: [212, 340, 289, 402, 376, 451, 384]
+                      style: {height: 160px, width: full}
+                - GroupBox#traffic-share:
+                  title: Traffic share
+                  variant: Outline
+                  children:
+                    - HStack:
+                      style: {gap: 14px, align: center}
+                      children:
+                        - PieChart#traffic-chart:
+                          data: [46, 27, 17, 10]
+                          style: {height: 150px, width: 150px}
+                        - VStack:
+                          style: {gap: 6px}
+                          children:
+                            - HStack:
+                              style: {align: center, gap: 6px}
+                              children:
+                                - Icon: circle
+                                  color: "#3b82f6"
+                                  size: Small
+                                - Text: "Organic — 46%"
+                                  style: {size: sm}
+                            - HStack:
+                              style: {align: center, gap: 6px}
+                              children:
+                                - Icon: circle
+                                  color: "#22c55e"
+                                  size: Small
+                                - Text: "Referral — 27%"
+                                  style: {size: sm}
+                            - HStack:
+                              style: {align: center, gap: 6px}
+                              children:
+                                - Icon: circle
+                                  color: "#f59e0b"
+                                  size: Small
+                                - Text: "Social — 17%"
+                                  style: {size: sm}
+                            - HStack:
+                              style: {align: center, gap: 6px}
+                              children:
+                                - Icon: circle
+                                  color: "#a855f7"
+                                  size: Small
+                                - Text: "Direct — 10%"
+                                  style: {size: sm}
+                - GroupBox#goal-progress:
+                  title: Quarter goal
+                  variant: Outline
+                  children:
+                    - VStack:
+                      style: {gap: 10px, padding: 8px}
+                      children:
+                        - HStack:
+                          style: {align: center, justify: between}
+                          children:
+                            - Text: Revenue goal
+                              style: {size: sm}
+                            - Text: 72%
+                              style: {size: sm, weight: semibold}
+                        - Progress:
+                          value: 72
+                        - HStack:
+                          style: {align: center, justify: between}
+                          children:
+                            - Text: New customers
+                              style: {size: sm}
+                            - Text: 58%
+                              style: {size: sm, weight: semibold}
+                        - Progress:
+                          value: 58
+                        - HStack:
+                          style: {align: center, justify: between}
+                          children:
+                            - Text: Uptime
+                              style: {size: sm}
+                            - Text: 99.98%
+                              style: {size: sm, weight: semibold}
+                        - Progress:
+                          value: 99
+
+            - GroupBox#recent-orders:
+              title: Recent orders
+              variant: Outline
+              children:
+                - Table#orders:
+                  children:
+                    - TableHeader:
+                      children:
+                        - TableHead:
+                          children:
+                            - Text: Order
+                        - TableHead:
+                          children:
+                            - Text: Customer
+                        - TableHead:
+                          children:
+                            - Text: Status
+                        - TableHead:
+                          text-align: Right
+                          children:
+                            - Text: Total
+                    - TableBody:
+                      children:
+                        - TableRow:
+                          children:
+                            - TableCell:
+                              children:
+                                - Text: '#1042'
+                            - TableCell:
+                              children:
+                                - Text: Ada Okonkwo
+                            - TableCell:
+                              children:
+                                - Tag: paid
+                                  variant: Success
+                            - TableCell:
+                              text-align: Right
+                              children:
+                                - Text: "$230.00"
+                        - TableRow:
+                          children:
+                            - TableCell:
+                              children:
+                                - Text: '#1041'
+                            - TableCell:
+                              children:
+                                - Text: Jules Bianchi
+                            - TableCell:
+                              children:
+                                - Tag: pending
+                                  variant: Warning
+                            - TableCell:
+                              text-align: Right
+                              children:
+                                - Text: "$89.50"
+                        - TableRow:
+                          children:
+                            - TableCell:
+                              children:
+                                - Text: '#1040'
+                            - TableCell:
+                              children:
+                                - Text: Rosa Kimura
+                            - TableCell:
+                              children:
+                                - Tag: paid
+                                  variant: Success
+                            - TableCell:
+                              text-align: Right
+                              children:
+                                - Text: "$1,204.00"
+                        - TableRow:
+                          children:
+                            - TableCell:
+                              children:
+                                - Text: '#1039'
+                            - TableCell:
+                              children:
+                                - Text: Max Verstappen
+                            - TableCell:
+                              children:
+                                - Tag: refunded
+                                  variant: Danger
+                            - TableCell:
+                              text-align: Right
+                              children:
+                                - Text: "$412.75"
+
+    - StatusBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 10px, padding: [2px, 8px]}
+          children:
+            - Text: "range: {$range}"
+              style: {size: xs}
+            - HStack:
+              style: {grow: true}
+            - Text: updated 2m ago
+              style: {size: xs, color: $theme.muted_foreground}

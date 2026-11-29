@@ -1,0 +1,142 @@
+# Markdown editor — a file browser over the working folder, a syntax-lit
+# Editor, and a live markdown preview in a draggable split. `forge.Files`
+# (intrinsic namespace — no crate dependency) scans `.` for *.md. Wire
+# `open_doc`/`save_doc`/`new_doc` in the generated app's hook sink.
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+use:
+  forge: forge
+
+meta:
+  title: markdown editor
+  description: File browser, syntax-lit editor, live markdown preview.
+
+state:
+  file: string    # selected note. The file tree's `selected` writes it.
+  doc: string     # markdown source — two-way bound to the Editor.
+  view: number    # 0 write · 1 preview · 2 split.
+  status: string
+
+root:
+  VStack#app-window:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, justify: between, gap: 8px, padding: 6px}
+          children:
+            - HStack:
+              style: {gap: 8px, align: center}
+              children:
+                - Icon: notebook-pen
+                - Label: Inkpad
+                  style: {weight: semibold}
+                - DropdownMenu:
+                  label: File
+                  icon: file
+                  size: Small
+                  variant: Ghost
+                  children:
+                    - MenuItem: New Note
+                      icon: file-plus
+                      on click: new_doc()
+                    - MenuItem: Save
+                      icon: save
+                      on click: save_doc($file, $doc)
+                    - MenuSeparator:
+                    - MenuItem: Close Window
+                      icon: x
+                      on click: close_window()
+                - DropdownMenu:
+                  label: Edit
+                  icon: pencil
+                  size: Small
+                  variant: Ghost
+                  children:
+                    - MenuItem: Undo
+                      icon: undo-2
+                      on click: undo()
+                    - MenuItem: Redo
+                      icon: redo-2
+                      on click: redo()
+                    - MenuSeparator:
+                    - MenuItem: Find…
+                      icon: search
+                      on click: find_in_doc()
+            - Tabs#view-mode:
+              variant: Segmented
+              selected: bind $view
+              children:
+                - Tab: Write
+                - Tab: Preview
+                - Tab: Split
+    - Resizable:
+      layout: Horizontal
+      style: {grow: true, min-height: 0}
+      children:
+        - ResizablePanel:
+          size: 240
+          min-size: 160
+          children:
+            - VStack:
+              style: {grow: true, min-height: 0, padding: 8px, gap: 8px}
+              children:
+                - HStack:
+                  style: {align: center, justify: between}
+                  children:
+                    - Label: Notes
+                      style: {size: sm, color: $theme.muted_foreground}
+                    - Button:
+                      icon: file-plus
+                      size: XSmall
+                      variant: Ghost
+                      tooltip: New note
+                      on click: new_doc()
+                - forge.Files#notes:
+                  root: .
+                  filter: ["*.md"]
+                  search: true
+                  selected: bind $file
+                  on select: open_doc($file)
+                  placeholder: no markdown files here
+                  style: {grow: true, min-height: 0}
+        - ResizablePanel:
+          min-size: 280
+          if: $view
+          not: 1
+          children:
+            - Editor#editor:
+              language: markdown
+              highlighting:
+                languages: [markdown]
+                default: markdown
+                show-selection: true
+              value: bind $doc
+              placeholder: "# title\n\nwrite markdown…"
+              on change: doc_changed($doc)
+              style: {grow: true, min-height: 0}
+        - ResizablePanel:
+          min-size: 280
+          if: $view
+          not: 0
+          children:
+            - Scrollable:
+              style: {grow: true, min-height: 0, padding: 16px}
+              children:
+                - TextView#preview:
+                  text: "{$doc}"
+                  format: markdown
+    - StatusBar:
+      children:
+        - Text: "{$file}"
+        - HStack:
+          style: {gap: 8px, align: center}
+          children:
+            - Tag: markdown
+              outline: true
+            - Text: "{$status}"
+              style: {size: xs, color: $theme.muted_foreground}

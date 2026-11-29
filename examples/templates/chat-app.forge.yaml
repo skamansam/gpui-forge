@@ -1,0 +1,188 @@
+# Chat app — a channel rail, a message thread of styled bubbles, and
+# a composer. Draft text two-way binds `draft`. `on <event>: name()` calls
+# reach the app's hook sink (`unhandled doc call: name(...)` in the skeleton).
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+
+meta:
+  title: chat app
+  description: Channel rail, message thread, composer.
+
+state:
+  draft: string     # composer text — two-way bound.
+
+root:
+  VStack#app-window:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 8px, padding: 6px}
+          children:
+            - Icon: messages-square
+            - Label: Teamchat
+              style: {weight: semibold}
+            - HStack:
+              style: {grow: true}
+            - Input#title-search:
+              placeholder: Search…
+              style: {width: 200px}
+            - Button:
+              icon: settings-2
+              variant: Ghost
+              on click: open_preferences()
+
+    - HStack:
+      style: {grow: true, min-height: 0, width: full}
+      children:
+        - VStack#channel-rail:
+          style: {width: 230px, height: full, padding: 8px, gap: 4px}
+          children:
+            - Text: CHANNELS
+              style: {size: xs, color: $theme.muted_foreground, weight: semibold}
+            - Button: general
+              icon: hash
+              variant: Secondary
+              style: {width: full, justify: start}
+              on click: channel_select(0)
+            - Button: random
+              icon: hash
+              variant: Ghost
+              style: {width: full, justify: start}
+              on click: channel_select(1)
+            - Button: design-review
+              icon: lock
+              variant: Ghost
+              style: {width: full, justify: start}
+              on click: channel_select(2)
+            - Button: releases
+              icon: hash
+              variant: Ghost
+              style: {width: full, justify: start}
+              on click: channel_select(3)
+            - Separator:
+            - Text: DIRECT
+              style: {size: xs, color: $theme.muted_foreground, weight: semibold}
+            - HStack:
+              style: {align: center, gap: 8px, padding: 6px}
+              children:
+                - Avatar:
+                  name: AO
+                - Text: Ada Okonkwo
+                - Icon: circle
+                  color: "#22c55e"
+            - HStack:
+              style: {align: center, gap: 8px, padding: 6px}
+              children:
+                - Avatar:
+                  name: JB
+                - Text: Jules Bianchi
+
+        - VStack:
+          style: {grow: true, min-width: 0, height: full}
+          children:
+            - HStack#channel-header:
+              style: {align: center, gap: 8px, padding: [10px, 12px]}
+              children:
+                - Icon: hash
+                - Label: general
+                  style: {weight: semibold}
+                - Tag: 24 members
+                  variant: Secondary
+                - Button:
+                  icon: user-plus
+                  variant: Ghost
+                  on click: invite_member()
+            - Separator:
+            - Scrollable#thread:
+              style: {grow: true, min-height: 0, gap: 14px, padding: 14px}
+              children:
+                - HStack:
+                  style: {gap: 10px, align: start}
+                  children:
+                    - Avatar:
+                      name: AO
+                    - VStack:
+                      style: {gap: 3px}
+                      children:
+                        - Text: "Ada Okonkwo · 09:12"
+                          style: {size: xs, weight: semibold}
+                        - VStack:
+                          style: {padding: [8px, 12px], radius: 12px, background: $theme.muted}
+                          children:
+                            - Text: Morning! Did anyone review the kanban PR yet?
+                        - Tag: "👍 2"
+                          variant: Secondary
+                - HStack:
+                  style: {gap: 10px, align: start}
+                  children:
+                    - Avatar:
+                      name: JB
+                    - VStack:
+                      style: {gap: 3px}
+                      children:
+                        - Text: "Jules Bianchi · 09:15"
+                          style: {size: xs, weight: semibold}
+                        - VStack:
+                          style: {padding: [8px, 12px], radius: 12px, background: $theme.muted}
+                          children:
+                            - Text: On it. The column scroll feels janky under 12 cards.
+                - HStack:
+                  style: {gap: 10px, align: start, justify: end}
+                  children:
+                    - VStack:
+                      style: {gap: 3px}
+                      children:
+                        - Text: "You · 09:18"
+                          style: {size: xs, weight: semibold}
+                        - VStack:
+                          style: {padding: [8px, 12px], radius: 12px, background: $theme.accent}
+                          children:
+                            - Text: Virtualizing the column fixes it — same trick as the file list.
+                              style: {color: $theme.accent_foreground}
+                    - Avatar:
+                      name: ME
+                - HStack:
+                  style: {gap: 10px, align: start}
+                  children:
+                    - Avatar:
+                      name: AO
+                    - VStack:
+                      style: {gap: 3px}
+                      children:
+                        - Text: "Ada Okonkwo · 09:20"
+                          style: {size: xs, weight: semibold}
+                        - VStack:
+                          style: {padding: [8px, 12px], radius: 12px, background: $theme.muted}
+                          children:
+                            - Text: Nice. Ship it after lunch?
+            - Separator:
+            - HStack#composer:
+              style: {align: center, gap: 8px, padding: [10px, 12px]}
+              children:
+                - Button:
+                  icon: paperclip
+                  variant: Ghost
+                  on click: attach_file()
+                - Input#composer-input:
+                  placeholder: Message #general…
+                  value: bind $draft
+                  on submit: send_message($draft)
+                  style: {grow: true}
+                - Button:
+                  icon: send-horizontal
+                  on click: send_message($draft)
+
+    - StatusBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 10px, padding: [2px, 8px]}
+          children:
+            - Text: "#general · 24 members"
+              style: {size: xs}
+            - Text: connected
+              style: {size: xs, color: $theme.muted_foreground}

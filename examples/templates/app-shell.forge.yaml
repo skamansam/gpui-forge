@@ -1,0 +1,251 @@
+# Application shell — titlebar menus, a toolbar of icon actions, a project
+# file sidebar, a central text editor and a status bar. Every control is a
+# real widget. `on <event>: name()` calls reach the app's hook sink.
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+use:
+  forge: forge
+
+meta:
+  title: app shell
+  description: Menus, toolbar, project sidebar, editor, status bar.
+
+state:
+  file: string      # selected project file. The tree writes it.
+  doc: string       # editor contents — two-way bound.
+  q: string         # toolbar search field.
+  sidebar: bool     # sidebar visibility (View → Toggle Sidebar).
+  status: string
+
+root:
+  VStack#app-window:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {width: full, align: center, gap: 6px, padding: 6px}
+          children:
+            - Icon: layout-dashboard
+            - Label: Workbench
+              style: {weight: semibold}
+            - Tag: self-hosted
+              outline: true
+            - DropdownMenu#file-menu:
+              label: File
+              size: Small
+              variant: Ghost
+              children:
+                - MenuItem: New File
+                  icon: file-plus
+                  on click: new_file()
+                - MenuItem: Open…
+                  icon: folder-open
+                  on click: open_file($file)
+                - MenuSeparator:
+                - MenuItem: Save
+                  icon: save
+                  on click: save_file()
+                - MenuItem: Save As…
+                  icon: save-all
+                  on click: save_file_as()
+                - MenuSeparator:
+                - MenuItem: Quit
+                  icon: log-out
+                  on click: quit()
+            - DropdownMenu#edit-menu:
+              label: Edit
+              size: Small
+              variant: Ghost
+              children:
+                - MenuItem: Undo
+                  icon: undo-2
+                  on click: undo()
+                - MenuItem: Redo
+                  icon: redo-2
+                  on click: redo()
+                - MenuSeparator:
+                - MenuItem: Find…
+                  icon: search
+                  on click: find_in_file()
+            - DropdownMenu#view-menu:
+              label: View
+              size: Small
+              variant: Ghost
+              children:
+                - MenuItem: Toggle Sidebar
+                  icon: panel-left
+                  on click: toggle_sidebar()
+                - MenuItem: Command Palette…
+                  icon: square-chevron-right
+                  on click: command_palette()
+            - DropdownMenu#help-menu:
+              label: Help
+              size: Small
+              variant: Ghost
+              children:
+                - MenuItem: Documentation
+                  icon: book-open
+                  on click: open_docs()
+                - MenuSeparator:
+                - MenuItem: About Workbench
+                  icon: info
+                  on click: open_dialog("about")
+            - Box:
+              style: {grow: true}
+            - Input#global-search:
+              value: bind $q
+              placeholder: search…
+              style: {width: 220px}
+            - Avatar:
+              name: Dev
+    - Separator:
+    - Toolbar#actions:
+      children:
+        - Button:
+          icon: file-plus
+          variant: Ghost
+          size: Small
+          tooltip: New file
+          on click: new_file()
+        - Button:
+          icon: folder-open
+          variant: Ghost
+          size: Small
+          tooltip: Open
+          on click: open_file($file)
+        - Button:
+          icon: save
+          variant: Ghost
+          size: Small
+          tooltip: Save
+          on click: save_file()
+        - Separator:
+          orientation: Vertical
+        - Button:
+          icon: undo-2
+          variant: Ghost
+          size: Small
+          tooltip: Undo
+          on click: undo()
+        - Button:
+          icon: redo-2
+          variant: Ghost
+          size: Small
+          tooltip: Redo
+          on click: redo()
+        - Separator:
+          orientation: Vertical
+        - Button:
+          icon: play
+          variant: Ghost
+          size: Small
+          tooltip: Run
+          on click: run_task()
+        - Button:
+          icon: hammer
+          variant: Ghost
+          size: Small
+          tooltip: Build
+          on click: build()
+        - Box:
+          style: {grow: true}
+        - Button:
+          icon: settings
+          variant: Ghost
+          size: Small
+          tooltip: Settings
+          on click: open_dialog("settings")
+    - Separator:
+    - Resizable#body:
+      layout: Horizontal
+      style: {grow: true, min-height: 0}
+      children:
+        - ResizablePanel:
+          size: 250
+          min-size: 180
+          visible: $sidebar
+          children:
+            - VStack#sidebar:
+              style: {grow: true, min-height: 0, padding: 8px, gap: 8px}
+              children:
+                - HStack:
+                  style: {align: center, justify: between}
+                  children:
+                    - Label: Project
+                      style: {size: sm, color: $theme.muted_foreground}
+                    - Button:
+                      icon: file-plus
+                      size: XSmall
+                      variant: Ghost
+                      tooltip: New file
+                      on click: new_file()
+                - forge.Files#project-tree:
+                  root: .
+                  search: true
+                  selected: bind $file
+                  on select: open_file($file)
+                  placeholder: empty folder
+                  style: {grow: true, min-height: 0}
+        - ResizablePanel:
+          min-size: 320
+          children:
+            - VStack#main:
+              style: {grow: true, min-height: 0}
+              children:
+                - Editor#editor:
+                  value: bind $doc
+                  placeholder: "// pick a file from the sidebar, or start typing…"
+                  on change: doc_changed($doc)
+                  style: {grow: true, min-height: 0}
+    - Separator:
+    - StatusBar#status:
+      children:
+        - Text: "{$status}"
+        - HStack:
+          style: {gap: 8px, align: center}
+          children:
+            - Text: "{$file}"
+              style: {color: $theme.muted_foreground}
+            - Tag: gpui-kit
+              outline: true
+
+# Dialogs open with `open_dialog("id")` from menus or toolbar.
+Dialog#about:
+  title: About Workbench
+  style:
+    width: 380px
+    padding: 20px
+    gap: 8px
+  children:
+    - Text: Workbench
+      style: {size: lg, weight: semibold}
+    - Text: A starter application shell — menus, toolbar, project sidebar, editor, status bar.
+      style: {color: $theme.muted_foreground}
+    - HStack:
+      style: {justify: end}
+      children:
+        - Button: Close
+          on click: close_dialog()
+
+Dialog#settings:
+  title: Settings
+  style:
+    width: 420px
+    padding: 20px
+    gap: 12px
+  children:
+    - SettingsGroup: Appearance
+      children:
+        - SettingItem: Native window decorations
+          children:
+            - Switch:
+              checked: bind $ui.native_deco
+    - HStack:
+      style: {justify: end}
+      children:
+        - Button: Close
+          on click: close_dialog()

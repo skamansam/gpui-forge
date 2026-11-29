@@ -1914,11 +1914,13 @@ fn wizard_reseed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
         cx,
     );
 
-    // Templates — `blank` plus the base's shipped example doc, if any.
+    // Templates — `blank` plus every doc `wizard_template_docs` offers.
     let mut templates = vec!["blank".to_owned()];
-    if let Some((stem, _)) = wizard_template_doc(&base) {
-        templates.push(stem);
-    }
+    templates.extend(
+        wizard_template_docs(&base)
+            .into_iter()
+            .map(|(stem, _)| stem),
+    );
     view.update_state(
         &parse_path("studio.wizard_templates").unwrap(),
         templates.clone().into(),
@@ -1952,15 +1954,48 @@ fn wizard_reseed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
 
 /// The base's shipped example doc — `(stem, path)` — when the repo ships a
 /// showcase/dashboard the new project can start from.
-fn wizard_template_doc(base: &str) -> Option<(String, PathBuf)> {
+/// `(stem, path)` pairs the wizard's template select can offer for `base`:
+/// the base's shipped example doc plus every `examples/templates/*.forge.yaml`
+/// whose `base:` matches.
+fn wizard_template_docs(base: &str) -> Vec<(String, PathBuf)> {
+    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut docs = Vec::new();
     let name = match base {
         "ratatui" => "demos/ratatui-dashboard".to_owned(),
         b => format!("showcases/{b}-showcase"),
     };
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("../../examples/{name}.forge.yaml"));
-    let stem = name.rsplit('/').next().unwrap_or(&name).to_owned();
-    path.is_file().then_some((stem, path))
+    let path = examples.join(format!("{name}.forge.yaml"));
+    if path.is_file() {
+        let stem = name.rsplit('/').next().unwrap_or(&name).to_owned();
+        docs.push((stem, path));
+    }
+    if let Ok(entries) = std::fs::read_dir(examples.join("templates")) {
+        let mut paths: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.to_string_lossy().ends_with(".forge.yaml"))
+            .filter(|p| template_base(p).as_deref() == Some(base))
+            .collect();
+        paths.sort();
+        for path in paths {
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let stem = name.strip_suffix(".forge.yaml").unwrap_or(name).to_owned();
+            docs.push((stem, path));
+        }
+    }
+    docs
+}
+
+/// The `base:` line of a template doc, read from its first lines.
+fn template_base(path: &std::path::Path) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    text.lines().take(20).find_map(|l| {
+        l.trim()
+            .strip_prefix("base:")
+            .map(|rest| rest.trim().trim_matches('"').to_owned())
+    })
 }
 
 /// `wizard_browse()` — the location field's folder button. Native picker,
@@ -2121,7 +2156,9 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
     // A picked template replaces the scaffold's `app.forge.yaml` — same
     // base either way, so only `meta.title` needs the project name.
     if template != "blank"
-        && let Some((_, src)) = wizard_template_doc(&base).filter(|(stem, _)| *stem == template)
+        && let Some((_, src)) = wizard_template_docs(&base)
+            .into_iter()
+            .find(|(stem, _)| *stem == template)
         && let Ok(doc) = std::fs::read_to_string(&src)
     {
         let mut in_meta = false;
