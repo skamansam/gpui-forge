@@ -69,6 +69,7 @@ state:
   studio.wizard_template: string
   studio.wizard_templates: list
   studio.wizard_libs: list
+  studio.wizard_error: string
   studio.doc_dir: string
   studio.doc_file: string
   studio.doc_source: string
@@ -1594,6 +1595,9 @@ Dialog#new-project:
                             - Text: "no compatible libraries for this base"
                               style: {size: sm, color: $theme.muted_foreground}
     - Separator:
+    - Text: "{$studio.wizard_error}"
+      style: {size: xs, color: $theme.danger}
+      if: $studio.wizard_error
     - HStack:
       style: {justify: end, gap: 8px}
       children:

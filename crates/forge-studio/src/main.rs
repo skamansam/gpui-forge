@@ -538,6 +538,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "wizard_template": "blank",
                         "wizard_templates": [],
                         "wizard_libs": [],
+                        "wizard_error": "",
                         // Files sidebar "project" toggle — the document's folder.
                         "doc_dir": "",
                         // Docs tab — `doc_file` is the markdown page being
@@ -591,7 +592,6 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "wizard_open",
         "wizard_kind",
         "wizard_base",
-        "wizard_lib",
         "wizard_browse",
         "wizard_nav",
         "wizard_create",
@@ -1278,7 +1278,6 @@ fn dispatch(
         "demo_app" => demo_app(view, shared.clone(), cx),
         "wizard_open" => wizard_open(view, shared.clone(), cx),
         "wizard_kind" | "wizard_base" => wizard_reseed(view, cx),
-        "wizard_lib" => wizard_lib(view, args, cx),
         "wizard_browse" => wizard_browse(view, cx),
         "wizard_nav" => wizard_nav(view, args, cx),
         "wizard_create" => wizard_create(view, shared.clone(), cx),
@@ -1844,6 +1843,7 @@ fn wizard_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Forge
         ),
         ("studio.wizard_desc", Json::String(String::new())),
         ("studio.wizard_template", Json::String("blank".into())),
+        ("studio.wizard_error", Json::String(String::new())),
     ] {
         view.update_state(&parse_path(key).unwrap(), value, cx);
     }
@@ -1936,30 +1936,6 @@ fn wizard_template_doc(base: &str) -> Option<(String, PathBuf)> {
     path.is_file().then_some((stem, path))
 }
 
-/// `wizard_lib(<id>)` — a library row's checkbox toggled; flip `checked`
-/// in `studio.wizard_libs`.
-fn wizard_lib(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
-    let Some(id) = args
-        .first()
-        .map(|a| a.trim_matches(|c| c == '"' || c == '\'').to_owned())
-    else {
-        return;
-    };
-    let path = parse_path("studio.wizard_libs").unwrap();
-    let mut libs = get_path(view.state(), &path)
-        .cloned()
-        .unwrap_or(Json::Array(Vec::new()));
-    if let Some(items) = libs.as_array_mut() {
-        for l in items.iter_mut() {
-            if l["id"].as_str() == Some(id.as_str()) {
-                let checked = l["checked"].as_bool().unwrap_or(false);
-                l["checked"] = Json::Bool(!checked);
-            }
-        }
-    }
-    view.update_state(&path, libs, cx);
-}
-
 /// `wizard_browse()` — the location field's folder button. Native picker,
 /// `directories: true`, lands in `studio.wizard_loc`.
 fn wizard_browse(_view: &mut ForgeView, cx: &mut Context<ForgeView>) {
@@ -1989,6 +1965,17 @@ fn wizard_browse(_view: &mut ForgeView, cx: &mut Context<ForgeView>) {
 }
 
 /// `wizard_nav(<delta>)` — Back/Next move `studio.wizard_step` in 0..=3.
+/// `studio.wizard_error` — validation feedback inside the dialog. The
+/// shell status bar is invisible behind a modal, so wizard failures
+/// write here instead; `link` mirrors `studio.*` into the dialog's copy.
+fn wizard_err(view: &mut ForgeView, message: &str, cx: &mut Context<ForgeView>) {
+    view.update_state(
+        &parse_path("studio.wizard_error").unwrap(),
+        Json::String(message.to_owned()),
+        cx,
+    );
+}
+
 fn wizard_nav(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
     let delta: i64 = args
         .first()
@@ -2000,6 +1987,7 @@ fn wizard_nav(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>
         .unwrap_or(0)
         + delta;
     view.update_state(&path, Json::from(step.clamp(0, 3)), cx);
+    wizard_err(view, "", cx);
 }
 
 /// `wizard_create()` — the last page's Create button. Scaffolds
@@ -2039,20 +2027,20 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
         )
     };
     if name.is_empty() || name.contains(['/', '\\']) {
-        status(view, "project name required (no slashes)", cx);
+        wizard_err(view, "project name required (no slashes)", cx);
         return;
     }
     if loc.is_empty() {
-        status(view, "pick a folder for the project", cx);
+        wizard_err(view, "pick a folder for the project", cx);
         return;
     }
     let dir = std::path::Path::new(&loc).join(&name);
     if dir.exists() {
-        status(view, &format!("{} already exists", dir.display()), cx);
+        wizard_err(view, &format!("{} already exists", dir.display()), cx);
         return;
     }
     let Some(forge) = find_forge_binary() else {
-        status(view, "no `forge` binary next to studio", cx);
+        wizard_err(view, "no `forge` binary next to studio", cx);
         return;
     };
     // `forge new` uses its arg verbatim as `[package] name`/`id` — pass the
@@ -2066,7 +2054,7 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
         .output();
     match out {
         Ok(o) if !o.status.success() => {
-            status(
+            wizard_err(
                 view,
                 &format!(
                     "forge new failed: {}",
@@ -2077,7 +2065,7 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
             return;
         }
         Err(e) => {
-            status(view, &format!("forge new failed: {e}"), cx);
+            wizard_err(view, &format!("forge new failed: {e}"), cx);
             return;
         }
         _ => {}
