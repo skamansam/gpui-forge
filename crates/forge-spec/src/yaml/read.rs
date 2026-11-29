@@ -899,6 +899,25 @@ impl Reader<'_> {
         }
         let at = val.pos();
         let text = self.text(val)?;
+        // `'{$…}'` args stay literal — almost always meant to interpolate.
+        if let Some((_, args)) = text.split_once('(') {
+            let mut single = false;
+            let mut chars = args.chars().peekable();
+            while let Some(c) = chars.next() {
+                match c {
+                    '\'' => single = !single,
+                    '{' if single && chars.peek() == Some(&'$') => {
+                        self.hint(
+                            at,
+                            "`{$…}` inside single quotes stays literal",
+                            "use double quotes: `handler(\"{$path}\")`",
+                        );
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+        }
         match parse_handler(&text) {
             Ok(handler) => Some(EventBinding {
                 event: event.to_owned(),
@@ -929,6 +948,20 @@ impl Reader<'_> {
     }
 
     fn typed(&mut self, val: YNode, allow_two_way: bool) -> Option<Value> {
+        match val {
+            YNode::Scalar(s) if s.quoting == Quoting::Single && s.text.contains("{$") => {
+                self.hint(
+                    s.pos,
+                    "`{$…}` inside single quotes stays literal",
+                    "use double quotes for interpolation: \"{$path}\"",
+                );
+                self.scalar_value(YNode::Scalar(s), allow_two_way)
+            }
+            other => self.scalar_value(other, allow_two_way),
+        }
+    }
+
+    fn scalar_value(&mut self, val: YNode, allow_two_way: bool) -> Option<Value> {
         match val {
             YNode::Scalar(s) => match value::parse_value(&s.text, s.quoting) {
                 Ok(v) if !allow_two_way && is_two_way(&v) => {
