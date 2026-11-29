@@ -542,11 +542,11 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "wizard_templates": [],
                         "wizard_libs": [],
                         "wizard_error": "",
-                        // Help browser + update check — `help_items` is the
-                        // topic list, `help_text` the loaded page, and the
-                        // update_* pair feeds the About dialog's status line.
-                        "help_items": [],
-                        "help_sel": 0,
+                        // Help browser + update check — `help_root` roots the
+                        // topic tree, `help_sel`/`help_text` the loaded page,
+                        // and the update_* pair feeds About's status line.
+                        "help_root": "",
+                        "help_sel": "",
                         "help_text": "",
                         "update_status": "",
                         "update_url": "",
@@ -608,7 +608,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "wizard_nav",
         "wizard_create",
         "help_open",
-        "help_page",
+        "help_load",
         "check_updates",
         "raise_host",
         "pane_key",
@@ -856,6 +856,12 @@ fn open_dialog(
     }
     let catalogs = view.catalogs.clone();
     let libraries = view.libraries.clone();
+    // Namespace elements (`forge.Files`, …) resolve their library through the
+    // document's `imports` — carry the shell's aliases into the dialog's doc.
+    let imports = view
+        .document()
+        .map(|doc| doc.imports.clone())
+        .unwrap_or_default();
     let shell = cx.entity().downgrade();
     let shared = shared.clone();
     let studio_seed = view.state().get("studio").cloned().unwrap_or(Json::Null);
@@ -923,7 +929,7 @@ fn open_dialog(
                 schema: None,
                 version: "1.0".into(),
                 base: None,
-                imports: vec![],
+                imports,
                 meta: vec![],
                 state: vec![],
                 dialogs: vec![],
@@ -1297,7 +1303,7 @@ fn dispatch(
         "wizard_nav" => wizard_nav(view, args, cx),
         "wizard_create" => wizard_create(view, shared.clone(), cx),
         "help_open" => help_open(view, shared.clone(), cx),
-        "help_page" => help_page(view, args, cx),
+        "help_load" => help_load(view, args, cx),
         "check_updates" => check_updates(view, args, cx),
         "raise_host" => host_send(&json!({"cmd":"raise"})),
         // Stream cards (ratatui `mode: stream`) — the card fires `pane_key` /
@@ -2186,21 +2192,26 @@ fn help_pages() -> Vec<Json> {
     pages
 }
 
-/// `help_open()` — Help → Forge Studio Help. Seeds the topic list and the
-/// first page, then opens the help browser dialog.
+/// `help_open()` — Help → Forge Studio Help. Points the dialog's `forge.Files`
+/// tree at the bundled docs folder, preloads the first page, then opens the
+/// help browser dialog.
 fn help_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
-    let pages = help_pages();
-    let first = pages
-        .first()
-        .and_then(|p| p["path"].as_str().map(str::to_owned));
+    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
     view.update_state(
-        &parse_path("studio.help_items").unwrap(),
-        Json::Array(pages),
+        &parse_path("studio.help_root").unwrap(),
+        Json::String(docs.display().to_string()),
         cx,
     );
-    view.update_state(&parse_path("studio.help_sel").unwrap(), Json::from(0), cx);
+    let first = help_pages()
+        .first()
+        .and_then(|p| p["path"].as_str().map(str::to_owned));
     if let Some(first) = first {
-        let text = std::fs::read_to_string(first).unwrap_or_default();
+        let text = std::fs::read_to_string(&first).unwrap_or_default();
+        view.update_state(
+            &parse_path("studio.help_sel").unwrap(),
+            Json::String(first),
+            cx,
+        );
         view.update_state(
             &parse_path("studio.help_text").unwrap(),
             Json::String(text),
@@ -2210,32 +2221,17 @@ fn help_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeVi
     open_dialog(view, &["help".into()], &shared, cx);
 }
 
-/// `help_page(<index>)` — a topic row's click; loads that page's markdown
-/// into `studio.help_text` for the browser's preview pane.
-fn help_page(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
-    let index = args
-        .first()
-        .and_then(|a| {
-            a.trim_matches(|c| c == '"' || c == '\'')
-                .parse::<usize>()
-                .ok()
-        })
-        .unwrap_or(0);
-    let pages = get_path(view.state(), &parse_path("studio.help_items").unwrap())
-        .and_then(|j| j.as_array().cloned())
+/// `help_load()` — a help tree row's `select`. The row already wrote its
+/// path to `studio.help_sel`; load that file's markdown into
+/// `studio.help_text` for the browser's preview pane.
+fn help_load(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeView>) {
+    let path = get_path(view.state(), &parse_path("studio.help_sel").unwrap())
+        .and_then(|j| j.as_str().map(str::to_owned))
         .unwrap_or_default();
-    let Some(path) = pages
-        .get(index)
-        .and_then(|p| p["path"].as_str().map(str::to_owned))
-    else {
+    if !std::path::Path::new(&path).is_file() {
         return;
-    };
+    }
     let text = std::fs::read_to_string(&path).unwrap_or_default();
-    view.update_state(
-        &parse_path("studio.help_sel").unwrap(),
-        Json::from(index),
-        cx,
-    );
     view.update_state(
         &parse_path("studio.help_text").unwrap(),
         Json::String(text),

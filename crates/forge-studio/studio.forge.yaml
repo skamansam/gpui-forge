@@ -70,8 +70,8 @@ state:
   studio.wizard_templates: list
   studio.wizard_libs: list
   studio.wizard_error: string
-  studio.help_items: list
-  studio.help_sel: number
+  studio.help_root: string
+  studio.help_sel: string
   studio.help_text: string
   studio.update_status: string
   studio.update_url: string
@@ -1519,7 +1519,7 @@ Dialog#preferences:
 Dialog#new-project:
   title: New Project wizard
   style:
-    width: 560px
+    width: 720px
     padding: 20px
     gap: 14px
     radius: 8px
@@ -1683,9 +1683,10 @@ Dialog#rename:
 # ============================================================================
 # THE HELP BROWSER
 # ============================================================================
-# Help → Forge Studio Help. `help_open` seeds `studio.help_items` from the
-# bundled docs tree and `help_page(i)` swaps `studio.help_text`. The left
-# column is the topic list, the right renders the page as markdown.
+# Help → Forge Studio Help. `help_open` roots a `forge.Files` tree at the
+# bundled docs folder; a row's `select` writes `studio.help_sel` and
+# `help_load` swaps `studio.help_text`. The right column renders the page
+# as markdown.
 Dialog#help:
   resizable: true
   title: Forge Studio Help
@@ -1707,14 +1708,13 @@ Dialog#help:
             gap: 2px
             overflow: scroll
           children:
-            - for: $studio.help_items
-              each: l
-              index: i
-              children:
-                - Button: "{$l.title}"
-                  variant: Ghost
-                  size: Small
-                  on click: help_page("{$i}")
+            - forge.Files#help_tree:
+              root: "{$studio.help_root}"
+              filter: ["*.md"]
+              search: true
+              selected: bind $studio.help_sel
+              on select: help_load()
+              style: {grow: true, min-height: 0}
         - VStack:
           style: {grow: true, min-width: 0, padding: 16px, overflow: scroll}
           children:
