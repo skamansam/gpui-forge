@@ -380,6 +380,9 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         watch_shell(shell_path, shared.clone(), cx);
     }
     refresh_recent_menu(&mut view, &load_recents(), cx);
+    // Quiet update check on start — Help → Check for Updates… runs the
+    // same path with status-bar feedback. Network failures stay silent.
+    check_updates(&mut view, &["quiet".into()], cx);
 
     view.register_library(forge_lib_ely::Ely::new());
     view.register_library(forge_lib_video::VideoPlayer::new());
@@ -539,6 +542,15 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "wizard_templates": [],
                         "wizard_libs": [],
                         "wizard_error": "",
+                        // Help browser + update check — `help_items` is the
+                        // topic list, `help_text` the loaded page, and the
+                        // update_* pair feeds the About dialog's status line.
+                        "help_items": [],
+                        "help_sel": 0,
+                        "help_text": "",
+                        "update_status": "",
+                        "update_url": "",
+                        "app_version": env!("CARGO_PKG_VERSION"),
                         // Files sidebar "project" toggle — the document's folder.
                         "doc_dir": "",
                         // Docs tab — `doc_file` is the markdown page being
@@ -595,6 +607,9 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "wizard_browse",
         "wizard_nav",
         "wizard_create",
+        "help_open",
+        "help_page",
+        "check_updates",
         "raise_host",
         "pane_key",
         "pane_mouse",
@@ -1281,6 +1296,9 @@ fn dispatch(
         "wizard_browse" => wizard_browse(view, cx),
         "wizard_nav" => wizard_nav(view, args, cx),
         "wizard_create" => wizard_create(view, shared.clone(), cx),
+        "help_open" => help_open(view, shared.clone(), cx),
+        "help_page" => help_page(view, args, cx),
+        "check_updates" => check_updates(view, args, cx),
         "raise_host" => host_send(&json!({"cmd":"raise"})),
         // Stream cards (ratatui `mode: stream`) — the card fires `pane_key` /
         // `pane_mouse` for input over its tracked TermView. Forward to that
@@ -2122,6 +2140,193 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
     close_dialog(cx);
     load_project(toml_path, view, shared, cx);
     status(view, &format!("created project `{name}`"), cx);
+}
+
+/// The bundled help library — `docs/**/*.md` from the workspace root,
+/// as `{title, path}` rows for the help browser's topic list.
+fn help_pages() -> Vec<Json> {
+    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let mut pages = Vec::new();
+    let mut stack = vec![docs.clone()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().and_then(|e| e.to_str()) != Some("md") {
+                continue;
+            }
+            let group = path
+                .parent()
+                .and_then(|p| p.strip_prefix(&docs).ok())
+                .and_then(|r| r.to_str())
+                .unwrap_or("");
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("page")
+                .replace('-', " ");
+            let title = if group.is_empty() {
+                stem
+            } else {
+                format!("{group} / {stem}")
+            };
+            pages.push(json!({
+                "title": title,
+                "path": path.display().to_string(),
+            }));
+        }
+    }
+    pages.sort_by(|a, b| a["title"].as_str().cmp(&b["title"].as_str()));
+    pages
+}
+
+/// `help_open()` — Help → Forge Studio Help. Seeds the topic list and the
+/// first page, then opens the help browser dialog.
+fn help_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
+    let pages = help_pages();
+    let first = pages
+        .first()
+        .and_then(|p| p["path"].as_str().map(str::to_owned));
+    view.update_state(
+        &parse_path("studio.help_items").unwrap(),
+        Json::Array(pages),
+        cx,
+    );
+    view.update_state(&parse_path("studio.help_sel").unwrap(), Json::from(0), cx);
+    if let Some(first) = first {
+        let text = std::fs::read_to_string(first).unwrap_or_default();
+        view.update_state(
+            &parse_path("studio.help_text").unwrap(),
+            Json::String(text),
+            cx,
+        );
+    }
+    open_dialog(view, &["help".into()], &shared, cx);
+}
+
+/// `help_page(<index>)` — a topic row's click; loads that page's markdown
+/// into `studio.help_text` for the browser's preview pane.
+fn help_page(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
+    let index = args
+        .first()
+        .and_then(|a| {
+            a.trim_matches(|c| c == '"' || c == '\'')
+                .parse::<usize>()
+                .ok()
+        })
+        .unwrap_or(0);
+    let pages = get_path(view.state(), &parse_path("studio.help_items").unwrap())
+        .and_then(|j| j.as_array().cloned())
+        .unwrap_or_default();
+    let Some(path) = pages
+        .get(index)
+        .and_then(|p| p["path"].as_str().map(str::to_owned))
+    else {
+        return;
+    };
+    let text = std::fs::read_to_string(&path).unwrap_or_default();
+    view.update_state(
+        &parse_path("studio.help_sel").unwrap(),
+        Json::from(index),
+        cx,
+    );
+    view.update_state(
+        &parse_path("studio.help_text").unwrap(),
+        Json::String(text),
+        cx,
+    );
+}
+
+/// GitHub's latest-release payload for `check_updates` — the tag and the
+/// release page URL, nothing else.
+fn latest_release() -> Option<(String, String)> {
+    let out = std::process::Command::new("curl")
+        .args([
+            "-fsSL",
+            "--max-time",
+            "8",
+            "https://api.github.com/repos/skamansam/gpui-forge/releases/latest",
+        ])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let json: Json = serde_json::from_slice(&out.stdout).ok()?;
+    let tag = json["tag_name"].as_str()?.to_owned();
+    let url = json["html_url"].as_str().unwrap_or_default().to_owned();
+    Some((tag, url))
+}
+
+/// `check_updates('quiet')` — Help → Check for Updates…, and the auto run
+/// at startup (the `quiet` arg). Writes `studio.update_status` and
+/// `studio.update_url`. A newer tag reports the release; anything else —
+/// same tag, older tag, unreachable API — stays silent in quiet mode.
+fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
+    let quiet = args
+        .first()
+        .is_some_and(|a| a.trim_matches(|c| c == '"' || c == '\'') == "quiet");
+    if !quiet {
+        status(view, "checking for updates…", cx);
+    }
+    cx.spawn(async move |view, cx| {
+        let outcome = cx
+            .background_executor()
+            .spawn(async move { latest_release() })
+            .await;
+        view.update(cx, move |view, cx| {
+            let current = env!("CARGO_PKG_VERSION");
+            match outcome {
+                Some((tag, url)) => {
+                    let latest = tag.trim_start_matches('v');
+                    if latest != current {
+                        view.update_state(
+                            &parse_path("studio.update_status").unwrap(),
+                            Json::String(format!("update available: {tag} (you have {current})")),
+                            cx,
+                        );
+                        view.update_state(
+                            &parse_path("studio.update_url").unwrap(),
+                            Json::String(url),
+                            cx,
+                        );
+                        status(
+                            view,
+                            &format!("forge-studio {tag} available — see Help"),
+                            cx,
+                        );
+                    } else {
+                        view.update_state(
+                            &parse_path("studio.update_status").unwrap(),
+                            Json::String(format!("up to date ({current})")),
+                            cx,
+                        );
+                        if !quiet {
+                            status(view, &format!("forge-studio {current} is up to date"), cx);
+                        }
+                    }
+                }
+                None => {
+                    view.update_state(
+                        &parse_path("studio.update_status").unwrap(),
+                        Json::String("update check unavailable".to_owned()),
+                        cx,
+                    );
+                    if !quiet {
+                        status(view, "update check failed — no releases or offline", cx);
+                    }
+                }
+            }
+        })
+        .ok();
+    })
+    .detach();
 }
 
 /// #148 context menu — the row's path may be a dir or a file. `dir_of` picks

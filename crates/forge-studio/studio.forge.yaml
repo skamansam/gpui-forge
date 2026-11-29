@@ -70,6 +70,12 @@ state:
   studio.wizard_templates: list
   studio.wizard_libs: list
   studio.wizard_error: string
+  studio.help_items: list
+  studio.help_sel: number
+  studio.help_text: string
+  studio.update_status: string
+  studio.update_url: string
+  studio.app_version: string
   studio.doc_dir: string
   studio.doc_file: string
   studio.doc_source: string
@@ -212,6 +218,24 @@ projectMenu: &projectMenu
       icon: bug
       on click: test_error()
 
+helpMenu: &helpMenu
+  icon: circle-help
+  label: Help
+  size: Small
+  variant: Ghost
+  children:
+    - MenuItem: Forge Studio Help
+      icon: book-open
+      on click: help_open()
+    - MenuItem: Check for Updates…
+      icon: refresh-cw
+      on click: check_updates()
+    - MenuSeparator:
+    - MenuItem: About Forge Studio
+      icon: info
+      on click: open_dialog("about")
+
+
 # ============================================================================
 # THE TITLE BAR
 # ============================================================================
@@ -238,6 +262,8 @@ titleBar: &titleBar
           <<: *editMenu
         - DropdownMenu#project-menu:
           <<: *projectMenu
+        - DropdownMenu#help-menu:
+          <<: *helpMenu
 
 
 # ============================================================================
@@ -1652,6 +1678,97 @@ Dialog#rename:
           variant: Primary
           on click: rename_file()
 
+
+
+# ============================================================================
+# THE HELP BROWSER
+# ============================================================================
+# Help → Forge Studio Help. `help_open` seeds `studio.help_items` from the
+# bundled docs tree and `help_page(i)` swaps `studio.help_text`. The left
+# column is the topic list, the right renders the page as markdown.
+Dialog#help:
+  resizable: true
+  title: Forge Studio Help
+  style:
+    width: 840px
+    height: 560px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - HStack:
+      style: {grow: true, min-height: 0}
+      children:
+        - VStack:
+          style:
+            width: 240px
+            padding: 8px
+            gap: 2px
+            overflow: scroll
+          children:
+            - for: $studio.help_items
+              each: l
+              index: i
+              children:
+                - Button: "{$l.title}"
+                  variant: Ghost
+                  size: Small
+                  on click: help_page("{$i}")
+        - VStack:
+          style: {grow: true, min-width: 0, padding: 16px, overflow: scroll}
+          children:
+            - TextView#help_preview:
+              text: "{$studio.help_text}"
+              format: markdown
+              style: {grow: true}
+
+
+# ============================================================================
+# THE ABOUT DIALOG
+# ============================================================================
+# Help → About Forge Studio. Version comes from `studio.app_version`, the
+# update line from the background `check_updates` run.
+Dialog#about:
+  title: About Forge Studio
+  style:
+    width: 400px
+    padding: 20px
+    gap: 8px
+    radius: 8px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - HStack:
+      style: {gap: 12px, align: center}
+      children:
+        - Image:
+          src: ../../gpui_forge_icon_small.svg
+          size: 48px
+        - VStack:
+          style: {gap: 2px}
+          children:
+            - Text: Forge Studio
+              style: {size: lg, weight: semibold}
+            - Text: "version {$studio.app_version}"
+              style: {size: sm, color: $theme.muted_foreground}
+    - Text: a visual builder for Forge documents — edit .forge.yaml live, outline in Structure, tune in the Inspector, and watch the preview rebuild.
+      style: {size: sm, color: $theme.muted_foreground}
+    - Text: "{$studio.update_status}"
+      style: {size: xs, color: $theme.muted_foreground}
+      if: $studio.update_status
+    - Separator:
+    - HStack:
+      style: {justify: end, gap: 8px}
+      children:
+        - Button: Check for Updates…
+          variant: Ghost
+          on click: check_updates()
+        - Button: Close
+          variant: Primary
+          on click: close_dialog()
 
 
 # ============================================================================
