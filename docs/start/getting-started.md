@@ -31,6 +31,21 @@ from the palette, edit props in the inspector, and watch the real gpui-kit
 renderer paint them. The [examples page](https://gpui-forge.rudeboy.dev/examples)
 renders every shipped demo — including ratatui docs drawn as terminal frames.
 
+## Install Forge Studio
+
+Each [release](https://github.com/skamansam/gpui-forge/releases) ships a
+native installer per platform. Every installer registers the `.forge.yaml`
+document type and puts Forge Studio in the app menu.
+
+- **Windows** — `forge-studio-setup-windows-x86_64.exe`. Installs under
+  `%LOCALAPPDATA%` and adds the suite to your PATH.
+- **macOS** — `gpui-forge-macos-*.dmg`. Drag `Forge Studio.app` into
+  Applications. The bundle carries every binary Studio spawns.
+- **Linux** — `gpui-forge_*.deb` or `gpui-forge-*.rpm`. Registers the
+  desktop entry, the `.forge.yaml` MIME type and the hicolor icons.
+
+Raw `.tar.gz` and `.zip` archives ship too if you prefer a portable dir.
+
 ## Try it locally
 
 ```sh

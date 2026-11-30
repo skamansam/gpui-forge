@@ -99,3 +99,6 @@ NOTE: we need to find special icons for each of the folder types and file types.
 
 
 - [x] the assets/application tab should show the icons in a more compact way - like maybe in visual circle or mathematical shape. DONE: the size cells now sit in three compact columns. The left column stacks 16, 32 and 64 top to bottom. The center column holds the 512px cell. The right column stacks 96 and 128. Each icon draws at 12·√size, so the sheet stays compact and the size order stays readable.
+
+
+- [x] we need to make sure we have an installer for the forge studio application on every supported platform (windows, mac, linux). DONE: the Release workflow now ships a native installer per OS next to the raw archives. Windows legs run `packaging/forge-studio.nsi` through makensis for a per-user setup.exe. It registers the `.forge.yaml` type, an Add/Remove Programs entry and a PATH entry. macOS legs bundle `Forge Studio.app` into a `.dmg` with an exported UTI for `.forge.yaml`. Linux legs run nfpm (v2.49.0) for `.deb` and `.rpm`. Both land binaries in `/usr/lib/gpui-forge` with `/usr/bin` symlinks, plus the desktop entry, the shared-mime-info registration and hicolor icons. `getting-started.md` documents the downloads.

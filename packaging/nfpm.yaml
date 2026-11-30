@@ -1,0 +1,50 @@
+name: gpui-forge
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+# Tags look like v0.9.001 — the leading-zero patch is not strict semver.
+version_schema: none
+maintainer: "gpui-forge <https://github.com/skamansam/gpui-forge>"
+description: |
+  Forge Studio — the native visual builder for Forge documents. Bundles
+  the forge CLI and every preview host so Studio can render each base.
+homepage: https://github.com/skamansam/gpui-forge
+license: proprietary
+contents:
+  # Everything the leg built lands side by side — Studio finds its preview
+  # hosts next to its own executable.
+  - src: ${DIST}/forge*
+    dst: /usr/lib/gpui-forge/
+    file_info: {mode: 0755}
+  - type: symlink
+    src: /usr/lib/gpui-forge/forge
+    dst: /usr/bin/forge
+  - type: symlink
+    src: /usr/lib/gpui-forge/forge-studio
+    dst: /usr/bin/forge-studio
+  - src: packaging/gpui-forge.desktop
+    dst: /usr/share/applications/gpui-forge.desktop
+  - src: packaging/gpui-forge.xml
+    dst: /usr/share/mime/packages/gpui-forge.xml
+  - src: gpui_forge_icon_medallion.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/gpui-forge.svg
+  - src: gpui_forge_icon_medallion.svg
+    dst: /usr/share/icons/hicolor/scalable/mimetypes/application-x-forge-document.svg
+  - src: packaging/icon-48.png
+    dst: /usr/share/icons/hicolor/48x48/apps/gpui-forge.png
+  - src: packaging/icon-128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/gpui-forge.png
+  - src: packaging/icon-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/gpui-forge.png
+  - src: packaging/icon-48.png
+    dst: /usr/share/icons/hicolor/48x48/mimetypes/application-x-forge-document.png
+  - src: packaging/icon-256.png
+    dst: /usr/share/icons/hicolor/256x256/mimetypes/application-x-forge-document.png
+scripts:
+  postinstall: packaging/linux-postinst.sh
+  postremove: packaging/linux-postinst.sh
+deb:
+  fields:
+    Section: devel
+rpm:
+  group: Development/Tools

@@ -2,8 +2,9 @@
 Type=Application
 Name=Forge Studio
 Comment=Visual builder for GPUI Forge documents
-Exec=forge-studio
+Exec=forge-studio %f
 Icon=gpui-forge
 Categories=Development;IDE;
 Terminal=false
 StartupWMClass=gpui-forge
+MimeType=application/x-forge-document;
