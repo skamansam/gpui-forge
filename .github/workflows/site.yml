@@ -91,6 +91,57 @@ jobs:
         env:
           # Custom domain (gpui-forge.rudeboy.dev) serves the site at the root.
           BASE_PATH: ""
+
+      # The package repos live under /repo on Pages — no giant binaries in
+      # git history. reprepro builds and signs dists/stable, createrepo_c
+      # builds repodata, rpmsign signs each rpm. Packages always index the
+      # latest release, so the deploy after a tag refresh serves it.
+      - name: Build apt + dnf repos
+        if: github.event_name != 'pull_request'
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "::warning::RELEASE_SIGNING_KEY is not set — skipping repo build"
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y reprepro createrepo-c rpm
+
+          echo "$RELEASE_SIGNING_KEY" | gpg --batch --import
+          KEYID=$(gpg --batch --with-colons --list-keys gpui-forge@rudeboy.dev \
+            | awk -F: '$1 == "pub" {print $5; exit}')
+
+          mkdir -p /tmp/pkgs
+          if ! gh release download --pattern '*.deb' --pattern '*.rpm' \
+            --dir /tmp/pkgs --clobber; then
+            echo "::warning::no release packages to index — skipping repo build"
+            exit 0
+          fi
+
+          echo "%_gpg_name $KEYID" > ~/.rpmmacros
+          echo "%__gpg_sign_cmd_extra_args --batch --pinentry-mode loopback" \
+            >> ~/.rpmmacros
+
+          mkdir -p site/build/repo/rpm site/build/repo/apt/conf
+          for pkg in /tmp/pkgs/*.rpm; do
+            rpm --addsign "$pkg"
+            cp "$pkg" site/build/repo/rpm/
+          done
+          createrepo_c site/build/repo/rpm
+          gpg --batch --pinentry-mode loopback --detach-sign --armor \
+            --local-user "$KEYID" \
+            -o site/build/repo/rpm/repodata/repomd.xml.asc \
+            site/build/repo/rpm/repodata/repomd.xml
+
+          KEYID="$KEYID" envsubst < packaging/reprepro-distributions \
+            > site/build/repo/apt/conf/distributions
+          for pkg in /tmp/pkgs/*.deb; do
+            reprepro -b site/build/repo/apt includedeb stable "$pkg"
+          done
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/build

@@ -40,6 +40,18 @@ contents:
     dst: /usr/share/icons/hicolor/48x48/mimetypes/application-x-forge-document.png
   - src: packaging/icon-256.png
     dst: /usr/share/icons/hicolor/256x256/mimetypes/application-x-forge-document.png
+  # The .deb registers the APT repo and its signing key — the first
+  # manual install wires every later upgrade to `apt upgrade`.
+  - src: packaging/gpui-forge.asc
+    dst: /usr/share/keyrings/gpui-forge.asc
+    packager: deb
+  - src: packaging/gpui-forge.list
+    dst: /etc/apt/sources.list.d/gpui-forge.list
+    packager: deb
+  # The .rpm drops the dnf repo file. dnf reads it on the next refresh.
+  - src: packaging/gpui-forge.repo
+    dst: /etc/yum.repos.d/gpui-forge.repo
+    packager: rpm
 scripts:
   postinstall: packaging/linux-postinst.sh
   postremove: packaging/linux-postinst.sh

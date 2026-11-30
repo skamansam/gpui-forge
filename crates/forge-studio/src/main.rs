@@ -509,7 +509,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "native_decorations": native_decorations(&prefs),
                         "file": "welcome.forge.yaml",
                         // Assets tab — `refresh_assets` rewrites dir + listing when a
-                        // document/project loads. Grid is the default view;
+                        // document/project loads. Grid is the default view.
                         // `assets_all` widens the listing to the whole project.
                         // `asset_step` (16–512) × `asset_pct` (continuous
                         // ±25% zoom, resettable) give `asset_px` cell size.
@@ -532,7 +532,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         // Application tab's size ladder — standard icon sizes.
                         "icon_steps": [16, 32, 64, 128, 256, 512],
                         // New Project wizard — the dialog pages on
-                        // `wizard_step`; pickers re-derive off `wizard_kind`
+                        // `wizard_step`. Pickers re-derive off `wizard_kind`
                         // + `wizard_base` through `wizard_reseed`.
                         "wizard_step": 0,
                         "wizard_kind": 0,
@@ -842,8 +842,8 @@ fn open_dialog(
     let declared_h = style_px(&node.style, "height");
     let mut style = node.style.clone();
     // A declared width/height sizes the CARD through `dialog.w` /
-    // `ResizableDialog`, not the child's root — keeping the px value on both
-    // makes the child overflow the card by the chrome's padding. The root
+    // `ResizableDialog`, not the child's root. Keeping the px value on both
+    // overflows the card by the chrome's padding. The root
     // fills whatever card it lands in.
     for (key, value) in &mut style {
         if (key == "width" && declared_w.is_some()) || (key == "height" && declared_h.is_some()) {
@@ -1431,9 +1431,9 @@ fn dispatch(
                 if path.components().any(|c| c.as_os_str() == ".forge-studio") {
                     return;
                 }
-                // A folder or a media file opens the Assets tab's grid at
-                // the location — the folder itself, or the file's parent —
-                // as a flat listing of the supported media under it.
+                // A folder or a media file opens the Assets tab's grid
+                // as a flat listing of supported media. The location is
+                // the folder itself, or the file's parent.
                 let ext = path
                     .extension()
                     .map(|e| e.to_string_lossy().to_lowercase())
@@ -2039,7 +2039,7 @@ fn wizard_browse(_view: &mut ForgeView, cx: &mut Context<ForgeView>) {
 /// `wizard_nav(<delta>)` — Back/Next move `studio.wizard_step` in 0..=3.
 /// `studio.wizard_error` — validation feedback inside the dialog. The
 /// shell status bar is invisible behind a modal, so wizard failures
-/// write here instead; `link` mirrors `studio.*` into the dialog's copy.
+/// write here instead. `link` mirrors `studio.*` into the dialog's copy.
 fn wizard_err(view: &mut ForgeView, message: &str, cx: &mut Context<ForgeView>) {
     view.update_state(
         &parse_path("studio.wizard_error").unwrap(),
@@ -2272,7 +2272,7 @@ fn help_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeVi
 }
 
 /// `help_load()` — a help tree row's `select`. The row already wrote its
-/// path to `studio.help_sel`; load that file's markdown into
+/// path to `studio.help_sel`. Load that file's markdown into
 /// `studio.help_text` for the browser's preview pane.
 fn help_load(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeView>) {
     let path = get_path(view.state(), &parse_path("studio.help_sel").unwrap())
@@ -2312,7 +2312,7 @@ fn latest_release() -> Option<(String, String)> {
 
 /// `check_updates('quiet')` — Help → Check for Updates…, and the auto run
 /// at startup (the `quiet` arg). Writes `studio.update_status` and
-/// `studio.update_url`. A newer tag reports the release; anything else —
+/// `studio.update_url`. A newer tag reports the release. Anything else —
 /// same tag, older tag, unreachable API — stays silent in quiet mode.
 fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
     let quiet = args
@@ -2332,9 +2332,21 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
                 Some((tag, url)) => {
                     let latest = tag.trim_start_matches('v');
                     if latest != current {
+                        // Package-managed installs update through the package
+                        // manager, not the release page. The .deb and .rpm
+                        // land the binary under /usr/lib/gpui-forge.
+                        let managed = std::env::current_exe()
+                            .is_ok_and(|p| p.starts_with("/usr/lib/gpui-forge"));
+                        let how = if managed {
+                            "update via your package manager (apt/dnf)"
+                        } else {
+                            "download the installer from Releases"
+                        };
                         view.update_state(
                             &parse_path("studio.update_status").unwrap(),
-                            Json::String(format!("update available: {tag} (you have {current})")),
+                            Json::String(format!(
+                                "update available: {tag} (you have {current}) — {how}"
+                            )),
                             cx,
                         );
                         view.update_state(
@@ -2342,11 +2354,7 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
                             Json::String(url),
                             cx,
                         );
-                        status(
-                            view,
-                            &format!("forge-studio {tag} available — see Help"),
-                            cx,
-                        );
+                        status(view, &format!("forge-studio {tag} available — {how}"), cx);
                     } else {
                         view.update_state(
                             &parse_path("studio.update_status").unwrap(),
@@ -3189,7 +3197,7 @@ fn build_skeleton(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Fo
 }
 
 /// Project → Demo — `forge preview <manifest>` builds the generated app
-/// and launches it. The build runs detached — it can take a while — so
+/// and starts it. The build runs detached — it can take a while — so
 /// the status bar says what is running rather than blocking the UI.
 fn demo_app(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
     let Some(toml) = project_manifest(&shared) else {
@@ -6048,7 +6056,7 @@ fn icon_view(view: &mut ForgeView, name: &str, cx: &mut Context<ForgeView>) {
 }
 
 /// Asset-view double-click — the Application sheet renders the file at
-/// every standard size. `app_src` carries the path; `app_icon` clears so
+/// every standard size. `app_src` carries the path. `app_icon` clears so
 /// the sheet's icon cells hide.
 fn asset_view(view: &mut ForgeView, path: &str, cx: &mut Context<ForgeView>) {
     view.update_state(

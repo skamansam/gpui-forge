@@ -1,0 +1,8 @@
+# dnf picks this file up on the next refresh — no extra step after install.
+[gpui-forge]
+name=gpui-forge
+baseurl=https://gpui-forge.rudeboy.dev/repo/rpm
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://gpui-forge.rudeboy.dev/repo/gpui-forge.asc

@@ -1,0 +1,7 @@
+Origin: gpui-forge
+Label: gpui-forge
+Codename: stable
+Architectures: amd64 arm64
+Components: main
+Description: Forge Studio packages — the studio, the forge CLI and the preview hosts.
+SignWith: ${KEYID}

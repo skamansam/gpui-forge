@@ -44,6 +44,12 @@ document type and puts Forge Studio in the app menu.
 - **Linux** — `gpui-forge_*.deb` or `gpui-forge-*.rpm`. Registers the
   desktop entry, the `.forge.yaml` MIME type and the hicolor icons.
 
+The Linux packages also wire the package manager to our repo on Pages.
+Run `sudo apt update` once after a `.deb` install and every later upgrade
+lands through `apt upgrade`. The `.rpm` registers the dnf repo for you —
+`dnf upgrade` handles it from there. The GPG key lives at
+`site/static/repo/gpui-forge.asc` and travels inside the `.deb`.
+
 Raw `.tar.gz` and `.zip` archives ship too if you prefer a portable dir.
 
 ## Try it locally

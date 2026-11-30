@@ -1,0 +1,2 @@
+# The signed-by keyring ships in this package at the same path.
+deb [signed-by=/usr/share/keyrings/gpui-forge.asc] https://gpui-forge.rudeboy.dev/repo/apt stable main
