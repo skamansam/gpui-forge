@@ -9,7 +9,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!VStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^VStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -26,9 +28,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -75,7 +75,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!HStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^HStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -92,9 +94,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -141,7 +141,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Center(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Center(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -158,9 +160,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -185,7 +185,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Container(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Container(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -202,9 +204,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -229,7 +229,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Space(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Space(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -291,7 +293,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Divider(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Divider(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -341,7 +345,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Paper(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Paper(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -358,9 +364,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -415,7 +419,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Title(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Title(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -491,7 +497,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Text(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Text(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -546,7 +554,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Badge(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Badge(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -631,7 +641,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Card(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Card(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -648,9 +660,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -675,7 +685,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Button(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Button(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -799,7 +811,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!TextInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^TextInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -887,7 +901,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Input(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Input(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -975,7 +991,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Checkbox(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Checkbox(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1049,7 +1067,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Switch(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Switch(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1123,7 +1143,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Select(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Select(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1203,7 +1225,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Progress(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Progress(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1267,7 +1291,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Alert(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Alert(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1338,7 +1364,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Icon(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Icon(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1419,7 +1447,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ThemeIcon(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ThemeIcon(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1522,7 +1552,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Kbd(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Kbd(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1577,7 +1609,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Code(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Code(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1640,7 +1674,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Mark(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Mark(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1723,7 +1759,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Blockquote(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Blockquote(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1802,7 +1840,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Panel(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Panel(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1819,9 +1859,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -1862,7 +1900,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Spoiler(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Spoiler(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1879,9 +1919,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "color": {
@@ -1977,7 +2015,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Image(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Image(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2091,7 +2131,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Chip(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Chip(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2193,7 +2235,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ActionIcon(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ActionIcon(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2323,7 +2367,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!CloseButton(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^CloseButton(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2391,7 +2437,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!CopyButton(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^CopyButton(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2452,7 +2500,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Skeleton(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Skeleton(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2535,7 +2585,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Indicator(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Indicator(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2552,9 +2604,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "color": {
@@ -2608,7 +2658,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Slider(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Slider(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2733,7 +2785,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!RangeSlider(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^RangeSlider(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2866,7 +2920,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Rating(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Rating(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -2971,7 +3027,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Radio(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Radio(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3074,7 +3132,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!RadioGroup(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^RadioGroup(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3162,7 +3222,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!NumberInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^NumberInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3311,7 +3373,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!PasswordInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^PasswordInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3420,7 +3484,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!PinInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^PinInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3524,7 +3590,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!TextArea(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^TextArea(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3674,7 +3742,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!TagsInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^TagsInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3805,7 +3875,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Combobox(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Combobox(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -3919,7 +3991,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Autocomplete(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Autocomplete(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4034,7 +4108,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ColorInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ColorInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4135,7 +4211,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!DatePicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^DatePicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4257,7 +4335,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!TimePicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^TimePicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4377,7 +4457,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Calendar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Calendar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4441,7 +4523,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!FileInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^FileInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4560,7 +4644,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Dropzone(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Dropzone(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4688,7 +4774,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!CheckboxGroup(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^CheckboxGroup(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4776,7 +4864,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Field(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Field(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4793,9 +4883,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -4844,7 +4932,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Transfer(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Transfer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -4951,7 +5041,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!SegmentedControl(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^SegmentedControl(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5023,7 +5115,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Accordion(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Accordion(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5040,9 +5134,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "multiple": {
@@ -5094,7 +5186,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Tabs(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Tabs(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5125,9 +5219,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -5152,7 +5244,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!TabBar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^TabBar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5243,7 +5337,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Table(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Table(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5348,7 +5444,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!TableView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^TableView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5454,7 +5552,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!List(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^List(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5533,7 +5633,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!VirtualList(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^VirtualList(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5597,7 +5699,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!TreeView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^TreeView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5688,7 +5792,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!DataView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^DataView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5780,7 +5886,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Avatar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Avatar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5862,7 +5970,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AvatarGroup(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AvatarGroup(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -5934,7 +6044,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Timeline(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Timeline(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6006,7 +6118,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Breadcrumbs(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Breadcrumbs(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6064,7 +6178,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Pagination(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Pagination(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6159,7 +6275,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Stepper(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Stepper(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6231,7 +6349,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!NavLink(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^NavLink(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6324,7 +6444,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!NavigationMenu(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^NavigationMenu(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6396,7 +6518,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!StatusBar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^StatusBar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6413,9 +6537,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -6454,7 +6576,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Loader(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Loader(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6520,7 +6644,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Notification(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Notification(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6600,7 +6726,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!RingProgress(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^RingProgress(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6689,7 +6817,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ToastStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ToastStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6739,7 +6869,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Modal(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Modal(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6756,9 +6888,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "on close": {
@@ -6827,7 +6957,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ConfirmModal(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ConfirmModal(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6852,9 +6984,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "confirm_label": {
@@ -6942,7 +7072,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Popover(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Popover(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -6959,9 +7091,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "placement": {
@@ -7008,7 +7138,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!HoverCard(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^HoverCard(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7025,9 +7157,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "placement": {
@@ -7074,7 +7204,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Tooltip(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Tooltip(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7124,7 +7256,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ContextMenu(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ContextMenu(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7210,7 +7344,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Menu(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Menu(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7290,7 +7426,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!MenuBar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^MenuBar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7362,7 +7500,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Drawer(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Drawer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7379,9 +7519,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "on close": {
@@ -7450,7 +7588,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Spotlight(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Spotlight(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7514,7 +7654,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!LoadingOverlay(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^LoadingOverlay(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7577,7 +7719,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Tour(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Tour(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7654,7 +7798,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!LineChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^LineChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7765,7 +7911,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!BarChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^BarChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7891,7 +8039,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!PieChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^PieChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -7969,7 +8119,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AreaChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AreaChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8081,7 +8233,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ScatterChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ScatterChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8172,7 +8326,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Sparkline(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Sparkline(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8249,7 +8405,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ScrollArea(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ScrollArea(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8266,9 +8424,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "fill": {
@@ -8346,7 +8502,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!SimpleGrid(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^SimpleGrid(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8363,9 +8521,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "cols": {
@@ -8412,7 +8568,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AppShell(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AppShell(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8429,9 +8587,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -8456,7 +8612,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Anchor(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Anchor(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8533,7 +8691,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!About(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^About(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8626,7 +8786,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!WindowControls(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^WindowControls(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8696,7 +8858,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Markdown(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Markdown(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8776,7 +8940,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!SortableList(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^SortableList(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8854,7 +9020,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!SplitPanel(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^SplitPanel(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8871,9 +9039,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "direction": {
@@ -8948,7 +9114,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Carousel(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Carousel(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -8965,9 +9133,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -9033,7 +9199,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!MarkdownEditor(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^MarkdownEditor(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9124,7 +9292,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Editor(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Editor(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9209,7 +9379,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!VideoView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^VideoView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9311,7 +9483,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!WebView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^WebView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9425,7 +9599,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIChatView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIChatView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9532,7 +9708,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIComposer(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIComposer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9656,7 +9834,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIMessage(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIMessage(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9691,9 +9871,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "error": {
@@ -9779,7 +9957,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIModelPicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIModelPicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9872,7 +10052,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIReasoning(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIReasoning(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -9975,7 +10157,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AISources(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AISources(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10068,7 +10252,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIStreamingText(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIStreamingText(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10144,7 +10330,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIThinking(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIThinking(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10210,7 +10398,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AITokenMeter(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AITokenMeter(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10309,7 +10499,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AIToolCall(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AIToolCall(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10431,7 +10623,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AICitation(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AICitation(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10509,7 +10703,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AICost(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AICost(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10664,7 +10860,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!AISettings(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^AISettings(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10748,7 +10946,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!SettingsView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^SettingsView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10773,9 +10973,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "on change": {
@@ -10876,7 +11074,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!SettingsSection(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^SettingsSection(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10898,9 +11098,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -10954,7 +11152,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!SettingsRow(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^SettingsRow(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -10976,9 +11176,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -11051,7 +11249,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!ThemePicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^ThemePicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11128,7 +11328,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIChatView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIChatView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11235,7 +11437,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AICitation(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AICitation(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11313,7 +11517,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIComposer(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIComposer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11437,7 +11643,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AICost(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AICost(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11592,7 +11800,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIMessage(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIMessage(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11627,9 +11837,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "error": {
@@ -11715,7 +11923,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIModelPicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIModelPicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11808,7 +12018,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIReasoning(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIReasoning(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11911,7 +12123,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AISettings(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AISettings(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -11995,7 +12209,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AISources(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AISources(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12088,7 +12304,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIStreamingText(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIStreamingText(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12164,7 +12382,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIThinking(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIThinking(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12230,7 +12450,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AITokenMeter(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AITokenMeter(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12329,7 +12551,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AIToolCall(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AIToolCall(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12451,7 +12675,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.About(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.About(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12544,7 +12770,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Accordion(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Accordion(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12561,9 +12789,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "multiple": {
@@ -12615,7 +12841,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ActionIcon(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ActionIcon(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12745,7 +12973,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Alert(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Alert(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12816,7 +13046,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Anchor(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Anchor(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12893,7 +13125,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AppShell(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AppShell(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -12910,9 +13144,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -12937,7 +13169,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AreaChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AreaChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13049,7 +13283,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Autocomplete(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Autocomplete(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13164,7 +13400,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Avatar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Avatar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13246,7 +13484,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.AvatarGroup(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.AvatarGroup(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13318,7 +13558,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Badge(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Badge(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13403,7 +13645,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.BarChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.BarChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13529,7 +13773,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Blockquote(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Blockquote(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13608,7 +13854,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Breadcrumbs(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Breadcrumbs(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13666,7 +13914,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Button(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Button(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13790,7 +14040,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Calendar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Calendar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13854,7 +14106,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Canvas(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Canvas(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13896,7 +14150,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Card(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Card(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13913,9 +14169,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -13940,7 +14194,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Carousel(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Carousel(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -13957,9 +14213,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -14025,7 +14279,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Center(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Center(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14042,9 +14298,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -14069,7 +14323,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Checkbox(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Checkbox(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14143,7 +14399,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.CheckboxGroup(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.CheckboxGroup(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14231,7 +14489,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Chip(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Chip(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14333,7 +14593,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.CloseButton(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.CloseButton(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14401,7 +14663,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Code(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Code(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14464,7 +14728,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ColorInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ColorInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14565,7 +14831,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Combobox(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Combobox(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14679,7 +14947,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ConfirmModal(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ConfirmModal(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14704,9 +14974,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "confirm_label": {
@@ -14794,7 +15062,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Container(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Container(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14811,9 +15081,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -14838,7 +15106,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ContextMenu(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ContextMenu(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14924,7 +15194,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.CopyButton(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.CopyButton(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -14985,7 +15257,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.DataView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.DataView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15077,7 +15351,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.DatePicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.DatePicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15199,7 +15475,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Divider(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Divider(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15249,7 +15527,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Drawer(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Drawer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15266,9 +15546,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "on close": {
@@ -15337,7 +15615,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Dropzone(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Dropzone(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15465,7 +15745,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15550,7 +15832,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Field(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Field(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15567,9 +15851,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -15618,7 +15900,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.FileInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.FileInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15737,7 +16021,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Frame(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Frame(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15823,7 +16109,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15840,9 +16128,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -15889,7 +16175,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.HoverCard(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.HoverCard(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -15906,9 +16194,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "placement": {
@@ -15955,7 +16241,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Icon(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Icon(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16052,7 +16340,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Image(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Image(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16166,7 +16456,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Indicator(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Indicator(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16183,9 +16475,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "color": {
@@ -16239,7 +16529,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Input(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Input(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16327,7 +16619,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Kbd(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Kbd(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16382,7 +16676,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.LineChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.LineChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16493,7 +16789,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.List(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.List(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16572,7 +16870,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Loader(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Loader(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16638,7 +16938,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.LoadingOverlay(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.LoadingOverlay(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16701,7 +17003,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Mark(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Mark(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16784,7 +17088,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Markdown(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Markdown(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16864,7 +17170,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.MarkdownEditor(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.MarkdownEditor(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -16955,7 +17263,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Menu(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Menu(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17035,7 +17345,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.MenuBar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.MenuBar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17107,7 +17419,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Modal(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Modal(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17124,9 +17438,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "on close": {
@@ -17195,7 +17507,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.NavLink(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.NavLink(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17288,7 +17602,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.NavigationMenu(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.NavigationMenu(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17360,7 +17676,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Notification(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Notification(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17440,7 +17758,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.NumberInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.NumberInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17589,7 +17909,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Pagination(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Pagination(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17684,7 +18006,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Panel(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Panel(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17701,9 +18025,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -17744,7 +18066,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Paper(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Paper(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17761,9 +18085,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -17818,7 +18140,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.PasswordInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.PasswordInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -17927,7 +18251,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.PieChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.PieChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18005,7 +18331,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.PinInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.PinInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18109,7 +18437,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Player(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Player(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18247,7 +18577,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Popover(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Popover(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18264,9 +18596,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "placement": {
@@ -18313,7 +18643,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Progress(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Progress(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18377,7 +18709,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Radio(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Radio(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18480,7 +18814,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.RadioGroup(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.RadioGroup(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18568,7 +18904,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.RangeSlider(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.RangeSlider(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18701,7 +19039,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Rating(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Rating(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18806,7 +19146,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.RingProgress(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.RingProgress(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18895,7 +19237,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ScatterChart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ScatterChart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -18986,7 +19330,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ScrollArea(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ScrollArea(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19003,9 +19349,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "fill": {
@@ -19083,7 +19427,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.SegmentedControl(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.SegmentedControl(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19155,7 +19501,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Select(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Select(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19235,7 +19583,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.SettingsRow(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.SettingsRow(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19257,9 +19607,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -19332,7 +19680,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.SettingsSection(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.SettingsSection(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19354,9 +19704,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "description": {
@@ -19410,7 +19758,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.SettingsView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.SettingsView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19435,9 +19785,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "on change": {
@@ -19538,7 +19886,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.SimpleGrid(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.SimpleGrid(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19555,9 +19905,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "cols": {
@@ -19604,7 +19952,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Skeleton(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Skeleton(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19687,7 +20037,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Slider(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Slider(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19812,7 +20164,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.SortableList(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.SortableList(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19890,7 +20244,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Space(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Space(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -19952,7 +20308,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Sparkline(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Sparkline(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20029,7 +20387,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.SplitPanel(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.SplitPanel(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20046,9 +20406,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "direction": {
@@ -20123,7 +20481,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Spoiler(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Spoiler(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20140,9 +20500,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "color": {
@@ -20238,7 +20596,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Spotlight(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Spotlight(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20302,7 +20662,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.StatusBar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.StatusBar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20319,9 +20681,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -20360,7 +20720,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Stepper(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Stepper(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20432,7 +20794,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Switch(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Switch(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20506,7 +20870,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.TabBar(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TabBar(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20597,7 +20963,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Table(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Table(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20702,7 +21070,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.TableView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TableView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20808,7 +21178,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Tabs(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Tabs(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20839,9 +21211,7 @@
                 ]
               },
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -20866,7 +21236,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.TagsInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TagsInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -20997,7 +21369,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Text(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Text(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21052,7 +21426,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.TextArea(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TextArea(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21202,7 +21578,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.TextInput(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TextInput(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21290,7 +21668,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ThemeIcon(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ThemeIcon(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21393,7 +21773,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ThemePicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ThemePicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21470,7 +21852,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.TimePicker(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TimePicker(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21590,7 +21974,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Timeline(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Timeline(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21662,7 +22048,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Title(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Title(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21738,7 +22126,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.ToastStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.ToastStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21788,7 +22178,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Tooltip(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Tooltip(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21838,7 +22230,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Tour(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Tour(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -21915,7 +22309,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Transfer(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Transfer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -22022,7 +22418,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.TreeView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TreeView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -22113,7 +22511,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -22130,9 +22530,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "height": {
@@ -22179,7 +22577,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.VideoView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.VideoView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -22281,7 +22681,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.VirtualList(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.VirtualList(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -22345,7 +22747,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.WebView(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.WebView(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -22459,7 +22863,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.WindowControls(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.WindowControls(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },

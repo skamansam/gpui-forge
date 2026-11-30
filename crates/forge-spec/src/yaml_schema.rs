@@ -341,8 +341,11 @@ fn contract<'a>(defs: &[&'a ElementDef]) -> Contract<'a> {
 
 impl Contract<'_> {
     /// `properties` for the props, `tooltip`, `style`, `children` and literal
-    /// `on <event>` keys this contract allows.
-    fn properties(&self) -> Map<String, Json> {
+    /// `on <event>` keys this contract allows. `recurse_children` controls
+    /// whether the `children` schema re-validates items as nodes — set it only
+    /// when no other path does (dialog bodies), since each `$ref` doubles the
+    /// subtree's evaluation count.
+    fn properties(&self, recurse_children: bool) -> Map<String, Json> {
         let mut properties = Map::new();
         for (name, schemas) in &self.props {
             let mut schema = if schemas.len() == 1 {
@@ -363,7 +366,10 @@ impl Contract<'_> {
             }),
         );
         properties.insert("style".into(), json!({ "$ref": "#/definitions/style" }));
-        properties.insert("children".into(), children_schema(&self.children));
+        properties.insert(
+            "children".into(),
+            children_schema(&self.children, recurse_children),
+        );
         for event in &self.events {
             let mut schema = json!({ "type": ["string", "null"] });
             if let Some(summary) = self.event_summaries.get(event) {
@@ -407,7 +413,7 @@ fn element_guard(key_pat: &str, defs: &[&ElementDef]) -> Json {
         "propertyNames".into(),
         json!({ "pattern": format!("^({})$", alternatives.into_iter().collect::<Vec<_>>().join("|")) }),
     );
-    then.insert("properties".into(), contract.properties().into());
+    then.insert("properties".into(), contract.properties(false).into());
     then.insert(
         "patternProperties".into(),
         json!({
@@ -422,12 +428,16 @@ fn element_guard(key_pat: &str, defs: &[&ElementDef]) -> Json {
     }
 
     // JSON Schema can't say "has a key matching this pattern", so flip it.
-    // `if` holds when not every key avoids the element pattern — i.e. some
-    // key is `Button`/`Button#id`/`alias.Button`.
+    // `propertyNames` + `not` holds when every key avoids the element pattern.
+    // The outer `not` flips that back to "some key is `Button`/`Button#id`/
+    // `alias.Button`". Two `not`s, no look-around — lookahead patterns take the
+    // slow regex engine, and this check runs per element per node.
     json!({
         "if": {
             "not": {
-                "propertyNames": { "pattern": format!("^(?!{key_pat}{ID_SUFFIX}$).*$") },
+                "propertyNames": {
+                    "not": { "pattern": format!("^{key_pat}{ID_SUFFIX}$") },
+                },
             },
         },
         "then": then,
@@ -453,7 +463,7 @@ fn dialog_body_schema(defs: &[&ElementDef]) -> Json {
         "propertyNames".into(),
         json!({ "pattern": format!("^({})$", alternatives.into_iter().collect::<Vec<_>>().join("|")) }),
     );
-    body.insert("properties".into(), contract.properties().into());
+    body.insert("properties".into(), contract.properties(true).into());
     if !contract.required.is_empty() {
         body.insert("required".into(), json!(contract.required));
     }
@@ -461,13 +471,18 @@ fn dialog_body_schema(defs: &[&ElementDef]) -> Json {
 }
 
 /// `children` for a set of same-named defs — unioned so any `any` wins and
-/// `Only` lists merge.
-fn children_schema(defs: &[&Children]) -> Json {
+/// `Only` lists merge. `recurse` adds `items: $ref node` validation — the
+/// node's own `children` property already does that, so guard `then`s pass
+/// `false` here and keep only the item-name constraint. Re-validating under
+/// `node` again doubles the subtree's evaluation count per level.
+fn children_schema(defs: &[&Children], recurse: bool) -> Json {
     if defs.iter().any(|c| matches!(c, Children::Any)) {
-        return json!({
-            "type": "array",
-            "items": { "$ref": "#/definitions/node" },
-        });
+        let items = if recurse {
+            json!({ "$ref": "#/definitions/node" })
+        } else {
+            json!(true)
+        };
+        return json!({ "type": "array", "items": items });
     }
     if defs.iter().all(|c| matches!(c, Children::None)) {
         return json!({ "type": "array", "maxItems": 0 });
@@ -484,22 +499,21 @@ fn children_schema(defs: &[&Children]) -> Json {
             None => format!("({ALIAS}\\.)?{entry}"),
         });
     }
-    json!({
-        "type": "array",
-        "items": {
-            "allOf": [
-                { "$ref": "#/definitions/node" },
-                {
-                    "propertyNames": {
-                        "pattern": format!(
-                            "^(({}){ID_SUFFIX}|{NON_ELEMENT_KEY})$",
-                            allowed.join("|"),
-                        ),
-                    },
-                },
-            ],
+    let item_names = json!({
+        "type": "object",
+        "propertyNames": {
+            "pattern": format!(
+                "^(({}){ID_SUFFIX}|{NON_ELEMENT_KEY})$",
+                allowed.join("|"),
+            ),
         },
-    })
+    });
+    let items = if recurse {
+        json!({ "allOf": [{ "$ref": "#/definitions/node" }, item_names] })
+    } else {
+        item_names
+    };
+    json!({ "type": "array", "items": items })
 }
 
 /// A prop value schema from its catalog `PropType`. Bindings are strings at

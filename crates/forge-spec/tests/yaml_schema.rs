@@ -7,6 +7,8 @@ use forge_spec::catalog::{self, Catalog};
 use forge_spec::yaml_schema;
 use saphyr::{LoadableYamlNode, Yaml};
 use serde_json::{Value as Json, json};
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
 
 // Must mirror the bundled set in `gpui-forge-runtime`'s `check::catalogs()` —
 // the published schemas below are only "fresh" when generated from this list.
@@ -90,23 +92,40 @@ fn bases() -> Vec<Base> {
     .collect()
 }
 
-fn schema(base: &str) -> Json {
-    let bases = bases();
-    yaml_schema::document_schema(bases.iter().find(|b| b.id == base), &bases, &catalogs())
+/// Validators compile per base, not per document — generation plus
+/// `validator_for` on a catalog-derived schema is the suite's hot spot.
+fn validator(base: &str) -> Arc<jsonschema::Validator> {
+    static CACHE: LazyLock<Mutex<HashMap<String, Arc<jsonschema::Validator>>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
+    let mut cache = CACHE.lock().unwrap();
+    cache
+        .entry(base.to_string())
+        .or_insert_with(|| {
+            let bases = bases();
+            let schema = yaml_schema::document_schema(
+                bases.iter().find(|b| b.id == base),
+                &bases,
+                &catalogs(),
+            );
+            Arc::new(jsonschema::validator_for(&schema).expect("schema compiles"))
+        })
+        .clone()
 }
 
-fn errors(schema: &Json, doc: &Json) -> Vec<String> {
-    let validator = jsonschema::validator_for(schema).expect("schema compiles");
-    validator.iter_errors(doc).map(|e| e.to_string()).collect()
+fn errors(base: &str, doc: &Json) -> Vec<String> {
+    validator(base)
+        .iter_errors(doc)
+        .map(|e| e.to_string())
+        .collect()
 }
 
-fn valid(schema: &Json, doc: Json) {
-    let errs = errors(schema, &doc);
+fn valid(base: &str, doc: Json) {
+    let errs = errors(base, &doc);
     assert!(errs.is_empty(), "expected valid, got: {errs:?}");
 }
 
-fn invalid(schema: &Json, doc: Json) {
-    let errs = errors(schema, &doc);
+fn invalid(base: &str, doc: Json) {
+    let errs = errors(base, &doc);
     assert!(!errs.is_empty(), "expected errors, got none");
 }
 
@@ -138,47 +157,47 @@ fn yaml_doc(src: &str) -> Json {
 
 #[test]
 fn document_level() {
-    let s = schema("gpui-kit");
-    valid(&s, json!({"forge": "1.0", "root": {"Text": "hi"}}));
-    invalid(&s, json!({"forge": "0.2", "root": {"Text": "hi"}}));
-    invalid(&s, json!({"forge": "1.0"}));
+    let s = "gpui-kit";
+    valid(s, json!({"forge": "1.0", "root": {"Text": "hi"}}));
+    invalid(s, json!({"forge": "0.2", "root": {"Text": "hi"}}));
+    invalid(s, json!({"forge": "1.0"}));
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "base": "ratatui", "root": {"Text": "hi"}}),
     );
 }
 
 #[test]
 fn unknown_element_and_props() {
-    let s = schema("gpui-kit");
+    let s = "gpui-kit";
     valid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"Button": "OK", "variant": "Primary", "on click": "go()"}}),
     );
-    invalid(&s, json!({"forge": "1.0", "root": {"Butto": "OK"}}));
+    invalid(s, json!({"forge": "1.0", "root": {"Butto": "OK"}}));
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"Button": "OK", "variat": "Primary"}}),
     );
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"Button": "OK", "variant": "Nope"}}),
     );
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"Button": "OK", "on hover": "x()"}}),
     );
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"Button": "OK", "children": [{"Text": "x"}]}}),
     );
 }
 
 #[test]
 fn use_imports_and_namespaced_elements() {
-    let s = schema("gpui-kit");
+    let s = "gpui-kit";
     valid(
-        &s,
+        s,
         json!({
             "forge": "1.0",
             "use": {"ely": "ely-core ^0.4"},
@@ -186,41 +205,41 @@ fn use_imports_and_namespaced_elements() {
         }),
     );
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "use": {"ely": "no-such-lib"}, "root": {"Text": "x"}}),
     );
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "use": {"Ely": "ely-core"}, "root": {"Text": "x"}}),
     );
-    invalid(&s, json!({"forge": "1.0", "root": {"ely.NotAWidget": "x"}}));
+    invalid(s, json!({"forge": "1.0", "root": {"ely.NotAWidget": "x"}}));
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"ely.Button": "x", "variant": "Nope"}}),
     );
 }
 
 #[test]
 fn style_map() {
-    let s = schema("gpui-kit");
+    let s = "gpui-kit";
     valid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"VStack": null, "style": {"gap": "12px", "align": "center"}}}),
     );
     invalid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"VStack": null, "style": {"gpa": "12px"}}}),
     );
 }
 
 #[test]
 fn ids_and_content() {
-    let s = schema("gpui-kit");
+    let s = "gpui-kit";
     valid(
-        &s,
+        s,
         json!({"forge": "1.0", "root": {"Input#email": null, "value": "bind $form.email"}}),
     );
-    valid(&s, json!({"forge": "1.0", "root": {"Input .email": null}}));
+    valid(s, json!({"forge": "1.0", "root": {"Input .email": null}}));
 }
 
 #[test]
@@ -342,7 +361,7 @@ fn shipped_docs_validate() {
             "iced",
         ),
     ] {
-        let errs = errors(&schema(base), &yaml_doc(src));
+        let errs = errors(base, &yaml_doc(src));
         assert!(errs.is_empty(), "{name} ({base}): {errs:#?}");
     }
 }

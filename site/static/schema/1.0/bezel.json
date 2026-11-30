@@ -9,7 +9,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!VStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^VStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -26,9 +28,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -53,7 +53,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!HStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^HStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -70,9 +72,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -97,7 +97,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Text(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Text(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -152,7 +154,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Button(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Button(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -226,7 +230,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Input(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Input(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -290,7 +296,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?!Card(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^Card(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -307,9 +315,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -334,7 +340,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Button(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Button(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -408,7 +416,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Canvas(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Canvas(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -485,7 +495,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Card(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Card(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -502,9 +514,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -529,7 +539,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Chart(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Chart(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -635,7 +647,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -714,7 +728,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Fade(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Fade(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -731,9 +747,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "duration": {
@@ -787,7 +801,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -804,9 +820,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
@@ -831,7 +845,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Icon(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Icon(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -903,7 +919,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Input(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Input(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -967,7 +985,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Markdown(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Markdown(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1023,7 +1043,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Terminal(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Terminal(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1102,7 +1124,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.Text(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Text(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1157,7 +1181,9 @@
           "if": {
             "not": {
               "propertyNames": {
-                "pattern": "^(?![a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?$).*$"
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?$"
+                }
               }
             }
           },
@@ -1174,9 +1200,7 @@
             },
             "properties": {
               "children": {
-                "items": {
-                  "$ref": "#/definitions/node"
-                },
+                "items": true,
                 "type": "array"
               },
               "style": {
