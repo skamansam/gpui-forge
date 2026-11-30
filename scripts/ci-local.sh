@@ -59,8 +59,12 @@ done
 # The site job runs `npm ci` on Node 22, which ships npm 10. Check the
 # lockfile against npm 10 in dry-run mode — newer npm can leave optional
 # wasm32 binding deps unresolved, and only `npm ci` catches that drift.
+# The site engines demand a modern node. A bare-PATH hook can land on an
+# old system node, so prefer the newest nvm install when one exists.
 if [ -f site/package-lock.json ]; then
   echo "==> site lockfile in sync (npm ci)"
+  NODEBIN=$(ls -d "$HOME"/.nvm/versions/node/*/bin 2>/dev/null | sort -V | tail -1)
+  [ -n "$NODEBIN" ] && export PATH="$NODEBIN:$PATH"
   (cd site && npx -y npm@10 ci --dry-run)
 fi
 
