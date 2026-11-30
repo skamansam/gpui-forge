@@ -497,3 +497,32 @@ root:
         "cyan frame cells paint under dnd"
     );
 }
+
+#[test]
+fn textarea_renders_and_types() {
+    let mut view = view_of(
+        r#"forge: "1.0"
+base: ratatui
+root:
+  VStack:
+  children:
+    - TextArea:
+      title: notes
+      numbers: true
+      value: $body
+      style:
+        height: 6
+"#,
+    );
+    view.update_state(&parse_path("body").unwrap(), json!("line one\nline two"));
+    let buf = buffer_of(&mut view, 30, 10);
+    let text = text_of(&buf);
+    assert!(text.contains("line one"), "textarea paints: {text:?}");
+    assert!(text.contains("notes"), "block title paints: {text:?}");
+    // The only focusable gets the key — the char lands at the cursor and
+    // the joined lines write back to `body`.
+    view.on_key("x");
+    let buf = buffer_of(&mut view, 30, 10);
+    let text = text_of(&buf);
+    assert!(text.contains("xline one"), "typed char painted: {text:?}");
+}

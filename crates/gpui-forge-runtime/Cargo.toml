@@ -35,6 +35,7 @@ base-ratatui = [
     "dep:tui-piechart",
     "dep:tui-big-text",
     "dep:tui-globe",
+    "dep:ratatui-textarea",
 ]
 # In-process ratatui rendering beside another base (#156): Studio's canvas
 # card drives `render::ratatui::ForgeView` directly — same doc, same module,
@@ -62,6 +63,7 @@ ratatui-embed = [
     "dep:tui-piechart",
     "dep:tui-big-text",
     "dep:tui-globe",
+    "dep:ratatui-textarea",
 ]
 base-iced = ["dep:iced"]
 
@@ -133,6 +135,9 @@ tui-slider = { version = "0.4", optional = true }
 tui-piechart = { version = "1", optional = true }
 tui-big-text = { version = "0.8", optional = true }
 tui-globe = { version = "1", optional = true }
+# ratatui-textarea — the maintained tui-textarea fork. Multi-line editing on
+# ratatui-core/ratatui-widgets only, so it stays wasm-safe.
+ratatui-textarea = { version = "0.9", optional = true }
 
 
 # `cargo run -p gpui-forge-runtime --example render -- <doc.forge.yaml>`

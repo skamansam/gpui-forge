@@ -36,6 +36,7 @@ use ratatui_code_editor::editor::Editor as CodeEditorWidget;
 use ratatui_markdown::ThemeConfig;
 #[cfg(not(target_arch = "wasm32"))]
 use ratatui_markdown::markdown::MarkdownRenderer;
+use ratatui_textarea::{Input as TuiInput, Key as TuiKey, TextArea as TuiTextArea};
 use ratatui_toaster::{Toast, ToastType};
 use serde_json::Value as Json;
 use std::collections::HashMap;
@@ -122,6 +123,9 @@ pub struct ForgeView {
     /// `bound path string → TreeState` — expansion and selection persist
     /// between renders. Keyed by string because `Path` has no `Hash`.
     trees: HashMap<String, TreeState<String>>,
+    /// `bound path string → TextArea` — cursor and scroll persist between
+    /// renders. Keyed by string because `Path` has no `Hash`.
+    textareas: HashMap<String, TuiTextArea<'static>>,
     /// `for`/`with` scope vars — `(name, value)` frames pushed while control
     /// children expand (same contract as the GPUI twins).
     scopes: Vec<(String, Json)>,
@@ -167,6 +171,7 @@ impl ForgeView {
             drop_target: None,
             focused: 0,
             trees: HashMap::new(),
+            textareas: HashMap::new(),
             scopes: Vec::new(),
             theme: HashMap::new(),
             dark: false,
@@ -344,6 +349,43 @@ impl ForgeView {
         }
     }
 
+    /// Key handling for a focused `TextArea` — translate the key string
+    /// to the widget's `Key`, run the edit, then write the joined lines
+    /// back to the bound `value`.
+    fn textarea_key(&mut self, key: &str) {
+        let Some((path, ..)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let k = match key {
+            "Enter" => TuiKey::Enter,
+            "Backspace" => TuiKey::Backspace,
+            "Delete" => TuiKey::Delete,
+            "Up" => TuiKey::Up,
+            "Down" => TuiKey::Down,
+            "Left" => TuiKey::Left,
+            "Right" => TuiKey::Right,
+            "Home" => TuiKey::Home,
+            "End" => TuiKey::End,
+            "PageUp" => TuiKey::PageUp,
+            "PageDown" => TuiKey::PageDown,
+            "Esc" => TuiKey::Esc,
+            c if c.chars().count() == 1 => TuiKey::Char(c.chars().next().unwrap()),
+            _ => return,
+        };
+        let Some(ta) = self.textareas.get_mut(&path.to_string()) else {
+            return;
+        };
+        ta.input(TuiInput {
+            key: k,
+            ctrl: false,
+            alt: false,
+            shift: false,
+        });
+        let text = ta.lines().join("\n");
+        self.write(&path, Json::String(text));
+        self.fire_focused("change");
+    }
+
     /// Terminal keys — the host reads the tty and forwards them (#112).
     /// `Tab`/`Shift-Tab` cycles focusable inputs. Printable keys write into
     /// the focused input's binding. `Enter`/`Space` fires toggle/select.
@@ -485,6 +527,13 @@ impl ForgeView {
             | (Some(FocusKind::Input), _)
             | (None, _) => {}
             (_, _) => {}
+        }
+        // TextArea owns its key handling — Enter inserts a newline and
+        // chars land at the cursor, so it skips the flat-string rules
+        // below. Tab still cycles focus.
+        if kind == Some(FocusKind::TextArea) && key != "Tab" && key != "BackTab" {
+            self.textarea_key(key);
+            return;
         }
         match key {
             "Tab" => {
@@ -1514,6 +1563,60 @@ impl ForgeView {
                         ),
                     drawn,
                 );
+            }
+            "TextArea" => {
+                // ratatui-textarea — a multi-line editor with a real
+                // cursor. `value` binds the text; keys edit it while the
+                // widget is focused. `title` names the block, `numbers`
+                // draws a line-number gutter, `placeholder` shows hint
+                // text on an empty buffer.
+                let value = self.prop_text(node, "value");
+                let binding = Self::binding_of(node, "value");
+                let title = self.prop_text(node, "title");
+                let numbers = self.prop_text(node, "numbers") == "true";
+                let ph = self.prop_text(node, "placeholder");
+                let border = self.border_color(node);
+                if let Some(path) = &binding {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::TextArea, calls, area));
+                }
+                let focused = binding
+                    .as_ref()
+                    .map(|p| self.is_focused(p))
+                    .unwrap_or(false);
+                let key = binding
+                    .as_ref()
+                    .map(|p| p.to_string())
+                    .unwrap_or_else(|| path.to_string());
+                let ta = self.textareas.entry(key).or_insert_with(|| {
+                    TuiTextArea::new(value.lines().map(String::from).collect())
+                });
+                // External writes resync — edits through `textarea_key`
+                // already match the bound text.
+                if binding.is_some() && ta.lines().join("\n") != value {
+                    *ta = TuiTextArea::new(value.lines().map(String::from).collect());
+                }
+                let mut block = Block::default().borders(Borders::ALL);
+                if !title.is_empty() {
+                    block = block.title(title);
+                }
+                if let Some(c) = border {
+                    block = block.border_style(c);
+                }
+                if focused {
+                    block = block
+                        .border_style(Style::default().fg(Color::Cyan))
+                        .title("▸ edit");
+                }
+                ta.set_block(block);
+                if numbers {
+                    ta.set_line_number_style(Style::default().fg(Color::DarkGray));
+                }
+                if !ph.is_empty() {
+                    ta.set_placeholder_text(ph.as_str());
+                }
+                frame.render_widget(&*ta, area);
             }
             "Checkbox" | "Switch" => {
                 let binding = Self::binding_of(node, "checked");
@@ -2934,6 +3037,7 @@ pub enum FocusKind {
     Tree,
     Slider,
     Dialog,
+    TextArea,
 }
 
 /// Per-path range for a `FocusKind::Slider` zone — `min`/`max`/`step`

@@ -602,6 +602,26 @@ elements:
     events:
       change:
 
+  TextArea:
+    icon: square-pen
+    group: Input
+    summary: Multi-line text editor — `value` binds the text, keys edit it.
+    component: ratatui_textarea::TextArea
+    canvas: Editor
+    props:
+      value:
+        type: string
+        bindable: true
+      title: string
+      numbers:
+        type: bool
+        default: false
+        summary: Draw a line-number gutter.
+      placeholder: string
+    events:
+      change:
+      submit:
+
   Toast:
     icon: bell
     group: Feedback
