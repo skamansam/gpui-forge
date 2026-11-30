@@ -98,4 +98,4 @@ NOTE: we need to find special icons for each of the folder types and file types.
 - [x] we need an extensive online help browser that a help menu item activates. the help menu should have an about window item and a help item. we also need a check-for-update mechanism that runs automatically on start and via a menu item in the help menu. DONE: Help menu added with Forge Studio Help, Check for Updates, and About Forge Studio. The help browser lists every `docs/**/*.md` page and renders markdown. `check_updates` queries the GitHub releases API with curl on a background task. It runs quiet at startup and writes `studio.update_status` for the About dialog.
 
 
-- [] the assets/application tab should shoe the icons in a more compact way - like maybe in visual circle or mathematical shape.
+- [x] the assets/application tab should show the icons in a more compact way - like maybe in visual circle or mathematical shape. DONE: the size cells now sit on a hexagonal ring. The smallest size is at twelve o'clock and the sizes ascend clockwise. A 96px reference icon sits at the center. Each icon draws at 12·√size, so the ring stays compact and the size order stays readable.

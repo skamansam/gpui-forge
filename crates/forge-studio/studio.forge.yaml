@@ -394,9 +394,9 @@ welcomeTab: &welcomeTab
 # THE APPLICATION SHEET (Assets tab, view 3)
 # ============================================================================
 # The icon browser's double-click sheet — `icon_view` fills `app_icon` /
-# `app_iconset` and lands on the Assets tab's Application view. Every
-# standard size renders side by side so pixel degradation is visible at a
-# glance.
+# `app_iconset` and lands on the Assets tab's Application view. The standard
+# sizes sit on a hexagonal ring, ascending clockwise from twelve o'clock,
+# each drawn at 12·√size so pixel degradation stays visible at a glance.
 appSheet: &appSheet
   style: {grow: true, min-height: 0, padding: 12px, gap: 12px}
   children:
@@ -413,19 +413,81 @@ appSheet: &appSheet
         - Scrollable:
           style: {grow: true, min-height: 0}
           children:
-            - HStack:
-              style: {wrap: true, gap: 16px, align: start}
+            - VStack:
+              # hexagonal ring — sizes ascend clockwise from twelve o'clock.
+              # Each icon draws at 12·√size so the ring stays compact.
+              style: {gap: 8px, align: center, padding: 12px}
               children:
-                - for: $studio.icon_steps
-                  each: s
+                - HStack:
+                  style: {width: 680px, justify: center, align: center}
                   children:
                     - VStack:
                       style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
                       children:
                         - Icon: "{$studio.app_icon}"
                           set: "{$studio.app_iconset}"
-                          size: $s
-                        - Text: "{$s}x{$s}"
+                          size: 48px
+                        - Text: "16px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                - HStack:
+                  style: {width: 680px, justify: between, align: center}
+                  children:
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - Icon: "{$studio.app_icon}"
+                          set: "{$studio.app_iconset}"
+                          size: 272px
+                        - Text: "512px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - Icon: "{$studio.app_icon}"
+                          set: "{$studio.app_iconset}"
+                          size: 68px
+                        - Text: "32px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                - HStack:
+                  style: {width: 680px, justify: center, align: center}
+                  children:
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - Icon: "{$studio.app_icon}"
+                          set: "{$studio.app_iconset}"
+                          size: 96px
+                        - Text: "96px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                - HStack:
+                  style: {width: 680px, justify: between, align: center}
+                  children:
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - Icon: "{$studio.app_icon}"
+                          set: "{$studio.app_iconset}"
+                          size: 192px
+                        - Text: "256px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - Icon: "{$studio.app_icon}"
+                          set: "{$studio.app_iconset}"
+                          size: 96px
+                        - Text: "64px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                - HStack:
+                  style: {width: 680px, justify: center, align: center}
+                  children:
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - Icon: "{$studio.app_icon}"
+                          set: "{$studio.app_iconset}"
+                          size: 136px
+                        - Text: "128px"
                           style: {size: xs, color: $theme.muted_foreground}
         - Text: "no icon selected"
           if: $studio.app_icon
