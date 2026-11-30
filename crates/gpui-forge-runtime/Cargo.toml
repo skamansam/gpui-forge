@@ -108,7 +108,7 @@ tachyonfx = { version = "0.25", optional = true }
 qrcode = { version = "0.15", optional = true, default-features = false }
 image = { version = "0.25", optional = true }
 # iced base (#113): Elm-architecture toolkit — view()/update()/Element.
-iced = { version = "0.13", optional = true }
+iced = { version = "0.14", optional = true }
 serde_json = "1"
 dirs = "6"
 

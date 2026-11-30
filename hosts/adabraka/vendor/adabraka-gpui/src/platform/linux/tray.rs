@@ -2,6 +2,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use ksni::blocking::TrayMethods;
+
 use crate::platform::TrayMenuItem;
 use crate::{SharedString, TrayIconEvent};
 
@@ -17,6 +19,10 @@ struct GpuiTray {
 }
 
 impl ksni::Tray for GpuiTray {
+    fn id(&self) -> String {
+        "gpui-app".to_string()
+    }
+
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         if self.icon_data.is_empty() {
             return vec![];
@@ -131,7 +137,7 @@ fn convert_menu_item(
 }
 
 pub struct LinuxTray {
-    handle: Option<ksni::Handle<GpuiTray>>,
+    handle: Option<ksni::blocking::Handle<GpuiTray>>,
     action_callback: TrayActionCallback,
     click_callback: TrayClickCallback,
 }
@@ -156,9 +162,10 @@ impl LinuxTray {
             action_callback: self.action_callback.clone(),
             click_callback: self.click_callback.clone(),
         };
-        let service = ksni::TrayService::new(tray);
-        self.handle = Some(service.handle());
-        service.spawn();
+        match tray.spawn() {
+            Ok(handle) => self.handle = Some(handle),
+            Err(e) => log::warn!("system tray unavailable: {e}"),
+        }
     }
 
     pub fn set_icon(&mut self, icon_data: Option<&[u8]>) {

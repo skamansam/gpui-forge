@@ -462,7 +462,7 @@ impl ForgeView {
                 let label = self.node_text(node);
                 let binding = Self::binding_of(node, "checked");
                 if node.element.name == "Checkbox" {
-                    let mut cb = checkbox(label, checked);
+                    let mut cb = checkbox(checked).label(label);
                     if let Some(path) = binding {
                         cb = cb.on_toggle(move |v| Message::Toggle(path_to_string(&path), v));
                     }

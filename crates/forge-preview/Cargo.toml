@@ -79,7 +79,7 @@ crossterm = { version = "0.28", optional = true }
 # Emulator for the ratatui_fidelity example — no gpui feature (native cell
 # grid only. TermView stays off this base's build).
 forge-term = { path = "../forge-term", optional = true, default-features = false }
-iced = { version = "0.13", optional = true }
+iced = { version = "0.14", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 x11rb = "0.14.0"

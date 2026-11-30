@@ -31,3 +31,11 @@ xattr = { path = "../../vendor/xattr" }
 # x11rb::connection::Connection) without importing the trait — a linux-only
 # codepath that bit-rotted. Vendored with the import added.
 adabraka-gpui = { path = "vendor/adabraka-gpui" }
+
+# Same backport as the root workspace — adabraka-gpui pins taffy =0.9.0, which
+# pins grid 0.18. The vendored 0.18.1 carries the 1.0.1 overflow fix.
+grid = { path = "../../vendor/grid" }
+# adabraka_http_client 0.5.1 is the latest release and pins async-tar ^0.5.1.
+# The PAX desync fix only shipped in async-tar 0.6.1. The vendored 0.5.2 bumps
+# the req — its one call site (Archive::new + unpack) is API-compatible.
+adabraka_http_client = { path = "vendor/adabraka_http_client" }
