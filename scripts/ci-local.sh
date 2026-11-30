@@ -56,4 +56,12 @@ for pair in "stable:base-iced" "stable:base-ratatui" "+nightly:base-gpui-kit" "+
   fi
 done
 
+# The site job runs `npm ci` on Node 22, which ships npm 10. Check the
+# lockfile against npm 10 in dry-run mode — newer npm can leave optional
+# wasm32 binding deps unresolved, and only `npm ci` catches that drift.
+if [ -f site/package-lock.json ]; then
+  echo "==> site lockfile in sync (npm ci)"
+  (cd site && npx -y npm@10 ci --dry-run)
+fi
+
 echo "==> local CI parity: all green"
