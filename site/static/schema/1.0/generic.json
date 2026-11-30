@@ -11217,6 +11217,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -11231,7 +11237,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Box(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Box(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },
@@ -11261,6 +11267,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -11275,7 +11287,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Box(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Box(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },
@@ -38118,6 +38130,12 @@
                   }
                 ]
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "slot": {
                 "type": [
                   "string",
@@ -38140,7 +38158,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|HStack(#[\\w-]+| \\.[\\w-]+)?|children|height|slot|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|HStack(#[\\w-]+| \\.[\\w-]+)?|children|height|on (open)|slot|style|tooltip)$"
             }
           }
         },
@@ -38199,6 +38217,12 @@
                   }
                 ]
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "slot": {
                 "type": [
                   "string",
@@ -38221,7 +38245,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?|children|height|slot|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?|children|height|on (open)|slot|style|tooltip)$"
             }
           }
         },
@@ -40304,6 +40328,13 @@
                   }
                 ]
               },
+              "color": {
+                "description": "Tint — an .svg source draws as a single-color mask, like `Icon`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "cover": {
                 "anyOf": [
                   {
@@ -40450,7 +40481,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Image(#[\\w-]+| \\.[\\w-]+)?|children|circle|cover|fit|height|object-fit|path|size|source|src|style|tooltip|width)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Image(#[\\w-]+| \\.[\\w-]+)?|children|circle|color|cover|fit|height|object-fit|path|size|source|src|style|tooltip|width)$"
             }
           }
         },
@@ -40505,6 +40536,13 @@
                   }
                 ]
               },
+              "color": {
+                "description": "Tint — an .svg source draws as a single-color mask, like `Icon`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "cover": {
                 "anyOf": [
                   {
@@ -40651,7 +40689,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Image(#[\\w-]+| \\.[\\w-]+)?|children|circle|cover|fit|height|object-fit|path|size|source|src|style|tooltip|width)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Image(#[\\w-]+| \\.[\\w-]+)?|children|circle|color|cover|fit|height|object-fit|path|size|source|src|style|tooltip|width)$"
             }
           }
         },
@@ -90941,6 +90979,9 @@
                 "anyOf": [
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "null"
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -91002,18 +91043,50 @@
                   }
                 ]
               },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw a line-number gutter."
+              },
               "on change": {
                 "type": [
                   "string",
                   "null"
                 ]
               },
-              "placeholder": {
+              "on submit": {
                 "type": [
                   "string",
-                  "number",
-                  "boolean",
                   "null"
+                ]
+              },
+              "placeholder": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               },
               "rows": {
@@ -91054,6 +91127,14 @@
                   }
                 ]
               },
+              "title": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -91064,16 +91145,28 @@
                 ]
               },
               "value": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean",
-                  "null"
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|TextArea(#[\\w-]+| \\.[\\w-]+)?|children|description|disabled|error|label|max_rows|on (change)|placeholder|rows|size|style|submit_on_enter|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|TextArea(#[\\w-]+| \\.[\\w-]+)?|children|description|disabled|error|label|max_rows|numbers|on (change|submit)|placeholder|rows|size|style|submit_on_enter|title|tooltip|value)$"
             }
           }
         },
@@ -91093,6 +91186,9 @@
                 "anyOf": [
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "null"
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -91154,18 +91250,50 @@
                   }
                 ]
               },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw a line-number gutter."
+              },
               "on change": {
                 "type": [
                   "string",
                   "null"
                 ]
               },
-              "placeholder": {
+              "on submit": {
                 "type": [
                   "string",
-                  "number",
-                  "boolean",
                   "null"
+                ]
+              },
+              "placeholder": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               },
               "rows": {
@@ -91206,6 +91334,14 @@
                   }
                 ]
               },
+              "title": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -91216,16 +91352,28 @@
                 ]
               },
               "value": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean",
-                  "null"
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.TextArea(#[\\w-]+| \\.[\\w-]+)?|children|description|disabled|error|label|max_rows|on (change)|placeholder|rows|size|style|submit_on_enter|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.TextArea(#[\\w-]+| \\.[\\w-]+)?|children|description|disabled|error|label|max_rows|numbers|on (change|submit)|placeholder|rows|size|style|submit_on_enter|title|tooltip|value)$"
             }
           }
         },
@@ -100574,6 +100722,12 @@
                   }
                 ]
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "slot": {
                 "type": [
                   "string",
@@ -100596,7 +100750,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|VStack(#[\\w-]+| \\.[\\w-]+)?|children|height|slot|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|VStack(#[\\w-]+| \\.[\\w-]+)?|children|height|on (open)|slot|style|tooltip)$"
             }
           }
         },
@@ -100655,6 +100809,12 @@
                   }
                 ]
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "slot": {
                 "type": [
                   "string",
@@ -100677,7 +100837,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?|children|height|slot|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?|children|height|on (open)|slot|style|tooltip)$"
             }
           }
         },

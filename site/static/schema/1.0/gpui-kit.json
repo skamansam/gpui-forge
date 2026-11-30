@@ -31,6 +31,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -45,7 +51,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Box(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Box(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },
@@ -75,6 +81,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -89,7 +101,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|VStack(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|VStack(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },
@@ -119,6 +131,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -133,7 +151,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|HStack(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|HStack(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },
@@ -2691,6 +2709,13 @@
                 "maxItems": 0,
                 "type": "array"
               },
+              "color": {
+                "description": "Tint — an .svg source draws as a single-color mask, like `Icon`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "object-fit": {
                 "anyOf": [
                   {
@@ -2739,7 +2764,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Image(#[\\w-]+| \\.[\\w-]+)?|children|object-fit|size|src|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Image(#[\\w-]+| \\.[\\w-]+)?|children|color|object-fit|size|src|style|tooltip)$"
             },
             "required": [
               "src"
@@ -12718,6 +12743,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -12732,7 +12763,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Box(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Box(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },
@@ -23037,6 +23068,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -23051,7 +23088,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.HStack(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },
@@ -23973,6 +24010,13 @@
                 "maxItems": 0,
                 "type": "array"
               },
+              "color": {
+                "description": "Tint — an .svg source draws as a single-color mask, like `Icon`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "cover": {
                 "anyOf": [
                   {
@@ -24042,7 +24086,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Image(#[\\w-]+| \\.[\\w-]+)?|children|cover|object-fit|size|source|src|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Image(#[\\w-]+| \\.[\\w-]+)?|children|color|cover|object-fit|size|source|src|style|tooltip)$"
             }
           }
         },
@@ -46162,6 +46206,12 @@
                 "items": true,
                 "type": "array"
               },
+              "on open": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -46176,7 +46226,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.VStack(#[\\w-]+| \\.[\\w-]+)?|children|on (open)|style|tooltip)$"
             }
           }
         },

@@ -69,12 +69,19 @@ pub fn start(_dark: bool, _assets: String) {
         Rc::new(|state, _| forge_state(&serde_json::to_string(state).unwrap_or_default())),
     );
     VIEW.with(|v| *v.borrow_mut() = Some(view));
-    iced::application("Forge Preview · iced", App::update, App::view)
-        .run_with(|| {
+    // iced 0.14 — `application` takes the boot fn directly and `run_with`
+    // folded into it. The title moved to a builder method.
+    iced::application(
+        || {
             let view = VIEW.with(|v| v.borrow_mut().take()).expect("view");
             (App { view }, Task::done(Message::Tick))
-        })
-        .ok();
+        },
+        App::update,
+        App::view,
+    )
+    .title("Forge Preview · iced")
+    .run()
+    .ok();
     forge_ready();
 }
 

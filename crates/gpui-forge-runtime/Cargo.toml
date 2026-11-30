@@ -109,6 +109,10 @@ tui_confirm_dialog = { version = "0.4", optional = true, default-features = fals
 tachyonfx = { version = "0.25", optional = true }
 qrcode = { version = "0.15", optional = true, default-features = false }
 image = { version = "0.25", optional = true }
+# ratatui-textarea — the maintained tui-textarea fork. Multi-line editing on
+# ratatui-core/ratatui-widgets only, so it stays wasm-safe. `default-features`
+# drops the optional `crossterm` driver — Forge dispatches keys itself.
+ratatui-textarea = { version = "0.9", optional = true, default-features = false }
 # iced base (#113): Elm-architecture toolkit — view()/update()/Element.
 iced = { version = "0.14", optional = true }
 serde_json = "1"
@@ -135,9 +139,6 @@ tui-slider = { version = "0.4", optional = true }
 tui-piechart = { version = "1", optional = true }
 tui-big-text = { version = "0.8", optional = true }
 tui-globe = { version = "1", optional = true }
-# ratatui-textarea — the maintained tui-textarea fork. Multi-line editing on
-# ratatui-core/ratatui-widgets only, so it stays wasm-safe.
-ratatui-textarea = { version = "0.9", optional = true }
 
 
 # `cargo run -p gpui-forge-runtime --example render -- <doc.forge.yaml>`

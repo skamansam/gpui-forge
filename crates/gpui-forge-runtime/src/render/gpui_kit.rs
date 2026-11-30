@@ -2989,7 +2989,7 @@ impl ForgeView {
                                         );
                                     }
                                     // Corner badge — only meaningful when a
-                                    // `toggle` hook exists. Hovered shows
+                                    // `toggle` hook exists. Hovered displays
                                     // plus/minus, `added` rows keep the
                                     // minus on steady-state too.
                                     let badge = ((hovered || in_project)
@@ -3523,12 +3523,7 @@ impl ForgeView {
                     // thumb for image assets. The tinted glyph keeps drawing
                     // for SVGs (the `icon` path form) and other files.
                     if let Some(ip) = row_img {
-                        d.child(
-                            img(ip)
-                                .object_fit(ObjectFit::Cover)
-                                .w(px(14.))
-                                .h(px(14.)),
-                        )
+                        d.child(img(ip).object_fit(ObjectFit::Cover).w(px(14.)).h(px(14.)))
                     } else {
                         d.child(glyph.with_size(size("small")))
                     }
@@ -4126,7 +4121,7 @@ impl ForgeView {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let Some(control) = &node.control else {
-            // `render_target` bakes scope vars on element nodes; block-level
+            // `render_target` bakes scope vars on element nodes. Block-level
             // `for`/`with` children reach `render_node` through `render_kids`
             // and this arm instead — bake here or their event args keep
             // `$item` paths that resolve empty once the scope unwinds.
@@ -6744,9 +6739,9 @@ impl ForgeView {
                 };
                 // Bound numbers resolve through `number()` — a `size: bind`
                 // prop arrives as `Value::Binding`, not a literal length.
-                let size = self
-                    .prop(node, "size")
-                    .and_then(|v| length(v).or_else(|| self.number(v).map(|n| px(n as f32).into())));
+                let size = self.prop(node, "size").and_then(|v| {
+                    length(v).or_else(|| self.number(v).map(|n| px(n as f32).into()))
+                });
                 // `color:` on an `.svg` source paints it as a single-color
                 // mask like `Icon` — line art then follows the text color
                 // instead of staying black. Rasters keep their colors.

@@ -13,6 +13,13 @@
 #
 #     prek run --all-files
 
+# Install both hook stages in one shot:
+#     prek install
+# `pre-commit` stays fast (prose lint only). `pre-push` runs the full local
+# CI parity script — workspace tests, schema freshness, base guards and the
+# wasm canvas checks — so push-time failures stop reaching the remote.
+default_install_hook_types: [pre-commit, pre-push]
+
 repos:
   - repo: local
     hooks:
@@ -26,3 +33,12 @@ repos:
         files: '\.mdx?$'
         pass_filenames: true
         require_serial: true
+
+      - id: ci-local
+        name: Local CI parity (fmt, clippy, tests, schemas, canvas)
+        entry: scripts/ci-local.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+        verbose: true

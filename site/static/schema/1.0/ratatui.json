@@ -3186,6 +3186,100 @@
             "not": {
               "propertyNames": {
                 "not": {
+                  "pattern": "^TextArea(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^TextArea(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "maxItems": 0,
+                "type": "array"
+              },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw a line-number gutter."
+              },
+              "on change": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on submit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "placeholder": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|TextArea(#[\\w-]+| \\.[\\w-]+)?|children|numbers|on (change|submit)|placeholder|style|title|tooltip|value)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
                   "pattern": "^Toast(#[\\w-]+| \\.[\\w-]+)?$"
                 }
               }
@@ -8429,6 +8523,100 @@
             "not": {
               "propertyNames": {
                 "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TextArea(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^[a-z][\\w-]*\\.TextArea(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "maxItems": 0,
+                "type": "array"
+              },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw a line-number gutter."
+              },
+              "on change": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on submit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "placeholder": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.TextArea(#[\\w-]+| \\.[\\w-]+)?|children|numbers|on (change|submit)|placeholder|style|title|tooltip|value)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
                   "pattern": "^[a-z][\\w-]*\\.TextInput(#[\\w-]+| \\.[\\w-]+)?$"
                 }
               }
@@ -8980,7 +9168,7 @@
         }
       },
       "propertyNames": {
-        "pattern": "^((CodeEditor|ScrollView|WidgetList|GraphNode|LineGauge|Scrollbar|Sparkline|TextInput|AnsiText|BarChart|Calendar|Checkbox|Markdown|PieChart|Progress|Terminal|TreeItem|BigText|Divider|Shimmer|Spinner|Button|Canvas|Dialog|HStack|Mascot|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Nodes|Paper|Popup|Table|Title|Toast|Card|Fill|List|Logo|Menu|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(CodeEditor|ScrollView|WidgetList|GraphNode|LineGauge|Scrollbar|Sparkline|TextInput|AnsiText|BarChart|Calendar|Checkbox|Markdown|PieChart|Progress|Terminal|TreeItem|BigText|Divider|Shimmer|Spinner|Button|Canvas|Dialog|HStack|Mascot|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Nodes|Paper|Popup|Table|Title|Toast|Card|Fill|List|Logo|Menu|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
+        "pattern": "^((CodeEditor|ScrollView|WidgetList|GraphNode|LineGauge|Scrollbar|Sparkline|TextInput|AnsiText|BarChart|Calendar|Checkbox|Markdown|PieChart|Progress|Terminal|TextArea|TreeItem|BigText|Divider|Shimmer|Spinner|Button|Canvas|Dialog|HStack|Mascot|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Nodes|Paper|Popup|Table|Title|Toast|Card|Fill|List|Logo|Menu|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(CodeEditor|ScrollView|WidgetList|GraphNode|LineGauge|Scrollbar|Sparkline|TextInput|AnsiText|BarChart|Calendar|Checkbox|Markdown|PieChart|Progress|Terminal|TextArea|TreeItem|BigText|Divider|Shimmer|Spinner|Button|Canvas|Dialog|HStack|Mascot|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Nodes|Paper|Popup|Table|Title|Toast|Card|Fill|List|Logo|Menu|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
       },
       "type": "object"
     },

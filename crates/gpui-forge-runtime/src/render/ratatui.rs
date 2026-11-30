@@ -1566,9 +1566,9 @@ impl ForgeView {
             }
             "TextArea" => {
                 // ratatui-textarea — a multi-line editor with a real
-                // cursor. `value` binds the text; keys edit it while the
+                // cursor. `value` binds the text. Keys edit it while the
                 // widget is focused. `title` names the block, `numbers`
-                // draws a line-number gutter, `placeholder` shows hint
+                // draws a line-number gutter, `placeholder` displays hint
                 // text on an empty buffer.
                 let value = self.prop_text(node, "value");
                 let binding = Self::binding_of(node, "value");
@@ -1589,9 +1589,10 @@ impl ForgeView {
                     .as_ref()
                     .map(|p| p.to_string())
                     .unwrap_or_else(|| path.to_string());
-                let ta = self.textareas.entry(key).or_insert_with(|| {
-                    TuiTextArea::new(value.lines().map(String::from).collect())
-                });
+                let ta = self
+                    .textareas
+                    .entry(key)
+                    .or_insert_with(|| TuiTextArea::new(value.lines().map(String::from).collect()));
                 // External writes resync — edits through `textarea_key`
                 // already match the bound text.
                 if binding.is_some() && ta.lines().join("\n") != value {
