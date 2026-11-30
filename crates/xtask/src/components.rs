@@ -139,7 +139,16 @@ fn lock_versions() -> BTreeMap<String, String> {
             .flatten()
         {
             if let (Some(n), Some(v)) = (pkg["name"].as_str(), pkg["version"].as_str()) {
-                out.entry(n.to_string()).or_insert_with(|| v.to_string());
+                // A package can lock twice — a transitive req can hold an
+                // older copy beside the workspace's own. The newest one is
+                // what our manifests resolve to, so it is the "used" line.
+                out.entry(n.to_string())
+                    .and_modify(|e: &mut String| {
+                        if semver_cmp(v, e.as_str()) == std::cmp::Ordering::Greater {
+                            *e = v.to_string();
+                        }
+                    })
+                    .or_insert_with(|| v.to_string());
             }
         }
     }
@@ -490,11 +499,18 @@ fn walk_use(
             let mut full = segs.clone();
             full.push(leaf.clone());
             if first_is_dep(&full, deps) {
-                let sub = full
-                    .get(1..full.len().saturating_sub(1))
-                    .unwrap_or(&[])
-                    .join("::");
-                m.extern_names.push((leaf.clone(), full[0].clone(), sub));
+                // The dep path keeps the leaf — the graft resolves whether it
+                // names a dep module (graft its subtree) or an item (nothing
+                // deeper). `use a::self` aliases `a` itself.
+                let (alias, sub) = if leaf == "self" {
+                    (
+                        segs.last().cloned().unwrap_or_default(),
+                        segs.get(1..).unwrap_or(&[]).join("::"),
+                    )
+                } else {
+                    (leaf.clone(), full[1..].join("::"))
+                };
+                m.extern_names.push((alias, full[0].clone(), sub));
             }
             m.reexports.insert(leaf);
         }
@@ -503,11 +519,8 @@ fn walk_use(
             let mut full = segs.clone();
             full.push(r.ident.to_string());
             if first_is_dep(&full, deps) {
-                let sub = full
-                    .get(1..full.len().saturating_sub(1))
-                    .unwrap_or(&[])
-                    .join("::");
-                m.extern_names.push((alias.clone(), full[0].clone(), sub));
+                m.extern_names
+                    .push((alias.clone(), full[0].clone(), full[1..].join("::")));
             }
             m.reexports.insert(alias);
         }
@@ -733,22 +746,26 @@ fn index_crate(
                 }
             }
             if let Some(dep_idx) = cache.get(&key) {
-                let names: BTreeSet<String> = dep_idx
-                    .mods
-                    .iter()
-                    .filter(|(spath, _)| {
-                        sub.is_empty()
-                            || spath.as_str() == sub
-                            || spath.starts_with(&format!("{sub}::"))
-                    })
-                    .flat_map(|(_, m)| m.items.iter().chain(&m.reexports).cloned())
-                    .collect();
-                index
-                    .extern_items
-                    .entry(package.clone())
-                    .or_default()
-                    .extend(names);
-                graft(&mut index.mods, &target, dep_idx, &sub);
+                // `sub` ends at the leaf: graft only when it names a dep
+                // module — `pub use dep::sub` splices `sub`'s subtree under
+                // the alias. An item leaf adds nothing deeper. Its alias is
+                // already a reexport in the local module.
+                if dep_idx.mods.contains_key(&sub) {
+                    let names: BTreeSet<String> = dep_idx
+                        .mods
+                        .iter()
+                        .filter(|(spath, _)| {
+                            spath.as_str() == sub || spath.starts_with(&format!("{sub}::"))
+                        })
+                        .flat_map(|(_, m)| m.items.iter().chain(&m.reexports).cloned())
+                        .collect();
+                    index
+                        .extern_items
+                        .entry(package.clone())
+                        .or_default()
+                        .extend(names);
+                    graft(&mut index.mods, &target, dep_idx, &sub);
+                }
             }
         }
     }

@@ -89,7 +89,7 @@ time = { version = "0.3", optional = true }
 # from ansi-to-tui (ratatui-core Text). The rest: a tree-sitter code
 # editor, markdown rendering, spinner frames, virtual scroll and trees.
 # The two wasm-unsafe crates sit in the native-only target block below.
-ansi-to-tui = { version = "8", optional = true }
+ansi-to-tui = { version = "9", optional = true }
 throbber-widgets-tui = { version = "0.11", optional = true }
 tui-scrollview = { version = "0.6", optional = true }
 tui-tree-widget = { version = "0.24", optional = true }

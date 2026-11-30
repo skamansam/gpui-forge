@@ -506,7 +506,7 @@ elements:
     icon: letter-m
     group: Display
     summary: Markdown text rendered to styled lines — `offset` scrolls.
-    component: ratatui_markdown::MarkdownRenderer
+    component: ratatui_markdown::markdown::MarkdownRenderer
     canvas: TextView
     content: text
     children: none
@@ -579,7 +579,7 @@ elements:
     icon: square-code
     group: Input
     summary: Tree-sitter code editor — `language` picks the grammar.
-    component: ratatui_code_editor::Editor
+    component: ratatui_code_editor::editor::Editor
     canvas: Editor
     content: text
     children: none

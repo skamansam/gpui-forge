@@ -26,21 +26,47 @@ exclude = ["adabraka-gpui"]
 
 [crates.bezel]
 exclude = ["bezel-gpui"]
+# The bezel family moves as one unit — bumps wait for a coordinated
+# migration, not drive-by updates.
+pin = "0.2.24"
+
+[crates.bezel_gpui]
+pin = "0.3.21+zed.f16f96"
+
+[crates.bezel_icons]
+pin = "0.2.24"
 
 [crates.ely_core]
 exclude = ["gpui-pre"]
 
 [crates.gpui_kit]
 exclude = ["gpui-pre"]
+pin = "0.8.1"
 
 [crates.gpui_base]
 exclude = ["gpui-pre"]
+pin = "0.8.1"
 
 [crates.gpui_video_player]
 exclude = ["gpui", "gstreamer", "glib"]
 
 [crates.bezel_motion]
 exclude = ["bezel-gpui"]
+pin = "0.2.24"
+
+# The gpui stack tracks the vendored zed-fork era. All five crates migrate
+# together when the fork does.
+[crates.gpui_component]
+pin = "0.8.1"
+
+[crates.gpui_pdf]
+pin = "0.7.0"
+
+[crates.gpui_pre]
+pin = "0.3.10"
+
+[crates.gpui_whiteboard]
+pin = "0.5.4"
 
 # Vendored upstreams — not on crates.io.
 [crates.base_gpui]

@@ -275,10 +275,11 @@ checksum = "d097f1722c2da82295c9e941c0dde75b4bf7a71102580c4ea63f8e5bc2d50c4e"
 
 [[package]]
 name = "ansi-to-tui"
-version = "8.0.1"
+version = "9.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e42366bb9d958f042bf58f0a85e1b2d091997c1257ca49bddd7e4827aadc65fd"
+checksum = "818397e178e5f9b7a55c5256f319be4a326c778d0af6184152a876a1a97aca84"
 dependencies = [
+ "lru 0.18.5",
  "nom 8.0.0",
  "ratatui-core",
  "simdutf8",
@@ -13065,18 +13066,18 @@ dependencies = [
 
 [[package]]
 name = "tui-nuances"
-version = "0.1.11"
+version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "71a55e1ee7052a2409c91486005043da038bf44f72978a69747986dc64ca6068"
+checksum = "2b69bb01dbeaa6a6674efc4f7c05d6d241453a0cd434cbb2f6512c7a75f13235"
 dependencies = [
  "ratatui",
 ]
 
 [[package]]
 name = "tui-piechart"
-version = "1.4.4"
+version = "1.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d65272d25bb3799d827de6d07f7c4885eb40761693ea0db6eafe051fa63457ac"
+checksum = "50a2da79cd55ed43e4c022ddf97c76d8948e312c7327e06c5789448960428d74"
 dependencies = [
  "ratatui",
  "tui-nuances",
@@ -13119,9 +13120,9 @@ dependencies = [
 
 [[package]]
 name = "tui-slider"
-version = "0.4.8"
+version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22523fbf5e5d35f3651055e0dfe68c966b1e6ca8eb0cf65e9ed75910c76c1599"
+checksum = "994116734d97c7461d2e708a67eeddc0cab157feffd4f14cc3fe66479f81e340"
 dependencies = [
  "ratatui",
  "tui-nuances",
