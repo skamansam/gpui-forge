@@ -3283,12 +3283,14 @@ impl ForgeView {
         let mut items = Vec::new();
         let mut tips = HashMap::new();
         let mut row_icons = HashMap::new();
+        let mut row_imgs = HashMap::new();
         let mut doc_rows = HashMap::new();
         Self::files_data(
             &entries,
             &mut items,
             &mut tips,
             &mut row_icons,
+            &mut row_imgs,
             &mut doc_rows,
         );
 
@@ -3376,7 +3378,7 @@ impl ForgeView {
         } else {
             self.files_tree(
                 node, key, sel, sel_value, show_icons, icon_map, highlights, navigate, items, tips,
-                row_icons, doc_rows, cx,
+                row_icons, row_imgs, doc_rows, cx,
             )
         };
         // The `Tree` virtualizes rows off a uniform_list — it needs a
@@ -3419,6 +3421,7 @@ impl ForgeView {
         items: Vec<TreeItem>,
         tips: HashMap<String, String>,
         row_icons: HashMap<String, String>,
+        row_imgs: HashMap<String, String>,
         doc_rows: HashMap<String, String>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -3441,6 +3444,7 @@ impl ForgeView {
         let nav_key = key.to_owned();
         let tips = std::sync::Arc::new(tips);
         let row_icons = std::sync::Arc::new(row_icons);
+        let row_imgs = std::sync::Arc::new(row_imgs);
         let doc_rows = std::sync::Arc::new(doc_rows);
         Tree::new(&state, move |ix, entry, selected, _, _cx| {
             let mut item = ListItem::new(ix);
@@ -3448,6 +3452,7 @@ impl ForgeView {
             let is_dir = path.ends_with('/');
             let tip = tips.get(&path).cloned();
             let row_icon = row_icons.get(&path).cloned();
+            let row_img = row_imgs.get(&path).cloned();
             let doc_target = doc_rows.get(&path).cloned();
             let has_doc = doc_target.is_some();
             let active = sel_value.as_deref() == Some(path.as_str());
@@ -3514,7 +3519,19 @@ impl ForgeView {
                                 &icon_map,
                             ))
                         });
-                    d.child(glyph.with_size(size("small")))
+                    // `img` on the entry renders the file itself — a raster
+                    // thumb for image assets. The tinted glyph keeps drawing
+                    // for SVGs (the `icon` path form) and other files.
+                    if let Some(ip) = row_img {
+                        d.child(
+                            img(ip)
+                                .object_fit(ObjectFit::Cover)
+                                .w(px(14.))
+                                .h(px(14.)),
+                        )
+                    } else {
+                        d.child(glyph.with_size(size("small")))
+                    }
                 })
                 .when(!is_dir, |d| {
                     d.on_mouse_down(MouseButton::Left, move |e, _, cx| {
@@ -3641,6 +3658,7 @@ impl ForgeView {
         items: &mut Vec<TreeItem>,
         tips: &mut HashMap<String, String>,
         icons: &mut HashMap<String, String>,
+        imgs: &mut HashMap<String, String>,
         doc_rows: &mut HashMap<String, String>,
     ) {
         for e in entries {
@@ -3655,6 +3673,19 @@ impl ForgeView {
             }
             if let Some(icon) = e["icon"].as_str() {
                 icons.insert(path.clone(), icon.to_owned());
+            } else if !is_dir {
+                // Image assets get a file icon of themselves: an `.svg`
+                // rides the tinted `icon` path form, a raster goes through
+                // `img` so the row paints a real thumbnail.
+                let lower = name.to_lowercase();
+                if lower.ends_with(".svg") {
+                    icons.insert(path.clone(), path.clone());
+                } else if [".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp"]
+                    .iter()
+                    .any(|ext| lower.ends_with(ext))
+                {
+                    imgs.insert(path.clone(), path.clone());
+                }
             }
             // `doc` marks a row for the trailing docs icon — `true` links the
             // row's own file, a string links a different source path.
@@ -3668,7 +3699,7 @@ impl ForgeView {
             let mut data = TreeItem::new(&path, name);
             let mut subs = Vec::new();
             if let Some(children) = e["children"].as_array() {
-                Self::files_data(children, &mut subs, tips, icons, doc_rows);
+                Self::files_data(children, &mut subs, tips, icons, imgs, doc_rows);
             }
             if !subs.is_empty() {
                 // `expanded` lets an emitter close folders on load. Plain
@@ -4095,7 +4126,16 @@ impl ForgeView {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let Some(control) = &node.control else {
-            return vec![self.render_node(node, key, window, cx)];
+            // `render_target` bakes scope vars on element nodes; block-level
+            // `for`/`with` children reach `render_node` through `render_kids`
+            // and this arm instead — bake here or their event args keep
+            // `$item` paths that resolve empty once the scope unwinds.
+            if self.scopes.is_empty() {
+                return vec![self.render_node(node, key, window, cx)];
+            }
+            let mut node = node.clone();
+            self.bake_scope(&mut node);
+            return vec![self.render_node(&node, key, window, cx)];
         };
         match control {
             Control::If {
@@ -6695,28 +6735,44 @@ impl ForgeView {
                 // A `Path` source reads the file directly. A URL or a bare name
                 // falls through as `ImageSource` (uri / embedded asset key).
                 let path = self.resolve_path(&src);
-                let element = if path.is_file() {
-                    img(path)
-                } else {
-                    img(src.as_str())
-                };
+                let color = self.prop(node, "color").and_then(|v| color(v, cx));
                 let fit = match self.prop_text(node, "object-fit").as_deref() {
                     Some("Cover") => ObjectFit::Cover,
                     Some("Fill") => ObjectFit::Fill,
                     Some("ScaleDown") => ObjectFit::ScaleDown,
                     _ => ObjectFit::Contain,
                 };
-                let element = element.object_fit(fit);
                 // Bound numbers resolve through `number()` — a `size: bind`
                 // prop arrives as `Value::Binding`, not a literal length.
-                match self
+                let size = self
                     .prop(node, "size")
-                    .and_then(|v| length(v).or_else(|| self.number(v).map(|n| px(n as f32).into())))
+                    .and_then(|v| length(v).or_else(|| self.number(v).map(|n| px(n as f32).into())));
+                // `color:` on an `.svg` source paints it as a single-color
+                // mask like `Icon` — line art then follows the text color
+                // instead of staying black. Rasters keep their colors.
+                if path.extension().and_then(|e| e.to_str()) == Some("svg")
+                    && let Some(tint) = color
                 {
-                    Some(size) => element.w(size).h(size),
-                    None => element,
+                    let element = svg().path(path.to_string_lossy().to_string());
+                    match size {
+                        Some(size) => element.w(size).h(size),
+                        None => element,
+                    }
+                    .text_color(tint)
+                    .into_any_element()
+                } else {
+                    let element = if path.is_file() {
+                        img(path)
+                    } else {
+                        img(src.as_str())
+                    };
+                    let element = element.object_fit(fit);
+                    match size {
+                        Some(size) => element.w(size).h(size),
+                        None => element,
+                    }
+                    .into_any_element()
                 }
-                .into_any_element()
             }
             "Spinner" => {
                 let color = self.prop(node, "color").and_then(|v| color(v, cx));
@@ -8394,6 +8450,35 @@ impl ForgeView {
                 &mut self.scroll_handles,
                 cx,
             )
+        };
+        // `on open:` — a generic double-click for elements that wire no
+        // events of their own. The wrapper keeps the node's flex geometry.
+        let element = if node.events.iter().any(|e| e.event == "open") {
+            let opener = node.clone();
+            let weak = cx.entity().downgrade();
+            flex_item(
+                div()
+                    .id(SharedString::from(format!("forge-{key}-open")))
+                    .relative()
+                    .child(element)
+                    .on_click(move |event, _, cx| {
+                        let ClickEvent::Mouse(click) = event else {
+                            return;
+                        };
+                        if click.down.click_count < 2 {
+                            return;
+                        }
+                        try_update(&weak, cx, "event", |this, cx| {
+                            this.fire(&opener, "open", cx)
+                        })
+                        .ok();
+                    }),
+                &node.style,
+                cx,
+            )
+            .into_any_element()
+        } else {
+            element
         };
         let element = if std::env::var_os("FORGE_BOUNDS").is_some() {
             BoundsLogger::new(element, format!("el-{key}")).into_any_element()

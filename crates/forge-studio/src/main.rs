@@ -525,6 +525,9 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         // feeds the browser's plus/minus badge.
                         "app_icon": "",
                         "app_iconset": "lucide",
+                        // `asset_view` fills this — the sheet shows the file
+                        // image instead of an icon glyph when set.
+                        "app_src": "",
                         "icons_in_project": [],
                         // Application tab's size ladder — standard icon sizes.
                         "icon_steps": [16, 32, 64, 128, 256, 512],
@@ -590,6 +593,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "icon_copy",
         "icon_toggle",
         "icon_view",
+        "asset_view",
         "asset_step",
         "asset_zoom_in",
         "asset_zoom_out",
@@ -1254,6 +1258,12 @@ fn dispatch(
         "icon_view" => {
             if let Some(name) = args.first() {
                 icon_view(view, name, cx);
+            }
+        }
+        // Assets views: double-click a file to open it in the sheet.
+        "asset_view" => {
+            if let Some(path) = args.first() {
+                asset_view(view, path, cx);
             }
         }
         // Assets grid: the step dropdown (16–512) and the ±/100% buttons —
@@ -6022,6 +6032,33 @@ fn icon_view(view: &mut ForgeView, name: &str, cx: &mut Context<ForgeView>) {
     view.update_state(
         &parse_path("studio.app_iconset").unwrap(),
         Json::String(if set.is_empty() { "lucide".into() } else { set }),
+        cx,
+    );
+    view.update_state(
+        &parse_path("studio.app_src").unwrap(),
+        Json::String(String::new()),
+        cx,
+    );
+    view.update_state(&parse_path("studio.tab").unwrap(), Json::from(5), cx);
+    view.update_state(
+        &parse_path("studio.assets_zoom").unwrap(),
+        Json::from(3),
+        cx,
+    );
+}
+
+/// Asset-view double-click — the Application sheet renders the file at
+/// every standard size. `app_src` carries the path; `app_icon` clears so
+/// the sheet's icon cells hide.
+fn asset_view(view: &mut ForgeView, path: &str, cx: &mut Context<ForgeView>) {
+    view.update_state(
+        &parse_path("studio.app_src").unwrap(),
+        Json::String(path.to_owned()),
+        cx,
+    );
+    view.update_state(
+        &parse_path("studio.app_icon").unwrap(),
+        Json::String(String::new()),
         cx,
     );
     view.update_state(&parse_path("studio.tab").unwrap(), Json::from(5), cx);

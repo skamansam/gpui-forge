@@ -395,17 +395,26 @@ welcomeTab: &welcomeTab
 # ============================================================================
 # The icon browser's double-click sheet — `icon_view` fills `app_icon` /
 # `app_iconset` and lands on the Assets tab's Application view. The standard
-# sizes sit on a hexagonal ring, ascending clockwise from twelve o'clock,
-# each drawn at 12·√size so pixel degradation stays visible at a glance.
+# sizes sit in three compact columns — 16/32/64 left, 512 center, 96/128
+# right — each drawn at 12·√size so pixel degradation stays visible.
 appSheet: &appSheet
   style: {grow: true, min-height: 0, padding: 12px, gap: 12px}
   children:
         - HStack:
           style: {gap: 10px, align: center}
           children:
-            - Icon: "{$studio.app_icon}"
-              set: "{$studio.app_iconset}"
-              size: 32px
+            - if: $studio.app_src
+              is: ""
+              children:
+                - Icon: "{$studio.app_icon}"
+                  set: "{$studio.app_iconset}"
+                  size: 32px
+              else:
+                - Image:
+                  src: "{$studio.app_src}"
+                  size: 32px
+                  object-fit: Contain
+                  color: $theme.foreground
             - Text: "{$studio.app_iconset}:{$studio.app_icon}"
               style: {size: sm, weight: semibold}
             - Text: "— double-click an icon in the browser to pick another"
@@ -413,86 +422,130 @@ appSheet: &appSheet
         - Scrollable:
           style: {grow: true, min-height: 0}
           children:
-            - VStack:
-              # hexagonal ring — sizes ascend clockwise from twelve o'clock.
-              # Each icon draws at 12·√size so the ring stays compact.
-              style: {gap: 8px, align: center, padding: 12px}
+            - HStack:
+              # three compact columns — 16/32/64, then 512, then 96/128.
+              # Each icon draws at 12·√size so the sheet stays compact.
+              style: {gap: 32px, align: center, padding: 12px}
               children:
-                - HStack:
-                  style: {width: 680px, justify: center, align: center}
+                - VStack:
+                  style: {gap: 12px, align: center}
                   children:
                     - VStack:
                       style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
                       children:
-                        - Icon: "{$studio.app_icon}"
-                          set: "{$studio.app_iconset}"
-                          size: 48px
+                        - if: $studio.app_src
+                          is: ""
+                          children:
+                            - Icon: "{$studio.app_icon}"
+                              set: "{$studio.app_iconset}"
+                              size: 48px
+                          else:
+                            - Image:
+                              src: "{$studio.app_src}"
+                              size: 48px
+                              object-fit: Contain
+                              color: $theme.foreground
                         - Text: "16px"
                           style: {size: xs, color: $theme.muted_foreground}
-                - HStack:
-                  style: {width: 680px, justify: between, align: center}
-                  children:
                     - VStack:
                       style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
                       children:
-                        - Icon: "{$studio.app_icon}"
-                          set: "{$studio.app_iconset}"
-                          size: 272px
-                        - Text: "512px"
-                          style: {size: xs, color: $theme.muted_foreground}
-                    - VStack:
-                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
-                      children:
-                        - Icon: "{$studio.app_icon}"
-                          set: "{$studio.app_iconset}"
-                          size: 68px
+                        - if: $studio.app_src
+                          is: ""
+                          children:
+                            - Icon: "{$studio.app_icon}"
+                              set: "{$studio.app_iconset}"
+                              size: 68px
+                          else:
+                            - Image:
+                              src: "{$studio.app_src}"
+                              size: 68px
+                              object-fit: Contain
+                              color: $theme.foreground
                         - Text: "32px"
                           style: {size: xs, color: $theme.muted_foreground}
-                - HStack:
-                  style: {width: 680px, justify: center, align: center}
-                  children:
                     - VStack:
                       style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
                       children:
-                        - Icon: "{$studio.app_icon}"
-                          set: "{$studio.app_iconset}"
-                          size: 96px
-                        - Text: "96px"
-                          style: {size: xs, color: $theme.muted_foreground}
-                - HStack:
-                  style: {width: 680px, justify: between, align: center}
-                  children:
-                    - VStack:
-                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
-                      children:
-                        - Icon: "{$studio.app_icon}"
-                          set: "{$studio.app_iconset}"
-                          size: 192px
-                        - Text: "256px"
-                          style: {size: xs, color: $theme.muted_foreground}
-                    - VStack:
-                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
-                      children:
-                        - Icon: "{$studio.app_icon}"
-                          set: "{$studio.app_iconset}"
-                          size: 96px
+                        - if: $studio.app_src
+                          is: ""
+                          children:
+                            - Icon: "{$studio.app_icon}"
+                              set: "{$studio.app_iconset}"
+                              size: 96px
+                          else:
+                            - Image:
+                              src: "{$studio.app_src}"
+                              size: 96px
+                              object-fit: Contain
+                              color: $theme.foreground
                         - Text: "64px"
                           style: {size: xs, color: $theme.muted_foreground}
-                - HStack:
-                  style: {width: 680px, justify: center, align: center}
+                - VStack:
+                  style: {gap: 12px, align: center}
                   children:
                     - VStack:
                       style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
                       children:
-                        - Icon: "{$studio.app_icon}"
-                          set: "{$studio.app_iconset}"
-                          size: 136px
+                        - if: $studio.app_src
+                          is: ""
+                          children:
+                            - Icon: "{$studio.app_icon}"
+                              set: "{$studio.app_iconset}"
+                              size: 272px
+                          else:
+                            - Image:
+                              src: "{$studio.app_src}"
+                              size: 272px
+                              object-fit: Contain
+                              color: $theme.foreground
+                        - Text: "512px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                - VStack:
+                  style: {gap: 12px, align: center}
+                  children:
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - if: $studio.app_src
+                          is: ""
+                          children:
+                            - Icon: "{$studio.app_icon}"
+                              set: "{$studio.app_iconset}"
+                              size: 96px
+                          else:
+                            - Image:
+                              src: "{$studio.app_src}"
+                              size: 96px
+                              object-fit: Contain
+                              color: $theme.foreground
+                        - Text: "96px"
+                          style: {size: xs, color: $theme.muted_foreground}
+                    - VStack:
+                      style: {gap: 6px, align: center, padding: 10px, border: 1px, radius: 6px}
+                      children:
+                        - if: $studio.app_src
+                          is: ""
+                          children:
+                            - Icon: "{$studio.app_icon}"
+                              set: "{$studio.app_iconset}"
+                              size: 136px
+                          else:
+                            - Image:
+                              src: "{$studio.app_src}"
+                              size: 136px
+                              object-fit: Contain
+                              color: $theme.foreground
                         - Text: "128px"
                           style: {size: xs, color: $theme.muted_foreground}
-        - Text: "no icon selected"
-          if: $studio.app_icon
+        - if: $studio.app_icon
           not: true
-          style: {size: sm, color: $theme.muted_foreground}
+          children:
+            - if: $studio.app_src
+              is: ""
+              children:
+                - Text: "no icon or file selected"
+                  style: {size: sm, color: $theme.muted_foreground}
 
 
 # ============================================================================
@@ -534,11 +587,13 @@ assetsTab: &assetsTab
                   children:
                     - HStack:
                       style: {gap: 8px, align: center, padding: 4px}
+                      on open: asset_view("{$f.path}")
                       children:
                         - Image:
                           src: "{$f.path}"
                           size: 28px
                           object-fit: Cover
+                          color: $theme.foreground
                           if: $f.img
                         - Icon: file
                           if: $f.img
@@ -562,11 +617,13 @@ assetsTab: &assetsTab
                       children:
                         - HStack:
                           style: {gap: 8px, align: center, padding: 4px}
+                          on open: asset_view("{$f.path}")
                           children:
                             - Image:
                               src: "{$f.path}"
                               size: 56px
                               object-fit: Cover
+                              color: $theme.foreground
                               if: $f.img
                             - Icon: file
                               if: $f.img
@@ -617,11 +674,13 @@ assetsTab: &assetsTab
                                   children:
                                     - VStack:
                                       style: {gap: 4px, align: center, padding: 8px, border: 1px, radius: 6px, max-width: 200px}
+                                      on open: asset_view("{$f.path}")
                                       children:
                                         - Image:
                                           src: "{$f.path}"
                                           size: bind $studio.asset_px
                                           object-fit: Cover
+                                          color: $theme.foreground
                                           if: $f.img
                                         - Icon: file
                                           if: $f.img

@@ -11,6 +11,8 @@ bases:
 
 elements:
   Box:
+    events:
+      open:
     icon: square
     group: Layout
     summary: Plain container; layout comes entirely from `style`.
@@ -18,6 +20,8 @@ elements:
     children: any
 
   VStack:
+    events:
+      open:
     icon: rows-3
     group: Layout
     summary: Vertical flex container.
@@ -25,6 +29,8 @@ elements:
     children: any
 
   HStack:
+    events:
+      open:
     icon: columns-3
     group: Layout
     summary: Horizontal flex container; children stretch on the cross axis by default.
@@ -537,6 +543,9 @@ elements:
         type: enum
         values: [Contain, Cover, Fill, ScaleDown]
         default: Contain
+      color:
+        type: color
+        summary: Tint — an .svg source draws as a single-color mask, like `Icon`.
 
   Spinner:
     icon: loader-circle
