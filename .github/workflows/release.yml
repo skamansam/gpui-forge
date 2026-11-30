@@ -186,8 +186,11 @@ jobs:
             choco install nsis.install -y --no-progress | Out-Null
             $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
           }
-          & $nsis "/DVERSION=$env:VERSION" "/DDISTDIR=dist" `
-            "/DOUT=forge-studio-setup-${{ matrix.name }}.exe" `
+          # makensis resolves relative paths against the script's dir —
+          # pass absolute DISTDIR and OUT so dist\icon.ico is found.
+          $dist = (Resolve-Path dist).Path
+          & $nsis "/DVERSION=$env:VERSION" "/DDISTDIR=$dist" `
+            "/DOUT=$((Get-Location).Path)\forge-studio-setup-${{ matrix.name }}.exe" `
             packaging/forge-studio.nsi
 
       - uses: actions/upload-artifact@v4
