@@ -25,15 +25,19 @@ if cargo tree -p forge-spec --locked -e normal \
   exit 1
 fi
 
+# CI's setup-rust-toolchain action injects RUSTFLAGS="-D warnings". Pass it
+# here too, or an unused import stays a silent warning locally and fails
+# remotely.
 echo "==> base feature guards"
 for features in base-adabraka base-bezel,base-guise; do
-  if cargo check -p gpui-forge-runtime --locked --no-default-features \
-      --features "$features" >/dev/null 2>&1; then
+  if RUSTFLAGS="-D warnings" cargo check -p gpui-forge-runtime --locked \
+      --no-default-features --features "$features" >/dev/null 2>&1; then
     echo "error: '$features' unexpectedly compiled" >&2
     exit 1
   fi
 done
-if ! cargo check -p gpui-forge-runtime --locked --no-default-features >/dev/null 2>&1; then
+if ! RUSTFLAGS="-D warnings" cargo check -p gpui-forge-runtime --locked \
+    --no-default-features >/dev/null 2>&1; then
   echo "error: feature-free build broke" >&2
   exit 1
 fi

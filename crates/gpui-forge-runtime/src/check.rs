@@ -1,13 +1,14 @@
 //! Parsing and validation, kept free of GPUI so it is testable on any target.
 
 use forge_spec::base::Base;
-use forge_spec::catalog::{self, Catalog};
+use forge_spec::catalog::Catalog;
 use forge_spec::{Diagnostic, Document, validate, yaml};
 
 /// The catalogs bundled with this build: the active base's library plus the
 /// Forge runtime library (`forge.` elements such as `forge.Preview`).
 #[cfg(feature = "base-gpui-kit")]
 pub fn catalogs() -> Vec<Catalog> {
+    use forge_spec::catalog;
     vec![
         catalog::from_yaml(include_str!("../../../catalogs/gpui-kit.catalog.yaml"))
             .expect("bundled gpui-kit catalog is valid"),
@@ -70,6 +71,7 @@ pub fn catalogs() -> Vec<Catalog> {
 /// the libraries compatible with this base (video, #77).
 #[cfg(all(feature = "base-guise", not(feature = "base-gpui-kit")))]
 pub fn catalogs() -> Vec<Catalog> {
+    use forge_spec::catalog;
     vec![
         catalog::from_yaml(include_str!("../../../catalogs/guise.catalog.yaml"))
             .expect("bundled guise catalog is valid"),
@@ -94,6 +96,7 @@ pub fn catalogs() -> Vec<Catalog> {
     not(feature = "base-adabraka")
 ))]
 pub fn catalogs() -> Vec<Catalog> {
+    use forge_spec::catalog;
     vec![
         catalog::from_yaml(include_str!("../../../catalogs/bezel.catalog.yaml"))
             .expect("bundled bezel catalog is valid"),
@@ -129,6 +132,7 @@ pub fn catalogs() -> Vec<Catalog> {
     not(feature = "base-adabraka")
 ))]
 pub fn catalogs() -> Vec<Catalog> {
+    use forge_spec::catalog;
     vec![
         catalog::from_yaml(include_str!("../../../catalogs/ratatui.catalog.yaml"))
             .expect("bundled ratatui catalog is valid"),
@@ -147,6 +151,7 @@ pub fn catalogs() -> Vec<Catalog> {
     not(feature = "base-ratatui")
 ))]
 pub fn catalogs() -> Vec<Catalog> {
+    use forge_spec::catalog;
     vec![
         catalog::from_yaml(include_str!("../../../catalogs/iced.catalog.yaml"))
             .expect("bundled iced catalog is valid"),

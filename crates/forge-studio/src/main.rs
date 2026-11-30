@@ -4224,7 +4224,11 @@ fn project_groups(
     Vec<std::path::PathBuf>,
 ) {
     let canon = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    let manifest = canon(&dir.join("forge.toml"));
+    // Canon the dir — it always exists — so `manifest.parent()` is the
+    // canonical project root even when `forge.toml` is absent. Canon of a
+    // missing file falls back raw, and its parent then mismatches the
+    // canonical doc paths on hosts where temp dirs resolve (macOS /var).
+    let manifest = canon(dir).join("forge.toml");
     let docs = scan_docs(dir);
     let mut windows: Vec<(String, std::path::PathBuf)> = project_apps(src)
         .into_iter()
@@ -7488,10 +7492,13 @@ mod tests {
         .unwrap();
         let src = "[package]\nname = \"demo\"\n\n[forge]\ndocument = \"main.forge.yaml\"\n";
         let (apps, unassigned, links, _) = project_groups(&dir, src);
+        // `project_groups` returns canonical paths — strip the canonical
+        // root, since temp_dir() may resolve through a symlink (macOS /var).
+        let root = dir.canonicalize().unwrap_or_else(|_| dir.clone());
         let base = |v: &[std::path::PathBuf]| -> Vec<String> {
             v.iter()
                 .map(|p| {
-                    p.strip_prefix(&dir)
+                    p.strip_prefix(&root)
                         .unwrap_or(p)
                         .display()
                         .to_string()
@@ -7509,7 +7516,7 @@ mod tests {
         // `links` names the declarer behind each shown doc — the manifest
         // for the app's entry, the window target for `meta.window` members.
         let rel = |p: &std::path::Path| {
-            p.strip_prefix(&dir)
+            p.strip_prefix(&root)
                 .unwrap_or(p)
                 .display()
                 .to_string()
