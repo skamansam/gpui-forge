@@ -125,6 +125,19 @@ fn load_manifest(dir: &Path) -> Option<(PathBuf, ForgeToml)> {
     }
 }
 
+/// `ForgeView::render_node` recurses on the main thread — generated apps
+/// need the same Windows stack reserve the workspace's gpui binaries get.
+const APP_BUILD_RS: &str = r#"fn main() {
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    if os == "windows" && env == "msvc" {
+        println!("cargo:rustc-link-arg=/STACK:67108864");
+    } else if os == "windows" && env == "gnu" {
+        println!("cargo:rustc-link-arg=-Wl,--stack,67108864");
+    }
+}
+"#;
+
 const APP_MAIN: &str = r#"use gpui_forge_runtime::render::ForgeView;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -1862,8 +1875,8 @@ pub fn set_state(view: &mut ForgeView, cx: &mut gpui::Context<ForgeView>) {{
     )
 }
 
-/// Resolves the project: a forge.toml named on the command line (or in the
-/// arg dir, or the cwd — never a parent directory), plus the entry document
+/// Resolves the project: a forge.toml named on the command line, in the arg
+/// dir, or in the cwd — never a parent directory. Adds the entry document
 /// and package name. A document argument alone is document context.
 fn project(rest: &[String]) -> Option<(PathBuf, ForgeToml, PathBuf, String)> {
     let manifest_path = doc_path(rest)
@@ -2187,6 +2200,7 @@ fn build_cmd(rest: &[String]) -> i32 {
             &format!("[toolchain]\nchannel = \"{}\"\n", base.toolchain),
         );
     }
+    write(&dir.join("build.rs"), APP_BUILD_RS);
     write(
         &src_dir.join("main.rs"),
         &app_main(&base.id)

@@ -159,6 +159,8 @@ jobs:
             # Keg plugin symlinks dangle when their formula is absent —
             # libgstnice links into libnice, which is not installed.
             [ -e "$plugin" ] || continue
+            # gstpython needs libpython, which nothing ships.
+            case "$plugin" in *gstpython*) continue;; esac
             cp "$plugin" "$APP/Contents/Frameworks/gstreamer-1.0/"
           done
 
@@ -234,7 +236,10 @@ jobs:
           }
           Copy-Item "$gst\bin\*.dll" dist/
           New-Item -ItemType Directory -Force 'dist/lib/gstreamer-1.0' | Out-Null
-          Copy-Item "$gst\lib\gstreamer-1.0\*.dll" 'dist/lib/gstreamer-1.0/'
+          # gstpython needs libpython, which nothing ships — loading it
+          # only warns. Leave it out.
+          Get-ChildItem "$gst\lib\gstreamer-1.0\*.dll" -Exclude 'gstpython*' |
+            Copy-Item -Destination 'dist/lib/gstreamer-1.0/'
           Compress-Archive -Path dist/* -DestinationPath "gpui-forge-${{ matrix.name }}.zip"
 
       # NSIS setup.exe — makensis ships on windows-latest. The script

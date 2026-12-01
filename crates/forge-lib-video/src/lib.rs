@@ -139,9 +139,9 @@ fn use_bundled_plugins() {
         eprintln!("[video] gst::init failed: {err}");
         return;
     }
-    if !gst::Registry::get().scan_path(&plugins) {
-        eprintln!("[video] plugin scan found nothing in {}", plugins.display());
-    }
+    // A false return means the scan registered nothing new — the default
+    // plugindir search already covers the bundled layout on Windows.
+    let _ = gst::Registry::get().scan_path(&plugins);
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
