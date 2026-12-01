@@ -16,8 +16,8 @@ use std::sync::RwLock;
 /// `assets/` dir plus each opened project's assets root.
 static ICON_ROOTS: RwLock<Vec<PathBuf>> = RwLock::new(Vec::new());
 
-/// Registers `dir` as an icon root (idempotent). Missing dirs are kept —
-/// the dir may appear later (assets are created on demand).
+/// Registers `dir` as an icon root (idempotent). Missing dirs stay in the
+/// list — the dir may appear later (the source creates assets on demand).
 pub fn add_icon_root(dir: PathBuf) {
     let mut roots = ICON_ROOTS.write().unwrap_or_else(|e| e.into_inner());
     if !roots.contains(&dir) {
