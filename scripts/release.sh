@@ -13,7 +13,7 @@ counter=$(echo "${latest#v}" | awk -F. '{printf "%s.%s.%03d", $1, $2, $3 + 1}')
 semver=$(echo "$counter" | awk -F. '{printf "%d.%d.%d", $1, $2, $3}')
 
 # The first bare `version =` line is [workspace.package]'s.
-sed -i "0,/^version = \"/s//version = \"$semver\"/" Cargo.toml
+sed -i "0,/^version = \"[^\"]*\"/s//version = \"$semver\"/" Cargo.toml
 git add Cargo.toml
 git commit -m "Bump the release version to $semver (v$counter)"
 git tag -a "v$counter" -m "Release v$counter"
