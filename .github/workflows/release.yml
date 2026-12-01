@@ -157,8 +157,12 @@ jobs:
               -d "$APP/Contents/Frameworks" \
               -p "@executable_path/../Frameworks"
           done
-          cp "$(brew --prefix gstreamer)/lib/gstreamer-1.0/"*.dylib \
-            "$APP/Contents/Frameworks/gstreamer-1.0/"
+          for plugin in "$(brew --prefix gstreamer)/lib/gstreamer-1.0/"*.dylib; do
+            # Keg plugin symlinks dangle when their formula is absent —
+            # libgstnice links into libnice, which is not installed.
+            [ -e "$plugin" ] || continue
+            cp "$plugin" "$APP/Contents/Frameworks/gstreamer-1.0/"
+          done
           for plugin in "$APP/Contents/Frameworks/gstreamer-1.0/"*.dylib; do
             dylibbundler -of -b -x "$plugin" \
               -d "$APP/Contents/Frameworks" \
