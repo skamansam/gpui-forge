@@ -110,33 +110,37 @@ impl ForgeLibrary for VideoPlayer {
     }
 }
 
-/// Point gst at the plugin dir bundled beside the executable.
+/// Register the plugin dir bundled beside the executable, when present.
 ///
 /// Installed layouts ship plugins at `lib/gstreamer-1.0` (Windows flat
-/// install) and `../Frameworks/gstreamer-1.0` (the macOS app bundle —
-/// dylibbundler cannot cover dlopen'd plugins). gst reads
-/// `GST_PLUGIN_SYSTEM_PATH` once at `gst::init`, which `Video::new`
-/// triggers, so setting it at registration lands in time. An explicit
-/// user-set path always wins.
+/// install) and `../Frameworks/gstreamer-1.0` (the macOS app bundle).
+/// dylibbundler cannot cover dlopen'd plugins, and the brew-compiled
+/// plugindir does not exist on a user's machine. A direct
+/// `Registry::scan_path` beats the `GST_PLUGIN_SYSTEM_PATH` env var.
+/// `std::env::set_var` is unsafe in edition 2024, and this workspace
+/// forbids unsafe code.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn use_bundled_plugins() {
-    if std::env::var_os("GST_PLUGIN_SYSTEM_PATH").is_some() {
-        return;
-    }
+    use gpui_video_player::gst;
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
     let Some(dir) = exe.parent() else {
         return;
     };
-    for rel in ["lib/gstreamer-1.0", "../Frameworks/gstreamer-1.0"] {
-        let plugins = dir.join(rel);
-        if plugins.is_dir() {
-            // SAFETY: registration runs before `gst::init` spawns its
-            // scanner threads, so no concurrent env access races it.
-            unsafe { std::env::set_var("GST_PLUGIN_SYSTEM_PATH", &plugins) };
-            return;
-        }
+    let plugins = ["lib/gstreamer-1.0", "../Frameworks/gstreamer-1.0"]
+        .iter()
+        .map(|rel| dir.join(rel))
+        .find(|p| p.is_dir());
+    let Some(plugins) = plugins else {
+        return;
+    };
+    if let Err(err) = gst::init() {
+        eprintln!("[video] gst::init failed: {err}");
+        return;
+    }
+    if !gst::Registry::get().scan_path(&plugins) {
+        eprintln!("[video] plugin scan found nothing in {}", plugins.display());
     }
 }
 

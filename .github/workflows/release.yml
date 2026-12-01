@@ -33,7 +33,11 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: ${{ matrix.target }}
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Release legs build target/release. A separate cache key keeps
+          # them from clobbering the debug-profile cache main saves.
+          # Saving every run keeps tag retries and later tags incremental.
+          cache-key: release-${{ matrix.target }}
+          cache-save-if: true
           # Deliberate: the action defaults rustflags to `-D warnings` —
           # release builds stay warning-free at the source, not by cap-lints.
       - uses: rui314/setup-mold@v1
