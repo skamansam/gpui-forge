@@ -29,8 +29,9 @@ BrandingText "gpui-forge ${VERSION}"
 
 Section "Forge Studio" SEC01
   SetOutPath "$INSTDIR"
-  File "${DISTDIR}\*.exe"
-  File "${DISTDIR}\icon.ico"
+  ; The exes, the bundled GStreamer runtime DLLs and the plugin tree
+  ; under lib\gstreamer-1.0 — playbin resolves them beside the app.
+  File /r "${DISTDIR}\*.*"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
@@ -78,10 +79,9 @@ Section "Forge Studio" SEC01
 SectionEnd
 
 Section "Uninstall"
-  Delete "$INSTDIR\*.exe"
-  Delete "$INSTDIR\icon.ico"
-  Delete "$INSTDIR\uninstall.exe"
-  RMDir "$INSTDIR"
+  ; The install dir is dedicated to Forge Studio — remove it whole,
+  ; including the bundled GStreamer plugin tree under lib.
+  RMDir /r "$INSTDIR"
   Delete "$SMPROGRAMS\Forge Studio\*.lnk"
   RMDir "$SMPROGRAMS\Forge Studio"
 

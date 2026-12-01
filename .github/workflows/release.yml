@@ -50,7 +50,7 @@ jobs:
             gstreamer1.0-plugins-good
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
-        run: brew install gstreamer
+        run: brew install gstreamer dylibbundler
       - name: Install GStreamer (Windows)
         if: runner.os == 'Windows'
         uses: blinemedical/setup-gstreamer@v1
@@ -140,8 +140,26 @@ jobs:
         shell: bash
         run: |
           APP="dmg-root/Forge Studio.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" \
+            "$APP/Contents/Frameworks/gstreamer-1.0"
           cp dist/* "$APP/Contents/MacOS/"
+
+          # The gpui exes link Homebrew dylibs — bundle each one's dep
+          # tree into Frameworks and rewrite its refs to the bundle.
+          # forge-lib-video points GST_PLUGIN_SYSTEM_PATH at
+          # Frameworks/gstreamer-1.0, so the plugin dylibs ship too.
+          for bin in "$APP/Contents/MacOS/"*; do
+            dylibbundler -of -b -x "$bin" \
+              -d "$APP/Contents/Frameworks" \
+              -p "@executable_path/../Frameworks"
+          done
+          cp "$(brew --prefix gstreamer)/lib/gstreamer-1.0/"*.dylib \
+            "$APP/Contents/Frameworks/gstreamer-1.0/"
+          for plugin in "$APP/Contents/Frameworks/gstreamer-1.0/"*.dylib; do
+            dylibbundler -of -b -x "$plugin" \
+              -d "$APP/Contents/Frameworks" \
+              -p "@loader_path/.."
+          done
 
           ICONSET=forge-studio.iconset
           mkdir -p "$ICONSET"
@@ -171,6 +189,16 @@ jobs:
             $src = "target/${{ matrix.target }}/release/$bin.exe"
             if (Test-Path $src) { Copy-Item $src dist/ }
           }
+          # The gpui exes link the GStreamer MSVC runtime and playbin
+          # loads its plugin DLLs at run time. Copy both next to the
+          # exes so installs work without a system GStreamer.
+          $gst = $env:GSTREAMER_1_0_ROOT_MSVC_X86_64
+          foreach ($root in 'D:\gstreamer\1.0\msvc_x86_64','C:\gstreamer\1.0\msvc_x86_64') {
+            if (-not $gst -and (Test-Path "$root\bin")) { $gst = $root }
+          }
+          Copy-Item "$gst\bin\*.dll" dist/
+          New-Item -ItemType Directory -Force 'dist/lib/gstreamer-1.0' | Out-Null
+          Copy-Item "$gst\lib\gstreamer-1.0\*.dll" 'dist/lib/gstreamer-1.0/'
           Compress-Archive -Path dist/* -DestinationPath "gpui-forge-${{ matrix.name }}.zip"
 
       # NSIS setup.exe — makensis ships on windows-latest. The script

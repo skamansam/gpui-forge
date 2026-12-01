@@ -38,11 +38,15 @@ native installer per platform. Every installer registers the `.forge.yaml`
 document type and puts Forge Studio in the app menu.
 
 - **Windows** — `forge-studio-setup-windows-x86_64.exe`. Installs under
-  `%LOCALAPPDATA%` and adds the suite to your PATH.
+  `%LOCALAPPDATA%`, bundles the GStreamer runtime and adds the suite to
+  your PATH.
 - **macOS** — `gpui-forge-macos-*.dmg`. Drag `Forge Studio.app` into
-  Applications. The bundle carries every binary Studio spawns.
+  Applications. The bundle carries every binary Studio spawns plus the
+  GStreamer dylibs and plugins it loads.
 - **Linux** — `gpui-forge_*.deb` or `gpui-forge-*.rpm`. Registers the
   desktop entry, the `.forge.yaml` MIME type and the hicolor icons.
+  The packages depend on the distro's GStreamer packages, so the
+  package manager pulls them for you.
 
 The Linux packages also wire the package manager to our repo on Pages.
 Run `sudo apt update` once after a `.deb` install and every later upgrade

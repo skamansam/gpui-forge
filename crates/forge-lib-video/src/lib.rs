@@ -34,6 +34,7 @@ pub struct VideoPlayer {
 
 impl VideoPlayer {
     pub fn new() -> Self {
+        use_bundled_plugins();
         Self::default()
     }
 
@@ -108,6 +109,39 @@ impl ForgeLibrary for VideoPlayer {
         }
     }
 }
+
+/// Point gst at the plugin dir bundled beside the executable.
+///
+/// Installed layouts ship plugins at `lib/gstreamer-1.0` (Windows flat
+/// install) and `../Frameworks/gstreamer-1.0` (the macOS app bundle —
+/// dylibbundler cannot cover dlopen'd plugins). gst reads
+/// `GST_PLUGIN_SYSTEM_PATH` once at `gst::init`, which `Video::new`
+/// triggers, so setting it at registration lands in time. An explicit
+/// user-set path always wins.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn use_bundled_plugins() {
+    if std::env::var_os("GST_PLUGIN_SYSTEM_PATH").is_some() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(dir) = exe.parent() else {
+        return;
+    };
+    for rel in ["lib/gstreamer-1.0", "../Frameworks/gstreamer-1.0"] {
+        let plugins = dir.join(rel);
+        if plugins.is_dir() {
+            // SAFETY: registration runs before `gst::init` spawns its
+            // scanner threads, so no concurrent env access races it.
+            unsafe { std::env::set_var("GST_PLUGIN_SYSTEM_PATH", &plugins) };
+            return;
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn use_bundled_plugins() {}
 
 fn prop<'a>(node: &'a Node, name: &str) -> Option<&'a Value> {
     node.props.iter().find(|(k, _)| k == name).map(|(_, v)| v)
