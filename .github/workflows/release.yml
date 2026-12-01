@@ -54,7 +54,7 @@ jobs:
             gstreamer1.0-plugins-good
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
-        run: brew install gstreamer dylibbundler
+        run: brew install gstreamer
       - name: Install GStreamer (Windows)
         if: runner.os == 'Windows'
         uses: blinemedical/setup-gstreamer@v1
@@ -148,25 +148,53 @@ jobs:
             "$APP/Contents/Frameworks/gstreamer-1.0"
           cp dist/* "$APP/Contents/MacOS/"
 
-          # The gpui exes link Homebrew dylibs — bundle each one's dep
-          # tree into Frameworks and rewrite its refs to the bundle.
-          # forge-lib-video points GST_PLUGIN_SYSTEM_PATH at
-          # Frameworks/gstreamer-1.0, so the plugin dylibs ship too.
-          for bin in "$APP/Contents/MacOS/"*; do
-            dylibbundler -of -b -x "$bin" \
-              -d "$APP/Contents/Frameworks" \
-              -p "@executable_path/../Frameworks"
-          done
+          # The gpui exes link Homebrew dylibs, and the gstreamer plugins
+          # the app dlopens link the same brew tree. Bundle the dep
+          # closure into Frameworks and rewrite every brew-absolute ref
+          # bundle-relative: exes use @executable_path/../Frameworks,
+          # Frameworks libs @loader_path, plugins @loader_path/...
+          # otool + install_name_tool does dylibbundler's job in seconds —
+          # a per-file dylibbundler loop costs ~an hour on 150 plugins.
           for plugin in "$(brew --prefix gstreamer)/lib/gstreamer-1.0/"*.dylib; do
             # Keg plugin symlinks dangle when their formula is absent —
             # libgstnice links into libnice, which is not installed.
             [ -e "$plugin" ] || continue
             cp "$plugin" "$APP/Contents/Frameworks/gstreamer-1.0/"
           done
-          for plugin in "$APP/Contents/Frameworks/gstreamer-1.0/"*.dylib; do
-            dylibbundler -of -b -x "$plugin" \
-              -d "$APP/Contents/Frameworks" \
-              -p "@loader_path/.."
+
+          for pass in 1 2 3; do
+            missing=0
+            while IFS= read -r ref; do
+              lib=${ref##*/}
+              if [ ! -f "$APP/Contents/Frameworks/$lib" ]; then
+                cp "$ref" "$APP/Contents/Frameworks/" && missing=1
+              fi
+            done < <(otool -L "$APP/Contents/MacOS/"* \
+                "$APP/Contents/Frameworks/gstreamer-1.0/"*.dylib \
+                "$APP/Contents/Frameworks/"*.dylib 2>/dev/null \
+              | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}' | sort -u)
+            [ "$missing" -eq 0 ] && break
+          done
+
+          for f in "$APP/Contents/MacOS/"*; do
+            while IFS= read -r ref; do
+              [ "${ref##*/}" = "${f##*/}" ] && continue
+              install_name_tool -change "$ref" \
+                "@executable_path/../Frameworks/${ref##*/}" "$f"
+            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}')
+          done
+          for f in "$APP/Contents/Frameworks/gstreamer-1.0/"*.dylib; do
+            while IFS= read -r ref; do
+              [ "${ref##*/}" = "${f##*/}" ] && continue
+              install_name_tool -change "$ref" "@loader_path/../${ref##*/}" "$f"
+            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}')
+          done
+          for f in "$APP/Contents/Frameworks/"*.dylib; do
+            install_name_tool -id "@loader_path/${f##*/}" "$f"
+            while IFS= read -r ref; do
+              [ "${ref##*/}" = "${f##*/}" ] && continue
+              install_name_tool -change "$ref" "@loader_path/${ref##*/}" "$f"
+            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}')
           done
 
           ICONSET=forge-studio.iconset
