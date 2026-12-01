@@ -107,5 +107,7 @@ NOTE: we need to find special icons for each of the folder types and file types.
 - [x] gstpython.dll warnings at start on Windows — "Failed to load plugin ... gstpython.dll: The specified module could not be found." The plugin binds Python and needs libpython, which nothing ships. DONE: gstpython is excluded from the Windows and macOS plugin bundles.
 - [ ] `ForgeView::render_node` still recurses with a large frame. The 64 MiB reserve buys room — it does not fix the recursion. Convert the render walk to an explicit stack or shrink the per-node frame so deeply nested documents cannot overflow.
 - [ ] The icons on the start tab do not show. They should be the forge logo.
+- [ ] on windows, the forge logo's tongs are at the top left instead of crossing the middle
 - [ ] The "use OS window frame" preference does not work. The app always draws its own frame and the OS frame never appears.
 - [ ] A console window opens when the app starts on Windows. The binary should not spawn one — route stderr to a log file instead. Keep one file per run, named with the start and end date. Add a Help menu item that opens the current log, and a way to pick earlier logs in the app.
+- [x] the in-app update check always reports "update available". It string-compared the release tag (`0.9.002`) with the crate version (`0.9.1`), which never match. DONE: `check_updates` compares version numbers, and `scripts/release.sh` bumps the tag counter plus the Cargo.toml version together so each fix ships under a new release number.

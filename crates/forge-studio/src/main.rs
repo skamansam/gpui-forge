@@ -2310,6 +2310,13 @@ fn latest_release() -> Option<(String, String)> {
     Some((tag, url))
 }
 
+/// Numeric so a zero-padded tag counter (0.9.003) matches the crate
+/// semver (0.9.3).
+fn version_key(s: &str) -> Option<(u64, u64, u64)> {
+    let mut it = s.split('.').map(|p| p.parse::<u64>().ok());
+    Some((it.next()??, it.next()??, it.next()??))
+}
+
 /// `check_updates('quiet')` — Help → Check for Updates…, and the auto run
 /// at startup (the `quiet` arg). Writes `studio.update_status` and
 /// `studio.update_url`. A newer tag reports the release. Anything else —
@@ -2331,7 +2338,9 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
             match outcome {
                 Some((tag, url)) => {
                     let latest = tag.trim_start_matches('v');
-                    if latest != current {
+                    // Tags carry a zero-padded counter (0.9.003) and the
+                    // crate reports semver (0.9.3) — compare numerically.
+                    if version_key(latest) != version_key(current) {
                         // Package-managed installs update through the package
                         // manager, not the release page. The .deb and .rpm
                         // land the binary under /usr/lib/gpui-forge.

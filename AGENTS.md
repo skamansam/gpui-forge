@@ -29,3 +29,14 @@ is `scripts/ste-lint.py` and needs `python3` on PATH.
   you touch it, then it must come out clean.
 - Code comments and catalog `summary:` fields follow the same rule but the
   gate does not lint them mechanically. They stay advisory.
+
+## Releasing
+
+`scripts/release.sh` cuts the next release. It bumps the `v*` tag
+counter (v0.9.002 → v0.9.003), syncs the workspace `version` in
+Cargo.toml, commits, tags HEAD and pushes the branch plus the tag.
+The tag push runs the Release workflow.
+
+Do not re-point an existing tag at a new commit. Each fix ships under
+a new release number so users and package managers can tell builds
+apart.
