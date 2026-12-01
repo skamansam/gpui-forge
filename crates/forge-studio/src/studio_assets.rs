@@ -25,6 +25,22 @@ pub fn add_icon_root(dir: PathBuf) {
     }
 }
 
+/// Brand marks bundled with Studio — the shell's `Image src:` props resolve
+/// them through `AssetSource`, so the welcome tab and title bar draw the
+/// logo without a filesystem path. `env!("CARGO_MANIFEST_DIR")` bakes the
+/// CI build path into installed apps, so document-relative `src` cannot
+/// reach them.
+const BRAND: &[(&str, &[u8])] = &[
+    (
+        "brand/gpui_forge_icon_medallion.svg",
+        include_bytes!("../assets/brand/gpui_forge_icon_medallion.svg"),
+    ),
+    (
+        "brand/gpui_forge_icon_small.svg",
+        include_bytes!("../assets/brand/gpui_forge_icon_small.svg"),
+    ),
+];
+
 /// A second iconset bundled with Studio so non-lucide rendering can be
 /// exercised without a project — Heroicons (MIT), `icons/heroicons/…`.
 const HEROICONS: &[(&str, &[u8])] = &[
@@ -115,6 +131,9 @@ fn list_dir(root: &Path, path: &str, out: &mut Vec<SharedString>) {
 
 impl AssetSource for StudioAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some((_, bytes)) = BRAND.iter().find(|(p, _)| *p == path) {
+            return Ok(Some(Cow::Borrowed(*bytes)));
+        }
         if let Some((_, bytes)) = HEROICONS.iter().find(|(p, _)| *p == path) {
             return Ok(Some(Cow::Borrowed(*bytes)));
         }
@@ -150,8 +169,9 @@ impl AssetSource for StudioAssets {
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         let mut out = gpui_kit::assets::AllAssets.list(path)?;
         out.extend(
-            HEROICONS
+            BRAND
                 .iter()
+                .chain(HEROICONS.iter())
                 .filter(|(p, _)| p.starts_with(path))
                 .map(|(p, _)| (*p).into()),
         );

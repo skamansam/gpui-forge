@@ -246,7 +246,7 @@ titleBar: &titleBar
         gap: 12px
       children:
         - Image#logo:
-          src: ../../gpui_forge_icon_small.svg
+          src: brand/gpui_forge_icon_small.svg
           size: 18px
           style:
             align: center
@@ -319,7 +319,7 @@ welcomeTab: &welcomeTab
           style: {align: center, gap: 12px}
           children:
             - Image#welcome-logo:
-              src: ../../gpui_forge_icon_medallion.svg
+              src: brand/gpui_forge_icon_medallion.svg
               size: 150px
             - Label: Forge Studio
               style: {size: xl, weight: bold}
@@ -340,7 +340,7 @@ welcomeTab: &welcomeTab
               style: {width: 170px, min-height: 200px}
               children:
                 - Image#img-welcome:
-                  src: ../../gpui_forge_icon_medallion.svg
+                  src: brand/gpui_forge_icon_medallion.svg
                   size: 56px
                 - Text: A guided tour of Forge documents and the studio shell.
                   style: {size: sm, color: $theme.muted_foreground}
@@ -356,7 +356,7 @@ welcomeTab: &welcomeTab
               style: {width: 170px, min-height: 200px}
               children:
                 - Image#img-gallery:
-                  src: ../../gpui_forge_icon_medallion.svg
+                  src: brand/gpui_forge_icon_medallion.svg
                   size: 56px
                 - Select#widget_set:
                   options: $studio.widget_sets
@@ -377,7 +377,7 @@ welcomeTab: &welcomeTab
               style: {width: 170px, min-height: 200px}
               children:
                 - Image#img-blank:
-                  src: ../../gpui_forge_icon_medallion.svg
+                  src: brand/gpui_forge_icon_medallion.svg
                   size: 56px
                 - Text: An empty document — a clean canvas for something new.
                   style: {size: sm, color: $theme.muted_foreground}
@@ -1866,7 +1866,7 @@ Dialog#about:
       style: {gap: 12px, align: center}
       children:
         - Image:
-          src: ../../gpui_forge_icon_small.svg
+          src: brand/gpui_forge_icon_small.svg
           size: 48px
         - VStack:
           style: {gap: 2px}
