@@ -4024,7 +4024,19 @@ fn pane_sync(shared: SharedState, cx: &mut Context<ForgeView>) {
                         // mtime folds into the fed key so edits outside Studio
                         // (and to non-buffer files) still live-reload.
                         let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-                        let cmd = json!({"cmd":"load","doc":path.display().to_string()});
+                        // Installed builds lack the checkout — feed the
+                        // embedded doc over `source` instead.
+                        let embedded = (!path.exists())
+                            .then(|| studio_assets::embedded_doc(rel.trim_start_matches("../")))
+                            .flatten();
+                        let cmd = match embedded {
+                            Some(bytes) => json!({
+                                "cmd": "source",
+                                "src": String::from_utf8_lossy(bytes),
+                                "dir": dir.as_ref().map(|d| d.display().to_string()).unwrap_or_default(),
+                            }),
+                            None => json!({"cmd":"load","doc":path.display().to_string()}),
+                        };
                         let key = format!("{cmd}|{mtime:?}");
                         if fed.get(&pane.id) != Some(&key) {
                             pane_send(&pane.id, &cmd);

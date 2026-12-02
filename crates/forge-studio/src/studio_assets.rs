@@ -129,10 +129,26 @@ fn list_dir(root: &Path, path: &str, out: &mut Vec<SharedString>) {
     }
 }
 
+/// Embedded `examples/` docs — build.rs emits `DOCS` keyed by the
+/// repo-relative path. A `forge.Preview doc:` spec trims its `../`s and
+/// probes this table when the filesystem misses (installed builds).
+mod docs {
+    include!(concat!(env!("OUT_DIR"), "/docs.rs"));
+}
+
+/// The embedded doc for a repo-relative path, e.g.
+/// `examples/showcases/gpui-kit-showcase.forge.yaml`.
+pub fn embedded_doc(path: &str) -> Option<&'static [u8]> {
+    docs::DOCS.iter().find(|(p, _)| *p == path).map(|(_, b)| *b)
+}
+
 impl AssetSource for StudioAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         if let Some((_, bytes)) = BRAND.iter().find(|(p, _)| *p == path) {
             return Ok(Some(Cow::Borrowed(*bytes)));
+        }
+        if let Some(bytes) = embedded_doc(path) {
+            return Ok(Some(Cow::Borrowed(bytes)));
         }
         if let Some((_, bytes)) = HEROICONS.iter().find(|(p, _)| *p == path) {
             return Ok(Some(Cow::Borrowed(*bytes)));

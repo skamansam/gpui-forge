@@ -33,4 +33,32 @@ fn main() {
     table.push_str("];\n");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     std::fs::write(out.join("themes.rs"), table).unwrap();
+
+    // The showcase and demo docs a `forge.Preview doc:` renders — keyed by
+    // repo-relative path. Installed builds read them from the table. The
+    // filesystem wins when the checkout is there so dev edits apply.
+    let mut docs = String::from("pub static DOCS: &[(&str, &[u8])] = &[\n");
+    for group in ["examples/showcases", "examples/demos"] {
+        let dir = root.join("../..").join(group);
+        println!("cargo:rerun-if-changed={}", dir.display());
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("yaml"))
+            .collect();
+        files.sort();
+        for path in files {
+            let abs = std::fs::canonicalize(&path).unwrap();
+            docs.push_str(&format!(
+                "    (\"{}/{}\", include_bytes!(r\"{}\")),\n",
+                group,
+                path.file_name().unwrap().to_string_lossy(),
+                abs.display()
+            ));
+        }
+    }
+    docs.push_str("];\n");
+    std::fs::write(out.join("docs.rs"), docs).unwrap();
 }
