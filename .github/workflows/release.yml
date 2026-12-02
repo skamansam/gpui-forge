@@ -329,6 +329,7 @@ jobs:
           artifacts/*
           --target "${{ github.sha }}"
           --generate-notes
+          -R ${{ github.repository }}
           ${{ contains(inputs.version, '-') && '--prerelease' || '' }}
 
       # Dispatched `update` re-uploads onto the existing release — the
