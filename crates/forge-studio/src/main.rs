@@ -2033,45 +2033,60 @@ fn wizard_reseed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     );
 }
 
-/// The base's shipped example doc — `(stem, path)` — when the repo ships a
-/// showcase/dashboard the new project can start from.
-/// `(stem, path)` pairs the wizard's template select can offer for `base`:
-/// the base's shipped example doc plus every `examples/templates/*.forge.yaml`
-/// whose `base:` matches.
-fn wizard_template_docs(base: &str) -> Vec<(String, PathBuf)> {
-    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+/// A doc's source — the checkout file first, the embedded copy when the
+/// app runs installed. `key` is the repo-relative path, e.g.
+/// `examples/templates/kanban-board.forge.yaml`.
+fn doc_source(key: &str) -> Option<String> {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(key);
+    std::fs::read_to_string(&file).ok().or_else(|| {
+        studio_assets::embedded_doc(key)
+            .and_then(|b| std::str::from_utf8(b).ok())
+            .map(str::to_owned)
+    })
+}
+
+/// `(stem, source)` pairs the wizard's template select can offer for
+/// `base`: the base's shipped example doc plus every
+/// `examples/templates/*.forge.yaml` whose `base:` matches. Sources come
+/// from `doc_source` — the filesystem wins on a checkout so template
+/// edits apply.
+fn wizard_template_docs(base: &str) -> Vec<(String, String)> {
     let mut docs = Vec::new();
     let name = match base {
         "ratatui" => "demos/ratatui-dashboard".to_owned(),
         b => format!("showcases/{b}-showcase"),
     };
-    let path = examples.join(format!("{name}.forge.yaml"));
-    if path.is_file() {
+    if let Some(src) = doc_source(&format!("examples/{name}.forge.yaml")) {
         let stem = name.rsplit('/').next().unwrap_or(&name).to_owned();
-        docs.push((stem, path));
+        docs.push((stem, src));
     }
-    if let Ok(entries) = std::fs::read_dir(examples.join("templates")) {
-        let mut paths: Vec<PathBuf> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.to_string_lossy().ends_with(".forge.yaml"))
-            .filter(|p| template_base(p).as_deref() == Some(base))
-            .collect();
-        paths.sort();
-        for path in paths {
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let stem = name.strip_suffix(".forge.yaml").unwrap_or(name).to_owned();
-            docs.push((stem, path));
+    // Template stems — the checkout dir and the embedded table, deduped.
+    let mut stems: Vec<String> = Vec::new();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/templates");
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        stems.extend(entries.flatten().filter_map(|e| {
+            e.file_name()
+                .to_str()
+                .and_then(|n| n.strip_suffix(".forge.yaml").map(str::to_owned))
+        }));
+    }
+    stems.extend(studio_assets::embedded_doc_stems("examples/templates"));
+    stems.sort();
+    stems.dedup();
+    for stem in stems {
+        if let Some(src) = doc_source(&format!("examples/templates/{stem}.forge.yaml"))
+            && template_base(&src).as_deref() == Some(base)
+        {
+            docs.push((stem, src));
         }
     }
     docs
 }
 
 /// The `base:` line of a template doc, read from its first lines.
-fn template_base(path: &std::path::Path) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
+fn template_base(text: &str) -> Option<String> {
     text.lines().take(20).find_map(|l| {
         l.trim()
             .strip_prefix("base:")
@@ -2237,10 +2252,9 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
     // A picked template replaces the scaffold's `app.forge.yaml` — same
     // base either way, so only `meta.title` needs the project name.
     if template != "blank"
-        && let Some((_, src)) = wizard_template_docs(&base)
+        && let Some((_, doc)) = wizard_template_docs(&base)
             .into_iter()
             .find(|(stem, _)| *stem == template)
-        && let Ok(doc) = std::fs::read_to_string(&src)
     {
         let mut in_meta = false;
         let mut titled = false;

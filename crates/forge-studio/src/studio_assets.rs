@@ -143,6 +143,18 @@ pub fn embedded_doc(path: &str) -> Option<&'static [u8]> {
     docs::DOCS.iter().find(|(p, _)| *p == path).map(|(_, b)| *b)
 }
 
+/// File stems under an embedded dir — `examples/templates` gives the
+/// names `wizard_template_docs` offers when no checkout is around.
+pub fn embedded_doc_stems(dir: &str) -> impl Iterator<Item = String> + '_ {
+    let prefix = format!("{dir}/");
+    docs::DOCS.iter().filter_map(move |(p, _)| {
+        p.strip_prefix(&prefix)
+            .filter(|r| !r.contains('/'))
+            .and_then(|r| r.strip_suffix(".forge.yaml"))
+            .map(str::to_owned)
+    })
+}
+
 /// Writes the embedded help pages under `~/.gpui-forge/docs/` when they
 /// are missing or stale, and returns that dir. Installed builds have no
 /// checkout to root the `forge.Files` help tree at, so the pages become
