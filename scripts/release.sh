@@ -14,7 +14,10 @@ semver=$(echo "$counter" | awk -F. '{printf "%d.%d.%d", $1, $2, $3}')
 
 # The first bare `version =` line is [workspace.package]'s.
 sed -i "0,/^version = \"[^\"]*\"/s//version = \"$semver\"/" Cargo.toml
-git add Cargo.toml
+# The lockfile tracks the workspace version — regenerate it before the
+# commit or the push gate's compile dirties it and the push fails.
+cargo metadata --format-version 1 --quiet > /dev/null
+git add Cargo.toml Cargo.lock
 git commit -m "Bump the release version to $semver (v$counter)"
 git tag -a "v$counter" -m "Release v$counter"
 branch=$(git branch --show-current)
