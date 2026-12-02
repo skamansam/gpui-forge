@@ -46,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >-
           gh workflow run release.yml
-          --ref "${{ github.sha }}"
+          --ref "${{ github.ref_name }}"
           -f version="${{ inputs.version }}"
           -f mode=update
           -R ${{ github.repository }}
@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >-
           gh workflow run release.yml
-          --ref "${{ github.sha }}"
+          --ref "${{ github.ref_name }}"
           -f version="${{ steps.ver.outputs.version }}"
           -f mode=create
           -R ${{ github.repository }}
