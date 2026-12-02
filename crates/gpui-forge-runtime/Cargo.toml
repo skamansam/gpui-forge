@@ -117,6 +117,10 @@ ratatui-textarea = { version = "0.9", optional = true, default-features = false 
 iced = { version = "0.14", optional = true }
 serde_json = "1"
 dirs = "6"
+# `render_node` recurses once per document level. `maybe_grow` switches to
+# a fresh stack segment when the current one runs low. Document depth then
+# limits from the heap, not a fixed stack.
+stacker = "0.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # Terminal emulation for `mode: stream` preview panes (#120) — alacritty's

@@ -4994,6 +4994,7 @@ dependencies = [
  "ratatui-textarea",
  "ratatui-toaster",
  "serde_json",
+ "stacker",
  "tachyonfx",
  "throbber-widgets-tui",
  "time",

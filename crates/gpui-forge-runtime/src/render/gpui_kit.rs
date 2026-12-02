@@ -4120,6 +4120,20 @@ impl ForgeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        // Nested `for`/`if`/`each` blocks recurse here without passing
+        // `render_node` — grow the stack the same way.
+        stacker::maybe_grow(64 * 1024, 8 * 1024 * 1024, || {
+            self.expand_inner(node, key, window, cx)
+        })
+    }
+
+    fn expand_inner(
+        &mut self,
+        node: &Node,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let Some(control) = &node.control else {
             // `render_target` bakes scope vars on element nodes. Block-level
             // `for`/`with` children reach `render_node` through `render_kids`
@@ -5496,6 +5510,22 @@ impl ForgeView {
     /// child content into their own proxy entities (re-entering through
     /// `Entity::update` inside this render pass would double-borrow).
     pub fn render_node(
+        &mut self,
+        node: &Node,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        // The element tree builds bottom-up — one recursion level per
+        // document depth, and each level's frame is the largest match arm's
+        // temporaries. Deep shells overflow even a grown main stack, so grow
+        // on demand: 64 KiB headroom then a fresh 8 MiB segment per call.
+        stacker::maybe_grow(64 * 1024, 8 * 1024 * 1024, || {
+            self.render_node_inner(node, key, window, cx)
+        })
+    }
+
+    fn render_node_inner(
         &mut self,
         node: &Node,
         key: &str,
