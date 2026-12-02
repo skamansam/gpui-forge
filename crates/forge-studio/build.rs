@@ -38,7 +38,7 @@ fn main() {
     // repo-relative path. Installed builds read them from the table. The
     // filesystem wins when the checkout is there so dev edits apply.
     let mut docs = String::from("pub static DOCS: &[(&str, &[u8])] = &[\n");
-    for group in ["examples/showcases", "examples/demos"] {
+    for group in ["examples/showcases", "examples/demos", "examples/templates"] {
         let dir = root.join("../..").join(group);
         println!("cargo:rerun-if-changed={}", dir.display());
         let mut files: Vec<_> = std::fs::read_dir(&dir)

@@ -649,12 +649,39 @@ fn usage() {
 }
 
 /// The gpui-forge workspace root — this crate sits at `<root>/crates/forge-cli`.
+/// `GPUI_FORGE_ROOT` overrides the compile-time path. Installed builds need
+/// it since their manifest dir points at the CI checkout that built them.
 fn workspace_root() -> PathBuf {
+    if let Ok(dir) = std::env::var("GPUI_FORGE_ROOT") {
+        return PathBuf::from(dir);
+    }
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(Path::parent)
         .unwrap_or_else(|| Path::new("."))
         .to_path_buf()
+}
+
+/// True when `root` is a live checkout, not a dead CI path baked into an
+/// installed binary. Scaffolded apps path-dep on `crates/`, so commands
+/// that generate code must refuse instead of emitting a broken project.
+fn workspace_ok(root: &Path) -> bool {
+    root.join("crates/forge-cli/Cargo.toml").is_file()
+}
+
+/// `workspace_root` plus the installed-build guard — call sites that write
+/// path deps bail with an actionable message rather than scaffold a crate
+/// that can never compile.
+fn live_workspace_root() -> Option<PathBuf> {
+    let root = workspace_root()
+        .canonicalize()
+        .unwrap_or_else(|_| workspace_root());
+    if workspace_ok(&root) {
+        Some(root)
+    } else {
+        eprintln!("forge: no gpui-forge checkout found — set GPUI_FORGE_ROOT to a clone");
+        None
+    }
 }
 
 /// `forge schema` — JSON Schema emission. Bare `forge schema` prints the
@@ -1230,9 +1257,9 @@ fn convert_cmd(rest: &[String]) -> i32 {
 /// AppDir (+AppImage when appimagetool is installed, else a tarball).
 /// For other platforms it emits .app/.nsi scaffolding.
 fn package_cmd(rest: &[String]) -> i32 {
-    let root = workspace_root()
-        .canonicalize()
-        .unwrap_or_else(|_| workspace_root());
+    let Some(root) = live_workspace_root() else {
+        return 1;
+    };
     // Binary mode: the manifest names a workspace crate (e.g. forge-studio) —
     // release-build it directly instead of scaffolding a generated app.
     let dir = doc_path(rest)
@@ -2081,9 +2108,9 @@ fn build_cmd(rest: &[String]) -> i32 {
         eprintln!("forge: cannot create {}: {e}", dir.display());
         return 1;
     }
-    let root = workspace_root()
-        .canonicalize()
-        .unwrap_or_else(|_| workspace_root());
+    let Some(root) = live_workspace_root() else {
+        return 1;
+    };
     // Wire the document's `use:` imports to adapter crates: path dep +
     // register_library call per known library (#loose-ends).
     let doc_src = std::fs::read_to_string(&path).unwrap_or_default();
@@ -2543,9 +2570,9 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
         eprintln!("forge: no usable documents — every listed file failed to parse");
         return 1;
     }
-    let root = workspace_root()
-        .canonicalize()
-        .unwrap_or_else(|_| workspace_root());
+    let Some(root) = live_workspace_root() else {
+        return 1;
+    };
     let libs = manifest
         .libraries
         .iter()
