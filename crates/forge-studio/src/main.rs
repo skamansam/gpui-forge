@@ -11,6 +11,9 @@
 //! inspector are all declared in YAML and interpreted by `ForgeView`. Events in that
 //! document call the hooks registered below.
 
+mod embedded_themes {
+    include!(concat!(env!("OUT_DIR"), "/themes.rs"));
+}
 mod manifest;
 mod studio_log;
 
@@ -405,22 +408,18 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     view.register_library(forge_lib_flow::Flow::new());
     view.set_base_dir(env!("CARGO_MANIFEST_DIR"));
     let dark = Theme::global(cx).is_dark();
-    // Load every vendored theme JSON — `default-theme.json` is only
-    // light+dark. The full catalog lives in the workspace `themes/` dir.
-    // Load every vendored theme JSON — `default-theme.json` is only
-    // light+dark. The full catalog lives in the workspace `themes/` dir.
-    let themes_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
-    if let Ok(entries) = std::fs::read_dir(&themes_dir) {
-        for entry in entries.flatten() {
-            if entry.path().extension().and_then(|s| s.to_str()) == Some("json")
-                && let Ok(content) = std::fs::read_to_string(entry.path())
-            {
-                let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(&content);
-            }
-        }
+    // Load every embedded theme JSON — `default-theme.json` is only
+    // light+dark. The catalog ships inside the binary so installed
+    // builds see it too.
+    for content in embedded_themes::THEMES {
+        let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(content);
     }
-    // Watch the dir too — editing a theme JSON reloads the registry live.
-    let _ = ThemeRegistry::watch_dir(themes_dir, cx, |_| {});
+    // Watch the checkout dir too — editing a theme JSON reloads the
+    // registry live during development. Installed builds lack the dir.
+    let themes_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    if themes_dir.is_dir() {
+        let _ = ThemeRegistry::watch_dir(themes_dir, cx, |_| {});
+    }
     let sorted = ThemeRegistry::global(cx).sorted_themes();
     let light_themes: Vec<String> = sorted
         .iter()
