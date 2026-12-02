@@ -1,11 +1,24 @@
 name: Release
 
-# Tag push publishes a GitHub release. A manual run just uploads build
-# artifacts — handy for testing a platform build without cutting a tag.
+# Tag push publishes a GitHub release. A manual run defaults to uploading
+# build artifacts only. `mode: create` cuts the tag and release from the
+# dispatched ref. The preview and merge-bump workflows use it — a tag
+# pushed by GITHUB_TOKEN never starts a run. `mode: update` rebuilds
+# the same version and re-uploads its assets.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without the v (0.9.6, 0.9.6-preview.fix-x.2)"
+        required: true
+        type: string
+      mode:
+        description: "Publish behavior"
+        type: choice
+        options: [artifacts-only, create, update]
+        default: artifacts-only
 
 concurrency:
   group: release-${{ github.ref }}
@@ -99,14 +112,17 @@ jobs:
           strip dist/* || true
           tar -czf "gpui-forge-${{ matrix.name }}.tar.gz" -C dist .
 
-      # VERSION: the tag name on releases, the workspace version on
-      # manual runs. Package names and installer metadata read it.
+      # VERSION: the tag name on releases, the `version` input on manual
+      # runs. Package names and installer metadata read it.
       - name: Resolve VERSION
         shell: bash
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          [ "$VER" = "$GITHUB_REF_NAME" ] && \
-            VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "$VER" = "$GITHUB_REF_NAME" ]; then
+            VER="${{ inputs.version }}"
+            [ -n "$VER" ] || \
+              VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          fi
           echo "VERSION=$VER" >> "$GITHUB_ENV"
 
       # .deb + .rpm via nfpm. The package lands binaries under
@@ -277,7 +293,10 @@ jobs:
   release:
     name: Publish release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      startsWith(github.ref, 'refs/tags/') ||
+      inputs.mode == 'create' ||
+      inputs.mode == 'update'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -288,16 +307,46 @@ jobs:
           pattern: gpui-forge-*
           path: artifacts
           merge-multiple: true
+
+      # Tag pushes publish through the action as before.
       - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-') }}
 
+      # Dispatched `create` cuts the tag and release at the built ref.
+      # A tag pushed here would not start a run anyway, and none is
+      # needed: the release itself is the endpoint.
+      - name: Create GitHub release (dispatched)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'create'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh release create "v${{ inputs.version }}"
+          artifacts/*
+          --target "${{ github.sha }}"
+          --generate-notes
+          ${{ contains(inputs.version, '-') && '--prerelease' || '' }}
+
+      # Dispatched `update` re-uploads onto the existing release — the
+      # manual "rebuild this version" path for branches.
+      - name: Update GitHub release (dispatched)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'update'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh release upload "v${{ inputs.version }}"
+          artifacts/*
+          --clobber -R ${{ github.repository }}
+
       # The apt/dnf repos regenerate inside the site deploy — rebuild it
-      # so the repo serves this release right away.
+      # so the repo serves this release right away. Stable releases only:
+      # a preview's packages must not reach the repos.
       - name: Trigger site rebuild
+        if: "!contains(inputs.version || github.ref_name, '-')"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # -R: the publish job has no checkout, so gh has no git context.

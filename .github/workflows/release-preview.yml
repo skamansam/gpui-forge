@@ -1,0 +1,83 @@
+name: Preview Release
+
+# Every push to a non-main branch cuts a preview release. The tag reads
+# `v<base>-preview.<branch-slug>.<n>` where base is the next patch over
+# the latest stable tag and n counts that branch's previews. The workflow
+# only dispatches Release — the builds and publishing happen there. A
+# GITHUB_TOKEN tag push would never start Release, so dispatching is the
+# only path. `[skip preview]` in the head commit opts out.
+#
+# Manual `mode: rebuild` re-runs the build for an existing preview version
+# and re-uploads its assets — same version, no bump.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview cuts a new version; rebuild re-uploads an existing one"
+        type: choice
+        options: [preview, rebuild]
+        default: preview
+      version:
+        description: "Rebuild only: the preview version to re-upload (0.9.6-preview.fix-x.2)"
+        required: false
+        type: string
+
+# A newer push supersedes a pending dispatch — the oldest previews die
+# before spending a 5-leg build on them.
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !contains(github.event.head_commit.message, '[skip preview]')
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Rebuild an existing preview release
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'rebuild'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh workflow run release.yml
+          --ref "${{ github.sha }}"
+          -f version="${{ inputs.version }}"
+          -f mode=update
+          -R ${{ github.repository }}
+
+      - name: Compute the next preview version
+        id: ver
+        if: github.event_name == 'push' || inputs.mode == 'preview'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          slug=$(echo "${GITHUB_REF_NAME}" | tr '[:upper:]' '[:lower:]' | \
+            tr -c 'a-z0-9.-' '-' | sed 's/^-*//; s/-*$//')
+          gh api "repos/${{ github.repository }}/git/refs/tags" \
+            --paginate --jq '.[].ref | sub("refs/tags/";"")' > /tmp/tags.txt
+          base=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' /tmp/tags.txt | sort -V | tail -1)
+          base=${base#v}
+          [ -n "$base" ] || base=0.9.0
+          next=$(echo "$base" | awk -F. '{printf "%d.%d.%d", $1, $2, $3 + 1}')
+          n=$(grep -c "^v.*-preview\.${slug}\." /tmp/tags.txt || true)
+          n=$((n + 1))
+          echo "version=${next}-preview.${slug}.${n}" >> "$GITHUB_OUTPUT"
+          echo "slug=${slug}" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch the Release build
+        if: github.event_name == 'push' || inputs.mode == 'preview'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh workflow run release.yml
+          --ref "${{ github.sha }}"
+          -f version="${{ steps.ver.outputs.version }}"
+          -f mode=create
+          -R ${{ github.repository }}

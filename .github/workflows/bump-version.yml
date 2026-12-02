@@ -1,0 +1,67 @@
+name: Version Bump
+
+# On a merged PR the labels pick the bump: `bug` → patch (default),
+# `enhancement`/`feature` → minor, `breaking` → major. The bump commit
+# lands on main, then Release runs as a `mode: create` dispatch. A tag
+# pushed by GITHUB_TOKEN never starts a workflow. Dispatching is the
+# only bot path that works.
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+jobs:
+  bump:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve the bump kind from PR labels
+        id: kind
+        run: |
+          set -euo pipefail
+          labels='${{ join(github.event.pull_request.labels.*.name, " ") }}'
+          kind=patch
+          case " $labels " in
+            *" breaking "*) kind=major ;;
+            *" enhancement "*|*" feature "*) kind=minor ;;
+          esac
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "labels: $labels -> $kind"
+
+      - name: Bump version, sync lockfile, commit
+        env:
+          KIND: ${{ steps.kind.outputs.kind }}
+        run: |
+          set -euo pipefail
+          current=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          next=$(echo "$current" | awk -F. -v k="$KIND" \
+            '{if(k=="major"){printf "%d.0.0",$1+1}
+              else if(k=="minor"){printf "%d.%d.0",$1,$2+1}
+              else{printf "%d.%d.%d",$1,$2,$3+1}}')
+          sed -i '0,/^version = ".*"$/s//version = "'"$next"'"/' Cargo.toml
+          cargo generate-lockfile --offline
+          git config user.name "github-actions[bot]"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock
+          git commit -m "Bump the release version to $next (v$next)"
+          git push origin main
+          echo "next=$next" >> "$GITHUB_ENV"
+
+      - name: Dispatch the Release build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh workflow run release.yml
+          --ref main
+          -f version="$next"
+          -f mode=create
+          -R ${{ github.repository }}
