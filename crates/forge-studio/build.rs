@@ -60,5 +60,33 @@ fn main() {
         }
     }
     docs.push_str("];\n");
-    std::fs::write(out.join("docs.rs"), docs).unwrap();
+
+    // The bundled help library — `docs/**/*.md` recursively, keyed by
+    // `docs/<relpath>`. The help browser materializes them under
+    // `~/.gpui-forge/docs/` when no checkout is around.
+    let docs_dir = root.join("../../docs");
+    println!("cargo:rerun-if-changed={}", docs_dir.display());
+    let mut help = String::from("pub static HELP: &[(&str, &[u8])] = &[\n");
+    let mut stack = vec![docs_dir.clone()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("md") {
+                let abs = std::fs::canonicalize(&path).unwrap();
+                let rel = path.strip_prefix(&docs_dir).unwrap().to_string_lossy();
+                help.push_str(&format!(
+                    "    (\"docs/{}\", include_bytes!(r\"{}\")),\n",
+                    rel.replace('\\', "/"),
+                    abs.display()
+                ));
+            }
+        }
+    }
+    help.push_str("];\n");
+    std::fs::write(out.join("docs.rs"), format!("{docs}{help}")).unwrap();
 }

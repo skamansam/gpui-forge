@@ -132,6 +132,7 @@ fn list_dir(root: &Path, path: &str, out: &mut Vec<SharedString>) {
 /// Embedded `examples/` docs — build.rs emits `DOCS` keyed by the
 /// repo-relative path. A `forge.Preview doc:` spec trims its `../`s and
 /// probes this table when the filesystem misses (installed builds).
+/// `HELP` keys `docs/<relpath>` — the help browser's markdown library.
 mod docs {
     include!(concat!(env!("OUT_DIR"), "/docs.rs"));
 }
@@ -140,6 +141,29 @@ mod docs {
 /// `examples/showcases/gpui-kit-showcase.forge.yaml`.
 pub fn embedded_doc(path: &str) -> Option<&'static [u8]> {
     docs::DOCS.iter().find(|(p, _)| *p == path).map(|(_, b)| *b)
+}
+
+/// Writes the embedded help pages under `~/.gpui-forge/docs/` when they
+/// are missing or stale, and returns that dir. Installed builds have no
+/// checkout to root the `forge.Files` help tree at, so the pages become
+/// real files. Dev runs keep the checkout dir instead.
+pub fn materialize_help() -> PathBuf {
+    let dir = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join(".gpui-forge")
+        .join("docs");
+    for (rel, bytes) in docs::HELP {
+        let file = dir.join(rel.trim_start_matches("docs/"));
+        let fresh = std::fs::read(&file).is_ok_and(|on_disk| on_disk == *bytes);
+        if !fresh
+            && let Some(parent) = file.parent()
+            && std::fs::create_dir_all(parent).is_ok()
+        {
+            let _ = std::fs::write(&file, bytes);
+        }
+    }
+    dir
 }
 
 impl AssetSource for StudioAssets {

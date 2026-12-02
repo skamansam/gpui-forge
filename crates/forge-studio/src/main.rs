@@ -2269,10 +2269,22 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
     status(view, &format!("created project `{name}`"), cx);
 }
 
+/// The dir the help browser reads — the checkout's `docs/` when it is
+/// there, the materialized embedded copy under `~/.gpui-forge/docs/`
+/// when the app runs installed.
+fn help_root_dir() -> std::path::PathBuf {
+    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    if docs.is_dir() {
+        docs
+    } else {
+        studio_assets::materialize_help()
+    }
+}
+
 /// The bundled help library — `docs/**/*.md` from the workspace root,
 /// as `{title, path}` rows for the help browser's topic list.
 fn help_pages() -> Vec<Json> {
-    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let docs = help_root_dir();
     let mut pages = Vec::new();
     let mut stack = vec![docs.clone()];
     while let Some(dir) = stack.pop() {
@@ -2317,7 +2329,7 @@ fn help_pages() -> Vec<Json> {
 /// tree at the bundled docs folder, preloads the first page, then opens the
 /// help browser dialog.
 fn help_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
-    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let docs = help_root_dir();
     view.update_state(
         &parse_path("studio.help_root").unwrap(),
         Json::String(docs.display().to_string()),
