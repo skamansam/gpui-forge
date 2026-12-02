@@ -3869,7 +3869,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "forge-cli"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "gpui-forge-runtime",
  "serde",
@@ -3879,14 +3879,14 @@ dependencies = [
 
 [[package]]
 name = "forge-compiler"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "forge-spec",
 ]
 
 [[package]]
 name = "forge-hooks"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "gpui-forge-runtime",
  "inventory",
@@ -3895,7 +3895,7 @@ dependencies = [
 
 [[package]]
 name = "forge-hooks-macros"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3904,7 +3904,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-base"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "base-gpui",
  "gpui-forge-runtime",
@@ -3914,7 +3914,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-ely"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "anyhow",
  "ely-core",
@@ -3927,7 +3927,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-flow"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "gpui-flow",
  "gpui-forge-runtime",
@@ -3935,7 +3935,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-guise"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "ferrum-flow",
  "gpui-forge-runtime",
@@ -3946,7 +3946,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-hig"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "gpui-apple-hig",
  "gpui-forge-runtime",
@@ -3955,14 +3955,14 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-template"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "gpui-forge-runtime",
 ]
 
 [[package]]
 name = "forge-lib-video"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "gpui-forge-runtime",
  "gpui-video-player",
@@ -3972,7 +3972,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-zorite"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "gpui-forge-runtime",
  "gpui-pdf",
@@ -3983,7 +3983,7 @@ dependencies = [
 
 [[package]]
 name = "forge-preview"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "bezel",
  "crossterm 0.28.1",
@@ -4009,7 +4009,7 @@ dependencies = [
 
 [[package]]
 name = "forge-spec"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "jsonschema",
  "saphyr",
@@ -4021,7 +4021,7 @@ dependencies = [
 
 [[package]]
 name = "forge-studio"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "forge-hooks",
  "forge-hooks-macros",
@@ -4040,7 +4040,7 @@ dependencies = [
 
 [[package]]
 name = "forge-term"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "alacritty_terminal",
  "gpui-pre",
@@ -4048,7 +4048,7 @@ dependencies = [
 
 [[package]]
 name = "forge-web-canvas"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "bezel",
  "bezel-gpui-web",
@@ -4973,7 +4973,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-forge-runtime"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "ansi-to-tui",
  "bezel",
@@ -5521,8 +5521,6 @@ dependencies = [
 [[package]]
 name = "gpui-pre-windows"
 version = "0.3.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80670f987b920fba019917b2e222ecf2b377f2a6d77872010c7d284c235837b3"
 dependencies = [
  "accesskit",
  "accesskit_windows",

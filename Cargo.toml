@@ -45,6 +45,11 @@ gpui-pdf = { path = "vendor/gpui-pdf" }
 # gpui-symbols' non-macOS stub predates the weight/scale/mode args its call
 # site passes — the vendored stub takes the macOS signature (#88).
 gpui-symbols = { path = "vendor/gpui-symbols" }
+# gpui-pre-windows ignores `window_decorations`: normal windows never get
+# WS_CAPTION and `request_decorations` is a no-op. The vendored crate adds
+# WS_CAPTION for `WindowDecorations::Server`, honors live style switches and
+# reports `window_decorations` correctly.
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 # grid 0.18.x is pinned by taffy 0.9 (gpui 0.2.2, adabraka-gpui) and the
 # expand_rows/expand_cols overflow fix only shipped in 1.0.x. The vendored
 # 0.18.1 backports the safe_add/safe_multiply guards from 1.0.1.

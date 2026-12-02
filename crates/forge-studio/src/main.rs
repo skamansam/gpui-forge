@@ -5468,9 +5468,9 @@ fn doc_save(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     status(view, &format!("saved {}", target.display()), cx);
 }
 
-/// Live window-chrome switch — `request_decorations` applies on Linux.
-/// macOS ignores it, so the transparent-titlebar half of the preference
-/// there needs a restart.
+/// Live window-chrome switch — `request_decorations` applies on Linux and
+/// Windows. macOS ignores it, so the transparent-titlebar half of the
+/// preference there needs a restart.
 fn apply_decorations(view: &ForgeView, cx: &mut Context<ForgeView>) {
     let native = get_path(
         view.state(),
