@@ -1023,11 +1023,15 @@ themesTab: &themesTab
                     min-height: 0
                     border: 1px
                 - HStack:
-                  style: {justify: start}
+                  style: {justify: start, gap: 8px}
                   children:
                     - Button: Apply
                       variant: Primary
                       on click: apply_theme_json()
+                    - Button: Save to project
+                      variant: Secondary
+                      tooltip: write the edited JSON to the project's themes dir
+                      on click: save_theme()
         - ResizablePanel:
           size: 360
           min-size: 240

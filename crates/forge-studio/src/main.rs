@@ -637,6 +637,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "apply_theme",
         "apply_theme_name",
         "apply_theme_json",
+        "save_theme",
         "reset_theme",
         "cycle_preview_base",
         "persist_preview_base",
@@ -1222,6 +1223,60 @@ fn apply_theme_json(
             host_send_theme(view, cx);
         }
         Err(e) => view.report(format!("theme json: {e}")),
+    }
+}
+
+/// `save_theme()` — write the editor's `ThemeSet` JSON into the open
+/// project's themes dir (`[themes] dir` or `themes/`), then refresh so
+/// the saved theme lands in the pickers. `forge build` ships the dir
+/// with the app, so the theme rides along.
+#[forge_hooks_macros::forge_hook]
+fn save_theme(view: &mut ForgeView, _ctx: &HookCtx, _args: &[String], cx: &mut Context<ForgeView>) {
+    let Some(json) = view
+        .state()
+        .get("studio")
+        .and_then(|s| s.get("theme_json"))
+        .and_then(|j| j.as_str())
+        .map(|s| s.to_owned())
+    else {
+        return;
+    };
+    let name = match serde_json::from_str::<ThemeSet>(&json)
+        .ok()
+        .and_then(|set| set.themes.into_iter().next())
+    {
+        Some(config) => config.name.to_string(),
+        None => {
+            view.report("theme json: parse failed — fix it before saving".to_owned());
+            return;
+        }
+    };
+    let project = view.state()["studio"]["project"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    if project.is_empty() {
+        status(view, "no project open — open one to save a theme", cx);
+        return;
+    }
+    let root = PathBuf::from(project);
+    let dir = themes_root(&root);
+    let slug: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect();
+    let slug = slug.trim_matches('-').to_owned();
+    let file = dir.join(format!(
+        "{}.json",
+        if slug.is_empty() { "theme" } else { &slug }
+    ));
+    match std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, &json)) {
+        Ok(()) => {
+            refresh_themes(view, &root, cx);
+            status(view, &format!("saved theme to {}", file.display()), cx);
+        }
+        Err(e) => view.report(format!("save theme: {e}")),
     }
 }
 
