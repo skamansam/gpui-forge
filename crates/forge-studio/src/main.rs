@@ -1,4 +1,10 @@
 #![recursion_limit = "256"]
+// Release builds ship without a console — diagnostics go to the per-run
+// log file under `~/.gpui-forge/logs/` (Help → View Logs…).
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 //! Forge Studio: a Forge document rendered by the Forge runtime.
 //!
 //! The shell is `studio.forge.yaml` — toolbar, palette, source editor, preview and
@@ -6,6 +12,7 @@
 //! document call the hooks registered below.
 
 mod manifest;
+mod studio_log;
 
 use manifest::{manifest_section, manifest_value};
 
@@ -233,6 +240,7 @@ fn main() {
     // The shell document alone needs ~10MB of layout stack — re-exec under
     // a raised rlimit before gpui starts.
     gpui_forge_runtime::ensure_main_stack();
+    studio_log::init();
     add_icon_root(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets"));
     gpui_kit::application().with_assets(StudioAssets).run(|cx| {
         gpui_kit::init(cx);
@@ -246,6 +254,7 @@ fn main() {
         // only one of them (window close, Cmd-Q…). Pane hosts live in
         // HOSTS — without this they'd orphan and survive Studio's exit.
         cx.on_app_quit(|_| async move {
+            studio_log::finish();
             if let Some(mut host) = HOST.lock().unwrap().take() {
                 let _ = host.child.kill();
                 let _ = host.child.wait();
@@ -364,9 +373,11 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     let shell = file_src("studio.forge.yaml", SHELL);
     let (doc, diagnostics) = check::check(&shell, BASE_ID, &shared.borrow().catalogs);
     for d in &diagnostics {
-        eprintln!(
+        logln!(
             "studio.forge.yaml:{}:{}: {}",
-            d.pos.line, d.pos.col, d.message
+            d.pos.line,
+            d.pos.col,
+            d.message
         );
     }
     // `meta.watch` on the shell marks it for hot-reload. A broken parse
@@ -613,6 +624,9 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "wizard_create",
         "help_open",
         "help_load",
+        "logs_open",
+        "logs_load",
+        "logs_reveal",
         "check_updates",
         "raise_host",
         "pane_key",
@@ -1068,7 +1082,7 @@ fn open_dialog(
                 false
             });
             if !opened {
-                eprintln!("open_dialog: no live window for `{name}`");
+                logln!("open_dialog: no live window for `{name}`");
             }
         })
         .detach();
@@ -1316,6 +1330,9 @@ fn dispatch(
         "wizard_nav" => wizard_nav(view, args, cx),
         "wizard_create" => wizard_create(view, shared.clone(), cx),
         "help_open" => help_open(view, shared.clone(), cx),
+        "logs_open" => logs_open(view, shared.clone(), cx),
+        "logs_load" => logs_load(view, args, cx),
+        "logs_reveal" => logs_reveal(view, args, cx),
         "help_load" => help_load(view, args, cx),
         "check_updates" => check_updates(view, args, cx),
         "raise_host" => host_send(&json!({"cmd":"raise"})),
@@ -2289,6 +2306,55 @@ fn help_load(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeView>
     );
 }
 
+/// `logs_open()` — roots the Logs dialog's `forge.Files` at the log dir and
+/// preselects the current run's file. Mirrors `help_open`.
+fn logs_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
+    view.update_state(
+        &parse_path("studio.log_root").unwrap(),
+        Json::String(studio_log::dir().display().to_string()),
+        cx,
+    );
+    let sel = studio_log::path()
+        .or_else(studio_log::newest)
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    view.update_state(
+        &parse_path("studio.log_sel").unwrap(),
+        Json::String(sel.clone()),
+        cx,
+    );
+    view.update_state(
+        &parse_path("studio.log_text").unwrap(),
+        Json::String(studio_log::read(std::path::Path::new(&sel))),
+        cx,
+    );
+    open_dialog(view, &["logs".into()], &shared, cx);
+}
+
+/// `logs_load()` — a log row's `select`. The row already wrote its path to
+/// `studio.log_sel`. Load that file into `studio.log_text`.
+fn logs_load(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeView>) {
+    let path = get_path(view.state(), &parse_path("studio.log_sel").unwrap())
+        .and_then(|j| j.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    if !std::path::Path::new(&path).is_file() {
+        return;
+    }
+    let text = studio_log::read(std::path::Path::new(&path));
+    view.update_state(
+        &parse_path("studio.log_text").unwrap(),
+        Json::String(text),
+        cx,
+    );
+}
+
+/// `logs_reveal()` — show the logs folder in the OS file manager.
+fn logs_reveal(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeView>) {
+    let dir = studio_log::dir();
+    cx.reveal_path(&dir);
+    status(view, &format!("revealed {}", dir.display()), cx);
+}
+
 /// GitHub's latest-release payload for `check_updates` — the tag and the
 /// release page URL, nothing else.
 fn latest_release() -> Option<(String, String)> {
@@ -2602,7 +2668,7 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
     let spawned = preview_command(&binary, &base)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::inherit())
+        .stderr(std::process::Stdio::piped())
         .spawn();
     let mut child = match spawned {
         Ok(child) => child,
@@ -2611,6 +2677,19 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
             return;
         }
     };
+    // stderr lands in the run's log file — release builds carry no console
+    // for it to reach.
+    if let Some(stderr) = child.stderr.take() {
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            for line in std::io::BufReader::new(stderr)
+                .lines()
+                .map_while(Result::ok)
+            {
+                studio_log::write(&format!("[preview] {line}"));
+            }
+        });
+    }
     let Some(stdin) = child.stdin.take() else {
         status(view, "cannot spawn forge-preview: no stdin", cx);
         return;
@@ -6170,12 +6249,12 @@ fn vendor_doc_icons(
         match result {
             Ok((0, _, _)) => {}
             Ok((n, missing, dest)) => {
-                eprintln!("[icons] vendored {n} icons → {}", dest.display());
+                logln!("[icons] vendored {n} icons → {}", dest.display());
                 if !missing.is_empty() {
-                    eprintln!("[icons] not found in `{set_name}`: {}", missing.join(", "));
+                    logln!("[icons] not found in `{set_name}`: {}", missing.join(", "));
                 }
             }
-            Err(e) => eprintln!("[icons] vendor failed: {e}"),
+            Err(e) => logln!("[icons] vendor failed: {e}"),
         }
         // Fresh files under the assets root resolve on the next render.
         cx.update(|app| app.refresh_windows());

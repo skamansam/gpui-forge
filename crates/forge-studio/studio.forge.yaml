@@ -227,6 +227,12 @@ helpMenu: &helpMenu
     - MenuItem: Forge Studio Help
       icon: book-open
       on click: help_open()
+    - MenuItem: View Logs…
+      icon: file-text
+      on click: logs_open()
+    - MenuItem: Reveal Logs Folder
+      icon: folder-open
+      on click: logs_reveal()
     - MenuItem: Check for Updates…
       icon: refresh-cw
       on click: check_updates()
@@ -1843,6 +1849,49 @@ Dialog#help:
               text: "{$studio.help_text}"
               format: markdown
               style: {grow: true}
+
+
+# ============================================================================
+# THE LOGS BROWSER
+# ============================================================================
+# Help → View Logs…. `logs_open` roots a `forge.Files` tree at the per-run
+# log dir. A row's `select` writes `studio.log_sel` and `logs_load` swaps
+# `studio.log_text`. Release builds carry no console — these files are the
+# diagnostics trail.
+Dialog#logs:
+  resizable: true
+  title: Forge Studio Logs
+  style:
+    width: 840px
+    height: 560px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - HStack:
+      style: {grow: true, min-height: 0}
+      children:
+        - VStack:
+          style:
+            width: 240px
+            padding: 8px
+            gap: 2px
+            overflow: scroll
+          children:
+            - forge.Files#log_tree:
+              root: "{$studio.log_root}"
+              filter: ["*.log"]
+              search: true
+              selected: bind $studio.log_sel
+              on select: logs_load()
+              style: {grow: true, min-height: 0}
+        - VStack:
+          style: {grow: true, min-width: 0, padding: 16px, overflow: scroll}
+          children:
+            - Text#log_preview:
+              text: "{$studio.log_text}"
+              style: {grow: true, size: sm}
 
 
 # ============================================================================

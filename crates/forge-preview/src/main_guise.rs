@@ -1,3 +1,7 @@
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 //! `forge-preview-guise` — the out-of-process preview host for the guise base
 //! (crates.io gpui 0.2.2 + guise). Same wire protocol as `forge-preview`.
 //! Studio spawns this binary for `base: guise` documents (#96).

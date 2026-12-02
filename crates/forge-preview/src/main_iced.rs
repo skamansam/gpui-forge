@@ -1,3 +1,7 @@
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 //! `forge-preview-iced` — the out-of-process preview host for the iced base
 //! (#113). Same JSON wire protocol. The host is an `iced::application` whose
 //! update loop bridges the channel into the view's Elm messages.

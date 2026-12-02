@@ -1,3 +1,7 @@
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 //! `forge-preview` — an out-of-process preview host for a Forge document.
 //!
 //! One host per component-system base (#97): Studio spawns the binary for the

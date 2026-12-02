@@ -4033,6 +4033,7 @@ dependencies = [
  "forge-lib-zorite",
  "gpui-forge-runtime",
  "gpui-kit",
+ "jiff",
  "serde_json",
  "toml_edit 0.22.27",
  "x11rb 0.14.0",
