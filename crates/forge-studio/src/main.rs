@@ -2640,7 +2640,6 @@ fn apply_update(file: &Path) -> bool {
             app.display(),
             app.display(),
             app.display(),
-            app.display(),
             app.display()
         );
         std::process::Command::new("sh")
