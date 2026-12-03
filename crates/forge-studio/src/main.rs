@@ -2498,7 +2498,7 @@ fn version_key(s: &str) -> Option<(u64, u64, u64)> {
     Some((it.next()??, it.next()??, it.next()??))
 }
 
-/// The downloaded update payload — the background fetch writes it,
+/// The downloaded update payload — the background download writes it,
 /// `install_update` and the quit hook run it.
 static UPDATE_FILE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
@@ -2555,8 +2555,8 @@ fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
     ok.then_some(dest)
 }
 
-/// Launches the downloaded update payload and returns true when the
-/// install kicked off. Windows gets the NSIS silent flag. macOS mounts
+/// Applies the downloaded update payload and returns true when the
+/// spawn worked. Windows gets the NSIS silent flag. macOS mounts
 /// the dmg, `ditto`s the .app over the running bundle, strips the
 /// quarantine bit and relaunches. The leading `sleep` lets the quitting
 /// app exit before the copy.
