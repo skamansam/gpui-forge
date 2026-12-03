@@ -3306,12 +3306,13 @@ fn flatten_assets(entries: &[Json], root: &std::path::Path, out: &mut Vec<Json>)
 }
 
 /// The `forge` CLI beside the running Studio — the same sibling-binary
-/// convention the preview hosts use.
+/// convention the preview hosts use. `EXE_SUFFIX` covers `forge.exe` on
+/// Windows, where a bare `forge` path never matches a file.
 fn find_forge_binary() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()?
         .parent()
-        .map(|d| d.join("forge"))
+        .map(|d| d.join(format!("forge{}", std::env::consts::EXE_SUFFIX)))
         .filter(|p| p.is_file())
 }
 
@@ -3396,22 +3397,23 @@ fn find_preview_binary(base: &str) -> Option<PathBuf> {
     let dir = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|p| p.to_path_buf()));
+    let exe = std::env::consts::EXE_SUFFIX;
     let named = dir
         .as_ref()
-        .map(|d| d.join(format!("forge-preview-{base}")));
+        .map(|d| d.join(format!("forge-preview-{base}{exe}")));
     let nested = dir.as_ref().and_then(|d| {
         let profile = d.file_name()?;
         let root = d.parent()?.parent()?;
         let p = root.join(format!(
-            "hosts/{base}/target/{}/forge-preview-{base}",
+            "hosts/{base}/target/{}/forge-preview-{base}{exe}",
             profile.to_string_lossy()
         ));
         p.exists().then_some(p)
     });
     named.filter(|p| p.exists()).or(nested).or_else(|| {
         (base == BASE_ID).then(|| {
-            dir.map(|d| d.join("forge-preview"))
-                .unwrap_or_else(|| PathBuf::from("forge-preview"))
+            dir.map(|d| d.join(format!("forge-preview{exe}")))
+                .unwrap_or_else(|| PathBuf::from(format!("forge-preview{exe}")))
         })
     })
 }
