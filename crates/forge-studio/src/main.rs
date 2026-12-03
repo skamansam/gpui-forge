@@ -2538,7 +2538,7 @@ fn update_asset(assets: &[(String, String)]) -> Option<(String, String)> {
     }
 }
 
-/// `curl` an asset into `update_dir()` — same fetch pattern
+/// `curl` an asset into `update_dir()` — the same download pattern
 /// `latest_release` uses. Returns the file on success.
 fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
     let dir = update_dir();
