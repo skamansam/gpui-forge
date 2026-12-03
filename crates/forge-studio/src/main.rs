@@ -1947,7 +1947,7 @@ fn wizard_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Forge
         ("studio.wizard_name", Json::String(String::new())),
         (
             "studio.wizard_loc",
-            Json::String(std::env::var("HOME").unwrap_or_else(|_| ".".into())),
+            Json::String(home_dir().display().to_string()),
         ),
         ("studio.wizard_desc", Json::String(String::new())),
         ("studio.wizard_template", Json::String("blank".into())),
@@ -5027,12 +5027,22 @@ fn load_file(
     }
 }
 
+/// `$HOME` on Unix, `%USERPROFILE%` on Windows — the base for
+/// `~/.gpui-forge/`. Native Windows apps get no `HOME`, so the temp dir
+/// backs both up. Shared by `prefs_file`, `recents_file` and the new-
+/// project wizard's default location.
+fn home_dir() -> PathBuf {
+    std::env::var("HOME")
+        .ok()
+        .or_else(|| std::env::var("USERPROFILE").ok())
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+}
+
 /// Recent-files list, persisted one absolute path per line under
 /// `~/.local/share/gpui-forge/recent.txt` (first = most recent).
 fn recents_file() -> Option<PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .map(|h| PathBuf::from(h).join(".local/share/gpui-forge/recent.txt"))
+    Some(home_dir().join(".local/share/gpui-forge/recent.txt"))
 }
 
 fn load_recents() -> Vec<PathBuf> {
@@ -5047,9 +5057,7 @@ fn load_recents() -> Vec<PathBuf> {
 /// #123 — persisted preferences at `~/.gpui-forge/settings.toml` —
 /// `theme` + `dark` per user, in TOML like a real settings file.
 fn prefs_file() -> Option<PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .map(|h| PathBuf::from(h).join(".gpui-forge/settings.toml"))
+    Some(home_dir().join(".gpui-forge/settings.toml"))
 }
 
 /// The `native_decorations` preference — true means the WM draws the
