@@ -55,6 +55,39 @@ jobs:
           # release builds stay warning-free at the source, not by cap-lints.
       - uses: rui314/setup-mold@v1
         if: runner.os == 'Linux'
+
+      # VERSION: the tag name on releases, the `version` input on manual
+      # runs. Package names and installer metadata read it. Only a real
+      # tag ref may name the version — a branch like `v2-work` must fall
+      # through to the input.
+      - name: Resolve VERSION
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) VER="${GITHUB_REF_NAME#v}" ;;
+            *)
+              VER="$INPUT_VERSION"
+              [ -n "$VER" ] || \
+                VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+              ;;
+          esac
+          echo "VERSION=$VER" >> "$GITHUB_ENV"
+
+      # Stamp the release version into the workspace so `--version` and
+      # the update check report the tag's number, not the checkout's.
+      # `cargo metadata` resyncs the lockfile's version fields without
+      # touching pinned deps.
+      - name: Stamp VERSION into Cargo.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          perl -pi -e \
+            'unless ($done) { $done = s/^version = "[^"]*"/version = "'"$VERSION"'"/ }' \
+            Cargo.toml
+          cargo metadata --format-version 1 --quiet > /dev/null
+
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -111,19 +144,6 @@ jobs:
           done
           strip dist/* || true
           tar -czf "gpui-forge-${{ matrix.name }}.tar.gz" -C dist .
-
-      # VERSION: the tag name on releases, the `version` input on manual
-      # runs. Package names and installer metadata read it.
-      - name: Resolve VERSION
-        shell: bash
-        run: |
-          VER="${GITHUB_REF_NAME#v}"
-          if [ "$VER" = "$GITHUB_REF_NAME" ]; then
-            VER="${{ inputs.version }}"
-            [ -n "$VER" ] || \
-              VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          fi
-          echo "VERSION=$VER" >> "$GITHUB_ENV"
 
       # .deb + .rpm via nfpm. The package lands binaries under
       # /usr/lib/gpui-forge with /usr/bin symlinks, plus the desktop
@@ -319,18 +339,37 @@ jobs:
 
       # Dispatched `create` cuts the tag and release at the built ref.
       # A tag pushed here would not start a run anyway, and none is
-      # needed: the release itself is the endpoint.
+      # needed: the release itself is the endpoint. The draft-first
+      # sequence keeps a cancelled publish from leaving a public release
+      # with a partial asset set. Drafts are invisible. A later dispatch
+      # removes the stale draft before it recreates the release.
       - name: Create GitHub release (dispatched)
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'create'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: >-
-          gh release create "v${{ inputs.version }}"
-          artifacts/*
-          --target "${{ github.sha }}"
-          --generate-notes
-          -R ${{ github.repository }}
-          ${{ contains(inputs.version, '-') && '--prerelease' || '' }}
+          VERSION: ${{ inputs.version }}
+          TARGET: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # A superseded publish leaves a draft — remove it before the
+          # recreate. Only drafts: deleting a published release + tag
+          # would yank binaries testers may already have.
+          if gh release view "v$VERSION" -R ${{ github.repository }} \
+              --json isDraft --jq '.isDraft' | grep -q true; then
+            gh release delete "v$VERSION" --yes --cleanup-tag \
+              -R ${{ github.repository }}
+          fi
+          gh release create "v$VERSION" --draft \
+            --target "$TARGET" --generate-notes \
+            -R ${{ github.repository }}
+          gh release upload "v$VERSION" artifacts/* --clobber \
+            -R ${{ github.repository }}
+          case "$VERSION" in
+            *-*) PRE=--prerelease ;;
+            *) PRE="" ;;
+          esac
+          gh release edit "v$VERSION" --draft=false $PRE \
+            -R ${{ github.repository }}
 
       # Dispatched `update` re-uploads onto the existing release — the
       # manual "rebuild this version" path for branches.
@@ -338,8 +377,9 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'update'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
         run: >-
-          gh release upload "v${{ inputs.version }}"
+          gh release upload "v$VERSION"
           artifacts/*
           --clobber -R ${{ github.repository }}
 

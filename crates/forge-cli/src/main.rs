@@ -2103,14 +2103,16 @@ fn build_cmd(rest: &[String]) -> i32 {
 
     // Scaffold a minimal app crate: Cargo.toml with path deps back into this
     // workspace, a generated main.rs and the document itself (embedded).
+    // Guard the workspace before touching the disk — installed builds
+    // bail here, and they should not leave a half-made `src/` behind.
+    let Some(root) = live_workspace_root() else {
+        return 1;
+    };
     let src_dir = dir.join("src");
     if let Err(e) = std::fs::create_dir_all(&src_dir) {
         eprintln!("forge: cannot create {}: {e}", dir.display());
         return 1;
     }
-    let Some(root) = live_workspace_root() else {
-        return 1;
-    };
     // Wire the document's `use:` imports to adapter crates: path dep +
     // register_library call per known library (#loose-ends).
     let doc_src = std::fs::read_to_string(&path).unwrap_or_default();

@@ -160,13 +160,9 @@ pub fn embedded_doc_stems(dir: &str) -> impl Iterator<Item = String> + '_ {
 /// checkout to root the `forge.Files` help tree at, so the pages become
 /// real files. Dev runs keep the checkout dir instead.
 pub fn materialize_help() -> PathBuf {
-    let dir = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default()
-        .join(".gpui-forge")
-        .join("docs");
+    let dir = crate::home_dir().join(".gpui-forge").join("docs");
     for (rel, bytes) in docs::HELP {
-        let file = dir.join(rel.trim_start_matches("docs/"));
+        let file = dir.join(rel.strip_prefix("docs/").unwrap_or(rel));
         let fresh = std::fs::read(&file).is_ok_and(|on_disk| on_disk == *bytes);
         if !fresh
             && let Some(parent) = file.parent()

@@ -240,6 +240,9 @@ helpMenu: &helpMenu
     - MenuItem: Install Update
       icon: download
       on click: install_update()
+    - MenuItem: View Release on GitHub
+      icon: external-link
+      on click: open_release()
     - MenuSeparator:
     - MenuItem: About Forge Studio
       icon: info
@@ -1948,6 +1951,10 @@ Dialog#about:
           variant: Secondary
           on click: install_update()
           if: $studio.update_ready
+        - Button: View release on GitHub
+          variant: Ghost
+          on click: open_release()
+          if: $studio.update_url
         - Button: Close
           variant: Primary
           on click: close_dialog()

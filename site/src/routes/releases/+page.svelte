@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { browser } from '$app/env';
 	import { marked } from 'marked';
+	import DOMPurify from 'dompurify';
 
 	type Asset = { name: string; browser_download_url: string; size: number };
 	type Release = {
@@ -12,31 +14,49 @@
 	};
 
 	let releases = $state<Release[]>([]);
+	// `releases/latest` is GitHub's newest stable release — a page of
+	// previews can push the last stable past per_page, so the hero does
+	// not rely on the list.
+	let latest = $state<Release | undefined>(undefined);
 	let error = $state('');
 
-	if (typeof fetch !== 'undefined') {
+	if (browser) {
+		fetch('https://api.github.com/repos/skamansam/gpui-forge/releases/latest')
+			.then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+			.then((r) => (latest = r))
+			.catch(() => (error = 'Could not load the latest release from GitHub.'));
 		fetch('https://api.github.com/repos/skamansam/gpui-forge/releases?per_page=20')
 			.then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
 			.then((r) => (releases = r))
-			.catch(() => (error = 'Could not load releases from GitHub.'));
+			.catch(() => {});
 	}
 
-	const stable = $derived(releases.filter((r) => !r.prerelease));
-	const latest = $derived(stable[0]);
-	const past = $derived(releases.filter((r) => r !== latest));
+	const past = $derived(releases.filter((r) => r.tag_name !== latest?.tag_name));
 
 	// OS detection — userAgentData is the modern source, navigator.platform
 	// the fallback. Linux is the default when neither names a winner.
 	type OsId = 'windows' | 'macos' | 'linux';
+	type Arch = 'arm' | 'x86';
+	const uaData = navigator as {
+		userAgentData?: { platform?: string; getHighEntropyValues?: (h: string[]) => Promise<{ architecture?: string }> };
+	};
 	const osId: OsId = (() => {
-		const p = (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ??
-			navigator.platform ??
-			'';
-		const s = p.toLowerCase();
+		const s = (uaData.userAgentData?.platform ?? navigator.platform ?? '').toLowerCase();
 		if (s.includes('win')) return 'windows';
 		if (s.includes('mac')) return 'macos';
 		return 'linux';
 	})();
+
+	// Arch detection — `platform` does not name Apple Silicon vs Intel.
+	// Default to the common case per OS, then refine with
+	// userAgentData where the browser offers it.
+	let arch = $state<Arch>(osId === 'windows' || osId === 'linux' ? 'x86' : 'arm');
+	uaData.userAgentData
+		?.getHighEntropyValues?.(['architecture'])
+		.then((v) => {
+			if (v.architecture === 'arm' || v.architecture === 'x86') arch = v.architecture;
+		})
+		.catch(() => {});
 
 	const OS_LABEL: Record<OsId, string> = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
 
@@ -47,19 +67,19 @@
 		name.includes('aarch64') || name.includes('arm64') ? 'arm' : 'x86';
 
 	// The friendliest file per OS — installers first, archives as the
-	// fallback link. macOS defaults to Apple Silicon, Linux to .deb.
-	function bestAsset(os: OsId, assets: Asset[]): Asset | undefined {
+	// fallback link. macOS prefers the detected arch's dmg.
+	function bestAsset(os: OsId, assets: Asset[], arch: Arch): Asset | undefined {
 		const mine = assets.filter((a) => osOf(a.name) === os);
 		if (os === 'windows')
 			return mine.find((a) => a.name.endsWith('.exe')) ?? mine[0];
 		if (os === 'macos')
 			return (
-				mine.find((a) => a.name.endsWith('.dmg') && isArch(a.name) === 'arm') ??
+				mine.find((a) => a.name.endsWith('.dmg') && isArch(a.name) === arch) ??
 				mine.find((a) => a.name.endsWith('.dmg')) ??
 				mine[0]
 			);
 		return (
-			mine.find((a) => a.name.endsWith('.deb') && isArch(a.name) === 'x86') ??
+			mine.find((a) => a.name.endsWith('.deb') && isArch(a.name) === arch) ??
 			mine.find((a) => a.name.endsWith('.deb')) ??
 			mine[0]
 		);
@@ -80,9 +100,12 @@
 
 	const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
 	const date = (iso: string) => iso.slice(0, 10);
-	const notes = (body: string) => marked.parse(body || '_No notes._', { async: false });
+	// Release notes are maintainer-written but marked passes raw HTML
+	// through — sanitize before injecting.
+	const notes = (body: string) =>
+		DOMPurify.sanitize(marked.parse(body || '_No notes._', { async: false }) as string);
 
-	const heroAsset = $derived(latest ? bestAsset(osId, latest.assets) : undefined);
+	const heroAsset = $derived(latest ? bestAsset(osId, latest.assets, arch) : undefined);
 	const heroAlts = $derived(
 		latest && heroAsset ? latest.assets.filter((a) => a !== heroAsset && osOf(a.name) === osId) : []
 	);

@@ -5961,10 +5961,13 @@ impl ForgeView {
                                         )
                                     })
                             };
+                            // Record the spec even on a miss — otherwise
+                            // the fs-stat + AssetSource probe re-runs
+                            // every frame.
                             if let Some(doc) = loaded {
                                 preview.update(cx, |view, cx| view.set_document(doc, cx));
-                                self.preview_srcs.insert(id.clone(), spec);
                             }
+                            self.preview_srcs.insert(id.clone(), spec);
                         }
                         // A view element sizes to content in a flex column.
                         // The `size_full` wrapper gives the nested view a

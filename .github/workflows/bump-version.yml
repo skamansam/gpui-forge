@@ -10,6 +10,12 @@ on:
     branches: [main]
     types: [closed]
 
+# Two merged PRs must not race — the second rebases onto the first's
+# bump commit instead of pushing a stale main.
+concurrency:
+  group: bump-main
+  cancel-in-progress: false
+
 jobs:
   bump:
     if: github.event.pull_request.merged == true
@@ -25,16 +31,19 @@ jobs:
 
       - name: Resolve the bump kind from PR labels
         id: kind
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, "\n") }}
         run: |
           set -euo pipefail
-          labels='${{ join(github.event.pull_request.labels.*.name, " ") }}'
           kind=patch
-          case " $labels " in
-            *" breaking "*) kind=major ;;
-            *" enhancement "*|*" feature "*) kind=minor ;;
-          esac
+          while IFS= read -r label; do
+            case "$label" in
+              breaking) kind=major ;;
+              enhancement|feature) [ "$kind" = patch ] && kind=minor ;;
+            esac
+          done <<< "$LABELS"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
-          echo "labels: $labels -> $kind"
+          printf 'labels:\n%s\n-> %s\n' "$LABELS" "$kind"
 
       - name: Bump version, sync lockfile, commit
         env:
@@ -47,12 +56,13 @@ jobs:
               else if(k=="minor"){printf "%d.%d.0",$1,$2+1}
               else{printf "%d.%d.%d",$1,$2,$3+1}}')
           sed -i '0,/^version = ".*"$/s//version = "'"$next"'"/' Cargo.toml
-          cargo generate-lockfile --offline
+          cargo metadata --format-version 1 --quiet > /dev/null
           git config user.name "github-actions[bot]"
           git config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
           git add Cargo.toml Cargo.lock
           git commit -m "Bump the release version to $next (v$next)"
+          git pull --rebase origin main
           git push origin main
           echo "next=$next" >> "$GITHUB_ENV"
 

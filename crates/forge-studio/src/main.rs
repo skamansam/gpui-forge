@@ -20,7 +20,7 @@ mod studio_log;
 use manifest::{manifest_section, manifest_value};
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gpui_forge_runtime::base::BASE_ID;
@@ -636,6 +636,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "logs_reveal",
         "check_updates",
         "install_update",
+        "open_release",
         "raise_host",
         "pane_key",
         "pane_mouse",
@@ -1399,6 +1400,17 @@ fn dispatch(
         "help_load" => help_load(view, args, cx),
         "check_updates" => check_updates(view, args, cx),
         "install_update" => install_update(view, cx),
+        "open_release" => {
+            let url = view.state()["studio"]["update_url"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            if url.is_empty() {
+                status(view, "no release to open — run Check for Updates first", cx);
+            } else {
+                cx.open_url(&url);
+            }
+        }
         "raise_host" => host_send(&json!({"cmd":"raise"})),
         // Stream cards (ratatui `mode: stream`) — the card fires `pane_key` /
         // `pane_mouse` for input over its tracked TermView. Forward to that
@@ -2502,9 +2514,26 @@ fn version_key(s: &str) -> Option<(u64, u64, u64)> {
 /// `install_update` and the quit hook run it.
 static UPDATE_FILE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
+/// One download at a time — a manual Check for Updates can overlap the
+/// startup run and two `curl`s would fight over the same `.part` file.
+static UPDATE_FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// `~/.gpui-forge/update/` — the background download's target dir.
 fn update_dir() -> PathBuf {
     home_dir().join(".gpui-forge/update")
+}
+
+/// The running .app bundle on macOS — `Forge Studio.app` three levels
+/// up from `Contents/MacOS/forge-studio`. Dev runs in `target/` return
+/// None, which keeps them out of the self-update path.
+#[cfg(target_os = "macos")]
+fn running_app() -> Option<PathBuf> {
+    let app = std::env::current_exe()
+        .ok()?
+        .ancestors()
+        .nth(3)?
+        .to_path_buf();
+    (app.extension() == Some("app".as_ref()) && app.join("Contents/MacOS").is_dir()).then_some(app)
 }
 
 /// The release asset an installed build can self-apply. Windows runs the
@@ -2521,6 +2550,7 @@ fn update_asset(assets: &[(String, String)]) -> Option<(String, String)> {
     }
     #[cfg(target_os = "macos")]
     {
+        running_app()?;
         let arch = if cfg!(target_arch = "aarch64") {
             "aarch64"
         } else {
@@ -2539,49 +2569,76 @@ fn update_asset(assets: &[(String, String)]) -> Option<(String, String)> {
 }
 
 /// `curl` an asset into `update_dir()` — the same download pattern
-/// `latest_release` uses. Returns the file on success.
+/// `latest_release` uses. The `.part` temp file + rename keeps a
+/// half-written download from ever counting as the payload.
 fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
     let dir = update_dir();
     std::fs::create_dir_all(&dir).ok()?;
     let dest = dir.join(name);
+    let part = dir.join(format!("{name}.part"));
     let ok = std::process::Command::new("curl")
         .args(["-fSL", "--max-time", "300", "-o"])
-        .arg(&dest)
+        .arg(&part)
         .arg(url)
         .output()
         .ok()?
         .status
         .success();
-    ok.then_some(dest)
+    if ok && std::fs::rename(&part, &dest).is_ok() {
+        Some(dest)
+    } else {
+        let _ = std::fs::remove_file(&part);
+        None
+    }
 }
 
 /// Applies the downloaded update payload and returns true when the
-/// spawn worked. Windows gets the NSIS silent flag. macOS mounts
-/// the dmg, `ditto`s the .app over the running bundle, strips the
-/// quarantine bit and relaunches. The leading `sleep` lets the quitting
-/// app exit before the copy.
-fn apply_update(file: &PathBuf) -> bool {
+/// spawn worked. Windows waits ~2s, then runs the NSIS setup with the
+/// silent flag. macOS waits on the parent's death, mounts the dmg at a
+/// fresh mountpoint, swaps the .app, strips quarantine and relaunches.
+fn apply_update(file: &Path) -> bool {
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new(file).arg("/S").spawn().is_ok()
+        // The installer must not run while this exe is still mapped, or a
+        // silent overwrite fails. `cmd /c` waits ~2s (three pings), then
+        // starts the NSIS setup with the silent flag.
+        let line = format!(
+            "ping -n 3 127.0.0.1 >nul & start \"\" \"{}\" /S",
+            file.display()
+        );
+        std::process::Command::new("cmd")
+            .args(["/c", &line])
+            .spawn()
+            .is_ok()
     }
     #[cfg(target_os = "macos")]
     {
-        // current_exe is `Forge Studio.app/Contents/MacOS/forge-studio`.
-        let Some(app) = std::env::current_exe()
-            .ok()
-            .and_then(|p| p.ancestors().nth(3).map(|a| a.to_path_buf()))
-        else {
+        // Dev runs have no bundle — nothing to swap. Paths containing
+        // `'` would break the single-quoted shell line.
+        let Some(app) = running_app() else {
             return false;
         };
+        if file.to_string_lossy().contains('\'') || app.to_string_lossy().contains('\'') {
+            return false;
+        }
+        // Wait on the parent's death, not a fixed sleep. `mktemp -d` keeps
+        // a stale mountpoint from breaking the attach. The rm+open pair
+        // swaps the bundle cleanly instead of merging into it.
         let script = format!(
-            "sleep 1; \
-             hdiutil attach -nobrowse -readonly -mountpoint /tmp/forge-update '{}' && \
-             ditto '/tmp/forge-update/Forge Studio.app' '{}' && \
+            "while kill -0 $PPID 2>/dev/null; do sleep 0.2; done; \
+             mnt=$(mktemp -d /tmp/forge-update.XXXXXX) && \
+             hdiutil attach -nobrowse -readonly -mountpoint \"$mnt\" '{}' && \
+             ditto \"$mnt/Forge Studio.app\" '{}.new' && \
+             hdiutil detach \"$mnt\" -quiet && \
+             rm -rf '{}' && \
+             mv '{}.new' '{}' && \
              xattr -dr com.apple.quarantine '{}' 2>/dev/null; \
-             hdiutil detach /tmp/forge-update -quiet; \
              open '{}'",
             file.display(),
+            app.display(),
+            app.display(),
+            app.display(),
+            app.display(),
             app.display(),
             app.display(),
             app.display()
@@ -2626,11 +2683,17 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
                 // reports semver (0.9.3), so compare numerically. Only
                 // newer releases count (preview builds stay ahead of the
                 // latest stable).
-                let newer = matches!(
-                    (version_key(latest), version_key(current)),
-                    (Some(l), Some(c)) if l > c
-                );
-                if !newer {
+                let keys = (version_key(latest), version_key(current));
+                let newer = matches!(keys, (Some(l), Some(c)) if l > c);
+                if keys.0.is_none() {
+                    // A tag that will not parse means the scheme drifted —
+                    // say so instead of a wrong "up to date".
+                    (
+                        format!("unparseable release tag: {tag}"),
+                        (!quiet).then(|| format!("cannot compare tag {tag}")),
+                        None,
+                    )
+                } else if !newer {
                     (
                         format!("up to date ({current})"),
                         (!quiet).then(|| format!("forge-studio {current} is up to date")),
@@ -2686,10 +2749,15 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
         // The download runs after the status write — it is slow, and the
         // "available" line already told the user.
         if let Some((tag, (name, asset_url))) = download {
+            use std::sync::atomic::Ordering::SeqCst;
+            if UPDATE_FETCHING.swap(true, SeqCst) {
+                return;
+            }
             let file = cx
                 .background_executor()
                 .spawn(async move { fetch_asset(&asset_url, &name) })
                 .await;
+            UPDATE_FETCHING.store(false, SeqCst);
             if let Some(file) = file {
                 *UPDATE_FILE.lock().unwrap() = Some(file);
                 view.update(cx, move |view, cx| {
@@ -2714,27 +2782,35 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
                     );
                 })
                 .ok();
+            } else {
+                let _ = view.update(cx, move |view, cx| {
+                    view.update_state(
+                        &parse_path("studio.update_status").unwrap(),
+                        Json::String(format!("{tag} download failed — get it from Releases")),
+                        cx,
+                    );
+                });
             }
         }
     })
     .detach();
 }
 
-/// Help → Install Update — runs the downloaded payload, then quits so
-/// the installer can replace the app. With nothing downloaded yet the
-/// item is a no-op with a status line.
+/// Help → Install Update — quits so the quit hook applies the
+/// downloaded payload. Spawning the installer here would race the
+/// still-running app, so the file stays in `UPDATE_FILE` for the hook.
+/// With nothing downloaded the item reports and stays put.
 fn install_update(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
-    // `take`, not `clone` — the quit hook would spawn the installer a
-    // second time otherwise.
-    let file = UPDATE_FILE.lock().unwrap().take();
-    match file.filter(|f| f.is_file()) {
-        Some(f) if apply_update(&f) => cx.quit(),
-        Some(_) => status(
-            view,
-            "update install failed — download the installer from Releases",
-            cx,
-        ),
-        None => status(view, "no update downloaded yet", cx),
+    let ready = UPDATE_FILE
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|f| f.is_file());
+    if ready {
+        status(view, "installing update — quitting…", cx);
+        cx.quit();
+    } else {
+        status(view, "no update downloaded yet", cx);
     }
 }
 
@@ -3413,7 +3489,6 @@ fn themes_root(root: &std::path::Path) -> PathBuf {
         .ok()
         .and_then(|src| manifest_section(&src, "themes", "dir"))
         .map(|d| root.join(d))
-        .filter(|d| d.is_dir())
         .unwrap_or_else(|| root.join("themes"))
 }
 
@@ -4299,6 +4374,15 @@ fn pane_sync(shared: SharedState, cx: &mut Context<ForgeView>) {
                 // once per spawn), `source` for refs/parent docs (on change).
                 match pane.doc.as_deref() {
                     Some(rel) if !rel.is_empty() => {
+                        // `doc:` may name a `refs` entry instead of a
+                        // file — those go through `pane_doc_source`,
+                        // which inlines the named body as `source`.
+                        let is_ref = view
+                            .update(cx, |view, _| {
+                                view.document()
+                                    .is_some_and(|d| d.refs.iter().any(|(n, _)| n == rel))
+                            })
+                            .unwrap_or(false);
                         let path = dir
                             .as_ref()
                             .map(|d| d.join(rel))
@@ -4309,16 +4393,25 @@ fn pane_sync(shared: SharedState, cx: &mut Context<ForgeView>) {
                         let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
                         // Installed builds lack the checkout — feed the
                         // embedded doc over `source` instead.
-                        let embedded = (!path.exists())
+                        let embedded = (!is_ref && !path.exists())
                             .then(|| studio_assets::embedded_doc(rel.trim_start_matches("../")))
                             .flatten();
-                        let cmd = match embedded {
-                            Some(bytes) => json!({
-                                "cmd": "source",
-                                "src": String::from_utf8_lossy(bytes),
-                                "dir": dir.as_ref().map(|d| d.display().to_string()).unwrap_or_default(),
-                            }),
-                            None => json!({"cmd":"load","doc":path.display().to_string()}),
+                        let cmd = if is_ref {
+                            let d = dir
+                                .as_ref()
+                                .map(|d| d.display().to_string())
+                                .unwrap_or_default();
+                            view.update(cx, |view, _| pane_doc_source(view, pane, &d))
+                                .unwrap_or_else(|_| json!({"cmd":"source","src":"","dir":""}))
+                        } else {
+                            match embedded {
+                                Some(bytes) => json!({
+                                    "cmd": "source",
+                                    "src": String::from_utf8_lossy(bytes),
+                                    "dir": dir.as_ref().map(|d| d.display().to_string()).unwrap_or_default(),
+                                }),
+                                None => json!({"cmd":"load","doc":path.display().to_string()}),
+                            }
                         };
                         let key = format!("{cmd}|{mtime:?}");
                         if fed.get(&pane.id) != Some(&key) {
@@ -5233,10 +5326,11 @@ fn load_file(
 /// `~/.gpui-forge/`. Native Windows apps get no `HOME`, so the temp dir
 /// backs both up. Shared by `prefs_file`, `recents_file` and the new-
 /// project wizard's default location.
-fn home_dir() -> PathBuf {
+pub(crate) fn home_dir() -> PathBuf {
     std::env::var("HOME")
         .ok()
-        .or_else(|| std::env::var("USERPROFILE").ok())
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var("USERPROFILE").ok().filter(|v| !v.is_empty()))
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
 }
