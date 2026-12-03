@@ -72,9 +72,8 @@ pub fn start(dark: bool, assets: String) {
             cx.new(|cx| {
                 let mut view = ForgeView::new(CATALOGS.with(Clone::clone));
                 // The `use:` libraries the examples page demos — the Studio set
-                // minus VideoPlayer (GStreamer is native-only) and Whiteboard/
-                // Flow (their views don't paint on the web platform. The
-                // elements fall back to "not provided by this adapter yet").
+                // minus VideoPlayer (GStreamer is native-only). Elements from
+                // other libraries fall back to "not provided by this adapter yet").
                 view.register_library(forge_lib_ely::Ely::new());
                 view.register_library(forge_lib_zorite::Pdf::with_asset_resolver(|src| {
                     // Doc-relative `src:` has no filesystem on wasm — bundled
@@ -90,17 +89,21 @@ pub fn start(dark: bool, assets: String) {
                         .map(|(_, b)| std::sync::Arc::new(b.to_vec()))
                 }));
                 view.register_library(forge_lib_zorite::Math::new());
+                view.register_library(forge_lib_zorite::Whiteboard::new());
                 view.register_library(forge_lib_hig::Hig);
                 view.register_library(forge_lib_base::Base::new());
+                view.register_library(forge_lib_flow::Flow::new());
                 view.set_sinks(
                     Rc::new(|call, _, _| forge_hook(call)),
                     Rc::new(|state, _, _| forge_state(&state.to_string())),
                 );
-                if let Some(state) = PENDING_STATE.with(|p| p.borrow_mut().take()) {
-                    view.set_state(state, cx);
-                }
+                // Doc before state — set_document seeds declared `state:`
+                // defaults, which would overwrite a queued page push.
                 if let Some(doc) = PENDING.with(|p| p.borrow_mut().take()) {
                     view.set_document(doc, cx);
+                }
+                if let Some(state) = PENDING_STATE.with(|p| p.borrow_mut().take()) {
+                    view.set_state(state, cx);
                 }
                 view
             })
