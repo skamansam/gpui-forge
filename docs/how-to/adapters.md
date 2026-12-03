@@ -92,7 +92,7 @@ constructs the upstream widget:
 1. `cargo add` the upstream crate — it must link the same `gpui-pre` version
    as the base (the gpui-kit base pins `0.3.10`). Mismatches won't compile.
 2. Write `catalogs/<lib>.catalog.yaml` per the manifest schema
-   ([catalog manifest](catalog-manifest.md)).
+   ([catalog manifest](../reference/catalog-manifest.md)).
 3. Create `crates/forge-lib-<name>` implementing `ForgeLibrary`
    (see `crates/forge-lib-ely/` — ~200 lines).
 4. Add the catalog to `check::catalogs()`. Add the crate to the workspace.

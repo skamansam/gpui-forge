@@ -235,7 +235,7 @@ scan, `nonce:` busts the cache). `search:` adds a filter box.
 `forge.*` are runtime built-ins. A *new* custom element is a Rust
 adapter: implement `ForgeLibrary` (a catalog + a render function),
 `view.register_library(MyLib)`, and documents use it via `use:` imports.
-See [adapters.md](adapters.md) for the contract and
+See [adapters.md](../how-to/adapters.md) for the contract and
 `crates/forge-lib-ely` for a full example.
 
 When a custom widget wants Studio-style chrome, follow the same rule the

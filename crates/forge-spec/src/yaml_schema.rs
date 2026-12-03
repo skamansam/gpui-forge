@@ -48,7 +48,7 @@ pub fn to_json(schema: &Json) -> String {
     out
 }
 
-/// Optional `#id` / ` .id` suffix on an element key (`docs/format/forge-yaml.md`).
+/// Optional `#id` / ` .id` suffix on an element key (`docs/reference/forge-yaml.md`).
 const ID_SUFFIX: &str = r"(#[\w-]+| \.[\w-]+)?";
 /// An import alias — `is_namespace` in the reader.
 const ALIAS: &str = r"[a-z][\w-]*";
@@ -431,7 +431,7 @@ fn element_guard(key_pat: &str, defs: &[&ElementDef]) -> Json {
     // `propertyNames` + `not` holds when every key avoids the element pattern.
     // The outer `not` flips that back to "some key is `Button`/`Button#id`/
     // `alias.Button`". Two `not`s, no look-around — lookahead patterns take the
-    // slow regex engine, and this check runs per element per node.
+    // slow regex engine, and this runs per element per node.
     json!({
         "if": {
             "not": {

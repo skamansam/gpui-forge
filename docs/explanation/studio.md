@@ -1,8 +1,8 @@
 # Forge Studio
 
 Forge Studio is the native workbench. It uses the same document model as the
-[web editor](editor.md), plus real windows, host previews, themes, files on
-disk, and the [CLI toolchain](forge-cli.md).
+[web editor](../how-to/editor.md), plus real windows, host previews, themes, files on
+disk, and the [CLI toolchain](../reference/forge-cli.md).
 
 ## Built on itself
 
@@ -55,13 +55,13 @@ widget set like `ely`) or a `.forge.yaml` path to open.
 └─ status bar ── message · project dir · host · file · spec/base tags
 ```
 
-- **[Editing](studio-editing.md)** — palette, outline, inspector, source pane,
+- **[Editing](../how-to/studio-editing.md)** — palette, outline, inspector, source pane,
   diagnostics, undo/redo, pick mode.
 - **[Preview](studio-preview.md)** — the embedded canvas vs *Preview in Host*,
   remote bases, the State tab.
-- **[Themes & preferences](studio-themes.md)** — theme picker, the theme JSON
+- **[Themes & preferences](../how-to/studio-themes.md)** — theme picker, the theme JSON
   editor, persisted settings.
-- **[Projects & files](studio-projects.md)** — New vs New Project, `forge.toml`,
+- **[Projects & files](../how-to/studio-projects.md)** — New vs New Project, `forge.toml`,
   save/save-as, recents, file watching, dialogs.
 
 ## Entry points

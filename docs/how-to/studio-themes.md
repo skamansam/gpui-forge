@@ -75,4 +75,4 @@ the titlebar, and a remote preview host applies it with
 3. The OS appearance — the fallback before a preference exists.
 
 Theme *documents* use `$theme.<token>` in `style:` values — see the
-[style & layout model](style-layout.md).
+[style & layout model](../reference/style-layout.md).

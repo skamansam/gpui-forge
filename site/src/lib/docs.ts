@@ -10,35 +10,53 @@ const files = import.meta.glob('../../../docs/**/*.md', {
 	eager: true
 }) as Record<string, string>;
 
-const REPO_DOCS = 'https://github.com/skamansam/gpui-forge/blob/main/docs/format/';
+const REPO_DOCS = 'https://github.com/skamansam/gpui-forge/blob/main/docs/reference/';
 
+// Categories follow the Diataxis quadrants: tutorials teach, how-tos solve a
+// task, reference informs, explanation answers "why".
 const CATEGORY_ORDER: [id: string, title: string, blurb: string][] = [
-	['start', 'Getting started', 'Install the toolchain, open the tools, ship your first document.'],
-	['format', 'The .forge.yaml format', 'The document format every tool shares — syntax, model, styles, catalogs, validation, adapters.'],
-	['studio', 'Forge Studio', 'The native workbench — visual editing, host previews, themes, projects.'],
-	['web', 'Web app', 'The browser editor and showcase — canvases, sharing, examples.'],
-	['cli', 'Forge CLI', 'The `forge` command-line — scaffolding, validating, building, packaging.']
+	['tutorials', 'Tutorials', 'Learn Forge by building — guided lessons from your first document to a full multi-library app.'],
+	['how-to', 'How-to guides', 'Task-oriented recipes — validate documents in your editor, write adapters, drive Studio.'],
+	['reference', 'Reference', 'The technical specs — document format, style model, catalogs, built-ins, CLI, manifest.'],
+	['explanation', 'Explanation', 'Why Forge works the way it does — Studio internals, preview hosts, the web canvas.']
 ];
 
 const CATEGORY_IDS = new Set(CATEGORY_ORDER.map(([id]) => id));
 
 // Within a category, pages follow this reading order. Unlisted slugs sort last.
 const PAGE_ORDER: Record<string, string[]> = {
-	start: ['getting-started'],
-	format: [
+	tutorials: [
+		'getting-started',
+		'markdown-app',
+		'state-and-bindings',
+		'library-imports',
+		'loops',
+		'conditionals',
+		'named-areas',
+		'custom-elements',
+		'capstone'
+	],
+	'how-to': [
+		'yaml-validation',
+		'adapters',
+		'studio-editing',
+		'studio-projects',
+		'studio-themes',
+		'editor'
+	],
+	reference: [
 		'forge-yaml',
 		'document-model',
 		'style-layout',
-		'catalog-manifest',
-		'yaml-validation',
 		'state-inspector',
-		'adapters',
+		'forge-elements',
+		'catalog-manifest',
+		'components',
 		'ratatui-widgets',
-		'components'
+		'forge-cli',
+		'forge-toml'
 	],
-	studio: ['studio', 'studio-editing', 'studio-tui', 'studio-preview', 'studio-themes', 'studio-projects'],
-	web: ['editor', 'preview', 'web-examples'],
-	cli: ['forge-cli', 'forge-toml']
+	explanation: ['studio', 'studio-preview', 'studio-tui', 'preview', 'web-examples']
 };
 
 export type TocEntry = { depth: number; text: string; id: string };
@@ -84,7 +102,8 @@ export const docs: Doc[] = Object.entries(files)
 				return t ? `<h${t.depth} id="${t.id}">` : m;
 			})
 			.replace(
-			/href="(?:\.\/)?([a-z0-9-]+)\.md(#[^"]*)?"/g,
+			// Doc links stay in-app: `foo.md`, `./foo.md`, `../<category>/foo.md`.
+			/href="(?:\.\.?\/)*([a-z0-9-]+)\.md(#[^"]*)?"/g,
 			(_, s, hash = '') => `href="${resolve('/docs/[slug]', { slug: s })}${hash}"`
 		).replace(
 			// Other relative links point at files in the repository.
