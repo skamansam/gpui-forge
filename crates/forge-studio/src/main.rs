@@ -266,6 +266,13 @@ fn main() {
                 let _ = host.child.kill();
                 let _ = host.child.wait();
             }
+            // A downloaded update installs on quit — the child outlives
+            // this process, so spawning it here is the whole flow.
+            if let Some(f) = UPDATE_FILE.lock().unwrap().take()
+                && f.is_file()
+            {
+                let _ = apply_update(&f);
+            }
         })
         .detach();
         // The windowed shell IS the app — quit when its last window closes so
@@ -563,6 +570,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "help_text": "",
                         "update_status": "",
                         "update_url": "",
+                        "update_ready": "",
                         "app_version": env!("CARGO_PKG_VERSION"),
                         // Files sidebar "project" toggle — the document's folder.
                         "doc_dir": "",
@@ -627,6 +635,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "logs_load",
         "logs_reveal",
         "check_updates",
+        "install_update",
         "raise_host",
         "pane_key",
         "pane_mouse",
@@ -1389,6 +1398,7 @@ fn dispatch(
         "logs_reveal" => logs_reveal(view, args, cx),
         "help_load" => help_load(view, args, cx),
         "check_updates" => check_updates(view, args, cx),
+        "install_update" => install_update(view, cx),
         "raise_host" => host_send(&json!({"cmd":"raise"})),
         // Stream cards (ratatui `mode: stream`) — the card fires `pane_key` /
         // `pane_mouse` for input over its tracked TermView. Forward to that
@@ -2435,9 +2445,10 @@ fn logs_reveal(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeVie
     status(view, &format!("revealed {}", dir.display()), cx);
 }
 
-/// GitHub's latest-release payload for `check_updates` — the tag and the
-/// release page URL, nothing else.
-fn latest_release() -> Option<(String, String)> {
+/// GitHub's latest-release payload for `check_updates` — the tag, the
+/// release page URL, and `(asset name, download URL)` pairs so the
+/// updater can pick an installer for this platform.
+fn latest_release() -> Option<(String, String, Vec<(String, String)>)> {
     let out = std::process::Command::new("curl")
         .args([
             "-fsSL",
@@ -2453,20 +2464,142 @@ fn latest_release() -> Option<(String, String)> {
     let json: Json = serde_json::from_slice(&out.stdout).ok()?;
     let tag = json["tag_name"].as_str()?.to_owned();
     let url = json["html_url"].as_str().unwrap_or_default().to_owned();
-    Some((tag, url))
+    let assets = json["assets"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| {
+                    Some((
+                        x["name"].as_str()?.to_owned(),
+                        x["browser_download_url"].as_str()?.to_owned(),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some((tag, url, assets))
 }
 
 /// Numeric so a zero-padded tag counter (0.9.003) matches the crate
-/// semver (0.9.3).
+/// semver (0.9.3). Preview tags like `0.9.6-preview.branch.2` keep only
+/// their leading digits per component.
 fn version_key(s: &str) -> Option<(u64, u64, u64)> {
-    let mut it = s.split('.').map(|p| p.parse::<u64>().ok());
+    let mut it = s.split('.').map(|p| {
+        p.chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+            .parse::<u64>()
+            .ok()
+    });
     Some((it.next()??, it.next()??, it.next()??))
+}
+
+/// The downloaded update payload — the background fetch writes it,
+/// `install_update` and the quit hook run it.
+static UPDATE_FILE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// `~/.gpui-forge/update/` — the background download's target dir.
+fn update_dir() -> PathBuf {
+    home_dir().join(".gpui-forge/update")
+}
+
+/// The release asset an installed build can self-apply. Windows runs the
+/// NSIS setup silently; macOS mounts the dmg and replaces the .app.
+/// Linux stays manual — package installs go through apt/dnf and tarball
+/// installs have no canonical location.
+fn update_asset(assets: &[(String, String)]) -> Option<(String, String)> {
+    #[cfg(target_os = "windows")]
+    {
+        assets
+            .iter()
+            .find(|(n, _)| n == "forge-studio-setup-windows-x86_64.exe")
+            .cloned()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let arch = if cfg!(target_arch = "aarch64") {
+            "aarch64"
+        } else {
+            "x86_64"
+        };
+        assets
+            .iter()
+            .find(|(n, _)| n == &format!("gpui-forge-macos-{arch}.dmg"))
+            .cloned()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = assets;
+        None
+    }
+}
+
+/// `curl` an asset into `update_dir()` — same fetch pattern
+/// `latest_release` uses. Returns the file on success.
+fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
+    let dir = update_dir();
+    std::fs::create_dir_all(&dir).ok()?;
+    let dest = dir.join(name);
+    let ok = std::process::Command::new("curl")
+        .args(["-fSL", "--max-time", "300", "-o"])
+        .arg(&dest)
+        .arg(url)
+        .output()
+        .ok()?
+        .status
+        .success();
+    ok.then_some(dest)
+}
+
+/// Launches the downloaded update payload and returns true when the
+/// install kicked off. Windows gets the NSIS silent flag. macOS mounts
+/// the dmg, `ditto`s the .app over the running bundle, strips the
+/// quarantine bit and relaunches — the leading `sleep` lets the quitting
+/// app exit before the copy.
+fn apply_update(file: &PathBuf) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new(file).arg("/S").spawn().is_ok()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // current_exe is `Forge Studio.app/Contents/MacOS/forge-studio`.
+        let Some(app) = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.ancestors().nth(3).map(|a| a.to_path_buf()))
+        else {
+            return false;
+        };
+        let script = format!(
+            "sleep 1; \
+             hdiutil attach -nobrowse -readonly -mountpoint /tmp/forge-update '{}' && \
+             ditto '/tmp/forge-update/Forge Studio.app' '{}' && \
+             xattr -dr com.apple.quarantine '{}' 2>/dev/null; \
+             hdiutil detach /tmp/forge-update -quiet; \
+             open '{}'",
+            file.display(),
+            app.display(),
+            app.display(),
+            app.display()
+        );
+        std::process::Command::new("sh")
+            .args(["-c", &script])
+            .spawn()
+            .is_ok()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = file;
+        false
+    }
 }
 
 /// `check_updates('quiet')` — Help → Check for Updates…, and the auto run
 /// at startup (the `quiet` arg). Writes `studio.update_status` and
-/// `studio.update_url`. A newer tag reports the release. Anything else —
-/// same tag, older tag, unreachable API — stays silent in quiet mode.
+/// `studio.update_url`. A strictly newer tag reports the release and
+/// starts the background download on platforms with a self-applying
+/// installer. Anything else — same tag, older tag, unreachable API —
+/// stays silent in quiet mode.
 fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
     let quiet = args
         .first()
@@ -2479,63 +2612,126 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
             .background_executor()
             .spawn(async move { latest_release() })
             .await;
-        view.update(cx, move |view, cx| {
-            let current = env!("CARGO_PKG_VERSION");
-            match outcome {
-                Some((tag, url)) => {
-                    let latest = tag.trim_start_matches('v');
-                    // Tags carry a zero-padded counter (0.9.003) and the
-                    // crate reports semver (0.9.3) — compare numerically.
-                    if version_key(latest) != version_key(current) {
-                        // Package-managed installs update through the package
-                        // manager, not the release page. The .deb and .rpm
-                        // land the binary under /usr/lib/gpui-forge.
-                        let managed = std::env::current_exe()
-                            .is_ok_and(|p| p.starts_with("/usr/lib/gpui-forge"));
-                        let how = if managed {
-                            "update via your package manager (apt/dnf)"
-                        } else {
-                            "download the installer from Releases"
-                        };
-                        view.update_state(
-                            &parse_path("studio.update_status").unwrap(),
-                            Json::String(format!(
-                                "update available: {tag} (you have {current}) — {how}"
-                            )),
-                            cx,
-                        );
-                        view.update_state(
-                            &parse_path("studio.update_url").unwrap(),
-                            Json::String(url),
-                            cx,
-                        );
-                        status(view, &format!("forge-studio {tag} available — {how}"), cx);
+        let current = env!("CARGO_PKG_VERSION");
+        // Decide the outcome outside the view lock — `view.update` takes a
+        // `move` closure, so anything it assigns stays captured.
+        let (status_line, ready_msg, download) = match &outcome {
+            Some((tag, _url, assets)) => {
+                let latest = tag.trim_start_matches('v');
+                // Tags carry a zero-padded counter (0.9.003) and the crate
+                // reports semver (0.9.3) — compare numerically, and only
+                // newer releases count (preview builds stay ahead of the
+                // latest stable).
+                let newer = matches!(
+                    (version_key(latest), version_key(current)),
+                    (Some(l), Some(c)) if l > c
+                );
+                if !newer {
+                    (
+                        format!("up to date ({current})"),
+                        (!quiet).then(|| format!("forge-studio {current} is up to date")),
+                        None,
+                    )
+                } else {
+                    // Package-managed installs update through the package
+                    // manager, not the release page. The .deb and .rpm land
+                    // the binary under /usr/lib/gpui-forge.
+                    let managed = std::env::current_exe()
+                        .is_ok_and(|p| p.starts_with("/usr/lib/gpui-forge"));
+                    let asset = (!managed).then(|| update_asset(assets)).flatten();
+                    let how = if managed {
+                        "update via your package manager (apt/dnf)"
+                    } else if asset.is_some() {
+                        "downloading — installs on quit, or Help → Install Update"
                     } else {
-                        view.update_state(
-                            &parse_path("studio.update_status").unwrap(),
-                            Json::String(format!("up to date ({current})")),
-                            cx,
-                        );
-                        if !quiet {
-                            status(view, &format!("forge-studio {current} is up to date"), cx);
-                        }
-                    }
+                        "download the installer from Releases"
+                    };
+                    (
+                        format!("update available: {tag} (you have {current}) — {how}"),
+                        Some(format!("forge-studio {tag} available — {how}")),
+                        asset.map(|a| (tag.clone(), a)),
+                    )
                 }
-                None => {
-                    view.update_state(
-                        &parse_path("studio.update_status").unwrap(),
-                        Json::String("update check unavailable".to_owned()),
-                        cx,
-                    );
-                    if !quiet {
-                        status(view, "update check failed — no releases or offline", cx);
-                    }
-                }
+            }
+            None => (
+                "update check unavailable".to_owned(),
+                (!quiet).then(|| "update check failed — no releases or offline".to_owned()),
+                None,
+            ),
+        };
+        let update_url = outcome
+            .as_ref()
+            .map(|(_, u, _)| u.clone())
+            .unwrap_or_default();
+        view.update(cx, move |view, cx| {
+            view.update_state(
+                &parse_path("studio.update_status").unwrap(),
+                Json::String(status_line),
+                cx,
+            );
+            view.update_state(
+                &parse_path("studio.update_url").unwrap(),
+                Json::String(update_url),
+                cx,
+            );
+            if let Some(msg) = ready_msg {
+                status(view, &msg, cx);
             }
         })
         .ok();
+        // The download runs after the status write — it is slow, and the
+        // "available" line already told the user.
+        if let Some((tag, (name, asset_url))) = download {
+            let file = cx
+                .background_executor()
+                .spawn(async move { fetch_asset(&asset_url, &name) })
+                .await;
+            if let Some(file) = file {
+                *UPDATE_FILE.lock().unwrap() = Some(file);
+                view.update(cx, move |view, cx| {
+                    view.update_state(
+                        &parse_path("studio.update_ready").unwrap(),
+                        Json::String(tag.clone()),
+                        cx,
+                    );
+                    view.update_state(
+                        &parse_path("studio.update_status").unwrap(),
+                        Json::String(format!(
+                            "{tag} downloaded — installs on quit, or Help → Install Update"
+                        )),
+                        cx,
+                    );
+                    status(
+                        view,
+                        &format!(
+                            "forge-studio {tag} downloaded — installs on quit, or Help → Install Update"
+                        ),
+                        cx,
+                    );
+                })
+                .ok();
+            }
+        }
     })
     .detach();
+}
+
+/// Help → Install Update — runs the downloaded payload, then quits so
+/// the installer can replace the app. With nothing downloaded yet the
+/// item is a no-op with a status line.
+fn install_update(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    // `take`, not `clone` — the quit hook would spawn the installer a
+    // second time otherwise.
+    let file = UPDATE_FILE.lock().unwrap().take();
+    match file.filter(|f| f.is_file()) {
+        Some(f) if apply_update(&f) => cx.quit(),
+        Some(_) => status(
+            view,
+            "update install failed — download the installer from Releases",
+            cx,
+        ),
+        None => status(view, "no update downloaded yet", cx),
+    }
 }
 
 /// #148 context menu — the row's path may be a dir or a file. `dir_of` picks

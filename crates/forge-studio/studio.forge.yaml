@@ -75,6 +75,7 @@ state:
   studio.help_text: string
   studio.update_status: string
   studio.update_url: string
+  studio.update_ready: string
   studio.app_version: string
   studio.doc_dir: string
   studio.doc_file: string
@@ -236,6 +237,9 @@ helpMenu: &helpMenu
     - MenuItem: Check for Updates…
       icon: refresh-cw
       on click: check_updates()
+    - MenuItem: Install Update
+      icon: download
+      on click: install_update()
     - MenuSeparator:
     - MenuItem: About Forge Studio
       icon: info
@@ -1940,6 +1944,10 @@ Dialog#about:
         - Button: Check for Updates…
           variant: Ghost
           on click: check_updates()
+        - Button: "Install {$studio.update_ready}"
+          variant: Secondary
+          on click: install_update()
+          if: $studio.update_ready
         - Button: Close
           variant: Primary
           on click: close_dialog()
