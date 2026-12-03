@@ -2508,7 +2508,7 @@ fn update_dir() -> PathBuf {
 }
 
 /// The release asset an installed build can self-apply. Windows runs the
-/// NSIS setup silently; macOS mounts the dmg and replaces the .app.
+/// NSIS setup silently, and macOS mounts the dmg and replaces the .app.
 /// Linux stays manual — package installs go through apt/dnf and tarball
 /// installs have no canonical location.
 fn update_asset(assets: &[(String, String)]) -> Option<(String, String)> {
@@ -2558,7 +2558,7 @@ fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
 /// Launches the downloaded update payload and returns true when the
 /// install kicked off. Windows gets the NSIS silent flag. macOS mounts
 /// the dmg, `ditto`s the .app over the running bundle, strips the
-/// quarantine bit and relaunches — the leading `sleep` lets the quitting
+/// quarantine bit and relaunches. The leading `sleep` lets the quitting
 /// app exit before the copy.
 fn apply_update(file: &PathBuf) -> bool {
     #[cfg(target_os = "windows")]
@@ -2623,7 +2623,7 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
             Some((tag, _url, assets)) => {
                 let latest = tag.trim_start_matches('v');
                 // Tags carry a zero-padded counter (0.9.003) and the crate
-                // reports semver (0.9.3) — compare numerically, and only
+                // reports semver (0.9.3), so compare numerically. Only
                 // newer releases count (preview builds stay ahead of the
                 // latest stable).
                 let newer = matches!(
