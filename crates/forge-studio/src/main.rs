@@ -2445,10 +2445,14 @@ fn logs_reveal(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeVie
     status(view, &format!("revealed {}", dir.display()), cx);
 }
 
+/// The latest-release record — tag, release page URL, and the release's
+/// `(asset name, download URL)` pairs.
+type ReleaseInfo = (String, String, Vec<(String, String)>);
+
 /// GitHub's latest-release payload for `check_updates` — the tag, the
 /// release page URL, and `(asset name, download URL)` pairs so the
 /// updater can pick an installer for this platform.
-fn latest_release() -> Option<(String, String, Vec<(String, String)>)> {
+fn latest_release() -> Option<ReleaseInfo> {
     let out = std::process::Command::new("curl")
         .args([
             "-fsSL",
