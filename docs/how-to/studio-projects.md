@@ -11,8 +11,8 @@ is only needed once you do something that requires one.
 | **New** | An empty gpui-kit document, unsaved. |
 | **New Project…** | A scaffolded document — also unsaved. No folder prompt: a path is only asked for when you save or build. |
 | **Open…** | A `.forge.yaml` document. |
-| **Open Project…** | A `forge.toml` — its [`forge.document`](forge-toml.md) resolves the doc, and the manifest dir becomes the project dir for `src:` and `base_dir` resolution. |
-| **Preview in Host…** | Spawn the [native preview host](studio-preview.md) for the document's base. |
+| **Open Project…** | A `forge.toml` — its [`forge.document`](../reference/forge-toml.md) resolves the doc, and the manifest dir becomes the project dir for `src:` and `base_dir` resolution. |
+| **Preview in Host…** | Spawn the [native preview host](../explanation/studio-preview.md) for the document's base. |
 | **Format** | Canonical formatting of the current source. |
 | **Save** | Writes in place. On an unsaved document it becomes Save As and asks for a location. |
 | **Preferences…** | The [preferences dialog](studio-themes.md). |
@@ -109,6 +109,6 @@ dialog can open it from a menu or button.
 ## From document to app
 
 When a document is ready to ship, the CLI takes over:
-[`forge build`](forge-cli.md) scaffolds a native app crate around it and
-[`forge package`](forge-cli.md) produces an OS bundle. See the
-[forge.toml reference](forge-toml.md) for what a project manifest adds.
+[`forge build`](../reference/forge-cli.md) scaffolds a native app crate around it and
+[`forge package`](../reference/forge-cli.md) produces an OS bundle. See the
+[forge.toml reference](../reference/forge-toml.md) for what a project manifest adds.

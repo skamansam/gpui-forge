@@ -35,11 +35,11 @@ The editor swaps the canvas based on the document's `base:`:
   the editor shows the live state as it changes.
 - `on <event>: name()` calls are *logged* above the canvas rather than run —
   hooks are Rust-side, and the browser has no Rust glue. [Studio](studio-preview.md)
-  or [`forge build`](forge-cli.md) gives them a home.
+  or [`forge build`](../reference/forge-cli.md) gives them a home.
 
 ## Styles
 
-The canvas applies the keys of the [style & layout model](style-layout.md).
+The canvas applies the keys of the [style & layout model](../reference/style-layout.md).
 `overflow: scroll` draws as `hidden`, and `border` draws a 1px border whatever
 its width.
 

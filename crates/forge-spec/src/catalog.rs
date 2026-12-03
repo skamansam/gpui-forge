@@ -1,4 +1,4 @@
-//! Catalog manifests (`docs/format/catalog-manifest.md`): the elements a library offers.
+//! Catalog manifests (`docs/reference/catalog-manifest.md`): the elements a library offers.
 
 use std::collections::HashMap;
 use std::fmt;

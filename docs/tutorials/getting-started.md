@@ -22,7 +22,7 @@ validates in one place renders the same everywhere its base runs.
 - **Rust** via [rustup](https://rustup.rs) — the workspace builds on stable.
 - **Node.js 20+** — only for hacking on the site/web editor.
 - **GStreamer** — only if you build `forge-lib-video` (see the
-  [format reference](forge-yaml.md#base-and-library-prerequisites)).
+  [format reference](../reference/forge-yaml.md#base-and-library-prerequisites)).
 
 ## Try it in the browser
 
@@ -30,6 +30,8 @@ Open [the editor](https://gpui-forge.rudeboy.dev/editor): click components in
 from the palette, edit props in the inspector, and watch the real gpui-kit
 renderer paint them. The [examples page](https://gpui-forge.rudeboy.dev/examples)
 renders every shipped demo — including ratatui docs drawn as terminal frames.
+
+![The gpui-kit widget gallery, rendered by the Forge web canvas](../assets/tutorials/getting-started.png)
 
 ## Install Forge Studio
 
@@ -85,7 +87,9 @@ folder prompt — the path is only asked for when you save.
 
 ## Where next
 
-- [The .forge.yaml format](forge-yaml.md) — the syntax every tool reads
-- [Forge Studio](studio.md) — the native workbench
-- [Web editor](editor.md) — the browser app
-- [forge CLI](forge-cli.md) — every command
+- [Build a markdown app](markdown-app.md) — first tutorial in the
+  app-building series
+- [The .forge.yaml format](../reference/forge-yaml.md) — the syntax every tool reads
+- [Forge Studio](../explanation/studio.md) — the native workbench
+- [Web editor](../how-to/editor.md) — the browser app
+- [forge CLI](../reference/forge-cli.md) — every command
