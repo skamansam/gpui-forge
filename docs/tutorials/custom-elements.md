@@ -9,6 +9,8 @@ outputs, and your own `children:` cell template.
 By the end you will know the custom-widget contract and where real
 custom elements come from.
 
+![The icon drawer — a search box, a `forge.Icons` grid and a selected-icon readout](../assets/tutorials/custom-elements.png)
+
 ## What you'll need
 
 - The Inkpad project from [named areas](named-areas.md).

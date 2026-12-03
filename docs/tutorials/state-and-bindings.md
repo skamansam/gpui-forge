@@ -8,6 +8,8 @@ through bindings.
 By the end you will know every `state:` type, the difference between `$`
 and `bind $`, and how bindings reach `style:` entries.
 
+![Inkpad with bound controls — draft name, font size, autosave and view tabs](../assets/tutorials/state-and-bindings.png)
+
 ## What you'll need
 
 - The Inkpad project from [build a markdown app](markdown-app.md).

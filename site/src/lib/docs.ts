@@ -109,6 +109,10 @@ export const docs: Doc[] = Object.entries(files)
 			// Other relative links point at files in the repository.
 			/href="((?:\.\.?\/)[^"]*)"/g,
 			(_, href) => `href="${new URL(href, REPO_DOCS).href}"`
+		).replace(
+			// `../assets/…` images sync into static/docs-assets/ at dev/build.
+			/src="(?:\.\.?\/)*assets\/([^"]+)"/g,
+			(_, p) => `src="/docs-assets/${p}"`
 		);
 		const blurb =
 			md

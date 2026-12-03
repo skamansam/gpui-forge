@@ -10,6 +10,8 @@ By the end you will know YAML anchors and merge keys in Forge. You will
 also know how `Document.refs` keeps shared blocks in sync, and when to
 use a `Dialog#` instead.
 
+![The About dialog — declared as a `Dialog#about` named area](../assets/tutorials/named-areas.png)
+
 ## What you'll need
 
 - The Inkpad project from [conditionals](conditionals.md).

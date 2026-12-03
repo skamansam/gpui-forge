@@ -6,6 +6,8 @@ control-flow heads. `&name` ref areas, a `Dialog#` and a `forge.*` custom
 element round out the document. Then you will scaffold a real Rust app
 around it and wire the hooks, so file open and save actually work.
 
+![The finished Inkpad — every feature from the series in one document](../assets/tutorials/capstone.png)
+
 ## What you'll need
 
 - The Inkpad project from [custom elements](custom-elements.md).

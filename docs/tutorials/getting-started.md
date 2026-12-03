@@ -31,6 +31,8 @@ from the palette, edit props in the inspector, and watch the real gpui-kit
 renderer paint them. The [examples page](https://gpui-forge.rudeboy.dev/examples)
 renders every shipped demo — including ratatui docs drawn as terminal frames.
 
+![The gpui-kit widget gallery, rendered by the Forge web canvas](../assets/tutorials/getting-started.png)
+
 ## Install Forge Studio
 
 Each [release](https://github.com/skamansam/gpui-forge/releases) ships a

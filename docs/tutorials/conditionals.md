@@ -8,6 +8,8 @@ wire the panes to it, add an empty state, and scope one value with
 By the end you will know every conditional form: `if:`/`is:`/`not:`/
 `else:` chains, `match:`/`case` switching, and `with:` aliasing.
 
+![Inkpad's empty state — the `if:`/`else:` branch shows when no note is open](../assets/tutorials/conditionals.png)
+
 ## What you'll need
 
 - The Inkpad project from [loops](loops.md).

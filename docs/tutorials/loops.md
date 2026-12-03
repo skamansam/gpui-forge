@@ -8,6 +8,8 @@ By the end you will know `for:` in both its forms — a control block and
 an element modifier — and its sub-keys `each:`, `index:`, `key:` and
 `else:`.
 
+![Inkpad's Recent list — one row per item in $app.recent, plus a tag strip](../assets/tutorials/loops.png)
+
 ## What you'll need
 
 - The Inkpad project from [library imports](library-imports.md).

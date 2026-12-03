@@ -7,6 +7,8 @@ the markdown. The whole app is one `.forge.yaml` document.
 By the end you will know the document's structure and how bindings connect
 elements to state.
 
+![Inkpad — a file browser, a markdown editor and a live preview](../assets/tutorials/markdown-app.png)
+
 ## What you'll need
 
 - The `forge` CLI. Run it from a checkout with

@@ -25,3 +25,4 @@ vite.config.ts.timestamp-*
 /static/canvas/assets/
 /static/llms.txt
 /static/llms-full.txt
+/static/docs-assets/

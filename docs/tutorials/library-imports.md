@@ -8,6 +8,8 @@ formula scratchpad.
 By the end you will know how `use:` imports work, what an alias does, and
 how Forge checks library compatibility.
 
+![Inkpad with an ely callout, an ely badge and a rendered LaTeX formula](../assets/tutorials/library-imports.png)
+
 ## What you'll need
 
 - The Inkpad project from [state and bindings](state-and-bindings.md).
