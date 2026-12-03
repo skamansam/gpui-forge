@@ -669,14 +669,38 @@ impl PlatformWindow for WindowsWindow {
         let hwnd = self.0.hwnd;
         unsafe {
             let style = WINDOW_STYLE(get_window_long(hwnd, GWL_STYLE) as _);
+            if style.contains(WS_CAPTION) == server {
+                return;
+            }
             let style = if server {
                 style | WS_CAPTION
             } else {
                 style & !WS_CAPTION
             };
             set_window_long(hwnd, GWL_STYLE, style.0 as isize);
+            notify_frame_changed(hwnd);
+            // The style change grows or shrinks the client area by the
+            // caption height, but `SWP_NOSIZE` keeps `WM_SIZE` from firing.
+            // GPUI would paint a surface sized for the old client area,
+            // offset by the caption. The frame change is synchronous, so
+            // report the new client rect directly. Skip it when iconic —
+            // a 0x0 post would consume `restore_from_minimized` early.
+            if IsIconic(hwnd).as_bool() {
+                return;
+            }
+            let mut client = RECT::default();
+            if GetClientRect(hwnd, &mut client).is_ok() {
+                let w = client.right as usize & 0xFFFF;
+                let h = (client.bottom as usize & 0xFFFF) << 16;
+                PostMessageW(
+                    Some(hwnd),
+                    WM_SIZE,
+                    WPARAM(SIZE_RESTORED as usize),
+                    LPARAM((w | h) as isize),
+                )
+                .log_err();
+            }
         }
-        notify_frame_changed(hwnd);
     }
 
     fn window_decorations(&self) -> Decorations {

@@ -75,6 +75,7 @@ state:
   studio.help_text: string
   studio.update_status: string
   studio.update_url: string
+  studio.update_ready: string
   studio.app_version: string
   studio.doc_dir: string
   studio.doc_file: string
@@ -236,6 +237,12 @@ helpMenu: &helpMenu
     - MenuItem: Check for Updates…
       icon: refresh-cw
       on click: check_updates()
+    - MenuItem: Install Update
+      icon: download
+      on click: install_update()
+    - MenuItem: View Release on GitHub
+      icon: external-link
+      on click: open_release()
     - MenuSeparator:
     - MenuItem: About Forge Studio
       icon: info
@@ -1023,11 +1030,15 @@ themesTab: &themesTab
                     min-height: 0
                     border: 1px
                 - HStack:
-                  style: {justify: start}
+                  style: {justify: start, gap: 8px}
                   children:
                     - Button: Apply
                       variant: Primary
                       on click: apply_theme_json()
+                    - Button: Save to project
+                      variant: Secondary
+                      tooltip: write the edited JSON to the project's themes dir
+                      on click: save_theme()
         - ResizablePanel:
           size: 360
           min-size: 240
@@ -1936,6 +1947,14 @@ Dialog#about:
         - Button: Check for Updates…
           variant: Ghost
           on click: check_updates()
+        - Button: "Install {$studio.update_ready}"
+          variant: Secondary
+          on click: install_update()
+          if: $studio.update_ready
+        - Button: View release on GitHub
+          variant: Ghost
+          on click: open_release()
+          if: $studio.update_url
         - Button: Close
           variant: Primary
           on click: close_dialog()

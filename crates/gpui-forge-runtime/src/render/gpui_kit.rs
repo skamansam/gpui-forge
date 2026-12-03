@@ -5947,11 +5947,27 @@ impl ForgeView {
                                 std::fs::read_to_string(&path)
                                     .ok()
                                     .and_then(|src| yaml::from_str(&src).ok())
+                                    // Installed builds lack the checkout —
+                                    // probe `AssetSource` for the embedded
+                                    // doc (spec minus its `../` prefixes).
+                                    .or_else(|| {
+                                        let key = spec.trim_start_matches("../");
+                                        cx.asset_source().load(key).ok().flatten().and_then(
+                                            |bytes| {
+                                                std::str::from_utf8(&bytes)
+                                                    .ok()
+                                                    .and_then(|src| yaml::from_str(src).ok())
+                                            },
+                                        )
+                                    })
                             };
+                            // Record the spec even on a miss — otherwise
+                            // the fs-stat + AssetSource probe re-runs
+                            // every frame.
                             if let Some(doc) = loaded {
                                 preview.update(cx, |view, cx| view.set_document(doc, cx));
-                                self.preview_srcs.insert(id.clone(), spec);
                             }
+                            self.preview_srcs.insert(id.clone(), spec);
                         }
                         // A view element sizes to content in a flex column.
                         // The `size_full` wrapper gives the nested view a
