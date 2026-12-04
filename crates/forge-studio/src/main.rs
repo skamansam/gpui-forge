@@ -413,6 +413,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     view.register_library(forge_lib_hig::Hig);
     view.register_library(forge_lib_base::Base::new());
     view.register_library(forge_lib_flow::Flow::new());
+    view.register_library(forge_lib_adabraka::Adabraka::new());
     view.set_base_dir(env!("CARGO_MANIFEST_DIR"));
     let dark = Theme::global(cx).is_dark();
     // Load every embedded theme JSON — `default-theme.json` is only

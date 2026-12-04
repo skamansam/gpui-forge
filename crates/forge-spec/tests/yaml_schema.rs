@@ -331,6 +331,11 @@ fn shipped_docs_validate() {
             "adabraka",
         ),
         (
+            "adabraka-demo",
+            include_str!("../../../examples/demos/adabraka-demo.forge.yaml"),
+            "gpui-kit",
+        ),
+        (
             "base-gpui-showcase",
             include_str!("../../../examples/showcases/base-gpui-showcase.forge.yaml"),
             "gpui-kit",

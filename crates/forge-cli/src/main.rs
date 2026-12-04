@@ -1968,6 +1968,14 @@ fn lib_wiring(library: &str, root: &Path, base_id: &str) -> Option<(String, Stri
             "use forge_lib_base::Base;".to_string(),
             "    view.register_library(Base::new());".to_string(),
         ),
+        "adabraka" => (
+            format!(
+                "forge-lib-adabraka = {{ path = \"{}\" }}",
+                r("crates/forge-lib-adabraka")
+            ),
+            "use forge_lib_adabraka::Adabraka;".to_string(),
+            "    view.register_library(Adabraka::new());".to_string(),
+        ),
         "gpui-flow" => (
             format!(
                 "forge-lib-flow = {{ path = \"{}\" }}",
