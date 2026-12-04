@@ -4,7 +4,7 @@
 //! state that `bind` writes to, and dispatches `on <event>` bindings to registered
 //! hooks or the hook sink.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use crate::render::{get_path, set_path, style_edit_value};
@@ -7586,8 +7586,15 @@ impl ForgeView {
                     }
                     _ => {}
                 }
-                for (i, child) in node.children.iter().enumerate() {
-                    let key = format!("{key}/{i}");
+                // Layout wrappers pass through — docs often group the slots in
+                // a VStack, and a wrapped header/menu is still a header/menu.
+                let mut queue: VecDeque<(&Node, String)> = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, child)| (child, format!("{}/{}", key, i)))
+                    .collect();
+                while let Some((child, key)) = queue.pop_front() {
                     match child.element.name.as_str() {
                         "SidebarHeader" => {
                             let kids = self.slot_children(child, &key, window, cx);
@@ -7603,7 +7610,7 @@ impl ForgeView {
                                 .iter()
                                 .enumerate()
                                 .map(|(j, item)| {
-                                    self.sidebar_item(item, &format!("{key}/{j}"), window, cx)
+                                    self.sidebar_item(item, &format!("{}/{}", key, j), window, cx)
                                 })
                                 .collect();
                             sidebar = sidebar.child(SidebarMenu::new().children(items));
@@ -7611,6 +7618,11 @@ impl ForgeView {
                         "SidebarMenuItem" => {
                             let item = self.sidebar_item(child, &key, window, cx);
                             sidebar = sidebar.child(SidebarMenu::new().child(item));
+                        }
+                        "VStack" | "HStack" | "Container" | "Center" => {
+                            for (i, grandchild) in child.children.iter().enumerate() {
+                                queue.push_back((grandchild, format!("{}/{}", key, i)));
+                            }
                         }
                         _ => {}
                     }
