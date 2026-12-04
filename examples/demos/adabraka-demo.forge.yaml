@@ -6,6 +6,10 @@ state:
   sw: bool
   sel: string
   dlg: bool
+  radio: number
+  vol: number
+  stars: number
+  page: number
 
 base: gpui-kit
 use:
@@ -99,3 +103,121 @@ root:
         title: "a Dialog"
         children:
           - Text: "toggled by the checkbox"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Loaders"
+                style: {weight: semibold}
+              - adabraka.HStack:
+                children:
+                  - adabraka.Spinner:
+                    label: "loading…"
+                  - adabraka.Skeleton:
+                    variant: Rect
+                  - adabraka.KBD: "⌘K"
+                  - adabraka.CopyButton:
+                    text: "copied text"
+              - adabraka.Separator:
+                label: "OR"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Selection"
+                style: {weight: semibold}
+              - adabraka.RadioGroup:
+                selected: $radio
+                layout: Horizontal
+                children:
+                  - adabraka.Radio:
+                    label: "alpha"
+                  - adabraka.Radio:
+                    label: "beta"
+                  - adabraka.Radio:
+                    label: "gamma"
+              - adabraka.Slider:
+                value: $vol
+                show_value: true
+                max: 10
+              - adabraka.Rating:
+                value: $stars
+                half: true
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Navigation"
+                style: {weight: semibold}
+              - adabraka.Breadcrumbs:
+                children:
+                  - adabraka.BreadcrumbItem:
+                    label: "Home"
+                  - adabraka.BreadcrumbItem:
+                    label: "Library"
+                  - adabraka.BreadcrumbItem:
+                    label: "Data"
+              - adabraka.Tabs:
+                variant: Pills
+                children:
+                  - adabraka.Tab:
+                    label: "First"
+                    children:
+                      - Text: "tab one content"
+                  - adabraka.Tab:
+                    label: "Second"
+                    children:
+                      - Text: "tab two content"
+              - adabraka.Pagination:
+                total: 8
+                page: $page
+              - adabraka.Stepper:
+                clickable: true
+                children:
+                  - adabraka.StepperItem:
+                    label: "Cart"
+                    status: Completed
+                  - adabraka.StepperItem:
+                    label: "Payment"
+                    status: Current
+                  - adabraka.StepperItem:
+                    label: "Done"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Containers"
+                style: {weight: semibold}
+              - adabraka.Accordion:
+                children:
+                  - adabraka.AccordionItem:
+                    title: "Section one"
+                    open: true
+                    children:
+                      - Text: "first panel"
+                  - adabraka.AccordionItem:
+                    title: "Section two"
+                    children:
+                      - Text: "second panel"
+              - adabraka.ExpandableCard:
+                children:
+                  - Text: "always visible"
+                  - Text#expanded: "only when expanded"
+              - adabraka.HStack:
+                children:
+                  - adabraka.AvatarGroup:
+                    limit: 2
+                    children:
+                      - adabraka.Avatar:
+                        name: "Alice"
+                      - adabraka.Avatar:
+                        name: "Bob"
+                      - adabraka.Avatar:
+                        name: "Carol"
+                  - adabraka.FloatingActionButton:
+                    children:
+                      - adabraka.FABAction#edit:
+                        label: "Edit"
+      - adabraka.Gauge:
+        value: 0.7
+        label: "a Gauge"

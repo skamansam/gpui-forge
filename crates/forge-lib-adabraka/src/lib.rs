@@ -10,17 +10,34 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
+use adabraka_ui::charts::gauge::{Gauge, GaugeSize};
 use adabraka_ui::components::alert::{Alert, AlertVariant};
 use adabraka_ui::components::avatar::Avatar;
+use adabraka_ui::components::avatar_group::{AvatarGroup, AvatarItem};
 use adabraka_ui::components::button::{Button, ButtonSize, ButtonVariant};
 use adabraka_ui::components::checkbox::Checkbox;
+use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
+use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
+use adabraka_ui::components::floating_action_button::{FABSize, FABState, FloatingActionButton};
 use adabraka_ui::components::input::Input;
 use adabraka_ui::components::input_state::{InputEvent, InputState};
+use adabraka_ui::components::kbd::{KBD, KBDSize};
+use adabraka_ui::components::pagination::Pagination;
 use adabraka_ui::components::progress::ProgressBar;
+use adabraka_ui::components::radio::{Radio, RadioGroup, RadioLayout};
+use adabraka_ui::components::rating::{Rating, RatingSize, RatingState};
 use adabraka_ui::components::select::{Select, SelectOption};
+use adabraka_ui::components::separator::{Separator, SeparatorOrientation};
+use adabraka_ui::components::skeleton::{Skeleton, SkeletonVariant};
+use adabraka_ui::components::slider::{Slider, SliderSize, SliderState};
+use adabraka_ui::components::spinner::{Spinner, SpinnerSize, SpinnerVariant};
+use adabraka_ui::components::stepper::{StepItem, StepStatus, Stepper, StepperState};
 use adabraka_ui::components::toggle::Toggle;
+use adabraka_ui::display::accordion::Accordion;
 use adabraka_ui::display::badge::{Badge, BadgeVariant};
 use adabraka_ui::display::card::Card;
+use adabraka_ui::navigation::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
+use adabraka_ui::navigation::tabs::{TabItem, TabPanel, TabVariant, Tabs};
 
 /// `adabraka.*` adapter — register with `view.register_library(Adabraka)`.
 ///
@@ -40,6 +57,11 @@ pub struct Adabraka {
     /// Lazy child-content proxies keyed `{key}/{i}` — children render in the
     /// proxy's own pass, not inside ForgeView's (which would double-borrow).
     views: RefCell<HashMap<String, Entity<LibProxy>>>,
+    /// Type-erased `Entity<…State>` cache for the smaller stateful widgets —
+    /// Slider, Rating, Stepper, ExpandableCard, FAB, CopyButton. The String
+    /// is a shape signature. A changed signature drops and recreates the
+    /// entity so a doc edit cannot leave stale widget state behind.
+    states: RefCell<HashMap<String, (AnyEntity, String)>>,
 }
 
 /// The binding a subscription reads at event time — refreshed every render
@@ -82,7 +104,33 @@ impl Adabraka {
             inputs: RefCell::new(HashMap::new()),
             selects: RefCell::new(HashMap::new()),
             views: RefCell::new(HashMap::new()),
+            states: RefCell::new(HashMap::new()),
         }
+    }
+
+    /// Cached `Entity<T>` per key — `sig` describes the widget's static
+    /// shape. A changed sig recreates the entity so stale state cannot
+    /// survive a doc edit. Pass `""` for widgets whose state is purely
+    /// interactive (expansion, text-to-copy).
+    fn entity<T: 'static>(
+        &self,
+        key: &str,
+        sig: &str,
+        cx: &mut Context<ForgeView>,
+        init: impl FnOnce(&mut Context<T>) -> T,
+    ) -> Entity<T> {
+        let mut states = self.states.borrow_mut();
+        if let Some((e, old)) = states.get(key)
+            && *old == sig
+        {
+            return e
+                .clone()
+                .downcast()
+                .expect("entity kind changed under a reused key");
+        }
+        let e = cx.new(init);
+        states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
+        e
     }
 
     /// A proxy view rendering `child` in a later pass.
@@ -149,7 +197,7 @@ impl Adabraka {
             *entry.1.borrow_mut() = (path.clone(), changes, enters);
             (entry.0.clone(), entry.1.clone())
         };
-        if let Some(Value::Binding { .. }) = prop(node, "value") {
+        if prop(node, "value").is_some() {
             let text = view
                 .resolve(prop(node, "value").unwrap())
                 .as_str()
@@ -339,6 +387,9 @@ impl ForgeLibrary for Adabraka {
         if !self.inited.replace(true) {
             adabraka_ui::theme::install_theme(cx, adabraka_ui::theme::Theme::dark());
             adabraka_ui::init(cx);
+            // adabraka ships no icons — named icons resolve through the app's
+            // AssetSource, which serves the staged `icons/*.svg` set.
+            adabraka_ui::set_icon_base_path("icons");
         }
         match node.element.name.as_str() {
             "VStack" => Some(self.stack(node, key, cx, false)),
@@ -523,6 +574,610 @@ impl ForgeLibrary for Adabraka {
                     d = d.child(v);
                 }
                 Some(d.into_any_element())
+            }
+            "Separator" => {
+                let mut s = Separator::new().orientation(
+                    match prop_str_opt(node, "orientation").as_deref() {
+                        Some("vertical") | Some("Vertical") => SeparatorOrientation::Vertical,
+                        _ => SeparatorOrientation::Horizontal,
+                    },
+                );
+                let label = prop_str(node, "label");
+                if !label.is_empty() {
+                    s = s.label(label);
+                }
+                if prop_bool(node, "decorative") {
+                    s = s.decorative(true);
+                }
+                Some(s.into_any_element())
+            }
+            "Skeleton" => {
+                let mut s =
+                    Skeleton::new().variant(match prop_str_opt(node, "variant").as_deref() {
+                        Some("Circle") | Some("circle") => SkeletonVariant::Circle,
+                        Some("Rect") | Some("rect") => SkeletonVariant::Rect,
+                        _ => SkeletonVariant::Text,
+                    });
+                if prop_bool(node, "secondary") {
+                    s = s.secondary(true);
+                }
+                Some(s.into_any_element())
+            }
+            "Spinner" => {
+                let mut s = Spinner::new()
+                    .size(match prop_str_opt(node, "size").as_deref() {
+                        Some("Xs") => SpinnerSize::Xs,
+                        Some("Sm") => SpinnerSize::Sm,
+                        Some("Lg") => SpinnerSize::Lg,
+                        Some("Xl") => SpinnerSize::Xl,
+                        _ => SpinnerSize::Md,
+                    })
+                    .variant(match prop_str_opt(node, "variant").as_deref() {
+                        Some("Primary") => SpinnerVariant::Primary,
+                        Some("Secondary") => SpinnerVariant::Secondary,
+                        Some("Muted") => SpinnerVariant::Muted,
+                        _ => SpinnerVariant::Default,
+                    });
+                let label = node_text(node);
+                if !label.is_empty() {
+                    s = s.label(label);
+                }
+                Some(s.into_any_element())
+            }
+            "KBD" => {
+                let mut k = KBD::new({
+                    let keys = prop_str(node, "keys");
+                    if keys.is_empty() {
+                        node_text(node)
+                    } else {
+                        keys
+                    }
+                });
+                k = k.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => KBDSize::Sm,
+                    Some("Lg") | Some("Xl") => KBDSize::Lg,
+                    _ => KBDSize::Md,
+                });
+                Some(k.into_any_element())
+            }
+            "Accordion" => {
+                let mut acc = Accordion::new(SharedString::from(key.to_owned()));
+                if prop_bool(node, "multiple") {
+                    acc = acc.multiple(true);
+                }
+                if matches!(prop(node, "bordered"), Some(Value::Bool(false))) {
+                    acc = acc.bordered(false);
+                }
+                if prop_bool(node, "disabled") {
+                    acc = acc.disabled(true);
+                }
+                for (i, child) in node.children.iter().enumerate() {
+                    let title = {
+                        let t = prop_str(child, "title");
+                        if t.is_empty() { node_text(child) } else { t }
+                    };
+                    let open = prop_bool(child, "open") || resolve_bool(view, child, "open");
+                    let content = self.child_view(child, &format!("{key}/{i}"), cx);
+                    acc =
+                        acc.item(move |item| item.title(title.clone()).content(content).open(open));
+                }
+                let calls = calls_for(view, node, "change");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    acc = acc.on_change(move |indices: &[usize], _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{indices:?}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(acc.into_any_element())
+            }
+            "AvatarGroup" => {
+                let items: Vec<AvatarItem> = node
+                    .children
+                    .iter()
+                    .map(|c| {
+                        let mut it = AvatarItem::new();
+                        let name = prop_str(c, "name");
+                        let src = prop_str(c, "src");
+                        let fb = prop_str(c, "fallback");
+                        if !name.is_empty() {
+                            it = it.name(name);
+                        }
+                        if !src.is_empty() {
+                            it = it.src(src);
+                        }
+                        if !fb.is_empty() {
+                            it = it.fallback_text(fb);
+                        }
+                        it
+                    })
+                    .collect();
+                let mut g = AvatarGroup::new(items);
+                if let Some(max) = prop_num(node, "limit") {
+                    g = g.max_visible(max as usize);
+                }
+                Some(g.into_any_element())
+            }
+            "Breadcrumbs" => {
+                // `BreadcrumbItem` children carry `label` and `icon`.
+                let items: Vec<BreadcrumbItem<usize>> = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let label = {
+                            let l = prop_str(c, "label");
+                            if l.is_empty() { node_text(c) } else { l }
+                        };
+                        BreadcrumbItem {
+                            id: i,
+                            label: label.into(),
+                            icon: prop_str_opt(c, "icon").map(Into::into),
+                        }
+                    })
+                    .collect();
+                let mut b = Breadcrumbs::<usize>::new(cx).items(items);
+                let calls = calls_for(view, node, "click");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    b = b.on_click(move |id: &usize, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(b.into_any_element())
+            }
+            "ExpandableCard" => {
+                let state = self.entity(key, "", cx, |_| ExpandableCardState::new());
+                // `expanded` pushes the bound flag into the state.
+                if prop(node, "expanded").is_some() {
+                    let want = resolve_bool(view, node, "expanded");
+                    state.update(cx, |s, cx| {
+                        if want {
+                            s.expand(cx);
+                        } else {
+                            s.collapse(cx);
+                        }
+                    });
+                }
+                let mut card = ExpandableCard::new(SharedString::from(key.to_owned()), state);
+                // `#expanded` children hold the expanded content —
+                // everything else renders in the collapsed slot.
+                let mut collapsed: Vec<AnyView> = Vec::new();
+                let mut expanded: Vec<AnyView> = Vec::new();
+                for (i, c) in node.children.iter().enumerate() {
+                    let v = self.child_view(c, &format!("{key}/{i}"), cx);
+                    if c.id.as_deref() == Some("expanded") {
+                        expanded.push(v);
+                    } else {
+                        collapsed.push(v);
+                    }
+                }
+                let text = node_text(node);
+                if collapsed.is_empty() && !text.is_empty() {
+                    card = card.collapsed(div().child(text));
+                }
+                for v in collapsed {
+                    card = card.collapsed(v);
+                }
+                for v in expanded {
+                    card = card.expanded(v);
+                }
+                Some(card.into_any_element())
+            }
+            "FloatingActionButton" => {
+                let state = self.entity(key, "", cx, |_| FABState::new());
+                let mut fab = FloatingActionButton::new(SharedString::from(key.to_owned()), state);
+                let icon = prop_str(node, "icon");
+                if !icon.is_empty() {
+                    fab = fab.icon(icon);
+                }
+                fab = fab.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => FABSize::Sm,
+                    Some("Lg") | Some("Xl") => FABSize::Lg,
+                    _ => FABSize::Md,
+                });
+                for (i, child) in node.children.iter().enumerate() {
+                    let id = child.id.clone().unwrap_or_else(|| format!("{key}/{i}"));
+                    let icon = {
+                        let s = prop_str(child, "icon");
+                        if s.is_empty() { node_text(child) } else { s }
+                    };
+                    if let Some(h) = handler(view, child, "click", cx) {
+                        fab = fab.action(id, icon, move |w, cx| h(w, cx));
+                    }
+                }
+                Some(fab.into_any_element())
+            }
+            "CopyButton" => {
+                let text = prop_str(node, "text");
+                let t = text.clone();
+                let state =
+                    self.entity(key, "", cx, |_| CopyButtonState::new(SharedString::from(t)));
+                if !text.is_empty() {
+                    state.update(cx, |s, _| s.set_text(SharedString::from(text)));
+                }
+                Some(CopyButton::new(SharedString::from(key.to_owned()), state).into_any_element())
+            }
+            "Radio" => {
+                let mut r = Radio::new(SharedString::from(key.to_owned()));
+                let label = node_text(node);
+                if !label.is_empty() {
+                    r = r.label(label);
+                }
+                r = r.checked(
+                    resolve_bool(view, node, "selected") || resolve_bool(view, node, "checked"),
+                );
+                if prop_bool(node, "disabled") {
+                    r = r.disabled(true);
+                }
+                if let Some(f) = change(view, node, cx, "checked") {
+                    r = r.on_click(move |w, cx| f(Json::Bool(true), w, cx));
+                }
+                Some(r.into_any_element())
+            }
+            "RadioGroup" => {
+                // `Radio` children carry `label`, `selected`, `disabled`.
+                let options: Vec<String> = node
+                    .children
+                    .iter()
+                    .map(|c| {
+                        let l = prop_str(c, "label");
+                        if l.is_empty() { node_text(c) } else { l }
+                    })
+                    .collect();
+                let mut g = RadioGroup::new(SharedString::from(key.to_owned()));
+                if prop_str(node, "layout") == "Horizontal" {
+                    g = g.layout(RadioLayout::Horizontal);
+                }
+                if prop_bool(node, "disabled") {
+                    g = g.disabled(true);
+                }
+                // `selected` binds the index — a child `selected` flag wins.
+                let selected = node
+                    .children
+                    .iter()
+                    .position(|c| prop_bool(c, "selected"))
+                    .or_else(|| {
+                        prop(node, "selected")
+                            .map(|v| view.resolve(v))
+                            .and_then(|j| j.as_u64())
+                            .map(|n| n as usize)
+                    });
+                g = g.selected_index(selected);
+                for (i, label) in options.iter().enumerate() {
+                    g = g.child(
+                        Radio::new(SharedString::from(format!("{key}/{i}"))).label(label.clone()),
+                    );
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    let options = options.clone();
+                    g = g.on_change(move |i: &usize, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            let i = *i;
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(i), cx)
+                            });
+                        }
+                        let label = options.get(*i).cloned().unwrap_or_default();
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(label.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(g.into_any_element())
+            }
+            "Slider" => {
+                let state = self.entity(key, "", cx, SliderState::new);
+                let (min, max, step) = (
+                    prop_num(node, "min").unwrap_or(0.0) as f32,
+                    prop_num(node, "max").unwrap_or(100.0) as f32,
+                    prop_num(node, "step").unwrap_or(1.0) as f32,
+                );
+                state.update(cx, |s, cx| {
+                    if s.min() != min {
+                        s.set_min(min, cx);
+                    }
+                    if s.max() != max {
+                        s.set_max(max, cx);
+                    }
+                    if s.step() != step {
+                        s.set_step(step, cx);
+                    }
+                });
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_f64())
+                        .unwrap_or(0.0) as f32;
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut s = Slider::new(state);
+                if prop_bool(node, "vertical") {
+                    s = s.vertical();
+                }
+                s = s.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => SliderSize::Sm,
+                    Some("Lg") | Some("Xl") => SliderSize::Lg,
+                    _ => SliderSize::Md,
+                });
+                if prop_bool(node, "disabled") {
+                    s = s.disabled(true);
+                }
+                if prop_bool(node, "show_value") {
+                    s = s.show_value(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    s = s.on_change(move |v: f32, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(v as f64), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{v}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(s.into_any_element())
+            }
+            "Rating" => {
+                let state = self.entity(key, "", cx, RatingState::new);
+                if let Some(max) = prop_num(node, "max") {
+                    let max = max as u8;
+                    if max != state.read(cx).max_rating() {
+                        state.update(cx, |s, cx| s.set_max_rating(max, cx));
+                    }
+                }
+                if prop_bool(node, "half") != state.read(cx).allows_half() {
+                    state.update(cx, |s, cx| s.set_allows_half(true, cx));
+                }
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_f64())
+                        .unwrap_or(0.0) as f32;
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut r = Rating::new(state);
+                r = r.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => RatingSize::Sm,
+                    Some("Lg") | Some("Xl") => RatingSize::Lg,
+                    _ => RatingSize::Md,
+                });
+                if prop_bool(node, "disabled") || prop_bool(node, "readonly") {
+                    r = r.read_only(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    r = r.on_change(move |v: f32, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(v as f64), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{v}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(r.into_any_element())
+            }
+            "Stepper" => {
+                // Steps live inside the entity — a changed step list or
+                // direction recreates it via the signature.
+                let items: Vec<StepItem> = node
+                    .children
+                    .iter()
+                    .map(|c| {
+                        let mut it = StepItem::new({
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        });
+                        let desc = prop_str(c, "description");
+                        if !desc.is_empty() {
+                            it = it.description(desc);
+                        }
+                        if let Some(icon) = prop_str_opt(c, "icon") {
+                            it = it.icon(icon);
+                        }
+                        it = it.status(match prop_str_opt(c, "status").as_deref() {
+                            Some("Completed") => StepStatus::Completed,
+                            Some("Current") => StepStatus::Current,
+                            Some("Error") => StepStatus::Error,
+                            _ => StepStatus::Pending,
+                        });
+                        it
+                    })
+                    .collect();
+                let sig = format!(
+                    "{}|{}|{}",
+                    prop_bool(node, "linear"),
+                    prop_str(node, "layout"),
+                    items
+                        .iter()
+                        .map(|i| i.title.to_string())
+                        .collect::<Vec<_>>()
+                        .join("\u{1}")
+                );
+                let linear = prop_bool(node, "linear");
+                let state = self.entity(key, &sig, cx, move |cx| {
+                    StepperState::new(cx).with_steps(items).with_linear(linear)
+                });
+                if prop(node, "selected").is_some() {
+                    let v = prop(node, "selected")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_u64())
+                        .unwrap_or(0) as usize;
+                    if v != state.read(cx).current_step() {
+                        state.update(cx, |s, cx| s.set_current_step(v, cx));
+                    }
+                }
+                let mut st = Stepper::new(state);
+                if prop_str(node, "layout") == "Vertical" {
+                    st = st.vertical();
+                }
+                if prop_bool(node, "clickable") {
+                    st = st.clickable(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    st = st.on_step_change(move |i: usize, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(i), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(i.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(st.into_any_element())
+            }
+            "Tabs" => {
+                // `Tab` children carry `label` — their rendered self is
+                // the panel content.
+                let mut tabs: Vec<TabItem<usize>> = Vec::new();
+                let mut panels: Vec<TabPanel> = Vec::new();
+                for (i, c) in node.children.iter().enumerate() {
+                    let label = {
+                        let t = prop_str(c, "label");
+                        if t.is_empty() {
+                            format!("Tab {}", i + 1)
+                        } else {
+                            t
+                        }
+                    };
+                    let mut item = TabItem::new(i, label);
+                    if prop_bool(c, "disabled") {
+                        item = item.disabled(true);
+                    }
+                    tabs.push(item);
+                    let v = self.child_view(c, &format!("{key}/{i}"), cx);
+                    panels.push(TabPanel::new(move || v.clone()));
+                }
+                let mut t = Tabs::<usize>::new().tabs(tabs).panels(panels);
+                t = t.variant(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Enclosed") | Some("Outline") | Some("Folder") => TabVariant::Enclosed,
+                    Some("Pills") | Some("Pill") | Some("Segmented") => TabVariant::Pills,
+                    _ => TabVariant::Underline,
+                });
+                if prop(node, "selected").is_some() {
+                    let i = prop(node, "selected")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_u64())
+                        .unwrap_or(0) as usize;
+                    t = t.selected_index(i);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_change(move |i: &usize, _w, cx| {
+                        let i = *i;
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(i), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(i.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(t.into_any_element())
+            }
+            "Pagination" => {
+                let total = prop_num(node, "total").unwrap_or(1.0) as usize;
+                let current = prop(node, "page")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_u64())
+                    .map(|n| n as usize)
+                    .unwrap_or(1);
+                let mut p = Pagination::new()
+                    .current_page(current)
+                    .total_pages(total)
+                    .siblings(prop_num(node, "visible").unwrap_or(1.0) as usize)
+                    .show_edges(!prop_bool(node, "compact"));
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "page");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    p = p.on_page_change(move |page: usize, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(page), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(page.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(p.into_any_element())
+            }
+            "Gauge" => {
+                let mut g = Gauge::new(SharedString::from(key.to_owned())).size(
+                    match prop_str_opt(node, "size").as_deref() {
+                        Some("Sm") | Some("Xs") => GaugeSize::Sm,
+                        Some("Lg") | Some("Xl") => GaugeSize::Lg,
+                        _ => GaugeSize::Md,
+                    },
+                );
+                let v = prop(node, "value")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_f64())
+                    .unwrap_or_else(|| prop_num(node, "value").unwrap_or(0.0));
+                g = g.value(v as f32);
+                let label = node_text(node);
+                if !label.is_empty() {
+                    g = g.label(label);
+                }
+                Some(g.into_any_element())
+            }
+            // Item elements render standalone as a stack of their
+            // children — parents read their props for the widget parts.
+            "Tab" | "AccordionItem" | "StepperItem" | "BreadcrumbItem" | "FABAction" => {
+                Some(self.stack(node, key, cx, false))
             }
             _ => None,
         }
