@@ -1,0 +1,101 @@
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+state:
+  q: string
+  check: bool
+  sw: bool
+  sel: string
+  dlg: bool
+
+base: gpui-kit
+use:
+  adabraka: adabraka
+meta:
+  title: adabraka-ui on gpui-kit
+
+root:
+  VStack:
+  style: {padding: 16px, gap: 12px}
+  children:
+      - Text: "adabraka-ui widgets — vendored on gpui-pre"
+        style: {size: xl, weight: bold}
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "a Card"
+                style: {weight: semibold}
+              - adabraka.HStack:
+                children:
+                  - adabraka.Avatar:
+                    fallback: "AL"
+                  - adabraka.Badge:
+                    text: "Default"
+                  - adabraka.Badge:
+                    text: "Secondary"
+                    variant: Secondary
+                  - adabraka.Badge:
+                    text: "Outline"
+                    variant: Outline
+                  - adabraka.Badge:
+                    text: "Destructive"
+                    variant: Destructive
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Inputs"
+                style: {weight: semibold}
+              - adabraka.HStack:
+                children:
+                  - adabraka.Button:
+                    label: "Default"
+                  - adabraka.Button:
+                    label: "Secondary"
+                    variant: Secondary
+                  - adabraka.Button:
+                    label: "Outline"
+                    variant: Outline
+                  - adabraka.Button:
+                    label: "Ghost"
+                    variant: Ghost
+                  - adabraka.Button:
+                    label: "Destructive"
+                    variant: Destructive
+              - adabraka.Input:
+                placeholder: "an Input…"
+                value: $q
+              - adabraka.HStack:
+                children:
+                  - adabraka.Checkbox:
+                    label: "a checkbox"
+                    checked: $check
+                  - adabraka.Switch:
+                    checked: $sw
+                  - adabraka.Select:
+                    options: "one\ntwo\nthree"
+                    value: $sel
+                    placeholder: "pick one"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Feedback"
+                style: {weight: semibold}
+              - adabraka.Progress:
+                value: 0.65
+              - adabraka.Alert:
+                title: "Heads up"
+                text: "an Alert"
+              - adabraka.Alert:
+                title: "Watch out"
+                text: "a destructive Alert"
+                variant: Destructive
+      - adabraka.Checkbox:
+        label: "open the Dialog"
+        checked: $dlg
+      - adabraka.Dialog:
+        if: $dlg
+        title: "a Dialog"
+        children:
+          - Text: "toggled by the checkbox"

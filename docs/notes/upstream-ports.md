@@ -18,6 +18,7 @@ Crates on `gpui 0.2` go through the Vanilla GPUI 0.2 base (#96). Crates on
 | Base GPUI | Zed git | landed — vendored gpui-pre 0.3.10 retarget + forge-lib-base (#85) | shipped |
 | Bezel | Zed git | landed — twin + host + `forge build` (#94) | shipped |
 | adabraka-ui | adabraka-gpui 0.5 | landed — nested workspace + vendored fix (#95) | shipped |
+| adabraka-ui | gpui-pre 0.3.10 | landed — `vendor/adabraka-ui` retarget + `forge-lib-adabraka` adapter | shipped |
 | ratatui | — | landed — own base + TUI host (#112) | shipped |
 | iced | — | landed — own base + Elm host (#113) | shipped |
 

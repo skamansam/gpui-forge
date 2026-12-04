@@ -14,7 +14,8 @@ The editor swaps the canvas based on the document's `base:`:
 |---|---|
 | `gpui-kit` | Real gpui-kit widgets in an iframe — needs WebGL2/WebGPU |
 | `ratatui` | `TuiCanvas` — the terminal frame drawn as a monospace cell grid, straight from `TestBackend` |
-| `iced`, `bezel`, `guise`, `adabraka` | No web renderer that paints yet — the source editor still works |
+| `iced`, `bezel` | Their own canvas bundles paint the showcase |
+| `guise`, `adabraka` | No web renderer for the base — the source editor still works. adabraka widgets do render inside a `base: gpui-kit` doc via `use: adabraka` |
 
 ## What renders (gpui-kit)
 

@@ -96,7 +96,7 @@ let md = `# Supported components
 
 Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with \`base:\` and pulls adapter libraries in through \`use:\` imports — see [adapters](adapters.md).
 
-**${totalDone} supported elements** across ${sets.length} sets. ${totalSkip} upstream exports were reviewed and deliberately not exposed — each carries a reason below (value types, traits, engine handles, or runtime requirements a declarative document cannot express).
+**${totalDone} supported elements** across ${sets.length} sets. ${totalSkip} upstream exports were reviewed and deliberately not exposed. Each carries a reason below — value types, traits, engine handles, or runtime requirements a declarative document cannot express.
 
 | Set | Enable | Supported | Reviewed — not widgets |
 | --- | --- | --- | --- |
@@ -121,9 +121,10 @@ for (const s of sets) {
 			.map((e) => {
 				const name = e.link ? `[\`${e.name}\`](${e.link})` : `\`${e.name}\``;
 				const suffix = e.note ?? (e.reason || undefined);
-				return suffix ? `${name} (${suffix})` : name;
+				const suffix2 = suffix ? ` (${suffix})` : '';
+			return `- ${name}${suffix2}`;
 			})
-			.join(' ');
+			.join('\n');
 		md += '\n\n</details>\n\n';
 	}
 	if (s.skipped.length) {

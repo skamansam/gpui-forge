@@ -4,7 +4,7 @@
 
 Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with `base:` and pulls adapter libraries in through `use:` imports — see [adapters](adapters.md).
 
-**1007 supported elements** across 21 sets. 314 upstream exports were reviewed and deliberately not exposed — each carries a reason below (value types, traits, engine handles, or runtime requirements a declarative document cannot express).
+**1007 supported elements** across 21 sets. 314 upstream exports were reviewed and deliberately not exposed. Each carries a reason below — value types, traits, engine handles, or runtime requirements a declarative document cannot express.
 
 | Set | Enable | Supported | Reviewed — not widgets |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 | [ratatui Components](#ratatui-components) | `base: ratatui` | 56 | 11 |
 | [iced Components](#iced-components) | `base: iced` | 28 | 7 |
 | [bezel Components](#bezel-components) | `base: bezel` (scaffold) | 6 | 0 |
-| [adabraka Components](#adabraka-components) | catalog only (scaffold) | 85 | 38 |
+| [adabraka Components](#adabraka-components) | `use: adabraka: adabraka` | 85 | 38 |
 | [forge built-ins](#forge-built-ins) | always available | 9 | 0 |
 | [template-lib Components](#template-lib-components) | adapter scaffold | 1 | 0 |
 
@@ -38,7 +38,79 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>73 supported elements</strong></summary>
 
-[`Accordion`](https://gpui.rs/components/accordion) [`AlertDialog`](https://gpui.rs/components/alertdialog) [`Alert`](https://gpui.rs/components/alert) [`Attachment`](https://gpui.rs/components/attachment) [`Avatar`](https://gpui.rs/components/avatar) [`Badge`](https://gpui.rs/components/badge) [`Bubble`](https://gpui.rs/components/bubble) [`Button`](https://gpui.rs/components/button) [`Calendar`](https://gpui.rs/components/calendar) [`Carousel`](https://gpui.rs/components/carousel) [`Chart`](https://gpui.rs/components/chart) (LineChart, BarChart, PieChart) [`Checkbox`](https://gpui.rs/components/checkbox) [`Clipboard`](https://gpui.rs/components/clipboard) [`Collapsible`](https://gpui.rs/components/collapsible) [`ColorPicker`](https://gpui.rs/components/colorpicker) [`Combobox`](https://gpui.rs/components/combobox) [`Command`](https://gpui.rs/components/command) [`DataTable`](https://gpui.rs/components/datatable) (alias of Table) [`DatePicker`](https://gpui.rs/components/datepicker) [`DescriptionList`](https://gpui.rs/components/descriptionlist) [`Dialog`](https://gpui.rs/components/dialog) [`Diff`](https://gpui.rs/components/diff) [`DropdownButton`](https://gpui.rs/components/dropdownbutton) [`Editor`](https://gpui.rs/components/editor) [`Empty`](https://gpui.rs/components/empty) [`Form`](https://gpui.rs/components/form) [`GridLayout`](https://gpui.rs/components/gridlayout) [`GroupBox`](https://gpui.rs/components/groupbox) [`HoverCard`](https://gpui.rs/components/hovercard) [`Icon`](https://gpui.rs/components/icon) [`Image`](https://gpui.rs/components/image) [`Input`](https://gpui.rs/components/input) [`Kbd`](https://gpui.rs/components/kbd) [`Label`](https://gpui.rs/components/label) [`List`](https://gpui.rs/components/list) [`Marker`](https://gpui.rs/components/marker) [`Message`](https://gpui.rs/components/message) [`Notification`](https://gpui.rs/components/notification) [`NumberInput`](https://gpui.rs/components/numberinput) [`OtpInput`](https://gpui.rs/components/otpinput) [`Pagination`](https://gpui.rs/components/pagination) [`Popover`](https://gpui.rs/components/popover) [`Progress`](https://gpui.rs/components/progress) [`Questionnaire`](https://gpui.rs/components/questionnaire) [`Radio`](https://gpui.rs/components/radio) [`Rating`](https://gpui.rs/components/rating) [`Resizable`](https://gpui.rs/components/resizable) [`Scrollable`](https://gpui.rs/components/scrollable) [`Select`](https://gpui.rs/components/select) [`Settings`](https://gpui.rs/components/settings) [`Sheet`](https://gpui.rs/components/sheet) (via `Dialog#id` + `sheet: true`) [`Shimmer`](https://gpui.rs/components/shimmer) [`Sidebar`](https://gpui.rs/components/sidebar) [`Skeleton`](https://gpui.rs/components/skeleton) [`Slider`](https://gpui.rs/components/slider) [`Spinner`](https://gpui.rs/components/spinner) [`StatusBar`](https://gpui.rs/components/statusbar) [`Stepper`](https://gpui.rs/components/stepper) [`Switch`](https://gpui.rs/components/switch) [`Table`](https://gpui.rs/components/table) [`Tabs`](https://gpui.rs/components/tabs) [`Tag`](https://gpui.rs/components/tag) [`TextView`](https://gpui.rs/components/textview) [`Textarea`](https://gpui.rs/components/textarea) [`TimeField`](https://gpui.rs/components/timefield) [`TitleBar`](https://gpui.rs/components/titlebar) [`Toggle`](https://gpui.rs/components/toggle) (alias of Switch) [`Toolbar`](https://gpui.rs/components/toolbar) [`Tree`](https://gpui.rs/components/tree) [`VirtualList`](https://gpui.rs/components/virtuallist) (alias of List) `RadarChart` (implemented (base arm, `data` series)) `SankeyChart` (implemented (`nodes`/`links` props)) `WindowBorder` (implemented (child wrapper))
+- [`Accordion`](https://gpui.rs/components/accordion)
+- [`AlertDialog`](https://gpui.rs/components/alertdialog)
+- [`Alert`](https://gpui.rs/components/alert)
+- [`Attachment`](https://gpui.rs/components/attachment)
+- [`Avatar`](https://gpui.rs/components/avatar)
+- [`Badge`](https://gpui.rs/components/badge)
+- [`Bubble`](https://gpui.rs/components/bubble)
+- [`Button`](https://gpui.rs/components/button)
+- [`Calendar`](https://gpui.rs/components/calendar)
+- [`Carousel`](https://gpui.rs/components/carousel)
+- [`Chart`](https://gpui.rs/components/chart) (LineChart, BarChart, PieChart)
+- [`Checkbox`](https://gpui.rs/components/checkbox)
+- [`Clipboard`](https://gpui.rs/components/clipboard)
+- [`Collapsible`](https://gpui.rs/components/collapsible)
+- [`ColorPicker`](https://gpui.rs/components/colorpicker)
+- [`Combobox`](https://gpui.rs/components/combobox)
+- [`Command`](https://gpui.rs/components/command)
+- [`DataTable`](https://gpui.rs/components/datatable) (alias of Table)
+- [`DatePicker`](https://gpui.rs/components/datepicker)
+- [`DescriptionList`](https://gpui.rs/components/descriptionlist)
+- [`Dialog`](https://gpui.rs/components/dialog)
+- [`Diff`](https://gpui.rs/components/diff)
+- [`DropdownButton`](https://gpui.rs/components/dropdownbutton)
+- [`Editor`](https://gpui.rs/components/editor)
+- [`Empty`](https://gpui.rs/components/empty)
+- [`Form`](https://gpui.rs/components/form)
+- [`GridLayout`](https://gpui.rs/components/gridlayout)
+- [`GroupBox`](https://gpui.rs/components/groupbox)
+- [`HoverCard`](https://gpui.rs/components/hovercard)
+- [`Icon`](https://gpui.rs/components/icon)
+- [`Image`](https://gpui.rs/components/image)
+- [`Input`](https://gpui.rs/components/input)
+- [`Kbd`](https://gpui.rs/components/kbd)
+- [`Label`](https://gpui.rs/components/label)
+- [`List`](https://gpui.rs/components/list)
+- [`Marker`](https://gpui.rs/components/marker)
+- [`Message`](https://gpui.rs/components/message)
+- [`Notification`](https://gpui.rs/components/notification)
+- [`NumberInput`](https://gpui.rs/components/numberinput)
+- [`OtpInput`](https://gpui.rs/components/otpinput)
+- [`Pagination`](https://gpui.rs/components/pagination)
+- [`Popover`](https://gpui.rs/components/popover)
+- [`Progress`](https://gpui.rs/components/progress)
+- [`Questionnaire`](https://gpui.rs/components/questionnaire)
+- [`Radio`](https://gpui.rs/components/radio)
+- [`Rating`](https://gpui.rs/components/rating)
+- [`Resizable`](https://gpui.rs/components/resizable)
+- [`Scrollable`](https://gpui.rs/components/scrollable)
+- [`Select`](https://gpui.rs/components/select)
+- [`Settings`](https://gpui.rs/components/settings)
+- [`Sheet`](https://gpui.rs/components/sheet) (via `Dialog#id` + `sheet: true`)
+- [`Shimmer`](https://gpui.rs/components/shimmer)
+- [`Sidebar`](https://gpui.rs/components/sidebar)
+- [`Skeleton`](https://gpui.rs/components/skeleton)
+- [`Slider`](https://gpui.rs/components/slider)
+- [`Spinner`](https://gpui.rs/components/spinner)
+- [`StatusBar`](https://gpui.rs/components/statusbar)
+- [`Stepper`](https://gpui.rs/components/stepper)
+- [`Switch`](https://gpui.rs/components/switch)
+- [`Table`](https://gpui.rs/components/table)
+- [`Tabs`](https://gpui.rs/components/tabs)
+- [`Tag`](https://gpui.rs/components/tag)
+- [`TextView`](https://gpui.rs/components/textview)
+- [`Textarea`](https://gpui.rs/components/textarea)
+- [`TimeField`](https://gpui.rs/components/timefield)
+- [`TitleBar`](https://gpui.rs/components/titlebar)
+- [`Toggle`](https://gpui.rs/components/toggle) (alias of Switch)
+- [`Toolbar`](https://gpui.rs/components/toolbar)
+- [`Tree`](https://gpui.rs/components/tree)
+- [`VirtualList`](https://gpui.rs/components/virtuallist) (alias of List)
+- `RadarChart` (implemented (base arm, `data` series))
+- `SankeyChart` (implemented (`nodes`/`links` props))
+- `WindowBorder` (implemented (child wrapper))
 
 </details>
 
@@ -97,7 +169,65 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>59 supported elements</strong></summary>
 
-`Radio` `Tab` `MenuItem` `MenuSeparator` `BreadcrumbItem` `DescriptionItem` `StepperItem` `AccordionItem` `MessageAvatar` `MessageHeader` `MessageContent` `MessageFooter` `TableHeader` `TableBody` `TableFooter` `TableCaption` `TableRow` `ResizablePanel` `SidebarHeader` `SidebarFooter` `SidebarMenu` `SidebarMenuItem` `TreeItem` `CommandItem` `CommandGroup` `CommandSeparator` `QuestionnaireItem` `QuestionnaireChoice` `Sheet` `Box` `VStack` `HStack` `SettingPage` `SettingsGroup` `SettingItem` `Text` `RadioGroup` `Separator` `DropdownMenu` `Link` `Breadcrumb` `ProgressCircle` `AvatarGroup` `FormField` `TableHead` `TableCell` `Grid` `FocusTrap` `ContextMenu` `InputGroup` `InputGroupInput` `InputGroupTextarea` `InputGroupAddon` `InputGroupText` `InputGroupButton` `LineChart` `BarChart` `PieChart` `SwitchButton`
+- `Radio`
+- `Tab`
+- `MenuItem`
+- `MenuSeparator`
+- `BreadcrumbItem`
+- `DescriptionItem`
+- `StepperItem`
+- `AccordionItem`
+- `MessageAvatar`
+- `MessageHeader`
+- `MessageContent`
+- `MessageFooter`
+- `TableHeader`
+- `TableBody`
+- `TableFooter`
+- `TableCaption`
+- `TableRow`
+- `ResizablePanel`
+- `SidebarHeader`
+- `SidebarFooter`
+- `SidebarMenu`
+- `SidebarMenuItem`
+- `TreeItem`
+- `CommandItem`
+- `CommandGroup`
+- `CommandSeparator`
+- `QuestionnaireItem`
+- `QuestionnaireChoice`
+- `Sheet`
+- `Box`
+- `VStack`
+- `HStack`
+- `SettingPage`
+- `SettingsGroup`
+- `SettingItem`
+- `Text`
+- `RadioGroup`
+- `Separator`
+- `DropdownMenu`
+- `Link`
+- `Breadcrumb`
+- `ProgressCircle`
+- `AvatarGroup`
+- `FormField`
+- `TableHead`
+- `TableCell`
+- `Grid`
+- `FocusTrap`
+- `ContextMenu`
+- `InputGroup`
+- `InputGroupInput`
+- `InputGroupTextarea`
+- `InputGroupAddon`
+- `InputGroupText`
+- `InputGroupButton`
+- `LineChart`
+- `BarChart`
+- `PieChart`
+- `SwitchButton`
 
 </details>
 
@@ -110,7 +240,314 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>308 supported elements</strong></summary>
 
-`Accordion` `AccordionItem` `ActionBar` `Activity` `ActivityBar` `ActivityFeed` `Alert` `AlertDialog` `Anchor` `AnimatePresence` `AnimatedGradient` `AnsiText` (`ely-terminal` — ANSI-colored text, SGR only) `AppShell` `AspectRatio` `Avatar` `AvatarGroup` `Backdrop` `Badge` `Banner` `Barcode` `BeforeAfter` `Blink` `Blockquote` `Breadcrumb` `BulkActionBar` `Button` `ButtonGroup` `Calendar` `Callout` `Caption` `Card` `CardHeader` `Carousel` `Cascader` `Changelog` `Checkbox` `CheckboxCard` `CheckboxGroup` `Code` `Collapsible` `ColorSwatch` `ColumnShell` `Comparison` `Confetti` `ConfirmButton` `ConfirmDialog` `ConnectionStatus` `Container` `ContextMenu` `CountBadge` `Countdown` `DataGrid` `DataTable` `DatePicker` `DateRangePicker` `DateTimePicker` `DescriptionList` `Dialog` `DirectoryListing` `Dock` `DockPanel` `DockSide` `DotBadge` `Drawer` `DropZone` `DropdownMenu` `DurationPicker` `EditorTabs` `Ellipsis` `EllipsisTooltip` `EmailInput` `EmojiPicker` `ErrorBoundary` `ErrorView` `ExpressionInput` `ExternalLink` `FieldArray` `Fieldset` `FileInput` `FileTree` `Flash` `Flip` `FloatingToolbar` `FontPicker` `Frame` `Gallery` `Gauge` `Glow` `GradientEditor` `GradientText` `Heading` `HeatmapTable` `HelpTooltip` `Highlight` `IconButton` `IconPicker` `Image` `InfiniteList` `InlineEdit` `InlineMessage` `Input` `InputAddon` `InputGroup` `IntersectionObserver` `Kbd` `KbdCombo` `KeyValueInput` `KpiCard` `Label` `LazyLoad` `Lightbox` `Link` `List` `ListInput` `ListItem` `LoadMore` `LoadingOverlay` `LogViewer` (`ely-terminal` — 'at|LEVEL|target|message' `lines`) `Marquee` `MaskedInput` `Masonry` `MasterDetail` `Measure` `MenuItem` (base.Menu) `Meter` `MiddleEllipsis` `MonthPicker` `NavGroup` `NavItem` `Notification` `NotificationCenter` `NumberInput` `OfflineIndicator` `OverflowMenu` `Overline` `Page` `Pagination` `PaneGroup` `PaneId` `PaneLayout` `Panel` `Paragraph` `ParticleBackground` `PasswordInput` `PathInput` `Peek` `PhoneInput` `PieMenu` `ProgressBar` `ProgressRing` `PromptDialog` `PropertyGrid` `PropertyGroup` `Pulse` `QrCode` `QuarterPicker` `QuickOpen` `QuickSwitcher` `Radio` `RadioCard` `RadioGroup` `RangeSlider` `RefreshIndicator` `RegexInput` `RelativeDatePicker` `Release` `Ripple` `SavingIndicator` `ScrollShadow` `ScrollToTop` `ScrubInput` `SearchableMenu` `Section` `Sections` `SelectableList` `Shake` `Sheet` `ShellColumn` `ShellSelector` (`ely-terminal` — 'name=program' `shells`) `Shimmer` `ShimmerText` `SignaturePad` `SimpleGrid` `Skeleton` `SkeletonAvatar` `SkeletonCard` `SkeletonTable` `SkeletonText` `Slider` `Sparkline` `Spinner` `SplitButton` `SplitPane` `Spreadsheet` `Stagger` `Stars` `Statistic` `StatusBar` `StatusBarItem` `StatusMessage` `Steps` `StickyHeader` `Subtitle` `Suspense` `SwipeableListItem` `SyncStatus` `TabBar` `Table` `TableOfContents` `Tabs` `Tag` `Terminal` (`ely-terminal` — pty `command`/`cwd` or `output` replay. Native only) `TerminalToolbar` (`ely-terminal` — clear/stop/split/`shells` picker) `TimePicker` `Timeline` `TimelineItem` `Title` `TitleBar` `Toast` `ToastViewport` `Toaster` `ToggleButton` `ToggleGroup` `ToggleItem` `Toolbar` `ToolbarGroup` `ToolbarSeparator` `Transform` `Tree` `TreeSelect` `TreeTable` `TrendIndicator` `Typewriter` `TypingIndicator` `UpdateBanner` `UpdateDialog` `UploadList` `UrlInput` `UsageBar` `UserChip` `Viewport` `VirtualList` `Watermark` `Well` `WindowControls` `Wizard` `YearPicker` `ZStack` `ZoomControl` `Divider` `CopyButton` `SegmentedControl` `EmptyState` `Switch` `Rating` `Stepper` `Icon` `AvatarUpload` `CodeInput` `ColorPicker` `Combobox` `CronEditor` `DirtyIndicator` `EyeDropper` `FormError` `FormField` `FormLabel` `FormSection` `InlineForm` `JsonInput` `ListBox` `MentionInput` `SearchInput` `TagInput` `TimezoneSelect` `TransferList` `UnitInput` `WeekPicker` `Outline` `SortableList` `GroupedList` `BackForwardNavigation` `GoToLine` `NavigationMenu` `TabOverflowMenu` `CrashReporter` `HoverCard` `Popover` `ResizeBorder` `Vibrancy` `WindowSwitcher` `AnimatedNumber` `CurrencyText` `DateTimeText` `DurationText` `Emoji` `FileSizeText` `Link` `PivotTable` `PluralText` `RelativeTime` `SelectableText` `TableToolbar` `ProgressBar` `Reorder` `Transition` `TooltipTrigger` `CommandPalette`
+- `Accordion`
+- `AccordionItem`
+- `ActionBar`
+- `Activity`
+- `ActivityBar`
+- `ActivityFeed`
+- `Alert`
+- `AlertDialog`
+- `Anchor`
+- `AnimatePresence`
+- `AnimatedGradient`
+- `AnsiText` (`ely-terminal` — ANSI-colored text, SGR only)
+- `AppShell`
+- `AspectRatio`
+- `Avatar`
+- `AvatarGroup`
+- `Backdrop`
+- `Badge`
+- `Banner`
+- `Barcode`
+- `BeforeAfter`
+- `Blink`
+- `Blockquote`
+- `Breadcrumb`
+- `BulkActionBar`
+- `Button`
+- `ButtonGroup`
+- `Calendar`
+- `Callout`
+- `Caption`
+- `Card`
+- `CardHeader`
+- `Carousel`
+- `Cascader`
+- `Changelog`
+- `Checkbox`
+- `CheckboxCard`
+- `CheckboxGroup`
+- `Code`
+- `Collapsible`
+- `ColorSwatch`
+- `ColumnShell`
+- `Comparison`
+- `Confetti`
+- `ConfirmButton`
+- `ConfirmDialog`
+- `ConnectionStatus`
+- `Container`
+- `ContextMenu`
+- `CountBadge`
+- `Countdown`
+- `DataGrid`
+- `DataTable`
+- `DatePicker`
+- `DateRangePicker`
+- `DateTimePicker`
+- `DescriptionList`
+- `Dialog`
+- `DirectoryListing`
+- `Dock`
+- `DockPanel`
+- `DockSide`
+- `DotBadge`
+- `Drawer`
+- `DropZone`
+- `DropdownMenu`
+- `DurationPicker`
+- `EditorTabs`
+- `Ellipsis`
+- `EllipsisTooltip`
+- `EmailInput`
+- `EmojiPicker`
+- `ErrorBoundary`
+- `ErrorView`
+- `ExpressionInput`
+- `ExternalLink`
+- `FieldArray`
+- `Fieldset`
+- `FileInput`
+- `FileTree`
+- `Flash`
+- `Flip`
+- `FloatingToolbar`
+- `FontPicker`
+- `Frame`
+- `Gallery`
+- `Gauge`
+- `Glow`
+- `GradientEditor`
+- `GradientText`
+- `Heading`
+- `HeatmapTable`
+- `HelpTooltip`
+- `Highlight`
+- `IconButton`
+- `IconPicker`
+- `Image`
+- `InfiniteList`
+- `InlineEdit`
+- `InlineMessage`
+- `Input`
+- `InputAddon`
+- `InputGroup`
+- `IntersectionObserver`
+- `Kbd`
+- `KbdCombo`
+- `KeyValueInput`
+- `KpiCard`
+- `Label`
+- `LazyLoad`
+- `Lightbox`
+- `Link`
+- `List`
+- `ListInput`
+- `ListItem`
+- `LoadMore`
+- `LoadingOverlay`
+- `LogViewer` (`ely-terminal` — 'at|LEVEL|target|message' `lines`)
+- `Marquee`
+- `MaskedInput`
+- `Masonry`
+- `MasterDetail`
+- `Measure`
+- `MenuItem` (base.Menu)
+- `Meter`
+- `MiddleEllipsis`
+- `MonthPicker`
+- `NavGroup`
+- `NavItem`
+- `Notification`
+- `NotificationCenter`
+- `NumberInput`
+- `OfflineIndicator`
+- `OverflowMenu`
+- `Overline`
+- `Page`
+- `Pagination`
+- `PaneGroup`
+- `PaneId`
+- `PaneLayout`
+- `Panel`
+- `Paragraph`
+- `ParticleBackground`
+- `PasswordInput`
+- `PathInput`
+- `Peek`
+- `PhoneInput`
+- `PieMenu`
+- `ProgressBar`
+- `ProgressRing`
+- `PromptDialog`
+- `PropertyGrid`
+- `PropertyGroup`
+- `Pulse`
+- `QrCode`
+- `QuarterPicker`
+- `QuickOpen`
+- `QuickSwitcher`
+- `Radio`
+- `RadioCard`
+- `RadioGroup`
+- `RangeSlider`
+- `RefreshIndicator`
+- `RegexInput`
+- `RelativeDatePicker`
+- `Release`
+- `Ripple`
+- `SavingIndicator`
+- `ScrollShadow`
+- `ScrollToTop`
+- `ScrubInput`
+- `SearchableMenu`
+- `Section`
+- `Sections`
+- `SelectableList`
+- `Shake`
+- `Sheet`
+- `ShellColumn`
+- `ShellSelector` (`ely-terminal` — 'name=program' `shells`)
+- `Shimmer`
+- `ShimmerText`
+- `SignaturePad`
+- `SimpleGrid`
+- `Skeleton`
+- `SkeletonAvatar`
+- `SkeletonCard`
+- `SkeletonTable`
+- `SkeletonText`
+- `Slider`
+- `Sparkline`
+- `Spinner`
+- `SplitButton`
+- `SplitPane`
+- `Spreadsheet`
+- `Stagger`
+- `Stars`
+- `Statistic`
+- `StatusBar`
+- `StatusBarItem`
+- `StatusMessage`
+- `Steps`
+- `StickyHeader`
+- `Subtitle`
+- `Suspense`
+- `SwipeableListItem`
+- `SyncStatus`
+- `TabBar`
+- `Table`
+- `TableOfContents`
+- `Tabs`
+- `Tag`
+- `Terminal` (`ely-terminal` — pty `command`/`cwd` or `output` replay. Native only)
+- `TerminalToolbar` (`ely-terminal` — clear/stop/split/`shells` picker)
+- `TimePicker`
+- `Timeline`
+- `TimelineItem`
+- `Title`
+- `TitleBar`
+- `Toast`
+- `ToastViewport`
+- `Toaster`
+- `ToggleButton`
+- `ToggleGroup`
+- `ToggleItem`
+- `Toolbar`
+- `ToolbarGroup`
+- `ToolbarSeparator`
+- `Transform`
+- `Tree`
+- `TreeSelect`
+- `TreeTable`
+- `TrendIndicator`
+- `Typewriter`
+- `TypingIndicator`
+- `UpdateBanner`
+- `UpdateDialog`
+- `UploadList`
+- `UrlInput`
+- `UsageBar`
+- `UserChip`
+- `Viewport`
+- `VirtualList`
+- `Watermark`
+- `Well`
+- `WindowControls`
+- `Wizard`
+- `YearPicker`
+- `ZStack`
+- `ZoomControl`
+- `Divider`
+- `CopyButton`
+- `SegmentedControl`
+- `EmptyState`
+- `Switch`
+- `Rating`
+- `Stepper`
+- `Icon`
+- `AvatarUpload`
+- `CodeInput`
+- `ColorPicker`
+- `Combobox`
+- `CronEditor`
+- `DirtyIndicator`
+- `EyeDropper`
+- `FormError`
+- `FormField`
+- `FormLabel`
+- `FormSection`
+- `InlineForm`
+- `JsonInput`
+- `ListBox`
+- `MentionInput`
+- `SearchInput`
+- `TagInput`
+- `TimezoneSelect`
+- `TransferList`
+- `UnitInput`
+- `WeekPicker`
+- `Outline`
+- `SortableList`
+- `GroupedList`
+- `BackForwardNavigation`
+- `GoToLine`
+- `NavigationMenu`
+- `TabOverflowMenu`
+- `CrashReporter`
+- `HoverCard`
+- `Popover`
+- `ResizeBorder`
+- `Vibrancy`
+- `WindowSwitcher`
+- `AnimatedNumber`
+- `CurrencyText`
+- `DateTimeText`
+- `DurationText`
+- `Emoji`
+- `FileSizeText`
+- `Link`
+- `PivotTable`
+- `PluralText`
+- `RelativeTime`
+- `SelectableText`
+- `TableToolbar`
+- `ProgressBar`
+- `Reorder`
+- `Transition`
+- `TooltipTrigger`
+- `CommandPalette`
 
 </details>
 
@@ -220,7 +657,131 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>125 supported elements</strong></summary>
 
-`About` `Accordion` `ActionIcon` `AIChatView` `AICitation` `AIComposer` `AICost` `AIMessage` `AIModelPicker` `AIReasoning` `AISettings` `AISources` `AIStreamingText` `AIThinking` `AITokenMeter` `AIToolCall` `Alert` `Anchor` `AppShell` `Autocomplete` `Avatar` `AvatarGroup` `Badge` `BarChart` `Blockquote` `Breadcrumbs` `Button` `Calendar` `Card` `Carousel` `Center` `Checkbox` `CheckboxGroup` `Chip` `CloseButton` `Code` `ColorInput` `Combobox` `ConfirmModal` `Container` `ContextMenu` `CopyButton` `DataView` `DatePicker` `Divider` `Drawer` `Dropzone` `Editor` `Field` `FileInput` `Group` `HoverCard` `Icon` `Image` `Indicator` `Kbd` `LineChart` `List` `Loader` `LoadingOverlay` `Markdown` `MarkdownEditor` `Mark` `Menu` `MenuBar` `Modal` `NavigationMenu` `NavLink` `Notification` `NumberInput` `Pagination` `Panel` `Paper` `PasswordInput` `PieChart` `PinInput` `Popover` `Progress` `Radio` `RadioGroup` `RangeSlider` `Rating` `RingProgress` `ScatterChart` `ScrollArea` `SegmentedControl` `Select` `SettingsRow` `SettingsSection` `SettingsView` `SimpleGrid` `Skeleton` `Slider` `SortableList` `Space` `Sparkline` `SplitPanel` `Spoiler` `Spotlight` `Stack` `StatusBar` `Stepper` `Switch` `TabBar` `Table` `TableView` `Tabs` `TagsInput` `Text` `TextArea` `TextInput` `ThemeIcon` `ThemePicker` `TimePicker` `Timeline` `Title` `ToastStack` `Tooltip` `Tour` `Transfer` `TreeView` `VideoView` `VirtualList` `WebView` `WindowControls`
+- `About`
+- `Accordion`
+- `ActionIcon`
+- `AIChatView`
+- `AICitation`
+- `AIComposer`
+- `AICost`
+- `AIMessage`
+- `AIModelPicker`
+- `AIReasoning`
+- `AISettings`
+- `AISources`
+- `AIStreamingText`
+- `AIThinking`
+- `AITokenMeter`
+- `AIToolCall`
+- `Alert`
+- `Anchor`
+- `AppShell`
+- `Autocomplete`
+- `Avatar`
+- `AvatarGroup`
+- `Badge`
+- `BarChart`
+- `Blockquote`
+- `Breadcrumbs`
+- `Button`
+- `Calendar`
+- `Card`
+- `Carousel`
+- `Center`
+- `Checkbox`
+- `CheckboxGroup`
+- `Chip`
+- `CloseButton`
+- `Code`
+- `ColorInput`
+- `Combobox`
+- `ConfirmModal`
+- `Container`
+- `ContextMenu`
+- `CopyButton`
+- `DataView`
+- `DatePicker`
+- `Divider`
+- `Drawer`
+- `Dropzone`
+- `Editor`
+- `Field`
+- `FileInput`
+- `Group`
+- `HoverCard`
+- `Icon`
+- `Image`
+- `Indicator`
+- `Kbd`
+- `LineChart`
+- `List`
+- `Loader`
+- `LoadingOverlay`
+- `Markdown`
+- `MarkdownEditor`
+- `Mark`
+- `Menu`
+- `MenuBar`
+- `Modal`
+- `NavigationMenu`
+- `NavLink`
+- `Notification`
+- `NumberInput`
+- `Pagination`
+- `Panel`
+- `Paper`
+- `PasswordInput`
+- `PieChart`
+- `PinInput`
+- `Popover`
+- `Progress`
+- `Radio`
+- `RadioGroup`
+- `RangeSlider`
+- `Rating`
+- `RingProgress`
+- `ScatterChart`
+- `ScrollArea`
+- `SegmentedControl`
+- `Select`
+- `SettingsRow`
+- `SettingsSection`
+- `SettingsView`
+- `SimpleGrid`
+- `Skeleton`
+- `Slider`
+- `SortableList`
+- `Space`
+- `Sparkline`
+- `SplitPanel`
+- `Spoiler`
+- `Spotlight`
+- `Stack`
+- `StatusBar`
+- `Stepper`
+- `Switch`
+- `TabBar`
+- `Table`
+- `TableView`
+- `Tabs`
+- `TagsInput`
+- `Text`
+- `TextArea`
+- `TextInput`
+- `ThemeIcon`
+- `ThemePicker`
+- `TimePicker`
+- `Timeline`
+- `Title`
+- `ToastStack`
+- `Tooltip`
+- `Tour`
+- `Transfer`
+- `TreeView`
+- `VideoView`
+- `VirtualList`
+- `WebView`
+- `WindowControls`
 
 </details>
 
@@ -271,7 +832,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Canvas`
+- `Canvas`
 
 </details>
 
@@ -284,7 +845,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Canvas`
+- `Canvas`
 
 </details>
 
@@ -317,7 +878,42 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>36 supported elements</strong></summary>
 
-`Accordion` (AccordionRoot + Item/Header/Trigger/Panel parts) `AlertDialog` (AlertDialogRoot + Trigger/Popup parts (Action/Cancel unmapped)) `Autocomplete` (AutocompleteRoot + Input/InputGroup/Clear + Combobox popup parts (Trigger/Icon/Value/ItemIndicator unmapped)) `Avatar` (AvatarRoot + Image/Fallback) `Button` (ButtonRoot) `Checkbox` (CheckboxRoot + Indicator) `CheckboxGroup` (CheckboxGroup + Checkbox children) `Collapsible` (CollapsibleRoot + Trigger/Panel parts) `Combobox` (ComboboxRoot + InputGroup/Input/Clear/Trigger/Icon/Portal/Positioner/Popup/List/Item/ItemIndicator parts (Value/Chips/Backdrop/Arrow/Collection/Empty/Group/GroupLabel/Separator/Status/Label unmapped)) `ContextMenu` (ContextMenuRoot + Trigger + Menu parts (re-exported as `ContextMenu*`)) `Dialog` (DialogRoot + Trigger/Portal/Backdrop/Viewport/Popup/Title/Description/Close parts) `Drawer` (DrawerRoot + Portal/Backdrop/Viewport/Popup/Content parts (Provider/SwipeArea/Indent/IndentBackground unmapped)) `Field` (FieldRoot + Label/Description/Error parts (Item/Control/Validity unmapped)) `Fieldset` (FieldsetRoot + Legend parts) `Form` (single-element compound (validation/submission context)) `Input` `Menu` (MenuRoot + Trigger/Portal/Positioner/Popup/Item/LinkItem/CheckboxItem/CheckboxItemIndicator/RadioGroup/RadioItem/RadioItemIndicator/Group/GroupLabel/Separator/SubmenuRoot/SubmenuTrigger parts (Backdrop/Arrow unmapped)) `Menubar` (single-element compound (base.Menu children wired via MenubarChild)) `Meter` (MeterRoot + Label/Track/Indicator/Value) `NavigationMenu` (NavigationMenuRoot + List/Item/Trigger/Content/Portal/Positioner/Popup/Viewport parts (Link/Icon/Backdrop/Arrow unmapped)) `NumberField` (NumberFieldRoot + Group/Input/Increment/Decrement parts (ScrubArea unmapped)) `OtpField` (OTPFieldRoot + Input slots) `Popover` (PopoverRoot + Trigger/Portal/Positioner/Popup/Title/Description parts (Backdrop/Viewport/Arrow/Close unmapped)) `PreviewCard` (PreviewCardRoot + Trigger/Portal/Positioner/Viewport/Popup parts (Backdrop/Arrow unmapped)) `Progress` (ProgressRoot + Label/Track/Indicator/Value) `RadioGroup` (RadioGroupRoot + Radio/Indicator parts) `ScrollArea` (ScrollAreaRoot + Viewport/Content/Scrollbar/Thumb parts (Corner unmapped)) `Select` (SelectRoot + Trigger/Value/Icon/Portal/Positioner/Popup/List/Item/ItemText/ItemIndicator parts (Backdrop/Arrow/Group/GroupLabel/Label/Separator/ScrollArrows unmapped)) `Separator` `Slider` (SliderRoot + Control/Track/Indicator/Thumb) `Switch` (SwitchRoot + Thumb) `Tabs` (TabsRoot + List/Tab/Panel parts (Indicator unmapped)) `Toggle` `ToggleGroup` (ToggleGroup + Toggle children) `Toolbar` (ToolbarRoot + Group/Button/Input/Link/Separator parts) `Tooltip` (TooltipRoot + Trigger/Portal/Positioner/Popup parts (Provider/Viewport/Arrow unmapped))
+- `Accordion` (AccordionRoot + Item/Header/Trigger/Panel parts)
+- `AlertDialog` (AlertDialogRoot + Trigger/Popup parts (Action/Cancel unmapped))
+- `Autocomplete` (AutocompleteRoot + Input/InputGroup/Clear + Combobox popup parts (Trigger/Icon/Value/ItemIndicator unmapped))
+- `Avatar` (AvatarRoot + Image/Fallback)
+- `Button` (ButtonRoot)
+- `Checkbox` (CheckboxRoot + Indicator)
+- `CheckboxGroup` (CheckboxGroup + Checkbox children)
+- `Collapsible` (CollapsibleRoot + Trigger/Panel parts)
+- `Combobox` (ComboboxRoot + InputGroup/Input/Clear/Trigger/Icon/Portal/Positioner/Popup/List/Item/ItemIndicator parts (Value/Chips/Backdrop/Arrow/Collection/Empty/Group/GroupLabel/Separator/Status/Label unmapped))
+- `ContextMenu` (ContextMenuRoot + Trigger + Menu parts (re-exported as `ContextMenu*`))
+- `Dialog` (DialogRoot + Trigger/Portal/Backdrop/Viewport/Popup/Title/Description/Close parts)
+- `Drawer` (DrawerRoot + Portal/Backdrop/Viewport/Popup/Content parts (Provider/SwipeArea/Indent/IndentBackground unmapped))
+- `Field` (FieldRoot + Label/Description/Error parts (Item/Control/Validity unmapped))
+- `Fieldset` (FieldsetRoot + Legend parts)
+- `Form` (single-element compound (validation/submission context))
+- `Input`
+- `Menu` (MenuRoot + Trigger/Portal/Positioner/Popup/Item/LinkItem/CheckboxItem/CheckboxItemIndicator/RadioGroup/RadioItem/RadioItemIndicator/Group/GroupLabel/Separator/SubmenuRoot/SubmenuTrigger parts (Backdrop/Arrow unmapped))
+- `Menubar` (single-element compound (base.Menu children wired via MenubarChild))
+- `Meter` (MeterRoot + Label/Track/Indicator/Value)
+- `NavigationMenu` (NavigationMenuRoot + List/Item/Trigger/Content/Portal/Positioner/Popup/Viewport parts (Link/Icon/Backdrop/Arrow unmapped))
+- `NumberField` (NumberFieldRoot + Group/Input/Increment/Decrement parts (ScrubArea unmapped))
+- `OtpField` (OTPFieldRoot + Input slots)
+- `Popover` (PopoverRoot + Trigger/Portal/Positioner/Popup/Title/Description parts (Backdrop/Viewport/Arrow/Close unmapped))
+- `PreviewCard` (PreviewCardRoot + Trigger/Portal/Positioner/Viewport/Popup parts (Backdrop/Arrow unmapped))
+- `Progress` (ProgressRoot + Label/Track/Indicator/Value)
+- `RadioGroup` (RadioGroupRoot + Radio/Indicator parts)
+- `ScrollArea` (ScrollAreaRoot + Viewport/Content/Scrollbar/Thumb parts (Corner unmapped))
+- `Select` (SelectRoot + Trigger/Value/Icon/Portal/Positioner/Popup/List/Item/ItemText/ItemIndicator parts (Backdrop/Arrow/Group/GroupLabel/Label/Separator/ScrollArrows unmapped))
+- `Separator`
+- `Slider` (SliderRoot + Control/Track/Indicator/Thumb)
+- `Switch` (SwitchRoot + Thumb)
+- `Tabs` (TabsRoot + List/Tab/Panel parts (Indicator unmapped))
+- `Toggle`
+- `ToggleGroup` (ToggleGroup + Toggle children)
+- `Toolbar` (ToolbarRoot + Group/Button/Input/Link/Separator parts)
+- `Tooltip` (TooltipRoot + Trigger/Portal/Positioner/Popup parts (Provider/Viewport/Arrow unmapped))
 
 </details>
 
@@ -337,7 +933,190 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>184 supported elements</strong></summary>
 
-`AccordionHeader` (base.Accordion) `AccordionItem` (base.Accordion) `AccordionPanel` (base.Accordion) `AccordionRoot` (base.Accordion) `AccordionTrigger` (base.Accordion) `AlertDialogPopup` (base.AlertDialog) `AlertDialogRoot` (base.AlertDialog) `AlertDialogTrigger` (base.AlertDialog) `AutocompleteRoot` (base.Autocomplete) `AvatarFallback` (base.Avatar) `AvatarImage` (base.Avatar) `AvatarRoot` (base.Avatar) `ButtonRoot` (base.Button) `CheckboxGroup` (base.CheckboxGroup) `CheckboxIndicator` (base.Checkbox) `CheckboxRoot` (base.Checkbox) `CollapsiblePanel` (base.Collapsible) `CollapsibleRoot` (base.Collapsible) `CollapsibleTrigger` (base.Collapsible) `ComboboxArrow` (base.Combobox / base.Autocomplete (`arrow` prop)) `ComboboxBackdrop` (base.Combobox / base.Autocomplete (`backdrop` prop)) `ComboboxClear` (base.Combobox) `ComboboxEmpty` (base.Combobox / base.Autocomplete (`empty` prop)) `ComboboxGroup` (base.OptionGroup) `ComboboxGroupLabel` (base.OptionGroup) `ComboboxIcon` (base.Combobox) `ComboboxInput` (base.Combobox) `ComboboxInputGroup` (base.Combobox) `ComboboxItem` (base.Combobox) `ComboboxItemIndicator` (base.Combobox) `ComboboxLabel` (base.Combobox (`label` prop)) `ComboboxList` (base.Combobox) `ComboboxPopup` (base.Combobox) `ComboboxPortal` (base.Combobox) `ComboboxPositioner` (base.Combobox) `ComboboxRoot` (base.Combobox) `ComboboxSeparator` (base.OptionSeparator) `ComboboxStatus` (base.Combobox / base.Autocomplete (`status` prop)) `ComboboxTrigger` (base.Combobox) `ContextMenuRoot` (base.ContextMenu) `ContextMenuTrigger` (base.ContextMenu) `DialogBackdrop` (base.Dialog) `DialogClose` (base.Dialog) `DialogDescription` (base.Dialog) `DialogPopup` (base.Dialog) `DialogPortal` (base.Dialog) `DialogRoot` (base.Dialog) `DialogTitle` (base.Dialog) `DialogTrigger` (base.Dialog) `DialogViewport` (base.Dialog) `DrawerBackdrop` (base.Drawer) `DrawerContent` (base.Drawer) `DrawerPopup` (base.Drawer) `DrawerPortal` (base.Drawer) `DrawerRoot` (base.Drawer) `DrawerViewport` (base.Drawer) `FieldDescription` (base.Field) `FieldError` (base.Field) `FieldLabel` (base.Field) `FieldRoot` (base.Field) `FieldsetLegend` (base.Fieldset) `FieldsetRoot` (base.Fieldset) `Form` (base.Form) `Input` (base.Input) `MenuArrow` (base.Menu / base.Submenu / base.ContextMenu (`arrow` prop)) `MenuBackdrop` (base.Menu / base.Submenu / base.ContextMenu (`backdrop` prop)) `MenuCheckboxItem` (base.Menu) `MenuCheckboxItemIndicator` (base.Menu) `MenuGroup` (base.Menu) `MenuGroupLabel` (base.Menu) `MenuItem` (base.Menu) `MenuLinkItem` (base.Menu) `MenuPopup` (base.Menu) `MenuPortal` (base.Menu) `MenuPositioner` (base.Menu) `MenuRadioGroup` (base.Menu) `MenuRadioItem` (base.Menu) `MenuRadioItemIndicator` (base.Menu) `MenuRoot` (base.Menu) `MenuSeparator` (base.Menu) `MenuSubmenuRoot` (base.Menu) `MenuSubmenuTrigger` (base.Menu) `MenuTrigger` (base.Menu) `Menubar` (base.Menubar) `MeterIndicator` (base.Meter) `MeterLabel` (base.Meter) `MeterRoot` (base.Meter) `MeterTrack` (base.Meter) `MeterValue` (base.Meter) `NavigationMenuArrow` (base.NavigationMenu (`arrow` prop)) `NavigationMenuBackdrop` (base.NavigationMenu (`backdrop` prop)) `NavigationMenuContent` (base.NavigationMenu) `NavigationMenuItem` (base.NavigationMenu) `NavigationMenuList` (base.NavigationMenu) `NavigationMenuPopup` (base.NavigationMenu) `NavigationMenuPortal` (base.NavigationMenu) `NavigationMenuPositioner` (base.NavigationMenu) `NavigationMenuRoot` (base.NavigationMenu) `NavigationMenuTrigger` (base.NavigationMenu) `NavigationMenuViewport` (base.NavigationMenu) `NumberFieldDecrement` (base.NumberField) `NumberFieldGroup` (base.NumberField) `NumberFieldIncrement` (base.NumberField) `NumberFieldInput` (base.NumberField) `NumberFieldRoot` (base.NumberField) `OTPFieldInput` (base.OTPField) `OTPFieldRoot` (base.OTPField) `PopoverArrow` (base.Popover (`arrow` prop)) `PopoverBackdrop` (base.Popover (`backdrop` prop)) `PopoverClose` (base.Popover (`close` prop)) `PopoverDescription` (base.Popover) `PopoverPopup` (base.Popover) `PopoverPortal` (base.Popover) `PopoverPositioner` (base.Popover) `PopoverRoot` (base.Popover) `PopoverTitle` (base.Popover) `PopoverTrigger` (base.Popover) `PreviewCardArrow` (base.PreviewCard (`arrow` prop)) `PreviewCardBackdrop` (base.PreviewCard (`backdrop` prop)) `PreviewCardPopup` (base.PreviewCard) `PreviewCardPortal` (base.PreviewCard) `PreviewCardPositioner` (base.PreviewCard) `PreviewCardRoot` (base.PreviewCard) `PreviewCardTrigger` (base.PreviewCard) `PreviewCardViewport` (base.PreviewCard) `ProgressIndicator` (base.Progress) `ProgressLabel` (base.Progress) `ProgressRoot` (base.Progress) `ProgressTrack` (base.Progress) `ProgressValue` (base.Progress) `RadioGroupIndicator` (base.RadioGroup) `RadioGroupRadio` (base.RadioGroup) `RadioGroupRoot` (base.RadioGroup) `ScrollAreaContent` (base.ScrollArea) `ScrollAreaCorner` (base.ScrollArea (`orientation: Both`)) `ScrollAreaRoot` (base.ScrollArea) `ScrollAreaScrollbar` (base.ScrollArea) `ScrollAreaThumb` (base.ScrollArea) `ScrollAreaViewport` (base.ScrollArea) `SelectArrow` (base.Select (`arrow` prop)) `SelectBackdrop` (base.Select (`backdrop` prop)) `SelectGroup` (base.OptionGroup) `SelectGroupLabel` (base.OptionGroup) `SelectIcon` (base.Select) `SelectItem` (base.Select) `SelectItemIndicator` (base.Select) `SelectItemText` (base.Select) `SelectLabel` (base.Select (`label` prop)) `SelectList` (base.Select) `SelectPopup` (base.Select) `SelectPortal` (base.Select) `SelectPositioner` (base.Select) `SelectRoot` (base.Select) `SelectSeparator` (base.OptionSeparator) `SelectTrigger` (base.Select) `SelectValue` (base.Select) `Separator` (base.Separator) `SliderControl` (base.Slider) `SliderIndicator` (base.Slider) `SliderLabel` (base.Slider (`label` prop)) `SliderRoot` (base.Slider) `SliderThumb` (base.Slider) `SliderTrack` (base.Slider) `SliderValue` (base.Slider (`show_value` prop)) `SwitchRoot` (base.Switch) `SwitchThumb` (base.Switch) `TabsIndicator` (base.Tabs) `TabsList` (base.Tabs) `TabsPanel` (base.Tabs) `TabsRoot` (base.Tabs) `TabsTab` (base.Tabs) `Toggle` (base.Toggle) `ToggleGroup` (base.ToggleGroup) `ToolbarButton` (base.Toolbar) `ToolbarGroup` (base.Toolbar) `ToolbarInput` (base.Toolbar) `ToolbarLink` (base.Toolbar) `ToolbarRoot` (base.Toolbar) `ToolbarSeparator` (base.Toolbar) `TooltipPopup` (base.Tooltip) `TooltipPortal` (base.Tooltip) `TooltipPositioner` (base.Tooltip) `TooltipRoot` (base.Tooltip) `TooltipTrigger` (base.Tooltip)
+- `AccordionHeader` (base.Accordion)
+- `AccordionItem` (base.Accordion)
+- `AccordionPanel` (base.Accordion)
+- `AccordionRoot` (base.Accordion)
+- `AccordionTrigger` (base.Accordion)
+- `AlertDialogPopup` (base.AlertDialog)
+- `AlertDialogRoot` (base.AlertDialog)
+- `AlertDialogTrigger` (base.AlertDialog)
+- `AutocompleteRoot` (base.Autocomplete)
+- `AvatarFallback` (base.Avatar)
+- `AvatarImage` (base.Avatar)
+- `AvatarRoot` (base.Avatar)
+- `ButtonRoot` (base.Button)
+- `CheckboxGroup` (base.CheckboxGroup)
+- `CheckboxIndicator` (base.Checkbox)
+- `CheckboxRoot` (base.Checkbox)
+- `CollapsiblePanel` (base.Collapsible)
+- `CollapsibleRoot` (base.Collapsible)
+- `CollapsibleTrigger` (base.Collapsible)
+- `ComboboxArrow` (base.Combobox / base.Autocomplete (`arrow` prop))
+- `ComboboxBackdrop` (base.Combobox / base.Autocomplete (`backdrop` prop))
+- `ComboboxClear` (base.Combobox)
+- `ComboboxEmpty` (base.Combobox / base.Autocomplete (`empty` prop))
+- `ComboboxGroup` (base.OptionGroup)
+- `ComboboxGroupLabel` (base.OptionGroup)
+- `ComboboxIcon` (base.Combobox)
+- `ComboboxInput` (base.Combobox)
+- `ComboboxInputGroup` (base.Combobox)
+- `ComboboxItem` (base.Combobox)
+- `ComboboxItemIndicator` (base.Combobox)
+- `ComboboxLabel` (base.Combobox (`label` prop))
+- `ComboboxList` (base.Combobox)
+- `ComboboxPopup` (base.Combobox)
+- `ComboboxPortal` (base.Combobox)
+- `ComboboxPositioner` (base.Combobox)
+- `ComboboxRoot` (base.Combobox)
+- `ComboboxSeparator` (base.OptionSeparator)
+- `ComboboxStatus` (base.Combobox / base.Autocomplete (`status` prop))
+- `ComboboxTrigger` (base.Combobox)
+- `ContextMenuRoot` (base.ContextMenu)
+- `ContextMenuTrigger` (base.ContextMenu)
+- `DialogBackdrop` (base.Dialog)
+- `DialogClose` (base.Dialog)
+- `DialogDescription` (base.Dialog)
+- `DialogPopup` (base.Dialog)
+- `DialogPortal` (base.Dialog)
+- `DialogRoot` (base.Dialog)
+- `DialogTitle` (base.Dialog)
+- `DialogTrigger` (base.Dialog)
+- `DialogViewport` (base.Dialog)
+- `DrawerBackdrop` (base.Drawer)
+- `DrawerContent` (base.Drawer)
+- `DrawerPopup` (base.Drawer)
+- `DrawerPortal` (base.Drawer)
+- `DrawerRoot` (base.Drawer)
+- `DrawerViewport` (base.Drawer)
+- `FieldDescription` (base.Field)
+- `FieldError` (base.Field)
+- `FieldLabel` (base.Field)
+- `FieldRoot` (base.Field)
+- `FieldsetLegend` (base.Fieldset)
+- `FieldsetRoot` (base.Fieldset)
+- `Form` (base.Form)
+- `Input` (base.Input)
+- `MenuArrow` (base.Menu / base.Submenu / base.ContextMenu (`arrow` prop))
+- `MenuBackdrop` (base.Menu / base.Submenu / base.ContextMenu (`backdrop` prop))
+- `MenuCheckboxItem` (base.Menu)
+- `MenuCheckboxItemIndicator` (base.Menu)
+- `MenuGroup` (base.Menu)
+- `MenuGroupLabel` (base.Menu)
+- `MenuItem` (base.Menu)
+- `MenuLinkItem` (base.Menu)
+- `MenuPopup` (base.Menu)
+- `MenuPortal` (base.Menu)
+- `MenuPositioner` (base.Menu)
+- `MenuRadioGroup` (base.Menu)
+- `MenuRadioItem` (base.Menu)
+- `MenuRadioItemIndicator` (base.Menu)
+- `MenuRoot` (base.Menu)
+- `MenuSeparator` (base.Menu)
+- `MenuSubmenuRoot` (base.Menu)
+- `MenuSubmenuTrigger` (base.Menu)
+- `MenuTrigger` (base.Menu)
+- `Menubar` (base.Menubar)
+- `MeterIndicator` (base.Meter)
+- `MeterLabel` (base.Meter)
+- `MeterRoot` (base.Meter)
+- `MeterTrack` (base.Meter)
+- `MeterValue` (base.Meter)
+- `NavigationMenuArrow` (base.NavigationMenu (`arrow` prop))
+- `NavigationMenuBackdrop` (base.NavigationMenu (`backdrop` prop))
+- `NavigationMenuContent` (base.NavigationMenu)
+- `NavigationMenuItem` (base.NavigationMenu)
+- `NavigationMenuList` (base.NavigationMenu)
+- `NavigationMenuPopup` (base.NavigationMenu)
+- `NavigationMenuPortal` (base.NavigationMenu)
+- `NavigationMenuPositioner` (base.NavigationMenu)
+- `NavigationMenuRoot` (base.NavigationMenu)
+- `NavigationMenuTrigger` (base.NavigationMenu)
+- `NavigationMenuViewport` (base.NavigationMenu)
+- `NumberFieldDecrement` (base.NumberField)
+- `NumberFieldGroup` (base.NumberField)
+- `NumberFieldIncrement` (base.NumberField)
+- `NumberFieldInput` (base.NumberField)
+- `NumberFieldRoot` (base.NumberField)
+- `OTPFieldInput` (base.OTPField)
+- `OTPFieldRoot` (base.OTPField)
+- `PopoverArrow` (base.Popover (`arrow` prop))
+- `PopoverBackdrop` (base.Popover (`backdrop` prop))
+- `PopoverClose` (base.Popover (`close` prop))
+- `PopoverDescription` (base.Popover)
+- `PopoverPopup` (base.Popover)
+- `PopoverPortal` (base.Popover)
+- `PopoverPositioner` (base.Popover)
+- `PopoverRoot` (base.Popover)
+- `PopoverTitle` (base.Popover)
+- `PopoverTrigger` (base.Popover)
+- `PreviewCardArrow` (base.PreviewCard (`arrow` prop))
+- `PreviewCardBackdrop` (base.PreviewCard (`backdrop` prop))
+- `PreviewCardPopup` (base.PreviewCard)
+- `PreviewCardPortal` (base.PreviewCard)
+- `PreviewCardPositioner` (base.PreviewCard)
+- `PreviewCardRoot` (base.PreviewCard)
+- `PreviewCardTrigger` (base.PreviewCard)
+- `PreviewCardViewport` (base.PreviewCard)
+- `ProgressIndicator` (base.Progress)
+- `ProgressLabel` (base.Progress)
+- `ProgressRoot` (base.Progress)
+- `ProgressTrack` (base.Progress)
+- `ProgressValue` (base.Progress)
+- `RadioGroupIndicator` (base.RadioGroup)
+- `RadioGroupRadio` (base.RadioGroup)
+- `RadioGroupRoot` (base.RadioGroup)
+- `ScrollAreaContent` (base.ScrollArea)
+- `ScrollAreaCorner` (base.ScrollArea (`orientation: Both`))
+- `ScrollAreaRoot` (base.ScrollArea)
+- `ScrollAreaScrollbar` (base.ScrollArea)
+- `ScrollAreaThumb` (base.ScrollArea)
+- `ScrollAreaViewport` (base.ScrollArea)
+- `SelectArrow` (base.Select (`arrow` prop))
+- `SelectBackdrop` (base.Select (`backdrop` prop))
+- `SelectGroup` (base.OptionGroup)
+- `SelectGroupLabel` (base.OptionGroup)
+- `SelectIcon` (base.Select)
+- `SelectItem` (base.Select)
+- `SelectItemIndicator` (base.Select)
+- `SelectItemText` (base.Select)
+- `SelectLabel` (base.Select (`label` prop))
+- `SelectList` (base.Select)
+- `SelectPopup` (base.Select)
+- `SelectPortal` (base.Select)
+- `SelectPositioner` (base.Select)
+- `SelectRoot` (base.Select)
+- `SelectSeparator` (base.OptionSeparator)
+- `SelectTrigger` (base.Select)
+- `SelectValue` (base.Select)
+- `Separator` (base.Separator)
+- `SliderControl` (base.Slider)
+- `SliderIndicator` (base.Slider)
+- `SliderLabel` (base.Slider (`label` prop))
+- `SliderRoot` (base.Slider)
+- `SliderThumb` (base.Slider)
+- `SliderTrack` (base.Slider)
+- `SliderValue` (base.Slider (`show_value` prop))
+- `SwitchRoot` (base.Switch)
+- `SwitchThumb` (base.Switch)
+- `TabsIndicator` (base.Tabs)
+- `TabsList` (base.Tabs)
+- `TabsPanel` (base.Tabs)
+- `TabsRoot` (base.Tabs)
+- `TabsTab` (base.Tabs)
+- `Toggle` (base.Toggle)
+- `ToggleGroup` (base.ToggleGroup)
+- `ToolbarButton` (base.Toolbar)
+- `ToolbarGroup` (base.Toolbar)
+- `ToolbarInput` (base.Toolbar)
+- `ToolbarLink` (base.Toolbar)
+- `ToolbarRoot` (base.Toolbar)
+- `ToolbarSeparator` (base.Toolbar)
+- `TooltipPopup` (base.Tooltip)
+- `TooltipPortal` (base.Tooltip)
+- `TooltipPositioner` (base.Tooltip)
+- `TooltipRoot` (base.Tooltip)
+- `TooltipTrigger` (base.Tooltip)
 
 </details>
 
@@ -400,7 +1179,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Player`
+- `Player`
 
 </details>
 
@@ -421,7 +1200,34 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>28 supported elements</strong></summary>
 
-`MacActivityRings` (hig.ActivityRings) `MacBadge` (hig.Badge) `MacButton` (hig.Button) `MacChart` (hig.Chart) `MacCheckbox` (hig.Checkbox) `MacColumnView` (hig.ColumnView) `MacContextMenu` (hig.ContextMenu) `MacDatePicker` (hig.DatePicker) `MacDialog` (hig.Dialog) `MacGauge` (hig.Gauge) `MacImageView` (hig.ImageView) `MacKbd` (hig.Kbd) `MacMenuBar` (hig.MenuBar) `MacOutlineView` (hig.OutlineView) `MacPanel` (hig.Panel) `MacPathControl` (hig.PathControl) `MacPopover` (hig.Popover) `MacPopupButton` (hig.PopupButton) `MacProgress` (hig.Progress) `MacPullDownButton` (hig.PullDownButton) `MacSegmentedControl` (hig.SegmentedControl) `MacSettingsGroup` (hig.SettingsGroup) `MacSidebar` (hig.Sidebar) `MacSpinner` (hig.Spinner) `MacSwitch` (hig.Switch) `MacTabBar` (hig.TabBar) `MacTableView` (hig.TableView) `MacToolbar` (hig.Toolbar)
+- `MacActivityRings` (hig.ActivityRings)
+- `MacBadge` (hig.Badge)
+- `MacButton` (hig.Button)
+- `MacChart` (hig.Chart)
+- `MacCheckbox` (hig.Checkbox)
+- `MacColumnView` (hig.ColumnView)
+- `MacContextMenu` (hig.ContextMenu)
+- `MacDatePicker` (hig.DatePicker)
+- `MacDialog` (hig.Dialog)
+- `MacGauge` (hig.Gauge)
+- `MacImageView` (hig.ImageView)
+- `MacKbd` (hig.Kbd)
+- `MacMenuBar` (hig.MenuBar)
+- `MacOutlineView` (hig.OutlineView)
+- `MacPanel` (hig.Panel)
+- `MacPathControl` (hig.PathControl)
+- `MacPopover` (hig.Popover)
+- `MacPopupButton` (hig.PopupButton)
+- `MacProgress` (hig.Progress)
+- `MacPullDownButton` (hig.PullDownButton)
+- `MacSegmentedControl` (hig.SegmentedControl)
+- `MacSettingsGroup` (hig.SettingsGroup)
+- `MacSidebar` (hig.Sidebar)
+- `MacSpinner` (hig.Spinner)
+- `MacSwitch` (hig.Switch)
+- `MacTabBar` (hig.TabBar)
+- `MacTableView` (hig.TableView)
+- `MacToolbar` (hig.Toolbar)
 
 </details>
 
@@ -460,7 +1266,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Viewer`
+- `Viewer`
 
 </details>
 
@@ -485,7 +1291,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Board`
+- `Board`
 
 </details>
 
@@ -498,7 +1304,8 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>2 supported elements</strong></summary>
 
-`Tex` `Editor`
+- `Tex`
+- `Editor`
 
 </details>
 
@@ -519,7 +1326,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Frame`
+- `Frame`
 
 </details>
 
@@ -541,7 +1348,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Icon`
+- `Icon`
 
 </details>
 
@@ -573,7 +1380,62 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>56 supported elements</strong></summary>
 
-`BarChart` (`data`/`labels`/`bar_width`/`max`) `Block` `Calendar` (`Monthly` behind `widget-calendar`. `date` prop) `Canvas` (`map` draws the world map layer) `Chart` (`data`/`name`/axis bounds) `Clear` (clears its rect) `Gauge` `LineGauge` (`value`/`label`) `List` `Logo` (`RatatuiLogo` `tiny`|`small`) `Mascot` (`RatatuiMascot`) `Paragraph` (rendered as `Text`/`Title`) `Scrollbar` (bound `position` takes wheel and track clicks) `Sparkline` (`data`/`max`) `Table` `Tabs` `VStack` (vertical layout) `HStack` (horizontal layout) `Spacer` (empty area, sized by style) `Text` (styled paragraph) `Title` (bold text) `Divider` (horizontal rule) `Log` (scrollable text, bound `offset`) `Paper` (`Block` alias) `Card` (`Block` alias) `Progress` (`Gauge` alias) `Input` (single-line edit, bound `value`) `TextInput` (`Input` alias) `Button` (`click` call on Enter/Space/down) `Select` (bound `selected` list) `Menu` (`Select` alias) `Checkbox` (bound `checked`) `Switch` (`Checkbox` alias) `Fill` (one glyph tiled over the rect) [`Tree`](https://crates.io/crates/tui-tree-widget) (`items` or `TreeItem` children, `selected`/`expanded`) `TreeItem` (`Tree` child — `id` + nested `TreeItem`s) [`Spinner`](https://crates.io/crates/throbber-widgets-tui) (all symbol sets, `step` binds the frame) [`Markdown`](https://crates.io/crates/ratatui-markdown) (native-only (ratatui crossterm default)) [`AnsiText`](https://crates.io/crates/ansi-to-tui) (ANSI escapes → styled spans) `Terminal` (ANSI screen → TestBackend grid, `offset` scrollback) [`ScrollView`](https://crates.io/crates/tui-scrollview) (virtual `width`x`height`, bound `offset`) [`CodeEditor`](https://crates.io/crates/ratatui-code-editor) (tree-sitter highlight, `original` diff — native-only (C grammars)) [`Toast`](https://crates.io/crates/ratatui-toaster) (`type` tints) [`Popup`](https://crates.io/crates/tui-popup) (children float centered, `width`/`height`) [`WidgetList`](https://crates.io/crates/tui-widget-list) (mixed-height items, bound `selected`) [`Nodes`](https://crates.io/crates/tui-nodes) (`edges` port links, auto layout) `GraphNode` (`Nodes` child box — `width`/`height`) [`Shimmer`](https://crates.io/crates/tui-shimmer) (sweep highlight, `phase` 0..1) [`Dialog`](https://crates.io/crates/tui_confirm_dialog) (`open`/`choice` bindings) [`Fx`](https://crates.io/crates/tachyonfx) (`kind`/`duration`/`progress` cell post-effects) [`QrCode`](https://crates.io/crates/qrcode) (unicode halfblocks from `data`) [`Image`](https://crates.io/crates/image) (decode → halfblock raster, `src` on `base_dir`) [`Slider`](https://crates.io/crates/tui-slider) (bound `value` keys/wheel/clicks — native-only (crossterm)) [`PieChart`](https://crates.io/crates/tui-piechart) (`data`/`labels`/`hole` — native-only (crossterm)) [`BigText`](https://crates.io/crates/tui-big-text) (8x8 pixel font, `size` density — native-only (crossterm)) [`Globe`](https://crates.io/crates/tui-globe) (embedded mesh, bound `yaw` rotates — native-only (crossterm))
+- `BarChart` (`data`/`labels`/`bar_width`/`max`)
+- `Block`
+- `Calendar` (`Monthly` behind `widget-calendar`. `date` prop)
+- `Canvas` (`map` draws the world map layer)
+- `Chart` (`data`/`name`/axis bounds)
+- `Clear` (clears its rect)
+- `Gauge`
+- `LineGauge` (`value`/`label`)
+- `List`
+- `Logo` (`RatatuiLogo` `tiny`|`small`)
+- `Mascot` (`RatatuiMascot`)
+- `Paragraph` (rendered as `Text`/`Title`)
+- `Scrollbar` (bound `position` takes wheel and track clicks)
+- `Sparkline` (`data`/`max`)
+- `Table`
+- `Tabs`
+- `VStack` (vertical layout)
+- `HStack` (horizontal layout)
+- `Spacer` (empty area, sized by style)
+- `Text` (styled paragraph)
+- `Title` (bold text)
+- `Divider` (horizontal rule)
+- `Log` (scrollable text, bound `offset`)
+- `Paper` (`Block` alias)
+- `Card` (`Block` alias)
+- `Progress` (`Gauge` alias)
+- `Input` (single-line edit, bound `value`)
+- `TextInput` (`Input` alias)
+- `Button` (`click` call on Enter/Space/down)
+- `Select` (bound `selected` list)
+- `Menu` (`Select` alias)
+- `Checkbox` (bound `checked`)
+- `Switch` (`Checkbox` alias)
+- `Fill` (one glyph tiled over the rect)
+- [`Tree`](https://crates.io/crates/tui-tree-widget) (`items` or `TreeItem` children, `selected`/`expanded`)
+- `TreeItem` (`Tree` child — `id` + nested `TreeItem`s)
+- [`Spinner`](https://crates.io/crates/throbber-widgets-tui) (all symbol sets, `step` binds the frame)
+- [`Markdown`](https://crates.io/crates/ratatui-markdown) (native-only (ratatui crossterm default))
+- [`AnsiText`](https://crates.io/crates/ansi-to-tui) (ANSI escapes → styled spans)
+- `Terminal` (ANSI screen → TestBackend grid, `offset` scrollback)
+- [`ScrollView`](https://crates.io/crates/tui-scrollview) (virtual `width`x`height`, bound `offset`)
+- [`CodeEditor`](https://crates.io/crates/ratatui-code-editor) (tree-sitter highlight, `original` diff — native-only (C grammars))
+- [`Toast`](https://crates.io/crates/ratatui-toaster) (`type` tints)
+- [`Popup`](https://crates.io/crates/tui-popup) (children float centered, `width`/`height`)
+- [`WidgetList`](https://crates.io/crates/tui-widget-list) (mixed-height items, bound `selected`)
+- [`Nodes`](https://crates.io/crates/tui-nodes) (`edges` port links, auto layout)
+- `GraphNode` (`Nodes` child box — `width`/`height`)
+- [`Shimmer`](https://crates.io/crates/tui-shimmer) (sweep highlight, `phase` 0..1)
+- [`Dialog`](https://crates.io/crates/tui_confirm_dialog) (`open`/`choice` bindings)
+- [`Fx`](https://crates.io/crates/tachyonfx) (`kind`/`duration`/`progress` cell post-effects)
+- [`QrCode`](https://crates.io/crates/qrcode) (unicode halfblocks from `data`)
+- [`Image`](https://crates.io/crates/image) (decode → halfblock raster, `src` on `base_dir`)
+- [`Slider`](https://crates.io/crates/tui-slider) (bound `value` keys/wheel/clicks — native-only (crossterm))
+- [`PieChart`](https://crates.io/crates/tui-piechart) (`data`/`labels`/`hole` — native-only (crossterm))
+- [`BigText`](https://crates.io/crates/tui-big-text) (8x8 pixel font, `size` density — native-only (crossterm))
+- [`Globe`](https://crates.io/crates/tui-globe) (embedded mesh, bound `yaw` rotates — native-only (crossterm))
 
 </details>
 
@@ -603,7 +1465,34 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>28 supported elements</strong></summary>
 
-`Button` `Canvas` `Checkbox` `Column` `ComboBox` `Container` `Image` `KeyedColumn` `Markdown` `MouseArea` (iced arm — child wrapper + click hooks) `PaneGrid` `PickList` `ProgressBar` `Radio` `Row` `Rule` `Scrollable` `Slider` `Space` `Stack` `Svg` `Table` `Text` `TextEditor` `TextInput` `Toggler` `Tooltip` (iced arm — child + `tip`/`position` props) `VerticalSlider`
+- `Button`
+- `Canvas`
+- `Checkbox`
+- `Column`
+- `ComboBox`
+- `Container`
+- `Image`
+- `KeyedColumn`
+- `Markdown`
+- `MouseArea` (iced arm — child wrapper + click hooks)
+- `PaneGrid`
+- `PickList`
+- `ProgressBar`
+- `Radio`
+- `Row`
+- `Rule`
+- `Scrollable`
+- `Slider`
+- `Space`
+- `Stack`
+- `Svg`
+- `Table`
+- `Text`
+- `TextEditor`
+- `TextInput`
+- `Toggler`
+- `Tooltip` (iced arm — child + `tip`/`position` props)
+- `VerticalSlider`
 
 </details>
 
@@ -629,7 +1518,12 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>6 supported elements</strong></summary>
 
-`VStack` (→ VStack) `HStack` (→ HStack) `Text` (→ Text) `Button` (→ Button) `Input` (→ Input) `Card` (→ GroupBox)
+- `VStack` (→ VStack)
+- `HStack` (→ HStack)
+- `Text` (→ Text)
+- `Button` (→ Button)
+- `Input` (→ Input)
+- `Card` (→ GroupBox)
 
 </details>
 
@@ -638,11 +1532,95 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 [docs](https://augani.github.io/adabraka-ui/) · [github](https://crates.io/crates/adabraka-ui)
 
-> adabraka-ui (shadcn flavor) on the adabraka-gpui fork — the catalog's `[x]` elements render via `canvas:`/shared arms. The remaining upstream exports have no Forge adapter yet.
+> adabraka-ui (shadcn flavor). `use: adabraka: adabraka` renders the core widgets via `forge-lib-adabraka` — vendored on gpui-pre, native and wasm. `base: adabraka` still drives the adabraka-gpui host. The `[x]` marks catalog coverage. Most cataloged elements have no render arm yet.
 
 <details><summary><strong>85 supported elements</strong></summary>
 
-`VStack` (→ VStack) `HStack` (→ HStack) `Card` (→ GroupBox) `Text` (→ Text) `Badge` (→ shared arm) `Avatar` (→ Avatar) `Button` (→ Button) `Input` (→ Input) `Checkbox` (→ Checkbox) `Switch` (→ Switch) `Select` (→ Select) `Progress` (→ Progress) `Alert` (→ shared arm) `Dialog` (→ Dialog) `Accordion` `AlertDialog` `AnimatedCounter` (cataloged as `AnimatedCounter` (canvas: mapping)) `AnimatedList` (cataloged as `AnimatedList` (canvas: mapping)) `AnimatedPresence` (cataloged as `AnimatedPresence` (canvas: mapping)) `AnimatedText` (cataloged as `AnimatedText` (canvas: mapping)) `AreaChart` `AvatarGroup` `BarChart` `BottomSheet` `Breadcrumbs` `Calendar` `ColorPicker` `Combobox` `Confetti` (cataloged as `Confetti` (canvas: mapping)) `ContextMenu` `CopyButton` `CropArea` (cataloged as `CropArea` (canvas: mapping)) `DataTable` `DatePicker` `Dock` (cataloged as `Dock` (canvas: mapping)) `DonutChart` `DrawerNavigation` (cataloged as `DrawerNavigation` (canvas: mapping)) `DropZone` (cataloged as `DropZone` (canvas: mapping)) `Dropdown` `Editor` `ExpandableCard` `FileTree` `FloatingActionButton` `Form` `Gauge` `GlassMorphism` (cataloged as `GlassMorphism` (canvas: mapping)) `HotkeyInput` (cataloged as `HotkeyInput` (canvas: mapping)) `HoverCard` `InfiniteScroll` `InlineEdit` `KBD` `LineChart` (cataloged as `LineChartAda` (canvas: mapping)) `MagneticButton` (cataloged as `MagneticButton` (canvas: mapping)) `Marquee` (cataloged as `Marquee` (canvas: mapping)) `Meteors` (cataloged as `Meteors` (canvas: mapping)) `NavigationMenu` (cataloged as `NavigationMenuWidget` (canvas: mapping)) `NavigationMenuItem` (base.NavigationMenu) `NumberInput` (cataloged as `NumberInputField` (canvas: mapping)) `PopoverMenu` (cataloged as `PopoverMenu` (canvas: mapping)) `RadarChart` (cataloged as `RadarChartAda` (canvas: mapping)) `Radio` (cataloged as `Radio` (canvas: mapping)) `RadioGroup` `RangeSlider` (cataloged as `RangeSlider` (canvas: mapping)) `Rating` `ResizablePanel` (cataloged as `ResizablePanel` (canvas: mapping)) `ResizablePanelGroup` (cataloged as `ResizablePanelGroup` (canvas: mapping)) `SearchInput` (cataloged as `SearchInput` (canvas: mapping)) `SegmentedNav` (cataloged as `SegmentedNav` (canvas: mapping)) `Separator` (cataloged as `Separator` (canvas: mapping)) `Sheet` `Skeleton` `Slider` `SortableList` (cataloged as `SortableList` (canvas: mapping)) `Spinner` (cataloged as `Spinner` (canvas: mapping)) `Spotlight` (cataloged as `Spotlight` (canvas: mapping)) `StatusBar` (cataloged as `StatusBarWidget` (canvas: mapping)) `Table` `Tabs` `TagInput` (cataloged as `TagInput` (canvas: mapping)) `TextReveal` (cataloged as `TextReveal` (canvas: mapping)) `TiltCard` (cataloged as `TiltCard` (canvas: mapping)) `Toggle` `TreeList` (cataloged as `TreeList` (canvas: mapping)) `TypeWriter` (cataloged as `TypeWriter` (canvas: mapping)) `ViewRouter` (cataloged as `ViewRouter` (canvas: mapping))
+- `VStack` (→ VStack)
+- `HStack` (→ HStack)
+- `Card` (→ GroupBox)
+- `Text` (→ Text)
+- `Badge` (→ shared arm)
+- `Avatar` (→ Avatar)
+- `Button` (→ Button)
+- `Input` (→ Input)
+- `Checkbox` (→ Checkbox)
+- `Switch` (→ Switch)
+- `Select` (→ Select)
+- `Progress` (→ Progress)
+- `Alert` (→ shared arm)
+- `Dialog` (→ Dialog)
+- `Accordion`
+- `AlertDialog`
+- `AnimatedCounter` (cataloged as `AnimatedCounter` (canvas: mapping))
+- `AnimatedList` (cataloged as `AnimatedList` (canvas: mapping))
+- `AnimatedPresence` (cataloged as `AnimatedPresence` (canvas: mapping))
+- `AnimatedText` (cataloged as `AnimatedText` (canvas: mapping))
+- `AreaChart`
+- `AvatarGroup`
+- `BarChart`
+- `BottomSheet`
+- `Breadcrumbs`
+- `Calendar`
+- `ColorPicker`
+- `Combobox`
+- `Confetti` (cataloged as `Confetti` (canvas: mapping))
+- `ContextMenu`
+- `CopyButton`
+- `CropArea` (cataloged as `CropArea` (canvas: mapping))
+- `DataTable`
+- `DatePicker`
+- `Dock` (cataloged as `Dock` (canvas: mapping))
+- `DonutChart`
+- `DrawerNavigation` (cataloged as `DrawerNavigation` (canvas: mapping))
+- `DropZone` (cataloged as `DropZone` (canvas: mapping))
+- `Dropdown`
+- `Editor`
+- `ExpandableCard`
+- `FileTree`
+- `FloatingActionButton`
+- `Form`
+- `Gauge`
+- `GlassMorphism` (cataloged as `GlassMorphism` (canvas: mapping))
+- `HotkeyInput` (cataloged as `HotkeyInput` (canvas: mapping))
+- `HoverCard`
+- `InfiniteScroll`
+- `InlineEdit`
+- `KBD`
+- `LineChart` (cataloged as `LineChartAda` (canvas: mapping))
+- `MagneticButton` (cataloged as `MagneticButton` (canvas: mapping))
+- `Marquee` (cataloged as `Marquee` (canvas: mapping))
+- `Meteors` (cataloged as `Meteors` (canvas: mapping))
+- `NavigationMenu` (cataloged as `NavigationMenuWidget` (canvas: mapping))
+- `NavigationMenuItem` (base.NavigationMenu)
+- `NumberInput` (cataloged as `NumberInputField` (canvas: mapping))
+- `PopoverMenu` (cataloged as `PopoverMenu` (canvas: mapping))
+- `RadarChart` (cataloged as `RadarChartAda` (canvas: mapping))
+- `Radio` (cataloged as `Radio` (canvas: mapping))
+- `RadioGroup`
+- `RangeSlider` (cataloged as `RangeSlider` (canvas: mapping))
+- `Rating`
+- `ResizablePanel` (cataloged as `ResizablePanel` (canvas: mapping))
+- `ResizablePanelGroup` (cataloged as `ResizablePanelGroup` (canvas: mapping))
+- `SearchInput` (cataloged as `SearchInput` (canvas: mapping))
+- `SegmentedNav` (cataloged as `SegmentedNav` (canvas: mapping))
+- `Separator` (cataloged as `Separator` (canvas: mapping))
+- `Sheet`
+- `Skeleton`
+- `Slider`
+- `SortableList` (cataloged as `SortableList` (canvas: mapping))
+- `Spinner` (cataloged as `Spinner` (canvas: mapping))
+- `Spotlight` (cataloged as `Spotlight` (canvas: mapping))
+- `StatusBar` (cataloged as `StatusBarWidget` (canvas: mapping))
+- `Table`
+- `Tabs`
+- `TagInput` (cataloged as `TagInput` (canvas: mapping))
+- `TextReveal` (cataloged as `TextReveal` (canvas: mapping))
+- `TiltCard` (cataloged as `TiltCard` (canvas: mapping))
+- `Toggle`
+- `TreeList` (cataloged as `TreeList` (canvas: mapping))
+- `TypeWriter` (cataloged as `TypeWriter` (canvas: mapping))
+- `ViewRouter` (cataloged as `ViewRouter` (canvas: mapping))
 
 </details>
 
@@ -699,7 +1677,15 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>9 supported elements</strong></summary>
 
-`Preview` `Outline` `Inspector` `InspectorField` `Icons` `Files` `Palette` `Showcase` `Vars`
+- `Preview`
+- `Outline`
+- `Inspector`
+- `InspectorField`
+- `Icons`
+- `Files`
+- `Palette`
+- `Showcase`
+- `Vars`
 
 </details>
 
@@ -712,7 +1698,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 <details><summary><strong>1 supported elements</strong></summary>
 
-`Pill`
+- `Pill`
 
 </details>
 

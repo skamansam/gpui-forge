@@ -26,9 +26,11 @@ bolt onto a base through adapter crates with their own element namespaces.
   that matches the doc's `base:` and drives it over a shared JSON-lines
   protocol — the same `HostMsg`/`emit`/`spawn_reader` code serves every base.
 - **Nested workspaces** contain `links` conflicts. `hosts/adabraka/` has its
-  own `Cargo.lock` because adabraka's tree-sitter 0.25 and gpui-kit's 0.26
-  can't coexist in one lockfile. A `[patch]` + vendored crate fixes the
-  upstream bug locally without touching the root graph.
+  own `Cargo.lock` because adabraka-gpui 0.5 is a separate gpui fork — its
+  types can't mix with gpui-pre in one binary. A `[patch]` + vendored crate
+  fixes the upstream bug locally without touching the root graph. Separately,
+  `vendor/adabraka-ui` retargets the widget crate at gpui-pre, so
+  `use: adabraka` renders inside the gpui-kit base.
 - **WASM canvas bundles** (#99): `forge-web-canvas` builds
   `canvas-<base>.wasm` per wasm-capable base — gpui-kit (28MB, nightly),
   bezel (14MB, nightly, vendored upstream `wasm_thread` fix), iced (5.1MB,
