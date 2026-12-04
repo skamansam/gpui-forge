@@ -48,14 +48,36 @@ pub fn start(dark: bool, _assets: String) {
     #[cfg(not(target_family = "wasm"))]
     let app = Application::with_platform(bezel::gpui_platform::current_platform(false));
     let launch = move |cx: &mut App| {
+        // The web platform has no system fonts — `.SystemUIFont` resolves to
+        // IBM Plex Sans, and a resolve with no loaded font panics mid-draw.
+        #[cfg(target_family = "wasm")]
+        cx.text_system()
+            .add_fonts(vec![
+                std::borrow::Cow::Borrowed(include_bytes!("../fonts/Inter-Regular.ttf").as_slice()),
+                std::borrow::Cow::Borrowed(
+                    include_bytes!("../fonts/IBMPlexSans-Regular.ttf").as_slice(),
+                ),
+                std::borrow::Cow::Borrowed(
+                    include_bytes!("../fonts/JetBrainsMono-Regular.ttf").as_slice(),
+                ),
+                // Symbol coverage the UI fonts lack — math palette glyphs,
+                // Greek, braille — resolve through cosmic's fontdb fallback.
+                std::borrow::Cow::Borrowed(include_bytes!("../fonts/DejaVuSans.ttf").as_slice()),
+            ])
+            .expect("bundled fonts load");
         apply_theme(dark, cx);
+        // `WindowHandle::root` is test-gated on this gpui — capture the entity
+        // inside the builder instead. Without it, `render`/`set_state` keep
+        // parking in PENDING and the running view never gets the document.
+        let view_cell = Rc::new(RefCell::new(None::<Entity<ForgeView>>));
+        let view_cell_for_build = view_cell.clone();
         cx.open_window(
             WindowOptions {
                 app_id: Some("forge-web-canvas-bezel".into()),
                 ..Default::default()
             },
-            |_, cx| {
-                cx.new(|cx| {
+            move |_, cx| {
+                let view = cx.new(|cx| {
                     let mut view = ForgeView::new(CATALOGS.with(|c| c.clone()));
                     view.set_sinks(
                         Rc::new(|call, _, _| forge_hook(call)),
@@ -70,10 +92,14 @@ pub fn start(dark: bool, _assets: String) {
                         view.set_state(state, cx);
                     }
                     view
-                })
+                });
+                *view_cell_for_build.borrow_mut() = Some(view.clone());
+                view
             },
         )
         .expect("canvas window");
+        let view = view_cell.borrow().clone().expect("canvas root view");
+        VIEW.with(|v| *v.borrow_mut() = Some(view));
         forge_ready();
     };
     #[cfg(target_family = "wasm")]

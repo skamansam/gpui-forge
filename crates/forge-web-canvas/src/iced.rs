@@ -5,7 +5,8 @@
 use forge_spec::catalog::Catalog;
 use gpui_forge_runtime::check;
 use gpui_forge_runtime::render::{ForgeView, Message as ForgeMessage};
-use iced::{Element, Task};
+use iced::futures::channel::mpsc;
+use iced::{Element, Subscription, Task};
 use std::cell::RefCell;
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
@@ -13,8 +14,12 @@ use wasm_bindgen::prelude::*;
 pub const BASE: &str = "iced";
 
 thread_local! {
-    static VIEW: RefCell<Option<ForgeView>> = const { RefCell::new(None) };
     static CATALOGS: Vec<Catalog> = check::catalogs();
+    // The JS exports feed the running app through this channel. `ForgeView`
+    // moves into `App` at boot, so an mpsc subscription is the only way
+    // documents, state and hook fires reach it.
+    static FEED_TX: RefCell<Option<mpsc::UnboundedSender<Feed>>> = const { RefCell::new(None) };
+    static FEED_RX: RefCell<Option<mpsc::UnboundedReceiver<Feed>>> = const { RefCell::new(None) };
 }
 
 #[cfg(target_family = "wasm")]
@@ -36,8 +41,16 @@ fn forge_state(_: &str) {}
 fn forge_ready() {}
 
 #[derive(Debug, Clone)]
+enum Feed {
+    Document(forge_spec::Document),
+    State(serde_json::Value),
+    Fire(String, Vec<String>),
+}
+
+#[derive(Debug, Clone)]
 enum Message {
     Forge(ForgeMessage),
+    Feed(Feed),
     Tick,
 }
 
@@ -49,6 +62,13 @@ impl App {
     fn update(&mut self, msg: Message) -> Task<Message> {
         match msg {
             Message::Forge(m) => self.view.update(m),
+            Message::Feed(feed) => match feed {
+                Feed::Document(doc) => {
+                    self.view.set_document(doc);
+                }
+                Feed::State(state) => self.view.set_state(state),
+                Feed::Fire(name, args) => self.view.fire_call(&name, args),
+            },
             Message::Tick => {}
         }
         Task::none()
@@ -59,67 +79,102 @@ impl App {
     }
 }
 
-/// Starts the iced canvas — iced renders into its own wgpu surface on wasm.
+/// Starts the iced canvas — iced renders into its own compositor surface.
 #[wasm_bindgen]
 pub fn start(_dark: bool, _assets: String) {
     console_error_panic_hook::set_once();
-    let mut view = ForgeView::new(CATALOGS.with(|c| c.clone()));
-    view.set_sinks(
-        Rc::new(|call, _| forge_hook(call)),
-        Rc::new(|state, _| forge_state(&serde_json::to_string(state).unwrap_or_default())),
-    );
-    VIEW.with(|v| *v.borrow_mut() = Some(view));
+    let (tx, rx) = mpsc::unbounded();
+    FEED_TX.with(|t| *t.borrow_mut() = Some(tx));
+    FEED_RX.with(|r| *r.borrow_mut() = Some(rx));
     // iced 0.14 — `application` takes the boot fn directly and `run_with`
     // folded into it. The title moved to a builder method.
     iced::application(
         || {
-            let view = VIEW.with(|v| v.borrow_mut().take()).expect("view");
-            (App { view }, Task::done(Message::Tick))
+            let mut view = ForgeView::new(CATALOGS.with(|c| c.clone()));
+            view.set_sinks(
+                Rc::new(|call, _| forge_hook(call)),
+                Rc::new(|state, _| forge_state(&serde_json::to_string(state).unwrap_or_default())),
+            );
+            // The wasm platform has no system fonts — load the canvas's bundled
+            // faces so text glyphs rasterize.
+            let fonts = Task::batch([
+                iced::font::load(include_bytes!("../fonts/Inter-Regular.ttf").as_slice()).discard(),
+                iced::font::load(include_bytes!("../fonts/IBMPlexSans-Regular.ttf").as_slice())
+                    .discard(),
+                iced::font::load(include_bytes!("../fonts/JetBrainsMono-Regular.ttf").as_slice())
+                    .discard(),
+            ]);
+            (
+                App { view },
+                Task::batch([fonts, Task::done(Message::Tick)]),
+            )
         },
         App::update,
         App::view,
     )
     .title("Forge Preview · iced")
+    .subscription(|_| {
+        Subscription::run(|| {
+            FEED_RX
+                .with(|r| r.borrow_mut().take())
+                .expect("feed receiver")
+        })
+        .map(Message::Feed)
+    })
     .run()
     .ok();
     forge_ready();
 }
 
-/// Loads a Forge YAML document — same contract as the other canvases.
+/// Reads, validates and (when it parses) renders `yaml`. Diagnostics as JSON —
+/// the same `render` contract the canvas page calls on every base.
 #[wasm_bindgen]
-pub fn document(src: &str) -> bool {
-    VIEW.with(|v| {
-        v.borrow_mut()
-            .as_mut()
-            .map(|view| {
-                let catalogs = view.catalogs.clone();
-                let (doc, _diags) = check::check(src, BASE, &catalogs);
-                doc.map(|d| view.set_document(d)).is_some()
-            })
-            .unwrap_or(false)
-    })
+pub fn render(yaml: &str) -> String {
+    let catalogs = CATALOGS.with(|c| c.clone());
+    let (doc, diagnostics) = check::check(yaml, BASE, &catalogs);
+    if let Some(doc) = doc {
+        feed(Feed::Document(doc));
+    }
+    check::to_json(&diagnostics)
 }
 
-/// Replaces the view's JSON state — the host pushes `state:` changes here.
+/// Replaces the view state that bindings read from and write to — the page
+/// calls this `set_state` on every base.
 #[wasm_bindgen]
-pub fn state(json: &str) {
-    VIEW.with(|v| {
-        let mut vm = v.borrow_mut();
-        if let Some(view) = vm.as_mut() {
-            if let Ok(state) = serde_json::from_str(json) {
-                view.set_state(state);
-            }
-        }
-    })
+pub fn set_state(json: &str) {
+    if let Ok(state) = serde_json::from_str(json) {
+        feed(Feed::State(state));
+    }
 }
+
+/// The page calls this after a render — iced repaints on its own scheduler.
+#[wasm_bindgen]
+pub fn refresh() {}
+
+/// The page calls this on theme toggles — iced documents carry no theme.
+#[wasm_bindgen]
+pub fn set_theme(_dark: bool) {}
 
 /// Fires a `on click:`/`on change:` call by name — the host's inspector.
 #[wasm_bindgen]
 pub fn fire(name: &str, args: &str) {
-    VIEW.with(|v| {
-        let mut vm = v.borrow_mut();
-        if let Some(view) = vm.as_mut() {
-            view.fire_call(name, args.split(',').map(|s| s.trim().to_owned()).collect());
+    feed(Feed::Fire(
+        name.to_owned(),
+        args.split(',').map(|s| s.trim().to_owned()).collect(),
+    ));
+}
+
+/// The bundled catalog, for palettes and inspectors on the page.
+#[wasm_bindgen]
+pub fn catalog_yaml() -> String {
+    include_str!("../../../catalogs/iced.catalog.yaml").to_owned()
+}
+
+fn feed(msg: Feed) {
+    FEED_TX.with(|t| {
+        if let Some(tx) = t.borrow_mut().as_mut() {
+            // Unbounded — a render burst queues instead of dropping.
+            let _ = tx.unbounded_send(msg);
         }
-    })
+    });
 }

@@ -16,12 +16,13 @@ base-gpui-kit = [
     "dep:gpui-kit",
     "gpui-forge-runtime/base-gpui-kit",
     # The `use:` libraries the site's examples page renders. Left out: video
-    # (GStreamer), whiteboard and flow (their views don't paint on the web
-    # platform) — their elements fall back to the "not provided" placeholder.
+    # (GStreamer is native-only) — its elements fall back to the "not
+    # provided" placeholder.
     "dep:forge-lib-ely",
     "dep:forge-lib-zorite",
     "dep:forge-lib-hig",
     "dep:forge-lib-base",
+    "dep:forge-lib-flow",
 ]
 base-iced = ["dep:iced", "gpui-forge-runtime/base-iced"]
 base-ratatui = ["dep:ratatui", "gpui-forge-runtime/base-ratatui"]
@@ -33,7 +34,10 @@ gpui-forge-runtime = { workspace = true, default-features = false }
 wasm-bindgen = "0.2"
 console_error_panic_hook = "0.1"
 forge-spec.workspace = true
-iced = { version = "0.14", optional = true }
+# Software compositor only on wasm: iced's wgpu path claims the canvas context
+# first. The tiny_skia fallback then panics when softbuffer cannot get a 2d
+# context on the same element.
+iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "web-colors", "crisp", "thread-pool"] }
 # ratatui base (#137): pure-Rust terminal twin — stable-clean on wasm32.
 # default-features=false drops the crossterm backend, which can't build on wasm32.
 ratatui = { version = "0.30", optional = true, default-features = false }
@@ -42,14 +46,18 @@ gpui-web = { package = "bezel-gpui-web", version = "0.3.21", optional = true }
 serde_json = "1"
 # Widget-set adapters registered on the canvas ForgeView (examples/*.forge.yaml demos).
 forge-lib-ely = { path = "../forge-lib-ely", optional = true }
-forge-lib-zorite = { path = "../forge-lib-zorite", optional = true, default-features = false, features = ["pdf", "math"] }
+forge-lib-zorite = { path = "../forge-lib-zorite", optional = true, default-features = false, features = ["pdf", "math", "whiteboard"] }
 forge-lib-hig = { path = "../forge-lib-hig", optional = true }
 forge-lib-base = { path = "../forge-lib-base", optional = true }
+forge-lib-flow = { path = "../forge-lib-flow", optional = true }
 
 # iced's wasm build pulls `instant` via parking_lot/wasm-timer without its
 # wasm-bindgen feature, leaving `now()` an undefined extern at link time.
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 instant = { version = "0.1", features = ["wasm-bindgen"] }
+# video.Player's DOM <video> overlay — the browser decodes, wasm positions it.
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "HtmlVideoElement", "Node", "Performance", "Window"] }
 # getrandom 0.3 refuses to compile on wasm32-unknown-unknown unless a crate
 # in the graph enables `wasm_js`. tui_confirm_dialog pulls it via `rand`
 # without the feature. gpui-pre/bezel-gpui already enable it for their

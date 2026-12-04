@@ -337,7 +337,15 @@ mod math {
                         .entry(key.to_owned())
                         .or_insert_with(|| cx.new(ratex_gpui::MathEditor::new))
                         .clone();
-                    Some(editor.into_any_element())
+                    // The editor chrome is a light scheme. Its labels inherit
+                    // the ambient text color, so scope a dark one or they
+                    // paint the dark theme's white on white panels.
+                    Some(
+                        div()
+                            .text_color(rgb(0x334155))
+                            .child(editor)
+                            .into_any_element(),
+                    )
                 }
                 _ => None,
             }

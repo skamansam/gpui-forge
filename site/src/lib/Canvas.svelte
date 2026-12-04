@@ -9,7 +9,7 @@
 
 <script lang="ts">
 	import { asset } from '$app/paths';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 
 	let {
 		yaml,
@@ -41,10 +41,11 @@
 	const post = (message: object) => frame?.contentWindow?.postMessage(message, '*');
 
 	// State replaces the canvas's bindings (and resets its inputs), so it is only sent when it
-	// changes. YAML edits re-render against the current state.
+	// changes. YAML edits re-render against the current state. The `yaml` read is untracked —
+	// otherwise a YAML edit would fire this effect too and reset state on every keystroke.
 	$effect(() => {
 		const s = $state.snapshot(bindings);
-		if (ready) post({ type: 'forge:render', yaml, state: s ?? {} });
+		if (ready) untrack(() => post({ type: 'forge:render', yaml, state: s ?? {} }));
 	});
 	$effect(() => {
 		if (ready) post({ type: 'forge:render', yaml });

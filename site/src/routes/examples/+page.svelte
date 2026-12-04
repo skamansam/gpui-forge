@@ -49,8 +49,9 @@
 	<p class="lead">
 		Every add-on library Forge Studio ships, as the
 		<code>examples/*.forge.yaml</code> demo its Welcome tab opens. Each renders live: <code>gpui-kit</code>
-		docs on the WASM canvas above, and the ratatui doc as a terminal frame.
-		<code>video.*</code> elements need GStreamer, so they show as placeholders
+		docs on the WASM canvas above, and the ratatui docs in a real terminal
+		(xterm.js — click one and type). <code>video.Player</code> swaps its
+		native GStreamer pipeline for a browser <code>&lt;video&gt;</code> overlay
 		on the web. Open them in Studio
 		(<code>cargo xtask studio</code> → Gallery) to run them natively.
 	</p>
@@ -64,7 +65,7 @@
 					<YamlEditor value={s.yaml} readonly height="360px" />
 				</div>
 				<div class="panel">
-					<div class="panel-title"><span>{s.base === 'ratatui' ? 'terminal frame' : s.base === 'native' ? 'native only' : s.base ? `rendered by ${s.base}` : 'rendered by gpui-kit'}</span></div>
+					<div class="panel-title"><span>{s.base === 'ratatui' ? 'interactive terminal' : s.base === 'native' ? 'native only' : s.base ? `rendered by ${s.base}` : 'rendered by gpui-kit'}</span></div>
 					{#if s.base === 'ratatui'}
 						<TuiCanvas yaml={s.yaml} height="360px" />
 					{:else if s.base === 'native'}
