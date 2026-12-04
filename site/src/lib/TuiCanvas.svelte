@@ -1,15 +1,21 @@
 <!--
-	A terminal canvas (#137): the ratatui twin compiled to WASM renders a Forge
-	document into a TestBackend frame. We draw the rows as a monospace grid.
-	No iframe — it's a pure render_frame() call, unlike the GPUI canvases.
+	A real terminal for the ratatui twin (#137). The WASM canvas renders each
+	frame as ANSI and xterm.js draws it. Colors, modifiers, box glyphs and
+	cursor all behave like the desktop app's embedded terminal. Keystrokes and
+	pointer cells feed back into the session's view, so docs are interactive.
+	No iframe — the ratatui bundle is a pure function call.
 -->
 <script lang="ts">
 	import { asset } from '$app/paths';
 	import { onMount } from 'svelte';
 	import type { Diagnostic } from '#lib/Canvas.svelte';
+	import type { Terminal } from '@xterm/xterm';
 
 	type Glue = {
-		render_frame?: (yaml: string, state: string, w: number, h: number) => string;
+		term_open?: (yaml: string, state: string, w: number, h: number) => string;
+		term_key?: (key: string) => string;
+		term_mouse?: (kind: string, col: number, row: number) => string;
+		term_resize?: (w: number, h: number) => string;
 		default?: () => Promise<unknown>;
 	};
 
@@ -28,34 +34,121 @@
 	const COLS = 90;
 	const ROWS = 30;
 
-	let rows = $state<string[]>([]);
+	let host = $state<HTMLDivElement | undefined>(undefined);
 	let ready = $state(false);
 	let missing = $state(false);
 	let glue = $state<Glue | undefined>(undefined);
+	let term: Terminal | undefined;
 
-	onMount(async () => {
+	// Write a {ansi, diagnostics} frame JSON into the terminal.
+	function write(json: string) {
 		try {
-			const mod = (await import(
-				/* @vite-ignore */ asset('canvas/pkg/ratatui/forge_web_canvas.js')
-			)) as Glue;
-			await mod.default?.();
+			const out = JSON.parse(json);
+			if (term && typeof out.ansi === 'string') {
+				term.reset();
+				term.write(out.ansi);
+			}
+			if (out.diagnostics) ondiagnostics?.(out.diagnostics);
+		} catch {
+			/* bad frame — leave the terminal as is */
+		}
+	}
+
+	onMount(() => {
+		let disposed = false;
+		let observer: ResizeObserver | undefined;
+		let local: Terminal | undefined;
+
+		(async () => {
+			let mod: Glue;
+			try {
+				mod = (await import(
+					/* @vite-ignore */ asset('canvas/pkg/ratatui/forge_web_canvas.js')
+				)) as Glue;
+				await mod.default?.();
+			} catch {
+				if (!disposed) missing = true;
+				return;
+			}
+			const { Terminal } = await import('@xterm/xterm');
+			const { FitAddon } = await import('@xterm/addon-fit');
+			await import('@xterm/xterm/css/xterm.css');
+			if (disposed || !host) return;
+
 			glue = mod;
+			const fit = new FitAddon();
+			local = new Terminal({
+				cols: COLS,
+				rows: ROWS,
+				fontFamily: 'var(--mono, monospace)',
+				fontSize: 12,
+				lineHeight: 1.2,
+				convertEol: false,
+				theme: { background: '#0a0a0a' }
+			});
+			local.loadAddon(fit);
+			local.open(host);
+			term = local;
 			ready = true;
-		} catch {
-			missing = true;
-		}
+			write(mod.term_open?.(yaml, JSON.stringify(bindings ?? {}), COLS, ROWS) ?? '{}');
+
+			// xterm speaks raw input. The runtime's on_key vocabulary wants names.
+			local.onData((data) => {
+				const name = keyName(data);
+				if (name !== null && glue?.term_key) write(glue.term_key(name));
+			});
+
+			// A click maps to the cell under it — the view's pointer map resolves it.
+			local.element?.addEventListener('mousedown', (e) => {
+				if (!glue?.term_mouse || !local?.element) return;
+				const rect = local.element.getBoundingClientRect();
+				const col = Math.floor(((e.clientX - rect.left) / rect.width) * local.cols);
+				const row = Math.floor(((e.clientY - rect.top) / rect.height) * local.rows);
+				write(glue.term_mouse('down', col, row));
+			});
+
+			observer = new ResizeObserver(() => {
+				fit.fit();
+				if (glue?.term_resize && local) write(glue.term_resize(local.cols, local.rows));
+			});
+			observer.observe(host);
+		})();
+
+		return () => {
+			disposed = true;
+			observer?.disconnect();
+			local?.dispose();
+		};
 	});
 
+	// Re-open the session when the document or its bindings change.
 	$effect(() => {
-		if (!ready || !glue?.render_frame) return;
-		try {
-			const out = JSON.parse(glue.render_frame(yaml, JSON.stringify(bindings ?? {}), COLS, ROWS));
-			rows = out.rows ?? [];
-			ondiagnostics?.(out.diagnostics ?? []);
-		} catch {
-			rows = [];
-		}
+		if (!ready || !glue?.term_open || !yaml) return;
+		write(glue.term_open(yaml, JSON.stringify(bindings ?? {}), COLS, ROWS));
 	});
+
+	// xterm onData → the runtime's on_key vocabulary.
+	function keyName(data: string): string | null {
+		if (data.length === 1) {
+			if (data === '\r') return 'Enter';
+			if (data === '\t') return 'Tab';
+			if (data === '\x7f') return 'Backspace';
+			if (data === '\x1b') return 'Esc';
+			if (data >= ' ') return data;
+			return null;
+		}
+		if (data === '\x1b[Z') return 'BackTab';
+		if (data === '\x1b[A') return 'Up';
+		if (data === '\x1b[B') return 'Down';
+		if (data === '\x1b[C') return 'Right';
+		if (data === '\x1b[D') return 'Left';
+		if (data === '\x1b[H' || data === '\x1b[1~' || data === '\x1bOH') return 'Home';
+		if (data === '\x1b[F' || data === '\x1b[4~' || data === '\x1bOF') return 'End';
+		if (data === '\x1b[3~') return 'Delete';
+		if (data === '\x1b[5~') return 'PageUp';
+		if (data === '\x1b[6~') return 'PageDown';
+		return null;
+	}
 </script>
 
 <div class="tui" style:height>
@@ -63,13 +156,13 @@
 		<div class="muted">ratatui canvas not built — run site/scripts/build-canvas.sh</div>
 	{:else if !ready}
 		<div class="muted">Loading the ratatui canvas…</div>
-	{:else}
-		<pre>{rows.join('\n')}</pre>
 	{/if}
+	<div class="term" bind:this={host}></div>
 </div>
 
 <style>
-	.tui { position: relative; width: 100%; background: #0a0a0a; overflow: auto; }
-	pre { margin: 0; padding: 12px; font: 12px/1.2 var(--mono, monospace); color: #d4d4d8; white-space: pre; }
-	.muted { display: grid; place-items: center; height: 100%; color: var(--muted); font-size: 13px; }
+	.tui { position: relative; width: 100%; background: #0a0a0a; overflow: hidden; }
+	.term { position: absolute; inset: 0; padding: 8px 12px; }
+	.term :global(.xterm) { height: 100%; }
+	.muted { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
 </style>

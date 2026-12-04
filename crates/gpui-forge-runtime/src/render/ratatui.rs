@@ -1772,9 +1772,25 @@ impl ForgeView {
             }
             "Calendar" => {
                 let declared = self.prop_text(node, "date");
-                let date =
-                    parse_date(&declared).unwrap_or_else(|| time::OffsetDateTime::now_utc().date());
-                let events = CalendarEventStore::today(
+                let date = parse_date(&declared).unwrap_or_else(|| {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    {
+                        time::OffsetDateTime::now_utc().date()
+                    }
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        // `SystemTime::now` has no wasm32 impl — pin a
+                        // fixed month rather than panic.
+                        time::Date::from_calendar_date(2025, time::Month::January, 1)
+                            .expect("fixed date")
+                    }
+                });
+                // Highlight the rendered month, not today — deterministic on
+                // every host, and `CalendarEventStore::today` calls
+                // `SystemTime::now`, which panics on wasm32.
+                let mut events = CalendarEventStore::default();
+                events.add(
+                    date,
                     Style::default()
                         .fg(Color::Cyan)
                         .add_modifier(Modifier::BOLD),
@@ -2336,51 +2352,69 @@ impl ForgeView {
                 // tui-nodes — `GraphNode` children are the boxes. The
                 // `edges` prop wires ports "from.port>to.port" (child
                 // indices, comma-separated). Placement is automatic.
-                let kids = self.expand_kids(&node.children);
-                let titles: Vec<String> = kids.iter().map(|k| self.node_text(k)).collect();
-                let mut layouts = Vec::new();
-                for (i, kid) in kids.iter().enumerate() {
-                    let w = self.num(kid, "width", 12.0).max(4.0) as u16;
-                    let h = self.num(kid, "height", 3.0).max(3.0) as u16;
-                    layouts.push(
-                        tui_nodes::NodeLayout::new((w, h))
-                            .with_title(titles[i].as_str())
-                            .with_border_type(BorderType::Rounded),
-                    );
-                }
-                let line_type = match self.prop_text(node, "lines").as_str() {
-                    "rounded" => tui_nodes::LineType::Rounded,
-                    "double" => tui_nodes::LineType::Double,
-                    "thick" => tui_nodes::LineType::Thick,
-                    _ => tui_nodes::LineType::Plain,
-                };
-                let edges: Vec<tui_nodes::Connection> = self
-                    .prop_text(node, "edges")
-                    .split(',')
-                    .filter_map(|e| {
-                        let (from, to) = e.trim().split_once('>')?;
-                        let (fn_, fp) = from.trim().split_once('.')?;
-                        let (tn, tp) = to.trim().split_once('.')?;
-                        Some(
-                            tui_nodes::Connection::new(
-                                fn_.trim().parse().ok()?,
-                                fp.trim().parse().ok()?,
-                                tn.trim().parse().ok()?,
-                                tp.trim().parse().ok()?,
+                //
+                // The graph's edge field panics on undersized areas.
+                if area.width >= 4 && area.height >= 3 {
+                    let kids = self.expand_kids(&node.children);
+                    let titles: Vec<String> = kids.iter().map(|k| self.node_text(k)).collect();
+                    let mut layouts = Vec::new();
+                    let mut sizes = Vec::new();
+                    for (i, kid) in kids.iter().enumerate() {
+                        let w = self.num(kid, "width", 12.0).max(4.0) as u16;
+                        let h = self.num(kid, "height", 3.0).max(3.0) as u16;
+                        sizes.push((w, h));
+                        layouts.push(
+                            tui_nodes::NodeLayout::new((w, h))
+                                .with_title(titles[i].as_str())
+                                .with_border_type(BorderType::Rounded),
+                        );
+                    }
+                    let line_type = match self.prop_text(node, "lines").as_str() {
+                        "rounded" => tui_nodes::LineType::Rounded,
+                        "double" => tui_nodes::LineType::Double,
+                        "thick" => tui_nodes::LineType::Thick,
+                        _ => tui_nodes::LineType::Plain,
+                    };
+                    let edges: Vec<tui_nodes::Connection> = self
+                        .prop_text(node, "edges")
+                        .split(',')
+                        .filter_map(|e| {
+                            let (from, to) = e.trim().split_once('>')?;
+                            let (fn_, fp) = from.trim().split_once('.')?;
+                            let (tn, tp) = to.trim().split_once('.')?;
+                            let (fn_, fp, tn, tp) = (
+                                fn_.trim().parse::<usize>().ok()?,
+                                fp.trim().parse::<usize>().ok()?,
+                                tn.trim().parse::<usize>().ok()?,
+                                tp.trim().parse::<usize>().ok()?,
+                            );
+                            // Drop bad indices and ports — the graph indexes
+                            // node boxes and its edge field without checking.
+                            let fh = sizes.get(fn_).map(|s| s.1 as usize)?;
+                            let th = sizes.get(tn).map(|s| s.1 as usize)?;
+                            if fp + 2 >= fh || tp + 2 >= th {
+                                return None;
+                            }
+                            Some(
+                                tui_nodes::Connection::new(fn_, fp, tn, tp)
+                                    .with_line_type(line_type),
                             )
-                            .with_line_type(line_type),
-                        )
-                    })
-                    .collect();
-                let mut graph = tui_nodes::NodeGraph::new(
-                    layouts,
-                    edges,
-                    area.width as usize,
-                    area.height as usize,
-                );
-                graph.calculate();
-                let mut st = ();
-                frame.render_stateful_widget(graph, area, &mut st);
+                        })
+                        .collect();
+                    // Auto-layout nudges chained nodes right until every box and
+                    // port lands. Size the field for the worst case — one row
+                    // of n boxes, or n stacked rows. The edge field then never
+                    // sees an index past its grid. Rendering clips to `area`.
+                    let (max_w, max_h) = sizes.iter().fold((0usize, 0usize), |(w, h), (nw, nh)| {
+                        (w.max(*nw as usize), h.max(*nh as usize))
+                    });
+                    let field_w = (area.width as usize).max(sizes.len() * (max_w + 5) + max_w + 2);
+                    let field_h = (area.height as usize).max(sizes.len() * (max_h + 5) + max_h + 2);
+                    let mut graph = tui_nodes::NodeGraph::new(layouts, edges, field_w, field_h);
+                    graph.calculate();
+                    let mut st = ();
+                    frame.render_stateful_widget(graph, area, &mut st);
+                }
             }
             "Shimmer" => {
                 // tui-shimmer — a highlight sweeps the text over a 4s

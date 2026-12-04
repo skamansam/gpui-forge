@@ -12207,6 +12207,7 @@ dependencies = [
  "ratatui-core",
  "thiserror 2.0.21",
  "unicode-width",
+ "web-time",
 ]
 
 [[package]]

@@ -5576,9 +5576,7 @@ impl ForgeView {
                     if node.style.is_empty() {
                         return el;
                     }
-                    return style(div(), &node.style, cx)
-                        .child(el)
-                        .into_any_element();
+                    return style(div(), &node.style, cx).child(el).into_any_element();
                 }
             }
             let element: AnyElement = match (library, node.element.name.as_str()) {
