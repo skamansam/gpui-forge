@@ -62,6 +62,11 @@ pub fn start(dark: bool, _assets: String) {
                 std::borrow::Cow::Borrowed(
                     include_bytes!("../fonts/JetBrainsMono-Regular.ttf").as_slice(),
                 ),
+                // Symbol coverage the UI fonts lack — math palette glyphs,
+                // Greek, braille — resolve through cosmic's fontdb fallback.
+                std::borrow::Cow::Borrowed(
+                    include_bytes!("../fonts/DejaVuSans.ttf").as_slice(),
+                ),
             ])
             .expect("bundled fonts load");
         apply_theme(dark, cx);

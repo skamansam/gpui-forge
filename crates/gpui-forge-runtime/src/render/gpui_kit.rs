@@ -9011,6 +9011,14 @@ impl Render for ForgeView {
             .flex_col()
             .bg(background)
             .text_color(foreground)
+            // DejaVu covers glyphs the UI fonts lack (math palette, Greek,
+            // braille). Font fallback inherits down the tree, so one chain
+            // here catches every unstyled label. Hosts without the font
+            // resolve no faces and keep their own default.
+            .font(Font {
+                fallbacks: Some(FontFallbacks::from_fonts(vec!["DejaVu Sans".into()])),
+                ..Default::default()
+            })
             .on_action::<CancelPick>(move |_, _, cx| {
                 try_update(&weak, cx, "cancel-place", |p, cx| {
                     if p.pick {
