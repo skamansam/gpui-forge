@@ -2,9 +2,9 @@
     all(target_os = "windows", not(debug_assertions)),
     windows_subsystem = "windows"
 )]
-//! `forge-preview-bezel` — the out-of-process preview host for the guise base
+//! `forge-preview-bezel` — the out-of-process preview host for the bezel base
 //! (crates.io bezel-gpui + bezel-ui). Same wire protocol as `forge-preview`.
-//! Studio spawns this binary for `base: guise` documents (#96).
+//! Studio spawns this binary for `base: bezel` documents (#96).
 
 use bezel::gpui::prelude::*;
 use bezel::gpui::*;
@@ -29,7 +29,7 @@ fn main() {
                 app_id: Some("forge-preview-bezel".into()),
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Forge Preview · guise".into()),
+                    title: Some("Forge Preview · bezel".into()),
                     appears_transparent: true,
                     traffic_light_position: None,
                 }),
