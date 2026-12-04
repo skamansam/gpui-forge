@@ -5554,19 +5554,31 @@ impl ForgeView {
                     // carrying mutable view state.
                     if node.events.iter().any(|e| e.event == "click") {
                         let weak = cx.entity().downgrade();
+                        let entries = node.style.clone();
                         let node = node.clone();
-                        return div()
-                            .id(format!("lib-{key}"))
-                            .child(el)
-                            .on_click(move |_, _, cx| {
-                                try_update(&weak, cx, "event", |this, cx| {
-                                    this.fire(&node, "click", cx)
-                                })
-                                .ok();
-                            })
-                            .into_any_element();
+                        return style(
+                            div()
+                                .id(format!("lib-{key}"))
+                                .child(el)
+                                .on_click(move |_, _, cx| {
+                                    try_update(&weak, cx, "event", |this, cx| {
+                                        this.fire(&node, "click", cx)
+                                    })
+                                    .ok();
+                                }),
+                            &entries,
+                            cx,
+                        )
+                        .into_any_element();
                     }
-                    return el;
+                    // `style:` on a library element goes to a wrapper div —
+                    // entity elements cannot take a StyleRefinement directly.
+                    if node.style.is_empty() {
+                        return el;
+                    }
+                    return style(div(), &node.style, cx)
+                        .child(el)
+                        .into_any_element();
                 }
             }
             let element: AnyElement = match (library, node.element.name.as_str()) {
