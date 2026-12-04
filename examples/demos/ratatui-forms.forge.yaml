@@ -3,6 +3,9 @@ forge: "1.0"
 base: ratatui
 meta:
   title: ratatui forms + lists
+state:
+  email: string
+  password: string
 root:
   HStack:
   style: {gap: 1}
@@ -14,11 +17,14 @@ root:
             style: {gap: 1}
             children:
               - Input:
+                value: $email
                 placeholder: "email"
               - Input:
+                value: $password
                 placeholder: "password"
               - List:
                 items: "remember me\nstay signed in"
+              - Text: "as {$email}"
       - Block:
         title: "results"
         children:

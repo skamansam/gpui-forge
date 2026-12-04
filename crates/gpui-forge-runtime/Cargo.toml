@@ -126,6 +126,9 @@ stacker = "0.1"
 # tiny_skia fallback then panics asking softbuffer for a 2d context on the
 # same element. The wasm build ships the software compositor only.
 iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "web-colors", "crisp", "thread-pool"] }
+# tachyonfx seeds its RNG and clocks effects through `std::time` unless the
+# crate's `wasm` feature swaps in `web-time` — wasm32 panics without it.
+tachyonfx = { version = "0.25", optional = true, features = ["wasm"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 iced = { version = "0.14", optional = true }
