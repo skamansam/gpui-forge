@@ -1,4 +1,4 @@
-$schema: https://gpui-forge.rudeboy.dev/schema/1.0/ely.json
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
 forge: "1.0"
 base: gpui-kit
 use:

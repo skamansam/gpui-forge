@@ -61,90 +61,81 @@ fn main() {
                             emit(json!({"event":"state","state": state}));
                         }),
                     );
-                    cx.spawn(async move |view, cx| loop {
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_millis(50))
-                            .await;
-                        let mut msgs = Vec::new();
-                        while let Ok(m) = rx.try_recv() {
-                            msgs.push(m);
-                        }
-                        if msgs.is_empty() {
-                            continue;
-                        }
-                        let mut quit = false;
-                        let _ = view.update(cx, |view: &mut ForgeView, cx| {
-                            for msg in msgs.drain(..) {
-                                match msg {
-                                    HostMsg::Source { src, dir } => {
-                                        if let Some(dir) = dir {
-                                            view.set_base_dir(dir);
-                                        }
-                                        let catalogs = view.catalogs.clone();
-                                        let (doc, diags) = check::check(
-                                            &src,
-                                            "adabraka",
-                                            &catalogs,
-                                        );
-                                        emit(json!({"event":"diagnostics","items":
-                                            diags.iter().map(|d| d.message.clone()).collect::<Vec<_>>()})
-                                        );
-                                        if let Some(doc) = doc {
-                                            view.set_document(doc, cx);
-                                        }
-                                    }
-                                    HostMsg::Pick(on) => view.set_pick(on, cx),
-                                    HostMsg::Place(on) => view.set_placing(on, cx),
-                                    HostMsg::Dnd(on) => view.set_dnd(on, cx),
-                                    HostMsg::Select(path) => view.update_state(
-                                        &forge_spec::value::parse_path(
-                                            "document.selected",
-                                        )
-                                        .unwrap(),
-                                        serde_json::Value::String(path),
-                                        cx,
-                                    ),
-                                    HostMsg::Theme { .. } => {
-                                        // adabraka_ui::init installs the theme —
-                                        // dark/light + colors map when the
-                                        // bridge lands (#95).
-                                    }
-                                    HostMsg::Raise => {
-                                        cx.defer(|cx| {
-                                            for handle in cx.windows() {
-                                                let _ = handle.update(
-                                                    cx,
-                                                    |_, window, _| {
-                                                        window.activate_window()
-                                                    },
-                                                );
+                    cx.spawn(async move |view, cx| {
+                        loop {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(50))
+                                .await;
+                            let mut msgs = Vec::new();
+                            while let Ok(m) = rx.try_recv() {
+                                msgs.push(m);
+                            }
+                            if msgs.is_empty() {
+                                continue;
+                            }
+                            let mut quit = false;
+                            let _ = view.update(cx, |view: &mut ForgeView, cx| {
+                                for msg in msgs.drain(..) {
+                                    match msg {
+                                        HostMsg::Source { src, dir } => {
+                                            if let Some(dir) = dir {
+                                                view.set_base_dir(dir);
                                             }
-                                        });
-                                    }
-                                    HostMsg::FrameRect { x, y, w, h } => {
-                                        cx.defer(move |cx| {
-                                            for handle in cx.windows() {
-                                                let _ = handle.update(
-                                                    cx,
-                                                    |_, window, _| {
+                                            let catalogs = view.catalogs.clone();
+                                            let (doc, diags) =
+                                                check::check(&src, "adabraka", &catalogs);
+                                            emit(json!({"event":"diagnostics","items":
+                                            check::diagnostics_json(&diags)}));
+                                            if let Some(doc) = doc {
+                                                view.set_document(doc, cx);
+                                            }
+                                        }
+                                        HostMsg::Pick(on) => view.set_pick(on, cx),
+                                        HostMsg::Place(on) => view.set_placing(on, cx),
+                                        HostMsg::Dnd(on) => view.set_dnd(on, cx),
+                                        HostMsg::Select(path) => view.update_state(
+                                            &forge_spec::value::parse_path("document.selected")
+                                                .unwrap(),
+                                            serde_json::Value::String(path),
+                                            cx,
+                                        ),
+                                        HostMsg::Theme { .. } => {
+                                            // adabraka_ui::init installs the theme —
+                                            // dark/light + colors map when the
+                                            // bridge lands (#95).
+                                        }
+                                        HostMsg::Raise => {
+                                            cx.defer(|cx| {
+                                                for handle in cx.windows() {
+                                                    let _ = handle.update(cx, |_, window, _| {
+                                                        window.activate_window()
+                                                    });
+                                                }
+                                            });
+                                        }
+                                        HostMsg::Key(_) | HostMsg::Mouse { .. } => {}
+                                        HostMsg::FrameRect { x, y, w, h, .. } => {
+                                            cx.defer(move |cx| {
+                                                for handle in cx.windows() {
+                                                    let _ = handle.update(cx, |_, window, _| {
                                                         window.resize(gpui::size(
                                                             gpui::px(w as f32),
                                                             gpui::px(h as f32),
                                                         ));
                                                         #[cfg(target_os = "linux")]
                                                         x11_move(window, x, y);
-                                                    },
-                                                );
-                                            }
-                                        });
+                                                    });
+                                                }
+                                            });
+                                        }
+                                        HostMsg::Quit => quit = true,
                                     }
-                                    HostMsg::Quit => quit = true,
                                 }
+                            });
+                            if quit {
+                                let _ = cx.update(|cx| cx.quit());
+                                return;
                             }
-                        });
-                        if quit {
-                            let _ = cx.update(|cx| cx.quit());
-                            return;
                         }
                     })
                     .detach();
@@ -162,12 +153,16 @@ fn x11_move(window: &mut gpui::Window, x: f64, y: f64) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{ConfigureWindowAux, ConnectionExt};
-    let Ok(handle) = window.window_handle() else { return };
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
     let Some(xid) = (match handle.as_raw() {
         RawWindowHandle::Xcb(h) => Some(h.window.get()),
         RawWindowHandle::Xlib(h) => Some(h.window as u32),
         _ => None,
-    }) else { return };
+    }) else {
+        return;
+    };
     if let Ok((conn, _)) = x11rb::connect(None) {
         let aux = ConfigureWindowAux::new().x(x as i32).y(y as i32);
         let _ = conn.configure_window(xid, &aux);

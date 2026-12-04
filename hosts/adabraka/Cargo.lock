@@ -2189,7 +2189,7 @@ dependencies = [
 
 [[package]]
 name = "forge-spec"
-version = "0.9.1"
+version = "0.9.5"
 dependencies = [
  "saphyr",
  "saphyr-parser",
@@ -2498,11 +2498,12 @@ dependencies = [
 
 [[package]]
 name = "gpui-forge-runtime"
-version = "0.9.1"
+version = "0.9.5"
 dependencies = [
  "dirs 6.0.0",
  "forge-spec",
  "serde_json",
+ "stacker",
  "ureq",
 ]
 

@@ -149,6 +149,12 @@ pub fn set_path(state: &mut Json, path: &Path, value: Json) {
                     .or_insert(Json::Null)
             }
             PathSegment::Index(i) => {
+                // Doc/state paths are untrusted — a giant index would pad a
+                // vector with gigabytes of nulls (or overflow `i + 1` on
+                // usize::MAX). Past the cap the write is dropped.
+                if *i > 4096 {
+                    return;
+                }
                 if !target.is_array() {
                     *target = Json::Array(Vec::new());
                 }
