@@ -29,8 +29,8 @@ root:
           scene: >-
             {"camera":{"x":-40,"y":-40,"zoom":1},
              "elements":[
-              {"id":1,"kind":{"Rect":{"x":0,"y":0,"w":220,"h":120,"width":2}},"stroke":4294967295,"fill":731897856},
-              {"id":2,"kind":{"Ellipse":{"x":280,"y":0,"w":160,"h":120,"width":2}},"stroke":4280229119},
-              {"id":3,"kind":{"Arrow":{"x1":220,"y1":60,"x2":280,"y2":60,"width":2}},"stroke":4294967295},
-              {"id":4,"kind":{"Text":{"x":20,"y":40,"content":"shapes + arrows + text","size":18,"rotation":0}}}
+              {"id":1,"kind":{"rect":{"x":0,"y":0,"w":220,"h":120,"width":2}},"stroke":4294967295,"fill":731897856,"label":"shapes"},
+              {"id":2,"kind":{"ellipse":{"x":280,"y":0,"w":160,"h":120,"width":2}},"stroke":4280229119},
+              {"id":3,"kind":{"arrow":{"x1":220,"y1":60,"x2":280,"y2":60,"width":2}},"stroke":4294967295},
+              {"id":4,"kind":{"text":{"x":0,"y":160,"content":"arrows + text","size":18,"rotation":0}}}
              ]}
