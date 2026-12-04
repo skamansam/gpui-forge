@@ -96,6 +96,7 @@ pub fn start(dark: bool, assets: String) {
                 view.register_library(forge_lib_hig::Hig);
                 view.register_library(forge_lib_base::Base::new());
                 view.register_library(forge_lib_flow::Flow::new());
+                view.register_library(crate::video::Video);
                 view.set_sinks(
                     Rc::new(|call, _, _| forge_hook(call)),
                     Rc::new(|state, _, _| forge_state(&state.to_string())),

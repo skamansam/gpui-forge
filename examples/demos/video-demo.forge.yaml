@@ -25,7 +25,8 @@ root:
             size: xl
             weight: semibold
         - video.Player:
-          src: https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4
+          # Self-hosted clip — the docs sandbox cannot reach external media.
+          src: ./demo-clip.mp4
           width: 640px
           height: 360px
           muted: true

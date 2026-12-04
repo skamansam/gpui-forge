@@ -53,9 +53,7 @@ pub fn start(dark: bool, _assets: String) {
         #[cfg(target_family = "wasm")]
         cx.text_system()
             .add_fonts(vec![
-                std::borrow::Cow::Borrowed(
-                    include_bytes!("../fonts/Inter-Regular.ttf").as_slice(),
-                ),
+                std::borrow::Cow::Borrowed(include_bytes!("../fonts/Inter-Regular.ttf").as_slice()),
                 std::borrow::Cow::Borrowed(
                     include_bytes!("../fonts/IBMPlexSans-Regular.ttf").as_slice(),
                 ),
@@ -64,9 +62,7 @@ pub fn start(dark: bool, _assets: String) {
                 ),
                 // Symbol coverage the UI fonts lack — math palette glyphs,
                 // Greek, braille — resolve through cosmic's fontdb fallback.
-                std::borrow::Cow::Borrowed(
-                    include_bytes!("../fonts/DejaVuSans.ttf").as_slice(),
-                ),
+                std::borrow::Cow::Borrowed(include_bytes!("../fonts/DejaVuSans.ttf").as_slice()),
             ])
             .expect("bundled fonts load");
         apply_theme(dark, cx);
