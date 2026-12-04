@@ -9,6 +9,7 @@ version: 0.1.0
 license: MIT
 bases:
   adabraka: "*"
+  gpui-kit: "*"
 
 elements:
   VStack:

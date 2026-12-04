@@ -3979,6 +3979,7 @@ version = "0.9.5"
 dependencies = [
  "adabraka-ui",
  "gpui-forge-runtime",
+ "gpui-pre",
  "serde_json",
 ]
 

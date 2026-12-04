@@ -82,6 +82,7 @@ fn main() {
                         view.register_library(forge_lib_hig::Hig);
                         view.register_library(forge_lib_base::Base::new());
                         view.register_library(forge_lib_flow::Flow::new());
+                        view.register_library(forge_lib_adabraka::Adabraka::new());
                         // Node drags/drop targets match Studio's embedded preview.
                         view.set_dnd(true, cx);
                         // Everything the view would tell an in-process host —
