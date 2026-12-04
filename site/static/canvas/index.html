@@ -51,6 +51,22 @@
         timers = [100, 500, 1500, 4000].map((ms) => setTimeout(refresh, ms));
       };
 
+      // video.Player paints a DOM <video> overlay from wasm and stamps it each frame. A
+      // render that drops the player stops stamping — remove overlays the doc no longer
+      // paints once the settle repaints have had a chance to run.
+      const sweepVideos = () => {
+        const cutoff = performance.now();
+        document.querySelectorAll('video[data-forge-video]').forEach((el) => {
+          el.dataset.sweepAt = cutoff;
+        });
+        setTimeout(() => {
+          document.querySelectorAll('video[data-forge-video]').forEach((el) => {
+            if (el.dataset.sweepAt && (!el.dataset.stamp || +el.dataset.stamp < +el.dataset.sweepAt))
+              el.remove();
+          });
+        }, 1200);
+      };
+
       addEventListener('message', ({ data }) => {
         if (data?.type === 'forge:hello') {
           // The page may hydrate after the canvas started and miss the first `ready`.
@@ -59,6 +75,7 @@
           if (data.state !== undefined) set_state(JSON.stringify(data.state));
           post({ type: 'forge:diagnostics', diagnostics: JSON.parse(render(data.yaml)) });
           settle();
+          sweepVideos();
         } else if (data?.type === 'forge:theme') {
           document.documentElement.classList.toggle('dark', data.dark);
           set_theme(data.dark);
