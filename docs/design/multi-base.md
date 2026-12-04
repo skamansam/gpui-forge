@@ -2,15 +2,14 @@
 
 Status: **shipped** — all six registered bases have render twins, preview
 hosts, `forge build` templates, and `xtask` dispatch. `use:` adapters work
-(`forge-lib-ely`). WASM canvas bundles exist for the three wasm-capable
+(`forge-lib-ely`). WASM canvas bundles exist for the four wasm-capable
 bases (#99).
 
 ## Goal
 
 A Forge document renders against a **base component system** — gpui-kit
 (default), guise (vanilla GPUI 0.2.2), Bezel (Zed f16f96), adabraka-ui,
-ratatui (TUI), and iced (Elm-style). Third-party **libraries**
-Third-party **libraries** (gpui-video-player, zorite widgets, Ely components…)
+ratatui (TUI), and iced (Elm-style). Third-party **libraries** (gpui-video-player, zorite widgets, Ely components…)
 bolt onto a base through adapter crates with their own element namespaces.
 
 ## What exists
@@ -26,13 +25,17 @@ bolt onto a base through adapter crates with their own element namespaces.
   that matches the doc's `base:` and drives it over a shared JSON-lines
   protocol — the same `HostMsg`/`emit`/`spawn_reader` code serves every base.
 - **Nested workspaces** contain `links` conflicts. `hosts/adabraka/` has its
-  own `Cargo.lock` because adabraka's tree-sitter 0.25 and gpui-kit's 0.26
-  can't coexist in one lockfile. A `[patch]` + vendored crate fixes the
-  upstream bug locally without touching the root graph.
+  own `Cargo.lock` because adabraka-gpui 0.5 is a separate gpui fork — its
+  types can't mix with gpui-pre in one binary. A `[patch]` + vendored crate
+  fixes the upstream bug locally without touching the root graph. Separately,
+  `vendor/adabraka-ui` retargets the widget crate at gpui-pre, so
+  `use: adabraka` renders inside the gpui-kit base.
 - **WASM canvas bundles** (#99): `forge-web-canvas` builds
-  `canvas-<base>.wasm` per wasm-capable base — gpui-kit (28MB, nightly),
-  bezel (14MB, nightly, vendored upstream `wasm_thread` fix), iced (5.1MB,
-  stable). The site's `?base=` routes to the right bundle.
+  `canvas-<base>.wasm` per wasm-capable base. The bundles are gpui-kit
+  (28MB, nightly), bezel (14MB, nightly, vendored upstream `wasm_thread`
+  fix), iced (5.1MB, stable), and ratatui (xterm.js in the browser). The
+  site's `?base=`
+  routes to the right bundle.
 - **Documents declare a base** via `base: gpui-kit` or inherit it from
   `forge.toml`. Validation rejects unknown bases.
 - **Namespaces + imports:** `use:` maps an alias to a library id + version.

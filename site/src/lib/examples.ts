@@ -31,6 +31,7 @@ import icedShowcase from '../../../examples/showcases/iced-showcase.forge.yaml?r
 import bezelShowcase from '../../../examples/showcases/bezel-showcase.forge.yaml?raw';
 import guiseShowcase from '../../../examples/showcases/guise-showcase.forge.yaml?raw';
 import adabrakaShowcase from '../../../examples/showcases/adabraka-showcase.forge.yaml?raw';
+import adabrakaDemo from '../../../examples/demos/adabraka-demo.forge.yaml?raw';
 
 export type Showcase = {
 	slug: string;
@@ -100,6 +101,13 @@ export const showcases: Showcase[] = [
 		title: 'ratex-gpui',
 		summary: '`use: math: ratex-gpui` — LaTeX rendering + equation editor.',
 		yaml: mathDemo
+	},
+	{
+		slug: 'adabraka-demo',
+		alias: 'adabraka',
+		title: 'adabraka-ui',
+		summary: '`use: adabraka: adabraka` — shadcn-flavored widgets on gpui-pre.',
+		yaml: adabrakaDemo
 	},
 	{
 		slug: 'gpui-kit-showcase',

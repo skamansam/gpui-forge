@@ -1381,7 +1381,7 @@ github: https://crates.io/crates/bezel
 docs: https://augani.github.io/adabraka-ui/  
 github: https://crates.io/crates/adabraka-ui
 
-> adabraka-ui (shadcn flavor) on the adabraka-gpui fork — the catalog's `[x]` elements render via `canvas:`/shared arms. The remaining upstream exports have no Forge adapter yet.
+> adabraka-ui (shadcn flavor). `use: adabraka: adabraka` renders the core widgets via `forge-lib-adabraka` — vendored on gpui-pre, native and wasm. `base: adabraka` still drives the adabraka-gpui host. The `[x]` marks catalog coverage. Most cataloged elements have no render arm yet.
 
 - [x] VStack — → VStack
 - [x] HStack — → HStack
