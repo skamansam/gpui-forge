@@ -925,7 +925,7 @@ elements:
     icon: square-menu
     group: Navigation
     summary: One segment of a `SegmentedNav`; `#id` names it.
-    component: adabraka_ui::components::segmented_nav::SegmentedNavItem
+    component: adabraka_ui::components::segmented_nav::SegmentedNav
     content: label
     props:
       label: string
