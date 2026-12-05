@@ -9,8 +9,8 @@ tags:
 - project-note
 sources:
 - id: widgets
-  resource: https://github.com/skamansam/gpui-forge/blob/main/docs/notes/adabraka-widgets.md
-  title: docs/notes/adabraka-widgets.md
+  resource: https://github.com/skamansam/gpui-forge/blob/main/docs/notes/adabraka-coverage.md
+  title: docs/notes/adabraka-coverage.md
 - id: ports
   resource: https://github.com/skamansam/gpui-forge/blob/main/docs/notes/upstream-ports.md
   title: docs/notes/upstream-ports.md
@@ -24,7 +24,7 @@ site — see [the docs layout](../guides/docs-layout.md).
 
 # The trackers
 
-- `docs/notes/adabraka-widgets.md` — which `adabraka.*` elements
+- `docs/notes/adabraka-coverage.md` — which `adabraka.*` elements
   `forge-lib-adabraka` implements, which are pending, and what blocks each.
   Update it when an adapter arm lands.[^widgets]
 - `docs/notes/upstream-ports.md` — status of every upstream widget-library port,
@@ -32,5 +32,5 @@ site — see [the docs layout](../guides/docs-layout.md).
 
 `docs/README.md`'s internal-documents table lists both.
 
-[^widgets]: `docs/notes/adabraka-widgets.md`
+[^widgets]: `docs/notes/adabraka-coverage.md`
 [^ports]: `docs/notes/upstream-ports.md`

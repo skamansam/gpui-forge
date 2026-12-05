@@ -32,18 +32,25 @@ jobs:
       - name: Resolve the bump kind from PR labels
         id: kind
         env:
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, "\n") }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          # gh --jq gives one label per line. An expressions-context
+          # join() cannot carry "\n" — double quotes are not valid
+          # expression strings and invalidate the whole workflow file.
+          labels="$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" \
+            --json labels --jq '.labels[].name')"
           kind=patch
           while IFS= read -r label; do
             case "$label" in
               breaking) kind=major ;;
-              enhancement|feature) [ "$kind" = patch ] && kind=minor ;;
+              enhancement|feature)
+                if [ "$kind" = patch ]; then kind=minor; fi ;;
             esac
-          done <<< "$LABELS"
+          done <<< "$labels"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
-          printf 'labels:\n%s\n-> %s\n' "$LABELS" "$kind"
+          printf 'labels:\n%s\n-> %s\n' "$labels" "$kind"
 
       - name: Bump version, sync lockfile, commit
         env:

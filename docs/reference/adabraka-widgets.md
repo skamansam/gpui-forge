@@ -1,0 +1,130 @@
+# adabraka widget reference
+
+The `adabraka.*` element set the `forge-lib-adabraka` adapter renders on
+the gpui-kit base. A document pulls the set in through `use:` and keeps
+`base: gpui-kit`:
+
+```yaml
+use:
+  adabraka: adabraka
+```
+
+The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
+adapter implements 43 of them plus seven item child elements. The rest
+render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
+records what lands next. The generated [components.md](components.md)
+page lists the full declared surface.
+
+The native `base: adabraka` host renders the same widgets out of process
+through the Studio host bridge.
+
+## Interaction model
+
+Bound props make a widget two-way. The widget writes user edits into the
+bound `state:` variable. A literal value or a changed bound value pushes
+into the widget on the next render when it differs.
+
+| Prop pattern | Input contract |
+| --- | --- |
+| `value: $x` | `Input`, `Textarea`, `InlineEdit`, `Combobox`, `SearchInput` write strings. `Slider`/`RangeSlider` write numbers or a two-element list. `Rating` writes a number. `Select` writes the picked label |
+| `checked: $b` | `Checkbox`, `Switch`, `Toggle` write booleans |
+| `selected: $i` | `Radio`, `RadioGroup`, `Tabs`, `SegmentedNav`, `Stepper` write a zero-based index |
+| `tags: $t` | `TagInput` writes the string list |
+| `hotkey: $s` | `HotkeyInput` writes a `ctrl+shift+k` style string |
+| `page: $i` | `Pagination` writes the one-based page |
+| `expanded: $b` | `Accordion`/`ExpandableCard` expansion state, per item or per card |
+| `on change:` / `on select:` / `on click:` / `on blur:` | Fires the named `call:` handler. `on change:` does not fire for programmatic `value:` pushes |
+| `on click:` on `DropdownItem` / `FABAction` | Fires per item |
+
+## Composite children
+
+Two child shapes build composite widgets.
+
+Item elements act as typed children with their own props:
+
+| Item | Parent | Key props |
+| --- | --- | --- |
+| `Tab` | `Tabs` | `label`, `icon` |
+| `SegmentedItem` | `SegmentedNav` | `label`, `id` |
+| `AccordionItem` | `Accordion` | `label`, children |
+| `StepperItem` | `Stepper` | `label` |
+| `BreadcrumbItem` | `Breadcrumbs` | `label`, `href` |
+| `DropdownItem` | `Dropdown` | `label`, `icon`, `disabled`, `destructive`, `separator`, `on click:` |
+| `FABAction` | `FloatingActionButton` | `icon`, `label`, `on click:` |
+
+Named slots (`#name`) carry content the parent places itself. A child
+element named `#trigger` becomes the `Dropdown` trigger instead of the
+`label` prop. `#expanded` and `#id` name slot content on containers.
+
+## Layout
+
+| Element | Key props |
+| --- | --- |
+| `VStack`, `HStack` | children |
+| `Card` | children |
+| `Separator` | `label`, `orientation`, `decorative` |
+
+`Center`, `Container`, `Space` and `Divider` are adapter arms that cover
+layout helpers the catalog does not name.
+
+## Display
+
+| Element | Key props |
+| --- | --- |
+| `Text` | `text` |
+| `Badge` | `text`, `variant` |
+| `Avatar` | `name`, `src`, `fallback` |
+| `AvatarGroup` | `limit` |
+| `KBD` | `keys`, `size` |
+| `CopyButton` | `text` |
+| `Skeleton` | `variant`, `secondary` |
+
+## Input
+
+| Element | Key props |
+| --- | --- |
+| `Button` | `label`, `variant`, `size`, `disabled` |
+| `Checkbox` | `label`, `checked` |
+| `Select` | `options`, `value`, `placeholder` |
+| `Radio` | `label`, `selected`, `disabled` |
+| `Slider` | `value`, `min`, `max`, `step`, `size`, `vertical`, `show_value`, `disabled` |
+| `RangeSlider` | `value`, `min`, `max`, `step`, `size`, `vertical`, `show_values`, `disabled` |
+| `NumberInputField` | `value`, `min`, `max`, `step`, `precision`, `placeholder`, `size`, `appearance`, `disabled` |
+| `SearchInput` | `value`, `placeholder` |
+| `HotkeyInput` | `hotkey`, `placeholder`, `disabled` |
+| `TagInput` | `tags`, `placeholder`, `max_tags`, `disabled` |
+| `Switch`, `Toggle` | `checked`, `disabled`, label text |
+
+## Components
+
+| Element | Key props |
+| --- | --- |
+| `Accordion` | `multiple`, `bordered`, `disabled` + `AccordionItem` children |
+| `Breadcrumbs` | `BreadcrumbItem` children |
+| `Combobox` | `options`, `value`, `placeholder`, `multiple`, `clearable`, `disabled` |
+| `Dropdown` | `label` or a `#trigger` child, `align`, `min_width` + `DropdownItem` children |
+| `ExpandableCard` | `expanded` |
+| `FloatingActionButton` | `icon`, `size` + `FABAction` children |
+| `Gauge` | `label`, `value`, `size` |
+| `InlineEdit` | `value`, `placeholder`, `disabled`, `trigger` |
+| `Pagination` | `page`, `total`, `visible`, `compact` |
+| `RadioGroup` | `selected`, `layout`, `disabled` |
+| `Rating` | `value`, `max`, `size`, `half`, `readonly`, `disabled` |
+| `SegmentedNav` | `selected`, `size`, `duration` + `SegmentedItem` children |
+| `Stepper` | `selected`, `layout`, `linear`, `clickable` + `StepperItem` children |
+| `Tabs` | `selected`, `variant` + `Tab` children |
+| `Textarea` | `value`, `placeholder`, `variant`, `rows`, `min_rows`, `max_rows`, `auto_grow`, `resizable`, `disabled`, `error` |
+
+## Feedback and windows
+
+| Element | Key props |
+| --- | --- |
+| `Progress` | `value` |
+| `Alert` | `text`, `title`, `variant` |
+| `Spinner` | `label`, `size`, `variant` |
+| `Dialog` | `title` |
+
+## Named icons
+
+`icon:` props take names from the app's staged `icons/` set. The adapter
+points its icon base path at that directory on both targets.
