@@ -100,7 +100,8 @@ const SECTIONS = [
 		linksOnly: [
 			LINK('Releases', `${BASE}/releases`, 'Prebuilt `forge` CLI binaries per platform; releases are cut by tagging a commit `v*`.'),
 			LINK('forge-doc JSON Schema', `${BASE}/schema/forge-doc.schema.json`, 'The machine-readable JSON Schema used to validate `.forge.yaml` documents in editors.'),
-			LINK('GitHub repository', ORIGIN, 'Source code, issue tracker, and the full `docs/` tree these pages are generated from.')
+			LINK('GitHub repository', ORIGIN, 'Source code, issue tracker, and the full `docs/` tree these pages are generated from.'),
+			LINK('OKF knowledge bundle', `${BASE}/okf/index.md`, 'Repo conventions, gates and architecture facts as an OKF v0.3 bundle; read `okf/log.md` for its change history.')
 		]
 	}
 ];

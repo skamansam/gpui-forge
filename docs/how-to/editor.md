@@ -43,5 +43,5 @@ uses, compiled to WASM.
 ## Limits
 
 The canvas previews layout and props. Host-only concerns (file IO, native
-menus, GStreamer video) don't run in the browser — those elements render "not
+menus, the PDF surface) don't run in the browser — those elements render "not
 provided by this adapter yet". For full fidelity use Studio.

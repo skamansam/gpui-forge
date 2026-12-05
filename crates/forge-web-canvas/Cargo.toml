@@ -23,6 +23,7 @@ base-gpui-kit = [
     "dep:forge-lib-hig",
     "dep:forge-lib-base",
     "dep:forge-lib-flow",
+    "dep:forge-lib-adabraka",
 ]
 base-iced = ["dep:iced", "gpui-forge-runtime/base-iced"]
 base-ratatui = ["dep:ratatui", "gpui-forge-runtime/base-ratatui"]
@@ -50,6 +51,7 @@ forge-lib-zorite = { path = "../forge-lib-zorite", optional = true, default-feat
 forge-lib-hig = { path = "../forge-lib-hig", optional = true }
 forge-lib-base = { path = "../forge-lib-base", optional = true }
 forge-lib-flow = { path = "../forge-lib-flow", optional = true }
+forge-lib-adabraka = { path = "../forge-lib-adabraka", optional = true }
 
 # iced's wasm build pulls `instant` via parking_lot/wasm-timer without its
 # wasm-bindgen feature, leaving `now()` an undefined extern at link time.

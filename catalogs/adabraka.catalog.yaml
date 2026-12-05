@@ -9,6 +9,7 @@ version: 0.1.0
 license: MIT
 bases:
   adabraka: "*"
+  gpui-kit: "*"
 
 elements:
   VStack:
@@ -72,6 +73,7 @@ elements:
     component: adabraka_ui::components::avatar::Avatar
     canvas: Avatar
     props:
+      name: string
       src: string
       fallback: string
 
@@ -194,7 +196,26 @@ elements:
     summary: "Accordion — adabraka-ui, via Accordion."
     component: adabraka_ui::display::accordion::Accordion
     canvas: Accordion
+    props:
+      multiple: bool
+      bordered: bool
+      disabled: bool
+    events:
+      change:
+    children: [AccordionItem]
+
+  AccordionItem:
+    icon: chevrons-up-down
+    group: Layout
+    summary: One expandable section in an `Accordion`.
+    component: adabraka_ui::display::accordion::AccordionItem
+    content: title
+    props:
+      title: string
+      open: bool
+      icon: icon
     children: any
+
   AlertDialog:
     icon: shield-alert
     group: Components
@@ -213,7 +234,9 @@ elements:
     summary: "AvatarGroup — adabraka-ui, via AvatarGroup."
     component: adabraka_ui::components::avatar_group::AvatarGroup
     canvas: AvatarGroup
-    children: any
+    props:
+      limit: number
+    children: [Avatar]
   BarChart:
     icon: chart-bar
     group: Components
@@ -233,7 +256,20 @@ elements:
     summary: "Breadcrumbs — adabraka-ui, via Breadcrumb."
     component: adabraka_ui::navigation::breadcrumbs::Breadcrumbs
     canvas: Breadcrumb
-    children: any
+    events:
+      click:
+    children: [BreadcrumbItem]
+
+  BreadcrumbItem:
+    icon: corner-down-right
+    group: Navigation
+    summary: One crumb inside `Breadcrumbs`.
+    component: adabraka_ui::navigation::breadcrumbs::BreadcrumbItem
+    content: label
+    props:
+      label: string
+      icon: icon
+
   Calendar:
     icon: calendar
     group: Components
@@ -252,6 +288,16 @@ elements:
     summary: "Combobox — adabraka-ui, via Combobox."
     component: adabraka_ui::components::combobox::Combobox
     canvas: Combobox
+    props:
+      options: list<string>
+      value: string
+      placeholder: string
+      multiple: bool
+      clearable: bool
+      disabled: bool
+    events:
+      change:
+      search:
   CommandPalette:
     icon: terminal
     group: Components
@@ -272,6 +318,8 @@ elements:
     summary: "CopyButton — adabraka-ui, via Clipboard."
     component: adabraka_ui::components::copy_button::CopyButton
     canvas: Clipboard
+    props:
+      text: string
   DataTable:
     icon: table
     group: Components
@@ -304,7 +352,29 @@ elements:
     summary: "Dropdown — adabraka-ui, via DropdownMenu."
     component: adabraka_ui::components::dropdown::Dropdown
     canvas: DropdownMenu
-    children: any
+    props:
+      label: string
+      align:
+        type: enum
+        values: [Start, End]
+      min_width: number
+    children: [DropdownItem]
+
+  DropdownItem:
+    icon: menu
+    group: Components
+    summary: "One entry in a `Dropdown` — `separator: true` makes a divider."
+    component: adabraka_ui::components::dropdown::DropdownItem
+    content: label
+    props:
+      label: string
+      id: string
+      icon: icon
+      disabled: bool
+      destructive: bool
+      separator: bool
+    events:
+      click:
   Editor:
     icon: code
     group: Components
@@ -317,6 +387,8 @@ elements:
     summary: "ExpandableCard — adabraka-ui, via Collapsible."
     component: adabraka_ui::components::expandable_card::ExpandableCard
     canvas: Collapsible
+    props:
+      expanded: bool
     children: any
   FloatingActionButton:
     icon: circle-plus
@@ -324,6 +396,25 @@ elements:
     summary: "FloatingActionButton — adabraka-ui, via Button."
     component: adabraka_ui::components::floating_action_button::FloatingActionButton
     canvas: Button
+    props:
+      icon: icon
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+    children: [FABAction]
+
+  FABAction:
+    icon: plus
+    group: Buttons
+    summary: One action inside a `FloatingActionButton` fan.
+    component: adabraka_ui::components::floating_action_button::FloatingActionButton
+    content: label
+    props:
+      label: string
+      icon: icon
+    events:
+      click:
+
   FileTree:
     icon: folder-tree
     group: Components
@@ -344,6 +435,13 @@ elements:
     summary: "Gauge — adabraka-ui, via ProgressCircle."
     component: adabraka_ui::charts::gauge::Gauge
     canvas: ProgressCircle
+    content: label
+    props:
+      label: string
+      value: number
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
   HoverCard:
     icon: message-square
     group: Components
@@ -364,18 +462,44 @@ elements:
     summary: "InlineEdit — adabraka-ui, via Input."
     component: adabraka_ui::components::inline_edit::InlineEdit
     canvas: Input
+    content: value
+    props:
+      value: string
+      placeholder: string
+      disabled: bool
+      trigger:
+        type: enum
+        values: [Click, DoubleClick]
+    events:
+      save:
+      cancel:
   KBD:
     icon: keyboard
     group: Components
     summary: "KBD — adabraka-ui, via Kbd."
     component: adabraka_ui::components::kbd::KBD
     canvas: Kbd
+    content: keys
+    props:
+      keys: string
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
   Pagination:
     icon: ellipsis
     group: Components
     summary: "Pagination — adabraka-ui, via Pagination."
     component: adabraka_ui::components::pagination::Pagination
     canvas: Pagination
+    props:
+      page: number
+      total:
+        type: number
+        required: true
+      visible: number
+      compact: bool
+    events:
+      change:
   Popover:
     icon: message-circle
     group: Components
@@ -389,13 +513,32 @@ elements:
     summary: "RadioGroup — adabraka-ui, via RadioGroup."
     component: adabraka_ui::components::radio::RadioGroup
     canvas: RadioGroup
-    children: any
+    props:
+      selected: number
+      layout:
+        type: enum
+        values: [Horizontal, Vertical]
+      disabled: bool
+    events:
+      change:
+    children: [Radio]
   Rating:
     icon: star
     group: Components
     summary: "Rating — adabraka-ui, via Rating."
     component: adabraka_ui::components::rating::Rating
     canvas: Rating
+    props:
+      value: number
+      max: number
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      half: bool
+      readonly: bool
+      disabled: bool
+    events:
+      change:
   Sheet:
     icon: panel-right
     group: Components
@@ -416,19 +559,61 @@ elements:
     summary: "Skeleton — adabraka-ui, via Skeleton."
     component: adabraka_ui::components::skeleton::Skeleton
     canvas: Skeleton
+    props:
+      variant:
+        type: enum
+        values: [Text, Circle, Rect]
+      secondary: bool
   Slider:
     icon: sliders-horizontal
     group: Components
     summary: "Slider — adabraka-ui, via Slider."
     component: adabraka_ui::components::slider::Slider
     canvas: Slider
+    props:
+      value: number
+      min: number
+      max: number
+      step: number
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      vertical: bool
+      show_value: bool
+      disabled: bool
+    events:
+      change:
   Stepper:
     icon: list-ordered
     group: Components
     summary: "Stepper — adabraka-ui, via Stepper."
     component: adabraka_ui::components::stepper::Stepper
     canvas: Stepper
-    children: any
+    props:
+      selected: number
+      layout:
+        type: enum
+        values: [Horizontal, Vertical]
+      linear: bool
+      clickable: bool
+    events:
+      change:
+    children: [StepperItem]
+
+  StepperItem:
+    icon: circle-dot
+    group: Navigation
+    summary: One step in a `Stepper`.
+    component: adabraka_ui::components::stepper::StepItem
+    content: label
+    props:
+      label: string
+      icon: icon
+      description: string
+      status:
+        type: enum
+        values: [Pending, Current, Completed, Error]
+
   Table:
     icon: table
     group: Components
@@ -442,13 +627,49 @@ elements:
     summary: "Tabs — adabraka-ui, via Tabs."
     component: adabraka_ui::navigation::tabs::Tabs
     canvas: Tabs
+    props:
+      selected: number
+      variant:
+        type: enum
+        values: [Underline, Enclosed, Pills]
+    events:
+      change:
+    children: [Tab]
+
+  Tab:
+    icon: panel-top
+    group: Navigation
+    summary: One tab of `Tabs`. Its children are the panel content.
+    component: adabraka_ui::navigation::tabs::TabItem
+    content: label
+    props:
+      label: string
+      disabled: bool
     children: any
+
   Textarea:
     icon: text
     group: Components
     summary: "Textarea — adabraka-ui, via Textarea."
     component: adabraka_ui::components::textarea::Textarea
     canvas: Textarea
+    content: value
+    props:
+      value: string
+      placeholder: string
+      variant:
+        type: enum
+        values: [Default, Outline, Ghost]
+      rows: number
+      min_rows: number
+      max_rows: number
+      auto_grow: bool
+      resizable: bool
+      disabled: bool
+      error: bool
+    events:
+      change:
+      blur:
   Toast:
     icon: bell
     group: Components
@@ -475,6 +696,7 @@ elements:
       selected:
         type: bool
         default: false
+      disabled: bool
     events:
       change:
 
@@ -485,12 +707,18 @@ elements:
     component: adabraka_ui::components::range_slider::RangeSlider
     canvas: Slider
     props:
+      value: list<number>
       min: { type: number, default: 0 }
       max: { type: number, default: 100 }
+      step: { type: number, default: 1 }
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      vertical: bool
+      show_values: bool
+      disabled: bool
     events:
       change:
-
-
   NumberInputField:
     icon: hash
     group: Input
@@ -498,12 +726,19 @@ elements:
     component: adabraka_ui::components::number_input::NumberInput
     canvas: NumberInput
     props:
+      value: number
       min: { type: number }
       max: { type: number }
       step: { type: number, default: 1 }
+      precision: { type: number, default: 0 }
+      placeholder: string
+      size:
+        type: enum
+        values: [XSmall, Small, Medium, Large]
+      appearance: { type: bool, default: true }
+      disabled: { type: bool, default: false }
     events:
       change:
-
   SearchInput:
     icon: search
     group: Input
@@ -511,16 +746,24 @@ elements:
     component: adabraka_ui::components::search_input::SearchInput
     canvas: Input
     props:
+      value: string
       placeholder: string
     events:
       change:
-
+      search:
   Separator:
     icon: minus
     group: Layout
     summary: Horizontal/vertical rule.
     component: adabraka_ui::components::separator::Separator
     canvas: Separator
+    content: label
+    props:
+      label: string
+      orientation:
+        type: enum
+        values: [Horizontal, Vertical]
+      decorative: bool
 
   Spinner:
     icon: loader-circle
@@ -528,6 +771,15 @@ elements:
     summary: Loading spinner.
     component: adabraka_ui::components::spinner::Spinner
     canvas: Spinner
+    content: label
+    props:
+      label: string
+      size:
+        type: enum
+        values: [Xs, Sm, Md, Lg, Xl]
+      variant:
+        type: enum
+        values: [Default, Primary, Secondary, Muted]
 
   StatusBarWidget:
     icon: panel-bottom
@@ -669,6 +921,16 @@ elements:
     canvas: Sidebar
     children: any
 
+  SegmentedItem:
+    icon: square-menu
+    group: Navigation
+    summary: One segment of a `SegmentedNav`; `#id` names it.
+    component: adabraka_ui::components::segmented_nav::SegmentedNav
+    content: label
+    props:
+      label: string
+      id: string
+
   SegmentedNav:
     icon: layout-panel-top
     group: Navigation
@@ -676,10 +938,14 @@ elements:
     component: adabraka_ui::components::segmented_nav::SegmentedNav
     canvas: Tabs
     props:
-      options: list<string>
+      selected: number
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      duration: number
     events:
       change:
-
+    children: [SegmentedItem]
   NavigationMenuWidget:
     icon: menu
     group: Navigation
@@ -712,9 +978,12 @@ elements:
     summary: Keybinding capture input.
     component: adabraka_ui::components::hotkey_input::HotkeyInput
     canvas: Input
+    props:
+      hotkey: string
+      placeholder: string
+      disabled: bool
     events:
       change:
-
   TagInput:
     icon: tags
     group: Input
@@ -722,10 +991,12 @@ elements:
     component: adabraka_ui::components::tag_input::TagInput
     canvas: Input
     props:
+      tags: list<string>
       placeholder: string
+      max_tags: number
+      disabled: bool
     events:
       change:
-
   LineChartAda:
     icon: chart-line
     group: Charts

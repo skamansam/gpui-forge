@@ -14,7 +14,8 @@ The editor swaps the canvas based on the document's `base:`:
 |---|---|
 | `gpui-kit` | Real gpui-kit widgets in an iframe — needs WebGL2/WebGPU |
 | `ratatui` | `TuiCanvas` — the terminal frame drawn as a monospace cell grid, straight from `TestBackend` |
-| `iced`, `bezel`, `guise`, `adabraka` | No web renderer that paints yet — the source editor still works |
+| `iced`, `bezel` | Their own canvas bundles paint the showcase |
+| `guise`, `adabraka` | No web renderer for the base — the source editor still works. adabraka widgets do render inside a `base: gpui-kit` doc via `use: adabraka` |
 
 ## What renders (gpui-kit)
 
@@ -23,8 +24,8 @@ The editor swaps the canvas based on the document's `base:`:
   math.
 - **Graceful placeholders:** libraries that can't run in a browser. They render a
   truthful "not provided by this adapter yet" element. Instead of a black
-  box — `video.*` (GStreamer can't compile to wasm), `wb.Board`,
-  `gflow.Canvas`, and `pdf.Viewer` (which shows its own surface).
+  box — `pdf.Viewer` is the remaining one. `video.*` plays through a DOM
+  `<video>` overlay, and `wb.Board`/`gflow.Canvas` paint on the canvas.
 - **Props not applied yet:** `Input.readonly`, `Select.searchable` and
   `Select.cleanable`.
 

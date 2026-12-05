@@ -1,0 +1,23 @@
+[package]
+name = "forge-lib-adabraka"
+description = "adabraka-ui adapter for GPUI Forge (adabraka.* namespaced elements)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+# adabraka-ui upstream pins adabraka-gpui 0.5. The vendored copy in
+# vendor/adabraka-ui retargets the widget code at gpui-pre, so `adabraka.*`
+# elements can render inside the gpui-kit base — including the wasm canvas.
+[dependencies]
+adabraka-ui = { path = "../../vendor/adabraka-ui" }
+gpui-forge-runtime = { path = "../gpui-forge-runtime" }
+serde_json = "1"
+
+[dev-dependencies]
+# Live interaction tests drive a real window through gpui's test platform —
+# same pin + harness as forge-lib-base's tests.
+gpui = { package = "gpui-pre", version = "=0.3.10", features = ["test-support"] }
+
+[lints]
+workspace = true

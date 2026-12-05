@@ -5,8 +5,8 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
-		"predev": "node scripts/generate-llms.mjs && node scripts/generate-components.mjs && node scripts/sync-assets.mjs",
-		"prebuild": "node scripts/generate-llms.mjs && node scripts/generate-components.mjs && node scripts/sync-assets.mjs",
+		"predev": "node scripts/generate-llms.mjs && node scripts/generate-components.mjs && node scripts/sync-assets.mjs && node scripts/sync-okf.mjs",
+		"prebuild": "node scripts/generate-llms.mjs && node scripts/generate-components.mjs && node scripts/sync-assets.mjs && node scripts/sync-okf.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",

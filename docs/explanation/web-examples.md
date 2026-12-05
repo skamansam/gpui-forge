@@ -23,9 +23,10 @@ The page picks a canvas per example, matching what the
 - **`base: ratatui`** docs draw a terminal frame via `TuiCanvas` — three demos
   ship: the showcase, a dashboard (tabs + gauges + a table), and a forms demo
   (inputs + lists).
-- **Native-only bases** (`iced`, `bezel`, `guise`, `adabraka`) show their
-  source with a "native only" note — no black canvas pretending to render.
-  Open them in [Studio](studio.md) to run them for real.
+- **Native-only bases** (`guise`, `adabraka`) show their source with a
+  "native only" note — no black canvas pretending to render. adabraka widgets
+  also render on the gpui-kit canvas via `use: adabraka`. Open them in
+  [Studio](studio.md) to run them for real.
 
 ## Loading one into the editor
 

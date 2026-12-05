@@ -1,0 +1,2036 @@
+//! Adapter for adabraka-ui (`use: adabraka` → `adabraka.*` elements).
+
+use gpui_forge_runtime::base::kit::*;
+use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
+use gpui_forge_runtime::forge_spec::{Node, Path, Value};
+use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, get_path};
+use serde_json::Value as Json;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::OnceLock;
+
+use adabraka_ui::charts::gauge::{Gauge, GaugeSize};
+use adabraka_ui::components::alert::{Alert, AlertVariant};
+use adabraka_ui::components::avatar::Avatar;
+use adabraka_ui::components::avatar_group::{AvatarGroup, AvatarItem};
+use adabraka_ui::components::button::{Button, ButtonSize, ButtonVariant};
+use adabraka_ui::components::checkbox::Checkbox;
+use adabraka_ui::components::combobox::{Combobox, ComboboxState};
+use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
+use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, DropdownState};
+use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
+use adabraka_ui::components::floating_action_button::{FABSize, FABState, FloatingActionButton};
+use adabraka_ui::components::hotkey_input::{HotkeyInput, HotkeyInputState, HotkeyValue};
+use adabraka_ui::components::inline_edit::{InlineEdit, InlineEditState, InlineEditTrigger};
+use adabraka_ui::components::input::{Input, InputVariant};
+use adabraka_ui::components::input_state::{InputEvent, InputState};
+use adabraka_ui::components::kbd::{KBD, KBDSize};
+use adabraka_ui::components::number_input::{NumberInput, NumberInputSize, NumberInputState};
+use adabraka_ui::components::pagination::Pagination;
+use adabraka_ui::components::progress::ProgressBar;
+use adabraka_ui::components::radio::{Radio, RadioGroup, RadioLayout};
+use adabraka_ui::components::range_slider::{RangeSlider, RangeSliderState};
+use adabraka_ui::components::rating::{Rating, RatingSize, RatingState};
+use adabraka_ui::components::search_input::SearchInput;
+use adabraka_ui::components::segmented_nav::{SegmentedNav, SegmentedNavSize, SegmentedNavState};
+use adabraka_ui::components::select::{Select, SelectOption};
+use adabraka_ui::components::separator::{Separator, SeparatorOrientation};
+use adabraka_ui::components::skeleton::{Skeleton, SkeletonVariant};
+use adabraka_ui::components::slider::{Slider, SliderSize, SliderState};
+use adabraka_ui::components::spinner::{Spinner, SpinnerSize, SpinnerVariant};
+use adabraka_ui::components::stepper::{StepItem, StepStatus, Stepper, StepperState};
+use adabraka_ui::components::tag_input::{TagInput, TagInputState};
+use adabraka_ui::components::textarea::Textarea;
+use adabraka_ui::components::toggle::Toggle;
+use adabraka_ui::display::accordion::Accordion;
+use adabraka_ui::display::badge::{Badge, BadgeVariant};
+use adabraka_ui::display::card::Card;
+use adabraka_ui::navigation::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
+use adabraka_ui::navigation::tabs::{TabItem, TabPanel, TabVariant, Tabs};
+
+/// `adabraka.*` adapter — register with `view.register_library(Adabraka)`.
+///
+/// The vendored adabraka-ui build runs on gpui-pre, so its widgets compose
+/// inside the gpui-kit base on native and on the wasm canvas. First render
+/// installs the global theme and registers the bundled fonts plus the
+/// component inits `adabraka_ui::init` runs.
+pub struct Adabraka {
+    inited: Cell<bool>,
+    /// `Entity<InputState>` per `Input` key — the input keeps its text in the
+    /// entity, so it must persist across renders. The `Rc` cell carries the
+    /// current binding/handlers — a doc swap reusing a key must not keep
+    /// firing the first document's hooks.
+    inputs: RefCell<InputCache>,
+    /// `Entity<Select<String>>` per `Select` key.
+    selects: RefCell<SelectCache>,
+    /// Lazy child-content proxies keyed `{key}/{i}` — children render in the
+    /// proxy's own pass, not inside ForgeView's (which would double-borrow).
+    views: RefCell<HashMap<String, Entity<LibProxy>>>,
+    /// Type-erased `Entity<…State>` cache for the smaller stateful widgets —
+    /// Slider, Rating, Stepper, ExpandableCard, FAB, CopyButton. The String
+    /// is a shape signature. A changed signature drops and recreates the
+    /// entity so a doc edit cannot leave stale widget state behind.
+    states: RefCell<HashMap<String, (AnyEntity, String)>>,
+}
+
+/// The binding a subscription reads at event time — refreshed every render
+/// so a reused key tracks the current document, not the first one.
+type Live = (
+    Option<Path>,
+    Vec<(String, Vec<String>)>,
+    Vec<(String, Vec<String>)>,
+);
+
+/// A cached `Select` entity plus the shape signature it was built from —
+/// a rebuild only happens when the signature changes.
+type SelectCache = HashMap<String, (Entity<Select<String>>, String)>;
+
+/// A cached `InputState` plus its live binding cell.
+type InputCache = HashMap<String, (Entity<InputState>, Rc<RefCell<Live>>)>;
+
+/// Renders one Forge child in its own entity update. Container slots hand
+/// the proxy to the widget, which draws it in a later pass.
+struct LibProxy {
+    view: WeakEntity<ForgeView>,
+    node: Node,
+    key: String,
+}
+
+impl Render for LibProxy {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.view
+            .update(cx, |view, cx| {
+                view.render_node(&self.node, &self.key, window, cx)
+            })
+            .unwrap_or_else(|_| div().into_any_element())
+    }
+}
+
+impl Adabraka {
+    pub fn new() -> Self {
+        Self {
+            inited: Cell::new(false),
+            inputs: RefCell::new(HashMap::new()),
+            selects: RefCell::new(HashMap::new()),
+            views: RefCell::new(HashMap::new()),
+            states: RefCell::new(HashMap::new()),
+        }
+    }
+
+    /// Cached `Entity<T>` per key — `sig` describes the widget's static
+    /// shape. A changed sig recreates the entity so stale state cannot
+    /// survive a doc edit. Pass `""` for widgets whose state is purely
+    /// interactive (expansion, text-to-copy).
+    fn entity<T: 'static>(
+        &self,
+        key: &str,
+        sig: &str,
+        cx: &mut Context<ForgeView>,
+        init: impl FnOnce(&mut Context<T>) -> T,
+    ) -> Entity<T> {
+        let mut states = self.states.borrow_mut();
+        if let Some((e, old)) = states.get(key)
+            && *old == sig
+            && let Ok(e) = e.clone().downcast()
+        {
+            return e;
+        }
+        let e = cx.new(init);
+        states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
+        e
+    }
+
+    /// A proxy view rendering `child` in a later pass.
+    fn child_view(&self, child: &Node, key: &str, cx: &mut Context<ForgeView>) -> AnyView {
+        let mut views = self.views.borrow_mut();
+        if let Some(v) = views.get(key) {
+            // Refresh the node — the doc may have swapped under a reused key.
+            v.update(cx, |p, _| p.node = child.clone());
+            return v.clone().into();
+        }
+        let node = child.clone();
+        let weak = cx.entity().downgrade();
+        let v = cx.new(|_| LibProxy {
+            view: weak,
+            node,
+            key: key.to_owned(),
+        });
+        views.insert(key.to_owned(), v.clone());
+        v.into()
+    }
+
+    /// Render every child of `node` as proxies, keyed `{key}/{i}`.
+    fn child_views(&self, node: &Node, key: &str, cx: &mut Context<ForgeView>) -> Vec<AnyView> {
+        node.children
+            .iter()
+            .enumerate()
+            .map(|(i, c)| self.child_view(c, &format!("{key}/{i}"), cx))
+            .collect()
+    }
+
+    /// A column or row of child proxies.
+    fn stack(&self, node: &Node, key: &str, cx: &mut Context<ForgeView>, row: bool) -> AnyElement {
+        let mut d = div().flex();
+        d = if row { d.flex_row() } else { d.flex_col() };
+        for v in self.child_views(node, key, cx) {
+            d = d.child(v);
+        }
+        d.into_any_element()
+    }
+
+    /// The `Entity<InputState>` behind an `Input` key, seeded once and wired
+    /// to `{{value}}` / `on change:` / `on enter:`. A `value` binding also
+    /// pushes state into the widget on each render, matching the host.
+    fn input(
+        &self,
+        node: &Node,
+        key: &str,
+        view: &ForgeView,
+        window: &mut Window,
+        cx: &mut Context<ForgeView>,
+    ) -> Entity<InputState> {
+        let path = binding_of(node, "value");
+        let changes = calls_for(view, node, "change");
+        let enters = calls_for(view, node, "enter");
+        let fresh = !self.inputs.borrow().contains_key(key);
+        let (state, live) = {
+            let mut inputs = self.inputs.borrow_mut();
+            let entry = inputs.entry(key.to_owned()).or_insert_with(|| {
+                (
+                    cx.new(InputState::new),
+                    Rc::new(RefCell::new((None, Vec::new(), Vec::new()))),
+                )
+            });
+            *entry.1.borrow_mut() = (path.clone(), changes, enters);
+            (entry.0.clone(), entry.1.clone())
+        };
+        if prop(node, "value").is_some() {
+            let text = view
+                .resolve(prop(node, "value").unwrap())
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_default();
+            if text != state.read(cx).content() {
+                state.update(cx, |s, cx| s.set_value(text, window, cx));
+            }
+        }
+        if fresh {
+            let placeholder = prop_str_opt(node, "placeholder");
+            let text = prop_str(node, "value");
+            let disabled = prop_bool(node, "disabled");
+            state.update(cx, |s, _cx| {
+                if let Some(p) = placeholder {
+                    s.placeholder = p.into();
+                }
+                if !text.is_empty() {
+                    s.content = text.into();
+                }
+                if disabled {
+                    s.disabled = true;
+                }
+            });
+            if path.is_some() || !live.borrow().1.is_empty() || !live.borrow().2.is_empty() {
+                cx.subscribe(&state, move |view, entity, event: &InputEvent, cx| {
+                    let (path, changes, enters) = live.borrow().clone();
+                    match event {
+                        InputEvent::Change => {
+                            let text = entity.read(cx).content().to_string();
+                            // The bound-value push also emits Change —
+                            // an echo carries nothing new when the bound
+                            // state already matches. Skipping it keeps
+                            // `on change:` user-only and breaks a write-
+                            // back loop.
+                            let echo = path
+                                .as_ref()
+                                .and_then(|p| get_path(view.state(), p))
+                                .and_then(|j| j.as_str().map(str::to_owned))
+                                .is_some_and(|v| v == text);
+                            if echo {
+                                return;
+                            }
+                            if let Some(path) = &path {
+                                view.update_state(path, Json::String(text.clone()), cx);
+                            }
+                            for (name, args) in &changes {
+                                let mut a = args.clone();
+                                a.push(text.clone());
+                                view.fire_call(name, a, cx);
+                            }
+                        }
+                        InputEvent::Enter => {
+                            let text = entity.read(cx).content().to_string();
+                            for (name, args) in &enters {
+                                let mut a = args.clone();
+                                a.push(text.clone());
+                                view.fire_call(name, a, cx);
+                            }
+                        }
+                        _ => {}
+                    }
+                })
+                .detach();
+            }
+        }
+        state
+    }
+
+    /// The `Entity<Select<String>>` behind a `Select` key. Options come from
+    /// the `options` prop (one label per line) or child nodes. The widget is
+    /// rebuilt each render — the host does the same — so `value` bindings
+    /// and option edits reach the open widget.
+    fn select(
+        &self,
+        node: &Node,
+        key: &str,
+        view: &ForgeView,
+        cx: &mut Context<ForgeView>,
+    ) -> Entity<Select<String>> {
+        let labels: Vec<String> = {
+            let listed = prop_str(node, "options");
+            if !listed.is_empty() {
+                listed.lines().map(str::to_owned).collect()
+            } else {
+                node.children.iter().map(node_text).collect()
+            }
+        };
+        let placeholder = prop_str(node, "placeholder");
+        let path = binding_of(node, "value");
+        let changes = calls_for(view, node, "change");
+        let weak = cx.entity().downgrade();
+        let selected = prop(node, "value")
+            .map(|v| view.resolve(v))
+            .and_then(|j| j.as_str().map(str::to_owned))
+            .and_then(|v| labels.iter().position(|l| l == &v));
+        // Rebuild only when the widget's shape changed — a full `*s = build`
+        // every render re-runs the entity's notify and resets any open
+        // dropdown even when nothing moved.
+        let sig = format!(
+            "{}\u{1}{:?}\u{1}{}",
+            labels.join("\u{1}"),
+            selected,
+            placeholder
+        );
+        let build = move |cx: &mut Context<Select<String>>| {
+            let options: Vec<SelectOption<String>> = labels
+                .iter()
+                .map(|l| SelectOption::new(l.clone(), l.clone()))
+                .collect();
+            let mut s = Select::<String>::new(cx).options(options);
+            if !placeholder.is_empty() {
+                s = s.placeholder(placeholder.clone());
+            }
+            if let Some(i) = selected {
+                s = s.selected_index(Some(i));
+            }
+            if path.is_some() || !changes.is_empty() {
+                let weak = weak.clone();
+                let path = path.clone();
+                let changes = changes.clone();
+                s = s.on_change(move |v: &String, _w: &mut Window, cx: &mut App| {
+                    if let Some(path) = &path {
+                        let json = Json::String(v.clone());
+                        let path = path.clone();
+                        try_update(&weak, cx, |view, cx| view.update_state(&path, json, cx));
+                    }
+                    for (name, args) in &changes {
+                        let (name, args) = (name.clone(), args.clone());
+                        let mut a = args;
+                        a.push(v.clone());
+                        try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                    }
+                });
+            }
+            s
+        };
+        let build: SelectBuild = Rc::new(build);
+        let state = {
+            let mut selects = self.selects.borrow_mut();
+            match selects.get_mut(key) {
+                Some((entity, old)) if *old == sig => return entity.clone(),
+                Some((entity, old)) => {
+                    *old = sig;
+                    entity.clone()
+                }
+                None => {
+                    let b = build.clone();
+                    let entity = cx.new(move |cx| b(cx));
+                    selects.insert(key.to_owned(), (entity.clone(), sig));
+                    return entity;
+                }
+            }
+        };
+        state.update(cx, |s, cx| *s = build(cx));
+        state
+    }
+}
+
+impl Default for Adabraka {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ForgeLibrary for Adabraka {
+    fn alias(&self) -> &'static str {
+        "adabraka"
+    }
+
+    fn catalog(&self) -> Option<&Catalog> {
+        static CAT: OnceLock<Catalog> = OnceLock::new();
+        Some(CAT.get_or_init(|| {
+            catalog::from_yaml(include_str!("../../../catalogs/adabraka.catalog.yaml"))
+                .expect("adabraka catalog parses")
+        }))
+    }
+
+    fn render(
+        &self,
+        node: &Node,
+        key: &str,
+        view: &ForgeView,
+        window: &mut Window,
+        cx: &mut Context<ForgeView>,
+    ) -> Option<AnyElement> {
+        if !self.inited.replace(true) {
+            adabraka_ui::theme::install_theme(cx, adabraka_ui::theme::Theme::dark());
+            adabraka_ui::init(cx);
+            // adabraka ships no icons — named icons resolve through the app's
+            // AssetSource, which serves the staged `icons/*.svg` set.
+            adabraka_ui::set_icon_base_path("icons");
+        }
+        match node.element.name.as_str() {
+            "VStack" => Some(self.stack(node, key, cx, false)),
+            "HStack" => Some(self.stack(node, key, cx, true)),
+            "Center" => {
+                let mut d = div().flex().size_full().items_center().justify_center();
+                for v in self.child_views(node, key, cx) {
+                    d = d.child(v);
+                }
+                Some(d.into_any_element())
+            }
+            "Container" => {
+                let mut d = div().flex().flex_col().mx_auto().w_full().max_w(px(640.0));
+                for v in self.child_views(node, key, cx) {
+                    d = d.child(v);
+                }
+                Some(d.into_any_element())
+            }
+            "Space" => {
+                let px_v = match prop_str(node, "size").as_str() {
+                    "Xs" => 4.0,
+                    "Sm" => 8.0,
+                    "Lg" => 16.0,
+                    "Xl" => 24.0,
+                    _ => 12.0,
+                };
+                Some(div().h(px(px_v)).into_any_element())
+            }
+            "Divider" => {
+                let mut row = div().flex().flex_row().items_center().gap_2();
+                row = row.child(div().flex_1().h(px(1.0)).bg(rgb(BORDER)));
+                let label = prop_str(node, "label");
+                if !label.is_empty() {
+                    row = row
+                        .child(div().text_xs().text_color(rgb(MUTED)).child(label))
+                        .child(div().flex_1().h(px(1.0)).bg(rgb(BORDER)));
+                }
+                Some(row.into_any_element())
+            }
+            "Text" => Some(div().child(node_text(node)).into_any_element()),
+            "Button" => {
+                let mut btn = Button::new(SharedString::from(key.to_owned()), node_text(node));
+                btn = btn.variant(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Secondary") => ButtonVariant::Secondary,
+                    Some("Destructive") => ButtonVariant::Destructive,
+                    Some("Outline") => ButtonVariant::Outline,
+                    Some("Ghost") => ButtonVariant::Ghost,
+                    Some("Link") => ButtonVariant::Link,
+                    _ => ButtonVariant::Default,
+                });
+                btn = btn.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => ButtonSize::Sm,
+                    Some("Lg") | Some("Xl") => ButtonSize::Lg,
+                    Some("Icon") => ButtonSize::Icon,
+                    _ => ButtonSize::Md,
+                });
+                if prop_bool(node, "disabled") {
+                    btn = btn.disabled(true);
+                }
+                if let Some(h) = handler(view, node, "click", cx) {
+                    btn = btn.on_click(move |_, w, cx| h(w, cx));
+                }
+                Some(btn.into_any_element())
+            }
+            "Checkbox" => {
+                let checked = resolve_bool(view, node, "checked");
+                let mut cb = Checkbox::new(SharedString::from(key.to_owned())).checked(checked);
+                let label = node_text(node);
+                if !label.is_empty() {
+                    cb = cb.label(label);
+                }
+                if prop_bool(node, "disabled") {
+                    cb = cb.disabled(true);
+                }
+                if let Some(f) = change(view, node, cx, "checked") {
+                    cb = cb.on_click(move |checked, w, cx| f(Json::Bool(*checked), w, cx));
+                }
+                Some(cb.into_any_element())
+            }
+            "Switch" | "Toggle" => {
+                let checked = resolve_bool(view, node, "checked");
+                let mut t = Toggle::new(SharedString::from(key.to_owned())).checked(checked);
+                let label = node_text(node);
+                if !label.is_empty() {
+                    t = t.label(label);
+                }
+                if prop_bool(node, "disabled") {
+                    t = t.disabled(true);
+                }
+                if let Some(f) = change(view, node, cx, "checked") {
+                    t = t.on_click(move |checked, w, cx| f(Json::Bool(*checked), w, cx));
+                }
+                Some(t.into_any_element())
+            }
+            "Alert" => {
+                let variant = match prop_str_opt(node, "variant").as_deref() {
+                    Some("Success") => AlertVariant::Success,
+                    Some("Warning") => AlertVariant::Warning,
+                    Some("Danger") | Some("Error") | Some("Destructive") => AlertVariant::Error,
+                    _ => AlertVariant::Info,
+                };
+                let mut alert = Alert::new().variant(variant);
+                let title = prop_str(node, "title");
+                let desc = prop_str(node, "text");
+                if !title.is_empty() {
+                    alert = alert.title(title);
+                }
+                if !desc.is_empty() {
+                    alert = alert.description(desc);
+                }
+                Some(alert.into_any_element())
+            }
+            "Badge" => {
+                let mut b = Badge::new(node_text(node));
+                b = b.variant(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Secondary") => BadgeVariant::Secondary,
+                    Some("Destructive") => BadgeVariant::Destructive,
+                    Some("Outline") => BadgeVariant::Outline,
+                    Some("Warning") => BadgeVariant::Warning,
+                    _ => BadgeVariant::Default,
+                });
+                Some(b.into_any_element())
+            }
+            "Progress" => {
+                let value = prop_num(node, "value").unwrap_or(0.0) as f32;
+                Some(ProgressBar::new(value).into_any_element())
+            }
+            "Input" | "TextInput" => {
+                let state = self.input(node, key, view, window, cx);
+                Some(Input::new(&state).into_any_element())
+            }
+            "Select" => {
+                let state = self.select(node, key, view, cx);
+                Some(state.into_any_element())
+            }
+            "Card" => {
+                let mut card = Card::new();
+                let title = prop_str(node, "title");
+                if !title.is_empty() {
+                    card = card.header(div().child(title).into_any_element());
+                }
+                let text = node_text(node);
+                if !text.is_empty() {
+                    card = card.content(div().child(text).into_any_element());
+                }
+                for v in self.child_views(node, key, cx) {
+                    card = card.content(div().child(v).into_any_element());
+                }
+                Some(card.into_any_element())
+            }
+            "Avatar" => {
+                let mut av = Avatar::new();
+                let src = prop_str(node, "src");
+                let name = prop_str(node, "name");
+                let fallback = prop_str(node, "fallback");
+                if !src.is_empty() {
+                    av = av.src(src);
+                }
+                if !name.is_empty() {
+                    av = av.name(name);
+                }
+                if !fallback.is_empty() {
+                    av = av.fallback_text(fallback);
+                }
+                Some(av.into_any_element())
+            }
+            "Dialog" => {
+                let title = prop_str(node, "title");
+                let mut d = div()
+                    .flex()
+                    .flex_col()
+                    .p_4()
+                    .gap_2()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .bg(rgb(BG));
+                if !title.is_empty() {
+                    d = d.child(div().font_weight(FontWeight::BOLD).child(title));
+                }
+                for v in self.child_views(node, key, cx) {
+                    d = d.child(v);
+                }
+                Some(d.into_any_element())
+            }
+            "Separator" => {
+                let mut s = Separator::new().orientation(
+                    match prop_str_opt(node, "orientation").as_deref() {
+                        Some("vertical") | Some("Vertical") => SeparatorOrientation::Vertical,
+                        _ => SeparatorOrientation::Horizontal,
+                    },
+                );
+                let label = prop_str(node, "label");
+                if !label.is_empty() {
+                    s = s.label(label);
+                }
+                if prop_bool(node, "decorative") {
+                    s = s.decorative(true);
+                }
+                Some(s.into_any_element())
+            }
+            "Skeleton" => {
+                let mut s =
+                    Skeleton::new().variant(match prop_str_opt(node, "variant").as_deref() {
+                        Some("Circle") | Some("circle") => SkeletonVariant::Circle,
+                        Some("Rect") | Some("rect") => SkeletonVariant::Rect,
+                        _ => SkeletonVariant::Text,
+                    });
+                if prop_bool(node, "secondary") {
+                    s = s.secondary(true);
+                }
+                Some(s.into_any_element())
+            }
+            "Spinner" => {
+                let mut s = Spinner::new()
+                    .size(match prop_str_opt(node, "size").as_deref() {
+                        Some("Xs") => SpinnerSize::Xs,
+                        Some("Sm") => SpinnerSize::Sm,
+                        Some("Lg") => SpinnerSize::Lg,
+                        Some("Xl") => SpinnerSize::Xl,
+                        _ => SpinnerSize::Md,
+                    })
+                    .variant(match prop_str_opt(node, "variant").as_deref() {
+                        Some("Primary") => SpinnerVariant::Primary,
+                        Some("Secondary") => SpinnerVariant::Secondary,
+                        Some("Muted") => SpinnerVariant::Muted,
+                        _ => SpinnerVariant::Default,
+                    });
+                let label = node_text(node);
+                if !label.is_empty() {
+                    s = s.label(label);
+                }
+                Some(s.into_any_element())
+            }
+            "KBD" => {
+                let mut k = KBD::new({
+                    let keys = prop_str(node, "keys");
+                    if keys.is_empty() {
+                        node_text(node)
+                    } else {
+                        keys
+                    }
+                });
+                k = k.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => KBDSize::Sm,
+                    Some("Lg") | Some("Xl") => KBDSize::Lg,
+                    _ => KBDSize::Md,
+                });
+                Some(k.into_any_element())
+            }
+            "Accordion" => {
+                let mut acc = Accordion::new(SharedString::from(key.to_owned()));
+                if prop_bool(node, "multiple") {
+                    acc = acc.multiple(true);
+                }
+                if matches!(prop(node, "bordered"), Some(Value::Bool(false))) {
+                    acc = acc.bordered(false);
+                }
+                if prop_bool(node, "disabled") {
+                    acc = acc.disabled(true);
+                }
+                for (i, child) in node.children.iter().enumerate() {
+                    let title = {
+                        let t = prop_str(child, "title");
+                        if t.is_empty() { node_text(child) } else { t }
+                    };
+                    let open = prop_bool(child, "open") || resolve_bool(view, child, "open");
+                    let content = self.child_view(child, &format!("{key}/{i}"), cx);
+                    acc =
+                        acc.item(move |item| item.title(title.clone()).content(content).open(open));
+                }
+                let calls = calls_for(view, node, "change");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    acc = acc.on_change(move |indices: &[usize], _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{indices:?}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(acc.into_any_element())
+            }
+            "AvatarGroup" => {
+                let items: Vec<AvatarItem> = node
+                    .children
+                    .iter()
+                    .map(|c| {
+                        let mut it = AvatarItem::new();
+                        let name = prop_str(c, "name");
+                        let src = prop_str(c, "src");
+                        let fb = prop_str(c, "fallback");
+                        if !name.is_empty() {
+                            it = it.name(name);
+                        }
+                        if !src.is_empty() {
+                            it = it.src(src);
+                        }
+                        if !fb.is_empty() {
+                            it = it.fallback_text(fb);
+                        }
+                        it
+                    })
+                    .collect();
+                let mut g = AvatarGroup::new(items);
+                if let Some(max) = prop_num(node, "limit") {
+                    g = g.max_visible(max as usize);
+                }
+                Some(g.into_any_element())
+            }
+            "Breadcrumbs" => {
+                // `BreadcrumbItem` children carry `label` and `icon`.
+                let items: Vec<BreadcrumbItem<usize>> = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let label = {
+                            let l = prop_str(c, "label");
+                            if l.is_empty() { node_text(c) } else { l }
+                        };
+                        BreadcrumbItem {
+                            id: i,
+                            label: label.into(),
+                            icon: prop_str_opt(c, "icon").map(Into::into),
+                        }
+                    })
+                    .collect();
+                let mut b = Breadcrumbs::<usize>::new(cx).items(items);
+                let calls = calls_for(view, node, "click");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    b = b.on_click(move |id: &usize, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(b.into_any_element())
+            }
+            "ExpandableCard" => {
+                let state = self.entity(key, "", cx, |_| ExpandableCardState::new());
+                // `expanded` pushes the bound flag into the state.
+                if prop(node, "expanded").is_some() {
+                    let want = resolve_bool(view, node, "expanded");
+                    state.update(cx, |s, cx| {
+                        if want {
+                            s.expand(cx);
+                        } else {
+                            s.collapse(cx);
+                        }
+                    });
+                }
+                let mut card = ExpandableCard::new(SharedString::from(key.to_owned()), state);
+                // `#expanded` children hold the expanded content —
+                // everything else renders in the collapsed slot.
+                let mut collapsed: Vec<AnyView> = Vec::new();
+                let mut expanded: Vec<AnyView> = Vec::new();
+                for (i, c) in node.children.iter().enumerate() {
+                    let v = self.child_view(c, &format!("{key}/{i}"), cx);
+                    if c.id.as_deref() == Some("expanded") {
+                        expanded.push(v);
+                    } else {
+                        collapsed.push(v);
+                    }
+                }
+                let text = node_text(node);
+                if collapsed.is_empty() && !text.is_empty() {
+                    card = card.collapsed(div().child(text));
+                }
+                for v in collapsed {
+                    card = card.collapsed(v);
+                }
+                for v in expanded {
+                    card = card.expanded(v);
+                }
+                Some(card.into_any_element())
+            }
+            "FloatingActionButton" => {
+                let state = self.entity(key, "", cx, |_| FABState::new());
+                let mut fab = FloatingActionButton::new(SharedString::from(key.to_owned()), state);
+                let icon = prop_str(node, "icon");
+                if !icon.is_empty() {
+                    fab = fab.icon(icon);
+                }
+                fab = fab.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => FABSize::Sm,
+                    Some("Lg") | Some("Xl") => FABSize::Lg,
+                    _ => FABSize::Md,
+                });
+                for (i, child) in node.children.iter().enumerate() {
+                    let id = child.id.clone().unwrap_or_else(|| format!("{key}/{i}"));
+                    let icon = {
+                        let s = prop_str(child, "icon");
+                        if s.is_empty() { node_text(child) } else { s }
+                    };
+                    if let Some(h) = handler(view, child, "click", cx) {
+                        fab = fab.action(id, icon, move |w, cx| h(w, cx));
+                    }
+                }
+                Some(fab.into_any_element())
+            }
+            "CopyButton" => {
+                let text = prop_str(node, "text");
+                let t = text.clone();
+                let state =
+                    self.entity(key, "", cx, |_| CopyButtonState::new(SharedString::from(t)));
+                if !text.is_empty() {
+                    state.update(cx, |s, _| s.set_text(SharedString::from(text)));
+                }
+                Some(CopyButton::new(SharedString::from(key.to_owned()), state).into_any_element())
+            }
+            "Radio" => {
+                let mut r = Radio::new(SharedString::from(key.to_owned()));
+                let label = node_text(node);
+                if !label.is_empty() {
+                    r = r.label(label);
+                }
+                r = r.checked(
+                    resolve_bool(view, node, "selected") || resolve_bool(view, node, "checked"),
+                );
+                if prop_bool(node, "disabled") {
+                    r = r.disabled(true);
+                }
+                if let Some(f) = change(view, node, cx, "checked") {
+                    r = r.on_click(move |w, cx| f(Json::Bool(true), w, cx));
+                }
+                Some(r.into_any_element())
+            }
+            "RadioGroup" => {
+                // `Radio` children carry `label`, `selected`, `disabled`.
+                let options: Vec<String> = node
+                    .children
+                    .iter()
+                    .map(|c| {
+                        let l = prop_str(c, "label");
+                        if l.is_empty() { node_text(c) } else { l }
+                    })
+                    .collect();
+                let mut g = RadioGroup::new(SharedString::from(key.to_owned()));
+                if prop_str(node, "layout") == "Horizontal" {
+                    g = g.layout(RadioLayout::Horizontal);
+                }
+                if prop_bool(node, "disabled") {
+                    g = g.disabled(true);
+                }
+                // `selected` binds the index — a child `selected` flag wins.
+                let selected = node
+                    .children
+                    .iter()
+                    .position(|c| prop_bool(c, "selected"))
+                    .or_else(|| {
+                        prop(node, "selected")
+                            .map(|v| view.resolve(v))
+                            .and_then(|j| j.as_u64())
+                            .map(|n| n as usize)
+                    });
+                g = g.selected_index(selected);
+                for (i, label) in options.iter().enumerate() {
+                    g = g.child(
+                        Radio::new(SharedString::from(format!("{key}/{i}"))).label(label.clone()),
+                    );
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    let options = options.clone();
+                    g = g.on_change(move |i: &usize, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            let i = *i;
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(i), cx)
+                            });
+                        }
+                        let label = options.get(*i).cloned().unwrap_or_default();
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(label.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(g.into_any_element())
+            }
+            "Slider" => {
+                let state = self.entity(key, "", cx, SliderState::new);
+                let (min, max, step) = (
+                    prop_num(node, "min").unwrap_or(0.0) as f32,
+                    prop_num(node, "max").unwrap_or(100.0) as f32,
+                    prop_num(node, "step").unwrap_or(1.0) as f32,
+                );
+                state.update(cx, |s, cx| {
+                    if s.min() != min {
+                        s.set_min(min, cx);
+                    }
+                    if s.max() != max {
+                        s.set_max(max, cx);
+                    }
+                    if s.step() != step {
+                        s.set_step(step, cx);
+                    }
+                });
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_f64())
+                        .unwrap_or(0.0) as f32;
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut s = Slider::new(state);
+                if prop_bool(node, "vertical") {
+                    s = s.vertical();
+                }
+                s = s.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => SliderSize::Sm,
+                    Some("Lg") | Some("Xl") => SliderSize::Lg,
+                    _ => SliderSize::Md,
+                });
+                if prop_bool(node, "disabled") {
+                    s = s.disabled(true);
+                }
+                if prop_bool(node, "show_value") {
+                    s = s.show_value(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    s = s.on_change(move |v: f32, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(v as f64), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{v}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(s.into_any_element())
+            }
+            "Rating" => {
+                let state = self.entity(key, "", cx, RatingState::new);
+                if let Some(max) = prop_num(node, "max") {
+                    let max = max as u8;
+                    if max != state.read(cx).max_rating() {
+                        state.update(cx, |s, cx| s.set_max_rating(max, cx));
+                    }
+                }
+                if prop_bool(node, "half") != state.read(cx).allows_half() {
+                    state.update(cx, |s, cx| s.set_allows_half(true, cx));
+                }
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_f64())
+                        .unwrap_or(0.0) as f32;
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut r = Rating::new(state);
+                r = r.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => RatingSize::Sm,
+                    Some("Lg") | Some("Xl") => RatingSize::Lg,
+                    _ => RatingSize::Md,
+                });
+                if prop_bool(node, "disabled") || prop_bool(node, "readonly") {
+                    r = r.read_only(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    r = r.on_change(move |v: f32, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(v as f64), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{v}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(r.into_any_element())
+            }
+            "Stepper" => {
+                // Steps live inside the entity — a changed step list or
+                // direction recreates it via the signature.
+                let items: Vec<StepItem> = node
+                    .children
+                    .iter()
+                    .map(|c| {
+                        let mut it = StepItem::new({
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        });
+                        let desc = prop_str(c, "description");
+                        if !desc.is_empty() {
+                            it = it.description(desc);
+                        }
+                        if let Some(icon) = prop_str_opt(c, "icon") {
+                            it = it.icon(icon);
+                        }
+                        it = it.status(match prop_str_opt(c, "status").as_deref() {
+                            Some("Completed") => StepStatus::Completed,
+                            Some("Current") => StepStatus::Current,
+                            Some("Error") => StepStatus::Error,
+                            _ => StepStatus::Pending,
+                        });
+                        it
+                    })
+                    .collect();
+                let sig = format!(
+                    "{}|{}|{}",
+                    prop_bool(node, "linear"),
+                    prop_str(node, "layout"),
+                    items
+                        .iter()
+                        .map(|i| i.title.to_string())
+                        .collect::<Vec<_>>()
+                        .join("\u{1}")
+                );
+                let linear = prop_bool(node, "linear");
+                let state = self.entity(key, &sig, cx, move |cx| {
+                    StepperState::new(cx).with_steps(items).with_linear(linear)
+                });
+                if prop(node, "selected").is_some() {
+                    let v = prop(node, "selected")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_u64())
+                        .unwrap_or(0) as usize;
+                    if v != state.read(cx).current_step() {
+                        state.update(cx, |s, cx| s.set_current_step(v, cx));
+                    }
+                }
+                let mut st = Stepper::new(state);
+                if prop_str(node, "layout") == "Vertical" {
+                    st = st.vertical();
+                }
+                if prop_bool(node, "clickable") {
+                    st = st.clickable(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    st = st.on_step_change(move |i: usize, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(i), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(i.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(st.into_any_element())
+            }
+            "Tabs" => {
+                // `Tab` children carry `label` — their rendered self is
+                // the panel content.
+                let mut tabs: Vec<TabItem<usize>> = Vec::new();
+                let mut panels: Vec<TabPanel> = Vec::new();
+                for (i, c) in node.children.iter().enumerate() {
+                    let label = {
+                        let t = prop_str(c, "label");
+                        if t.is_empty() {
+                            format!("Tab {}", i + 1)
+                        } else {
+                            t
+                        }
+                    };
+                    let mut item = TabItem::new(i, label);
+                    if prop_bool(c, "disabled") {
+                        item = item.disabled(true);
+                    }
+                    tabs.push(item);
+                    let v = self.child_view(c, &format!("{key}/{i}"), cx);
+                    panels.push(TabPanel::new(move || v.clone()));
+                }
+                let mut t = Tabs::<usize>::new().tabs(tabs).panels(panels);
+                t = t.variant(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Enclosed") | Some("Outline") | Some("Folder") => TabVariant::Enclosed,
+                    Some("Pills") | Some("Pill") | Some("Segmented") => TabVariant::Pills,
+                    _ => TabVariant::Underline,
+                });
+                if prop(node, "selected").is_some() {
+                    let i = prop(node, "selected")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_u64())
+                        .unwrap_or(0) as usize;
+                    t = t.selected_index(i);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_change(move |i: &usize, _w, cx| {
+                        let i = *i;
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(i), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(i.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(t.into_any_element())
+            }
+            "Pagination" => {
+                let total = prop_num(node, "total").unwrap_or(1.0) as usize;
+                let current = prop(node, "page")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_u64())
+                    .map(|n| n as usize)
+                    .unwrap_or(1);
+                let mut p = Pagination::new()
+                    .current_page(current)
+                    .total_pages(total)
+                    .siblings(prop_num(node, "visible").unwrap_or(1.0) as usize)
+                    .show_edges(!prop_bool(node, "compact"));
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "page");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    p = p.on_page_change(move |page: usize, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(page), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(page.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(p.into_any_element())
+            }
+            "Gauge" => {
+                let mut g = Gauge::new(SharedString::from(key.to_owned())).size(
+                    match prop_str_opt(node, "size").as_deref() {
+                        Some("Sm") | Some("Xs") => GaugeSize::Sm,
+                        Some("Lg") | Some("Xl") => GaugeSize::Lg,
+                        _ => GaugeSize::Md,
+                    },
+                );
+                let v = prop(node, "value")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_f64())
+                    .unwrap_or_else(|| prop_num(node, "value").unwrap_or(0.0));
+                g = g.value(v as f32);
+                let label = node_text(node);
+                if !label.is_empty() {
+                    g = g.label(label);
+                }
+                Some(g.into_any_element())
+            }
+            "Textarea" => {
+                let mut t = Textarea::new(SharedString::from(key.to_owned()));
+                if prop(node, "value").is_some() {
+                    let text = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .unwrap_or_default();
+                    if !text.is_empty() {
+                        t = t.value(text);
+                    }
+                }
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    t = t.placeholder(ph);
+                }
+                t = t.variant(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Outline") => InputVariant::Outline,
+                    Some("Ghost") => InputVariant::Ghost,
+                    _ => InputVariant::Default,
+                });
+                if let Some(r) = prop_num(node, "rows") {
+                    t = t.rows(r as usize);
+                }
+                if let Some(r) = prop_num(node, "min_rows") {
+                    t = t.min_rows(r as usize);
+                }
+                if let Some(r) = prop_num(node, "max_rows") {
+                    t = t.max_rows(r as usize);
+                }
+                if prop_bool(node, "auto_grow") {
+                    t = t.auto_grow(true);
+                }
+                if prop_bool(node, "resizable") {
+                    t = t.resizable(true);
+                }
+                if prop_bool(node, "disabled") {
+                    t = t.disabled(true);
+                }
+                if prop_bool(node, "error") {
+                    t = t.error(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_change(move |v: SharedString, _w, cx| {
+                        if let Some(path) = &path {
+                            let (path, s) = (path.clone(), v.to_string());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(s), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(v.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let blurs = calls_for(view, node, "blur");
+                if !blurs.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_blur(move |v: SharedString, _w, cx| {
+                        for (name, args) in &blurs {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(v.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(t.into_any_element())
+            }
+            "NumberInputField" => {
+                // min/max/step/precision have no getters — they bake into
+                // the entity signature and recreate the state when changed.
+                let (min, max, step, prec) = (
+                    prop_num(node, "min"),
+                    prop_num(node, "max"),
+                    prop_num(node, "step").unwrap_or(1.0),
+                    prop_num(node, "precision").unwrap_or(0.0) as usize,
+                );
+                let sig = format!("{min:?}|{max:?}|{step}|{prec}");
+                let state = self.entity(key, &sig, cx, move |cx| {
+                    let mut s = NumberInputState::new(cx);
+                    s.set_min(min, cx);
+                    s.set_max(max, cx);
+                    s.set_step(step);
+                    s.set_precision(prec);
+                    s
+                });
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_f64())
+                        .unwrap_or(0.0);
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut n = NumberInput::new(state);
+                n = n.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("XSmall") | Some("Small") => NumberInputSize::Sm,
+                    Some("Large") | Some("XLarge") => NumberInputSize::Lg,
+                    _ => NumberInputSize::Md,
+                });
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    n = n.placeholder(ph);
+                }
+                if prop(node, "appearance").is_some() {
+                    n = n.show_buttons(prop_bool(node, "appearance"));
+                }
+                if prop_bool(node, "disabled") {
+                    n = n.disabled(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    n = n.on_change(move |v: f64, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(v), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{v}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(n.into_any_element())
+            }
+            "InlineEdit" => {
+                let state = self.entity(key, "", cx, InlineEditState::new);
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .unwrap_or_default();
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut e = InlineEdit::new(state);
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    e = e.placeholder(ph);
+                }
+                if prop_bool(node, "disabled") {
+                    e = e.disabled(true);
+                }
+                e = e.trigger(match prop_str_opt(node, "trigger").as_deref() {
+                    Some("DoubleClick") => InlineEditTrigger::DoubleClick,
+                    _ => InlineEditTrigger::Click,
+                });
+                let saves = calls_for(view, node, "save");
+                let path = binding_of(node, "value");
+                if path.is_some() || !saves.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    e = e.on_save(move |v: &str, _w, cx| {
+                        if let Some(path) = &path {
+                            let (path, s) = (path.clone(), v.to_owned());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(s), cx)
+                            });
+                        }
+                        for (name, args) in &saves {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(v.to_owned());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                if let Some(h) = handler(view, node, "cancel", cx) {
+                    e = e.on_cancel(h);
+                }
+                Some(e.into_any_element())
+            }
+            "TagInput" => {
+                let state = self.entity(key, "", cx, TagInputState::new);
+                if let Some(mt) = prop_num(node, "max_tags") {
+                    let mt = Some(mt as usize);
+                    if mt != state.read(cx).max_tags() {
+                        state.update(cx, |s, cx| s.set_max_tags(mt, cx));
+                    }
+                }
+                if prop(node, "tags").is_some() {
+                    let tags: Vec<String> = match prop(node, "tags").map(|v| view.resolve(v)) {
+                        Some(Json::Array(a)) => a
+                            .iter()
+                            .filter_map(|v| v.as_str().map(str::to_owned))
+                            .collect(),
+                        Some(Json::String(s)) => s
+                            .lines()
+                            .map(str::trim)
+                            .filter(|l| !l.is_empty())
+                            .map(str::to_owned)
+                            .collect(),
+                        _ => Vec::new(),
+                    };
+                    let cur: Vec<String> = state
+                        .read(cx)
+                        .tags()
+                        .iter()
+                        .map(|t| t.to_string())
+                        .collect();
+                    if tags != cur {
+                        state.update(cx, |s, cx| s.set_tags(tags.clone(), cx));
+                    }
+                }
+                let mut t = TagInput::new(state);
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    t = t.placeholder(ph);
+                }
+                if prop_bool(node, "disabled") {
+                    t = t.disabled(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "tags");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_change(move |tags: &[SharedString], _w, cx| {
+                        let json =
+                            Json::Array(tags.iter().map(|t| Json::String(t.to_string())).collect());
+                        if let Some(path) = &path {
+                            let (path, json) = (path.clone(), json.clone());
+                            try_update(&weak, cx, |view, cx| view.update_state(&path, json, cx));
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(
+                                tags.iter()
+                                    .map(|t| t.as_ref())
+                                    .collect::<Vec<_>>()
+                                    .join(","),
+                            );
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(t.into_any_element())
+            }
+            "RangeSlider" => {
+                let state = self.entity(key, "", cx, RangeSliderState::new);
+                let (min, max, step) = (
+                    prop_num(node, "min").unwrap_or(0.0) as f32,
+                    prop_num(node, "max").unwrap_or(100.0) as f32,
+                    prop_num(node, "step").unwrap_or(1.0) as f32,
+                );
+                state.update(cx, |s, cx| {
+                    if s.min() != min {
+                        s.set_min(min, cx);
+                    }
+                    if s.max() != max {
+                        s.set_max(max, cx);
+                    }
+                    if s.step() != step {
+                        s.set_step(step, cx);
+                    }
+                });
+                if prop(node, "value").is_some() {
+                    let pair = match prop(node, "value").map(|v| view.resolve(v)) {
+                        Some(Json::Array(a)) if a.len() == 2 => Some((
+                            a[0].as_f64().unwrap_or(0.0) as f32,
+                            a[1].as_f64().unwrap_or(100.0) as f32,
+                        )),
+                        Some(Json::String(s)) => {
+                            let mut it = s.split(',');
+                            match (it.next(), it.next()) {
+                                (Some(a), Some(b)) => Some((
+                                    a.trim().parse().unwrap_or(0.0),
+                                    b.trim().parse().unwrap_or(100.0),
+                                )),
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    if let Some((lo, hi)) = pair
+                        && (lo, hi) != state.read(cx).range()
+                    {
+                        state.update(cx, |s, cx| s.set_range(lo, hi, cx));
+                    }
+                }
+                let mut r = RangeSlider::new(state);
+                r = r.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => SliderSize::Sm,
+                    Some("Lg") | Some("Xl") => SliderSize::Lg,
+                    _ => SliderSize::Md,
+                });
+                if prop_bool(node, "vertical") {
+                    r = r.vertical();
+                }
+                if prop_bool(node, "disabled") {
+                    r = r.disabled(true);
+                }
+                if prop_bool(node, "show_values") {
+                    r = r.show_values(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    r = r.on_change(move |lo: f32, hi: f32, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(
+                                    &path,
+                                    Json::Array(vec![Json::from(lo as f64), Json::from(hi as f64)]),
+                                    cx,
+                                )
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{lo},{hi}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(r.into_any_element())
+            }
+            "SegmentedNav" => {
+                // Items are (id, label) pairs from SegmentedItem children,
+                // `selected` binds a zero-based index like Tabs.
+                let items: Vec<(String, String)> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "SegmentedItem")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| label.clone());
+                        (id, label)
+                    })
+                    .collect();
+                let selected = prop(node, "selected")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_u64())
+                    .map(|i| i as usize);
+                let initial = selected
+                    .and_then(|i| items.get(i))
+                    .map(|(id, _)| id.clone())
+                    .unwrap_or_default();
+                let sig = format!(
+                    "{}\u{1}{}",
+                    items
+                        .iter()
+                        .map(|(id, _)| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join("\u{1}"),
+                    initial
+                );
+                let state = self.entity(key, &sig, cx, move |_| SegmentedNavState::new(initial));
+                if let Some(i) = selected
+                    && let Some((id, _)) = items.get(i)
+                    && state.read(cx).active().as_str() != id.as_str()
+                {
+                    let id = id.clone();
+                    state.update(cx, |s, cx| s.set_active(id, cx));
+                }
+                let mut nav = SegmentedNav::new(SharedString::from(key.to_owned()), state);
+                for (id, label) in &items {
+                    nav = nav.item(id.clone(), label.clone());
+                }
+                nav = nav.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => SegmentedNavSize::Sm,
+                    Some("Lg") | Some("Xl") => SegmentedNavSize::Lg,
+                    _ => SegmentedNavSize::Md,
+                });
+                if let Some(d) = prop_num(node, "duration") {
+                    nav = nav.duration(std::time::Duration::from_secs_f64(d));
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let ids: Vec<String> = items.iter().map(|(id, _)| id.clone()).collect();
+                    let weak = cx.entity().downgrade();
+                    nav = nav.on_change(move |id: SharedString, _w, cx| {
+                        let idx = ids.iter().position(|i| i == id.as_ref());
+                        if let (Some(path), Some(idx)) = (&path, idx) {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(idx as u64), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(nav.into_any_element())
+            }
+            "Dropdown" => {
+                let state = self.entity(key, "", cx, DropdownState::new);
+                // `#trigger` child wins as the trigger. Otherwise a plain
+                // button row from the `label` prop.
+                let trigger: AnyElement = match node
+                    .children
+                    .iter()
+                    .position(|c| c.id.as_deref() == Some("trigger"))
+                {
+                    Some(i) => self
+                        .child_view(&node.children[i], &format!("{key}/trigger"), cx)
+                        .into_any_element(),
+                    None => div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(prop_str(node, "label"))
+                        .child("▾")
+                        .into_any_element(),
+                };
+                let items: Vec<DropdownItem> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "DropdownItem")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        if prop_bool(c, "separator") {
+                            return DropdownItem::separator();
+                        }
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| label.clone());
+                        let mut it = DropdownItem::new(id, label);
+                        let icon = prop_str(c, "icon");
+                        if !icon.is_empty() {
+                            it = it.icon(icon);
+                        }
+                        if prop_bool(c, "disabled") {
+                            it = it.disabled(true);
+                        }
+                        if prop_bool(c, "destructive") {
+                            it = it.destructive(true);
+                        }
+                        if let Some(h) = handler(view, c, "click", cx) {
+                            it = it.on_click(h);
+                        }
+                        it
+                    })
+                    .collect();
+                let mut d = Dropdown::new(state, trigger).items(items);
+                d = d.align(match prop_str_opt(node, "align").as_deref() {
+                    Some("End") => DropdownAlign::End,
+                    _ => DropdownAlign::Start,
+                });
+                if let Some(w) = prop_num(node, "min_width") {
+                    d = d.min_width(px(w as f32));
+                }
+                Some(d.into_any_element())
+            }
+            "Combobox" => {
+                // The widget entity is cached (it owns the focus handle),
+                // selection/search state lives in a separate stable entity.
+                let options: Vec<String> = match prop(node, "options").map(|v| view.resolve(v)) {
+                    Some(Json::Array(a)) => a
+                        .iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect(),
+                    Some(Json::String(s)) => s
+                        .lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                let cstate = self.entity(&format!("{key}/state"), "", cx, |_| {
+                    ComboboxState::<String>::new()
+                });
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .unwrap_or_default();
+                    let want: Vec<String> = if v.is_empty() { vec![] } else { vec![v] };
+                    if cstate.read(cx).selected != want {
+                        cstate.update(cx, |s, _| s.selected = want);
+                    }
+                }
+                let ph = prop_str(node, "placeholder");
+                let (multi, disabled, clearable) = (
+                    prop_bool(node, "multiple"),
+                    prop_bool(node, "disabled"),
+                    prop_bool(node, "clearable"),
+                );
+                let sig = format!(
+                    "{}\u{1}{ph}\u{1}{multi}\u{1}{disabled}\u{1}{clearable}",
+                    options.join("\u{1}")
+                );
+                let calls = calls_for(view, node, "change");
+                let searches = calls_for(view, node, "search");
+                let path = binding_of(node, "value");
+                let weak = cx.entity().downgrade();
+                let widget = self.entity(key, &sig, cx, move |cx| {
+                    let mut c = Combobox::<String>::new(options.clone(), &cstate, cx);
+                    if !ph.is_empty() {
+                        c = c.placeholder(ph.clone());
+                    }
+                    c = c
+                        .multi_select(multi)
+                        .disabled(disabled)
+                        .clearable(clearable)
+                        .filter_fn(|item, q| item.to_lowercase().contains(&q.to_lowercase()))
+                        .render_item(|item| SharedString::from(item.clone()));
+                    if path.is_some() || !calls.is_empty() {
+                        let weak = weak.clone();
+                        let path = path.clone();
+                        let calls = calls.clone();
+                        c = c.on_select(move |item: &String, _w, cx| {
+                            if let Some(path) = &path {
+                                let (path, v) = (path.clone(), item.clone());
+                                try_update(&weak, cx, |view, cx| {
+                                    view.update_state(&path, Json::String(v), cx)
+                                });
+                            }
+                            for (name, args) in &calls {
+                                let (name, mut a) = (name.clone(), args.clone());
+                                a.push(item.clone());
+                                try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                            }
+                        });
+                    }
+                    if !searches.is_empty() {
+                        let weak = weak.clone();
+                        c = c.on_search(move |q: &str, cx| {
+                            for (name, args) in &searches {
+                                let (name, mut a) = (name.clone(), args.clone());
+                                a.push(q.to_owned());
+                                try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                            }
+                        });
+                    }
+                    c
+                });
+                let any: AnyView = widget.into();
+                Some(any.into_any_element())
+            }
+            "SearchInput" => {
+                // Cached widget entity — rebuilding would drop focus mid-
+                // typing. The widget owns its SearchInputState internally.
+                let ph = prop_str(node, "placeholder");
+                let calls: Vec<(String, Vec<String>)> = calls_for(view, node, "search")
+                    .into_iter()
+                    .chain(calls_for(view, node, "change"))
+                    .collect();
+                let path = binding_of(node, "value");
+                let weak = cx.entity().downgrade();
+                let widget = self.entity(key, &ph.clone(), cx, move |cx| {
+                    let mut w = SearchInput::new(cx);
+                    if !ph.is_empty() {
+                        w = w.placeholder(ph.clone(), window, cx);
+                    }
+                    if path.is_some() || !calls.is_empty() {
+                        let weak = weak.clone();
+                        w = w.on_search(
+                            move |q: &str, cx| {
+                                if let Some(path) = &path {
+                                    let (path, s) = (path.clone(), q.to_owned());
+                                    try_update(&weak, cx, |view, cx| {
+                                        view.update_state(&path, Json::String(s), cx)
+                                    });
+                                }
+                                for (name, args) in &calls {
+                                    let (name, mut a) = (name.clone(), args.clone());
+                                    a.push(q.to_owned());
+                                    try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                                }
+                            },
+                            cx,
+                        );
+                    }
+                    w
+                });
+                let any: AnyView = widget.into();
+                Some(any.into_any_element())
+            }
+            "HotkeyInput" => {
+                let state = self.entity(key, "", cx, HotkeyInputState::new);
+                if prop(node, "hotkey").is_some() {
+                    let want = prop(node, "hotkey")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .and_then(|s| parse_hotkey(&s));
+                    let cur = state
+                        .read(cx)
+                        .hotkey()
+                        .map(|h| (h.key.clone(), h.modifiers));
+                    let want = want.map(|h| (h.key.clone(), h.modifiers));
+                    if cur != want {
+                        let hv = want.map(|(k, m)| HotkeyValue::new(k, m));
+                        state.update(cx, |s, cx| s.set_hotkey(hv, cx));
+                    }
+                }
+                let mut h = HotkeyInput::new(state);
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    h = h.placeholder(ph);
+                }
+                if prop_bool(node, "disabled") {
+                    h = h.disabled(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "hotkey");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    h = h.on_change(move |hv: Option<&HotkeyValue>, _w, cx| {
+                        let s = hv.map(format_hotkey).unwrap_or_default();
+                        if let Some(path) = &path {
+                            let (path, s) = (path.clone(), s.clone());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(s), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(s.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(h.into_any_element())
+            }
+            // Item elements render standalone as a stack of their
+            // children — parents read their props for the widget parts.
+            "Tab" | "AccordionItem" | "StepperItem" | "BreadcrumbItem" | "FABAction"
+            | "SegmentedItem" | "DropdownItem" => Some(self.stack(node, key, cx, false)),
+            _ => None,
+        }
+    }
+}
+
+// A fixed dark palette matching the host's scheme — primitive divs need
+// literal colors. adabraka widgets read the installed theme.
+const BG: u32 = 0x18181b;
+const BORDER: u32 = 0x3f3f46;
+const MUTED: u32 = 0xa1a1aa;
+
+fn prop<'a>(node: &'a Node, name: &str) -> Option<&'a Value> {
+    node.props.iter().find(|(k, _)| k == name).map(|(_, v)| v)
+}
+
+fn prop_str_opt(node: &Node, name: &str) -> Option<String> {
+    match prop(node, name)? {
+        Value::String(s) | Value::Enum(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+fn prop_str(node: &Node, name: &str) -> String {
+    prop_str_opt(node, name).unwrap_or_default()
+}
+
+fn prop_bool(node: &Node, name: &str) -> bool {
+    matches!(prop(node, name), Some(Value::Bool(true)))
+}
+
+fn prop_num(node: &Node, name: &str) -> Option<f64> {
+    match prop(node, name)? {
+        Value::Number { value, .. } => Some(*value),
+        _ => None,
+    }
+}
+
+/// The node's display text — content first, then `text`/`label` props.
+fn node_text(node: &Node) -> String {
+    if let Some(v) = &node.content
+        && let Value::String(s) | Value::Enum(s) = v
+        && !s.is_empty()
+    {
+        return s.clone();
+    }
+    let text = prop_str(node, "text");
+    if !text.is_empty() {
+        return text;
+    }
+    prop_str(node, "label")
+}
+
+/// A bool prop resolved through the view — plain `true` or a `{{binding}}`
+/// pointing at truthy state.
+fn resolve_bool(view: &ForgeView, node: &Node, name: &str) -> bool {
+    prop(node, name)
+        .map(|v| view.resolve(v).as_bool().unwrap_or(false))
+        .unwrap_or(false)
+}
+
+/// The state path a `{{…}}`-bound prop points at.
+fn binding_of(node: &Node, name: &str) -> Option<Path> {
+    match prop(node, name) {
+        Some(Value::Binding { path, .. }) => Some(path.clone()),
+        _ => None,
+    }
+}
+
+/// Update the view entity through a weak handle without panicking if a
+/// render pass holds a borrow — mirrors the base's `try_update`.
+fn try_update(
+    weak: &WeakEntity<ForgeView>,
+    cx: &mut App,
+    f: impl FnOnce(&mut ForgeView, &mut Context<ForgeView>),
+) {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    let weak = weak.clone();
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        weak.update(cx, |v, cx| f(v, cx)).ok();
+    }));
+}
+
+/// `on <event>:` calls on a node, resolved to `(handler, args)` pairs.
+fn calls_for(view: &ForgeView, node: &Node, event: &str) -> Vec<(String, Vec<String>)> {
+    node.events
+        .iter()
+        .filter(|e| e.event == event)
+        .map(|e| {
+            (
+                e.handler.name.clone(),
+                e.handler
+                    .args
+                    .iter()
+                    .map(|a| {
+                        view.resolve(a)
+                            .as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_default()
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// `on <event>:` calls as a `Fn(&mut Window, &mut App)` closure for handlers
+/// that take no payload (like `on click:`).
+fn handler(
+    view: &ForgeView,
+    node: &Node,
+    event: &str,
+    cx: &mut Context<ForgeView>,
+) -> Option<impl Fn(&mut Window, &mut App) + 'static> {
+    let calls = calls_for(view, node, event);
+    if calls.is_empty() {
+        return None;
+    }
+    let weak = cx.entity().downgrade();
+    Some(move |_: &mut Window, cx: &mut App| {
+        for (name, args) in &calls {
+            let (name, args) = (name.clone(), args.clone());
+            try_update(&weak, cx, |view, cx| view.fire_call(&name, args, cx));
+        }
+    })
+}
+
+/// `ctrl+alt+shift+cmd+key` → `HotkeyValue` for the `hotkey` prop.
+fn parse_hotkey(s: &str) -> Option<HotkeyValue> {
+    let mut mods = Modifiers::default();
+    let mut parts = s
+        .split('+')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .peekable();
+    let mut key = None;
+    while let Some(p) = parts.next() {
+        match p.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" => mods.control = true,
+            "alt" | "option" => mods.alt = true,
+            "shift" => mods.shift = true,
+            "cmd" | "meta" | "super" | "platform" => mods.platform = true,
+            "fn" | "function" => mods.function = true,
+            _ => {
+                if parts.peek().is_some() {
+                    return None;
+                }
+                key = Some(p.to_owned());
+            }
+        }
+    }
+    key.map(|k| HotkeyValue::new(k, mods))
+}
+
+/// `HotkeyValue` → `ctrl+alt+shift+cmd+key` for `{{hotkey}}` write-back.
+fn format_hotkey(h: &HotkeyValue) -> String {
+    let m = &h.modifiers;
+    let mut parts: Vec<&str> = Vec::new();
+    if m.control {
+        parts.push("ctrl");
+    }
+    if m.alt {
+        parts.push("alt");
+    }
+    if m.shift {
+        parts.push("shift");
+    }
+    if m.platform {
+        parts.push("cmd");
+    }
+    if m.function {
+        parts.push("fn");
+    }
+    format!("{}+{}", parts.join("+"), h.key)
+        .trim_start_matches('+')
+        .to_owned()
+}
+
+type ChangeFn = Rc<dyn Fn(Json, &mut Window, &mut App)>;
+
+/// Rebuilds a Select inside its entity — the widget carries no setters for
+/// options or the selected row, so each render re-makes it.
+type SelectBuild = Rc<dyn Fn(&mut Context<Select<String>>) -> Select<String>>;
+
+/// A `{{binding}}` on `prop` plus `on change:` calls → a callback taking the
+/// new `Json` value (for checked/toggled controls).
+fn change(
+    view: &ForgeView,
+    node: &Node,
+    cx: &mut Context<ForgeView>,
+    prop_name: &str,
+) -> Option<ChangeFn> {
+    let path = binding_of(node, prop_name);
+    let calls = calls_for(view, node, "change");
+    if path.is_none() && calls.is_empty() {
+        return None;
+    }
+    let weak = cx.entity().downgrade();
+    Some(Rc::new(move |v: Json, _w: &mut Window, cx: &mut App| {
+        if let Some(path) = path.clone() {
+            let v = v.clone();
+            try_update(&weak, cx, |view, cx| view.update_state(&path, v, cx));
+        }
+        for (name, args) in &calls {
+            let (name, args) = (name.clone(), args.clone());
+            try_update(&weak, cx, |view, cx| view.fire_call(&name, args, cx));
+        }
+    }))
+}
