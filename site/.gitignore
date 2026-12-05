@@ -26,3 +26,4 @@ vite.config.ts.timestamp-*
 /static/llms.txt
 /static/llms-full.txt
 /static/docs-assets/
+/static/okf/

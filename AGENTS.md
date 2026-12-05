@@ -1,5 +1,11 @@
 # Notes for coding agents
 
+## Knowledge bundle
+
+`okf/` is an OKF v0.3 bundle of repo conventions and facts. Read `okf/index.md`
+for the prose gate, release flow, verification gates and `.forge.yaml` rules.
+The site serves it verbatim at `/okf/`.
+
 ## Prose style
 
 Use the `asd-ste100` skill for every new or changed piece of prose. This rule
