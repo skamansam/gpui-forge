@@ -132,11 +132,9 @@ impl Adabraka {
         let mut states = self.states.borrow_mut();
         if let Some((e, old)) = states.get(key)
             && *old == sig
+            && let Ok(e) = e.clone().downcast()
         {
-            return e
-                .clone()
-                .downcast()
-                .expect("entity kind changed under a reused key");
+            return e;
         }
         let e = cx.new(init);
         states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
@@ -391,7 +389,7 @@ impl ForgeLibrary for Adabraka {
         node: &Node,
         key: &str,
         view: &ForgeView,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement> {
         if !self.inited.replace(true) {
@@ -528,7 +526,7 @@ impl ForgeLibrary for Adabraka {
                 Some(ProgressBar::new(value).into_any_element())
             }
             "Input" | "TextInput" => {
-                let state = self.input(node, key, view, _window, cx);
+                let state = self.input(node, key, view, window, cx);
                 Some(Input::new(&state).into_any_element())
             }
             "Select" => {
@@ -1517,6 +1515,7 @@ impl ForgeLibrary for Adabraka {
                 let items: Vec<(String, String)> = node
                     .children
                     .iter()
+                    .filter(|c| c.element.name == "SegmentedItem")
                     .map(|c| {
                         let label = {
                             let t = prop_str(c, "label");
@@ -1751,7 +1750,7 @@ impl ForgeLibrary for Adabraka {
                 let widget = self.entity(key, &ph.clone(), cx, move |cx| {
                     let mut w = SearchInput::new(cx);
                     if !ph.is_empty() {
-                        w = w.placeholder(ph.clone(), _window, cx);
+                        w = w.placeholder(ph.clone(), window, cx);
                     }
                     if path.is_some() || !calls.is_empty() {
                         let weak = weak.clone();
@@ -1947,11 +1946,8 @@ fn handler(
     let weak = cx.entity().downgrade();
     Some(move |_: &mut Window, cx: &mut App| {
         for (name, args) in &calls {
-            let weak = weak.clone();
-            let name = name.clone();
-            let args = args.clone();
-            weak.update(cx, |view, cx| view.fire_call(&name, args, cx))
-                .ok();
+            let (name, args) = (name.clone(), args.clone());
+            try_update(&weak, cx, |view, cx| view.fire_call(&name, args, cx));
         }
     })
 }
