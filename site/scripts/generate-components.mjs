@@ -1,4 +1,4 @@
-// Generates docs/format/components.md — the supported-components status page —
+// Generates docs/reference/components.md — the supported-components status page —
 // from ../../ALL-COMPONENTS.md (the audit checklist every adapter/catalog is
 // reconciled against). Runs via `prebuild`/`predev` next to generate-llms.mjs
 // so the page always reflects the real support matrix. The output file is
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url)); // repo root
 const SRC = join(REPO, 'ALL-COMPONENTS.md');
-const OUT = join(REPO, 'docs/format/components.md');
+const OUT = join(REPO, 'docs/reference/components.md');
 
 const src = readFileSync(SRC, 'utf8').split('\n');
 
@@ -94,7 +94,7 @@ let md = `# Supported components
 
 > Generated from [ALL-COMPONENTS.md](https://github.com/skamansam/gpui-forge/blob/main/ALL-COMPONENTS.md) by \`site/scripts/generate-components.mjs\` — do not edit by hand.
 
-Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with \`base:\` and pulls adapter libraries in through \`use:\` imports — see [adapters](adapters.md).
+Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with \`base:\` and pulls adapter libraries in through \`use:\` imports — see [adapters](../how-to/adapters.md).
 
 **${totalDone} supported elements** across ${sets.length} sets. ${totalSkip} upstream exports were reviewed and deliberately not exposed — each carries a reason below (value types, traits, engine handles, or runtime requirements a declarative document cannot express).
 

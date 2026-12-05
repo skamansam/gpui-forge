@@ -32,22 +32,40 @@ const ORIGIN = (() => {
 })();
 
 // Mirrors CATEGORY_ORDER/PAGE_ORDER in src/lib/docs.ts — keep in sync.
-const CATEGORY_ORDER = ['start', 'format', 'studio', 'web', 'cli'];
+const CATEGORY_ORDER = ['tutorials', 'how-to', 'reference', 'explanation'];
 const PAGE_ORDER = {
-	start: ['getting-started'],
-	format: [
+	tutorials: [
+		'getting-started',
+		'markdown-app',
+		'state-and-bindings',
+		'library-imports',
+		'loops',
+		'conditionals',
+		'named-areas',
+		'custom-elements',
+		'capstone'
+	],
+	'how-to': [
+		'yaml-validation',
+		'adapters',
+		'studio-editing',
+		'studio-projects',
+		'studio-themes',
+		'editor'
+	],
+	reference: [
 		'forge-yaml',
 		'document-model',
 		'style-layout',
-		'catalog-manifest',
-		'yaml-validation',
 		'state-inspector',
-		'adapters',
-		'components'
+		'forge-elements',
+		'catalog-manifest',
+		'components',
+		'ratatui-widgets',
+		'forge-cli',
+		'forge-toml'
 	],
-	studio: ['studio', 'studio-editing', 'studio-preview', 'studio-themes', 'studio-projects'],
-	web: ['editor', 'preview', 'web-examples'],
-	cli: ['forge-cli', 'forge-toml']
+	explanation: ['studio', 'studio-preview', 'studio-tui', 'preview', 'web-examples']
 };
 
 const SUMMARY =
@@ -65,28 +83,22 @@ const SECTIONS = [
 		head: [
 			LINK('Documentation index', `${BASE}/docs`, 'Categorized index of all documentation pages with one-line summaries.')
 		],
-		cats: ['start']
+		cats: ['tutorials']
 	},
-	{ h: 'The .forge.yaml format', cats: ['format'] },
-	{ h: 'Forge Studio', cats: ['studio'] },
+	{ h: 'How-to guides', cats: ['how-to'] },
+	{ h: 'Reference', cats: ['reference'] },
+	{ h: 'Explanation', cats: ['explanation'] },
 	{
 		h: 'Web app',
 		head: [
 			LINK('Web editor', `${BASE}/editor`, 'The live browser editor — palette, element tree, inspector, live WASM canvas, and share links. No install.'),
 			LINK('Examples', `${BASE}/examples`, 'The showcase — every shipped `examples/{demos,showcases}/*.forge.yaml` rendered beside its source, with roughly equivalent hand-written Rust.')
-		],
-		cats: ['web']
-	},
-	{
-		h: 'CLI',
-		cats: ['cli'],
-		tail: [
-			LINK('Releases', `${BASE}/releases`, 'Prebuilt `forge` CLI binaries per platform; releases are cut by tagging a commit `v*`.')
 		]
 	},
 	{
 		h: 'Optional',
 		linksOnly: [
+			LINK('Releases', `${BASE}/releases`, 'Prebuilt `forge` CLI binaries per platform; releases are cut by tagging a commit `v*`.'),
 			LINK('forge-doc JSON Schema', `${BASE}/schema/forge-doc.schema.json`, 'The machine-readable JSON Schema used to validate `.forge.yaml` documents in editors.'),
 			LINK('GitHub repository', ORIGIN, 'Source code, issue tracker, and the full `docs/` tree these pages are generated from.')
 		]
@@ -149,7 +161,7 @@ for (const s of SECTIONS) {
 // ---------- llms-full.txt: every published doc inlined ----------
 const fixLinks = (md, cat) =>
 	md
-		.replace(/\]\((?:\.\/)?([a-z0-9-]+)\.md(#[^)]*)?\)/g, (_, s, h = '') => `](${BASE}/docs/${s}${h})`)
+		.replace(/\]\((?:\.\.?\/)*([a-z0-9-]+)\.md(#[^)]*)?\)/g, (_, s, h = '') => `](${BASE}/docs/${s}${h})`)
 		.replace(/\]\((\.\.?\/[^)]+)\)/g, (_, href) => {
 			const t = normalize(join('docs', cat, href)).replaceAll('\\', '/');
 			return `](${ORIGIN}/blob/main/${t})`;

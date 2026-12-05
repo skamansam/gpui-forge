@@ -13,7 +13,7 @@ workspace with `cargo run -p forge-cli -- <cmd>`, or install it with
 | `forge fmt <doc>` | Canonical reformat to stdout. `-w` writes in place. Keeps comments and YAML anchors where the preserving writer can. |
 | `forge convert <file>` | Convert between `.forge.yaml` and the JSON document model. `--from yaml\|json`, `--to yaml\|json` (default: the other), `-o <path>` (default stdout. `-` reads stdin). |
 | `forge schema` | Print the JSON Schema for the document *model* (the JSON form). |
-| `forge schema --yaml [--base <id>]` | Print the JSON Schema for `.forge.yaml` surface syntax, generated from the catalogs — generic, or scoped to one base. These are the schemas editors download and [yaml-language-server](yaml-validation.md) consumes. |
+| `forge schema --yaml [--base <id>]` | Print the JSON Schema for `.forge.yaml` surface syntax, generated from the catalogs — generic, or scoped to one base. These are the schemas editors download and [yaml-language-server](../how-to/yaml-validation.md) consumes. |
 
 ## Projects
 
@@ -44,7 +44,7 @@ up from the doc path, or from the current directory) supplies
 | Command | What it does |
 |---|---|
 | `forge migrate --base <id> <doc>` | Re-point a document at another base. It rewrites `base:` (preserving the file when the writer can). It then reports elements missing from the target catalog and imports the base doesn't list as compatible. |
-| `forge studio` (alias `run`) | Launch [Forge Studio](studio.md) — equivalent to `cargo xtask studio`. |
+| `forge studio` (alias `run`) | Launch [Forge Studio](../explanation/studio.md) — equivalent to `cargo xtask studio`. |
 
 ## Exit codes
 

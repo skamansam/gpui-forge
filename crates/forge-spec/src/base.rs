@@ -1,5 +1,5 @@
 //! Base manifest (`bases/<id>.base.yaml`) — which GPUI stack a document
-//! targets. See docs/design/multi-base.md and docs/guide/adapters.md.
+//! targets. See docs/design/multi-base.md and docs/how-to/adapters.md.
 
 use saphyr::{LoadableYamlNode, Yaml};
 
