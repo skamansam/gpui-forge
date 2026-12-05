@@ -78,3 +78,4 @@ material for maintainers). `notes/` collects trackers.
 | [design/hooks.md](design/hooks.md) | Design — the hook bridge between documents and Rust |
 | [design/canvas-embedding.md](design/canvas-embedding.md) | RFC — embedding foreign previews in the canvas |
 | [notes/upstream-ports.md](notes/upstream-ports.md) | Tracker — library ports to registered bases |
+| [notes/adabraka-widgets.md](notes/adabraka-widgets.md) | Tracker — adabraka-ui widget coverage on the gpui-kit canvas |
