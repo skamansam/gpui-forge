@@ -1,0 +1,110 @@
+//! Live interaction tests — `adabraka.*` elements inside a real window.
+//!
+//! Covers the two paths the review flagged: the catalog renders on the
+//! gpui-kit base, and a bound-value push into `Input` stays silent (the
+//! `on change:` hook must not echo a programmatic `set_value`).
+
+// See gpui-forge-runtime/tests/render.rs — no live App on macOS worker threads.
+#![cfg(not(target_os = "macos"))]
+
+use forge_lib_adabraka::Adabraka;
+use gpui::{TestAppContext, VisualTestContext, px, size};
+use gpui_forge_runtime::base::{BASE_ID, kit};
+use gpui_forge_runtime::check;
+use gpui_forge_runtime::render::ForgeView;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+const WIDGETS: &str = r#"forge: "1.0"
+base: gpui-kit
+use:
+  adabraka: adabraka
+
+root:
+  VStack:
+  children:
+    - adabraka.Button:
+      label: "Go"
+    - adabraka.Input:
+      placeholder: "type…"
+      value: $q
+    - adabraka.Checkbox:
+      label: "a checkbox"
+      checked: $check
+    - adabraka.Switch:
+      checked: $sw
+    - adabraka.Select:
+      options: "one\ntwo\nthree"
+      value: $sel
+      placeholder: "pick one"
+"#;
+
+const INPUT_ECHO: &str = r#"forge: "1.0"
+base: gpui-kit
+use:
+  adabraka: adabraka
+
+root:
+  VStack:
+  children:
+    - adabraka.Input:
+      placeholder: "type…"
+      value: $q
+      on change: changed()
+"#;
+
+fn open_doc(
+    cx: &mut TestAppContext,
+    doc_src: &'static str,
+    fired: Rc<RefCell<Vec<String>>>,
+) -> gpui::AnyWindowHandle {
+    cx.open_window(size(px(400.), px(300.)), move |_, cx| {
+        let mut view = ForgeView::new(check::catalogs());
+        let (doc, diagnostics) = check::check(doc_src, BASE_ID, &view.catalogs);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        view.register_library(Adabraka::new());
+        let f2 = fired.clone();
+        view.set_hook(
+            "changed",
+            Rc::new(move |args, _, _| f2.borrow_mut().push(args.join(","))),
+        );
+        view.set_document(doc.expect("document parses"), cx);
+        view
+    })
+    .into()
+}
+
+#[gpui::test]
+fn catalog_widgets_render(cx: &mut TestAppContext) {
+    cx.update(kit::init);
+    let window = open_doc(cx, WIDGETS, Default::default());
+    let cx = VisualTestContext::from_window(window, cx);
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn bound_value_push_does_not_fire_change(cx: &mut TestAppContext) {
+    cx.update(kit::init);
+    let fired = Rc::new(RefCell::new(Vec::new()));
+    let window = open_doc(cx, INPUT_ECHO, fired.clone());
+    let mut cx = VisualTestContext::from_window(window, cx);
+    cx.run_until_parked();
+
+    // Push a bound value in — `Input::set_value` emits Change, but the echo
+    // carries nothing new, so the hook must stay silent.
+    window
+        .update(&mut cx, |view, _, cx| {
+            view.downcast::<ForgeView>()
+                .expect("root view")
+                .update(cx, |view, cx| {
+                    view.update_state(
+                        &gpui_forge_runtime::forge_spec::value::parse_path("q").unwrap(),
+                        serde_json::json!("hello ada"),
+                        cx,
+                    );
+                });
+        })
+        .expect("window");
+    cx.run_until_parked();
+    assert!(fired.borrow().is_empty(), "{:?}", fired.borrow());
+}

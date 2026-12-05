@@ -1968,6 +1968,14 @@ fn lib_wiring(library: &str, root: &Path, base_id: &str) -> Option<(String, Stri
             "use forge_lib_base::Base;".to_string(),
             "    view.register_library(Base::new());".to_string(),
         ),
+        "adabraka" => (
+            format!(
+                "forge-lib-adabraka = {{ path = \"{}\" }}",
+                r("crates/forge-lib-adabraka")
+            ),
+            "use forge_lib_adabraka::Adabraka;".to_string(),
+            "    view.register_library(Adabraka::new());".to_string(),
+        ),
         "gpui-flow" => (
             format!(
                 "forge-lib-flow = {{ path = \"{}\" }}",
@@ -2933,4 +2941,72 @@ fn emit_themes(root: &Path, m_dir: &Path, manifest: &ForgeToml, out_dir: &Path, 
             .join("\n")
     );
     write(&src_dir.join("themes.rs"), &themes_rs);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lib_wiring;
+    use std::path::Path;
+
+    /// Every catalog-advertised library id resolves to build wiring —
+    /// a missing arm means `forge build` silently drops the `use:` import.
+    #[test]
+    fn lib_wiring_covers_registered_libraries() {
+        let root = Path::new("/repo");
+        for (id, dep, import) in [
+            ("ely-core", "forge-lib-ely", "use forge_lib_ely::Ely;"),
+            ("base-gpui", "forge-lib-base", "use forge_lib_base::Base;"),
+            (
+                "adabraka",
+                "forge-lib-adabraka",
+                "use forge_lib_adabraka::Adabraka;",
+            ),
+            ("gpui-flow", "forge-lib-flow", "use forge_lib_flow::Flow;"),
+            (
+                "template-lib",
+                "forge-lib-template",
+                "use forge_lib_template::Template;",
+            ),
+            (
+                "gpui-video-player",
+                "forge-lib-video",
+                "use forge_lib_video::VideoPlayer;",
+            ),
+            ("gpui-pdf", "forge-lib-zorite", "use forge_lib_zorite::Pdf;"),
+            (
+                "gpui-whiteboard",
+                "forge-lib-zorite",
+                "use forge_lib_zorite::Whiteboard;",
+            ),
+            (
+                "ratex-gpui",
+                "forge-lib-zorite",
+                "use forge_lib_zorite::Math;",
+            ),
+            ("gpui-apple-hig", "forge-lib-hig", "use forge_lib_hig::Hig;"),
+            (
+                "ferrum-flow",
+                "forge-lib-guise",
+                "use forge_lib_guise::Ferrum;",
+            ),
+            (
+                "rhythm-gpui",
+                "forge-lib-guise",
+                "use forge_lib_guise::Rhythm;",
+            ),
+            (
+                "gpui-symbols",
+                "forge-lib-guise",
+                "use forge_lib_guise::Symbols;",
+            ),
+        ] {
+            let Some((dep_line, use_line, register)) = lib_wiring(id, root, "gpui-kit") else {
+                panic!("{id} has no wiring");
+            };
+            assert!(dep_line.contains(dep), "{id}: {dep_line}");
+            assert_eq!(use_line, import, "{id}");
+            assert!(register.contains("register_library"), "{id}: {register}");
+        }
+        assert!(lib_wiring("no-such-lib", root, "gpui-kit").is_none());
+    }
 }

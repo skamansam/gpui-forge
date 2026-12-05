@@ -22,12 +22,25 @@ pub enum HostMsg {
         dark: bool,
     },
     Raise,
-    /// #120 Phase 1 — the canvas slot's screen-space bounds.
+    /// A logical key the sender forwards. Terminal hosts spawned by Studio
+    /// have no `/dev/tty` to read, so keystrokes ride the wire as names.
+    Key(String),
+    /// A mouse event the sender forwards — `kind` is `down`, `up`,
+    /// `scroll_up`, `scroll_down`, `drag`.
+    Mouse {
+        kind: String,
+        col: u16,
+        row: u16,
+    },
+    /// #120 Phase 1 — the canvas slot's screen-space bounds. `cols`/`rows`
+    /// carry the terminal cell size for terminal-backed bases.
     FrameRect {
         x: f64,
         y: f64,
         w: f64,
         h: f64,
+        cols: Option<u16>,
+        rows: Option<u16>,
     },
     Quit,
 }
@@ -92,6 +105,20 @@ pub fn spawn_reader(tx: mpsc::Sender<HostMsg>) {
                 Some("raise") => {
                     let _ = tx.send(HostMsg::Raise);
                 }
+                Some("key") => {
+                    if let Some(key) = v["key"].as_str() {
+                        let _ = tx.send(HostMsg::Key(key.to_string()));
+                    }
+                }
+                Some("mouse") => {
+                    if let Some(kind) = v["kind"].as_str() {
+                        let _ = tx.send(HostMsg::Mouse {
+                            kind: kind.to_string(),
+                            col: v["col"].as_u64().unwrap_or(0) as u16,
+                            row: v["row"].as_u64().unwrap_or(0) as u16,
+                        });
+                    }
+                }
                 Some("quit") => {
                     let _ = tx.send(HostMsg::Quit);
                 }
@@ -101,8 +128,9 @@ pub fn spawn_reader(tx: mpsc::Sender<HostMsg>) {
                         y: v["y"].as_f64().unwrap_or(0.0),
                         w: v["w"].as_f64().unwrap_or(0.0),
                         h: v["h"].as_f64().unwrap_or(0.0),
+                        cols: v["cols"].as_u64().map(|n| n as u16),
+                        rows: v["rows"].as_u64().map(|n| n as u16),
                     });
-                    return;
                 }
                 _ => {}
             }

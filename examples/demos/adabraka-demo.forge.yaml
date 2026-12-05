@@ -1,0 +1,290 @@
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+state:
+  q: string
+  check: bool
+  sw: bool
+  sel: string
+  dlg: bool
+  radio: number
+  vol: number
+  stars: number
+  page: number
+  ta: string
+  num: number
+  rng: list<number>
+  tags: list<string>
+  inline: string
+  seg: number
+  combo: string
+  hk: string
+
+base: gpui-kit
+use:
+  adabraka: adabraka
+meta:
+  title: adabraka-ui on gpui-kit
+
+root:
+  VStack:
+  style: {padding: 16px, gap: 12px}
+  children:
+      - Text: "adabraka-ui widgets — vendored on gpui-pre"
+        style: {size: xl, weight: bold}
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "a Card"
+                style: {weight: semibold}
+              - adabraka.HStack:
+                children:
+                  - adabraka.Avatar:
+                    fallback: "AL"
+                  - adabraka.Badge:
+                    text: "Default"
+                  - adabraka.Badge:
+                    text: "Secondary"
+                    variant: Secondary
+                  - adabraka.Badge:
+                    text: "Outline"
+                    variant: Outline
+                  - adabraka.Badge:
+                    text: "Destructive"
+                    variant: Destructive
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Inputs"
+                style: {weight: semibold}
+              - adabraka.HStack:
+                children:
+                  - adabraka.Button:
+                    label: "Default"
+                  - adabraka.Button:
+                    label: "Secondary"
+                    variant: Secondary
+                  - adabraka.Button:
+                    label: "Outline"
+                    variant: Outline
+                  - adabraka.Button:
+                    label: "Ghost"
+                    variant: Ghost
+                  - adabraka.Button:
+                    label: "Destructive"
+                    variant: Destructive
+              - adabraka.Input:
+                placeholder: "an Input…"
+                value: $q
+              - adabraka.HStack:
+                children:
+                  - adabraka.Checkbox:
+                    label: "a checkbox"
+                    checked: $check
+                  - adabraka.Switch:
+                    checked: $sw
+                  - adabraka.Select:
+                    options: "one\ntwo\nthree"
+                    value: $sel
+                    placeholder: "pick one"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Feedback"
+                style: {weight: semibold}
+              - adabraka.Progress:
+                value: 0.65
+              - adabraka.Alert:
+                title: "Heads up"
+                text: "an Alert"
+              - adabraka.Alert:
+                title: "Watch out"
+                text: "a destructive Alert"
+                variant: Destructive
+      - adabraka.Checkbox:
+        label: "open the Dialog"
+        checked: $dlg
+      - adabraka.Dialog:
+        if: $dlg
+        title: "a Dialog"
+        children:
+          - Text: "toggled by the checkbox"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Loaders"
+                style: {weight: semibold}
+              - adabraka.HStack:
+                children:
+                  - adabraka.Spinner:
+                    label: "loading…"
+                  - adabraka.Skeleton:
+                    variant: Rect
+                  - adabraka.KBD: "⌘K"
+                  - adabraka.CopyButton:
+                    text: "copied text"
+              - adabraka.Separator:
+                label: "OR"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Selection"
+                style: {weight: semibold}
+              - adabraka.RadioGroup:
+                selected: $radio
+                layout: Horizontal
+                children:
+                  - adabraka.Radio:
+                    label: "alpha"
+                  - adabraka.Radio:
+                    label: "beta"
+                  - adabraka.Radio:
+                    label: "gamma"
+              - adabraka.Slider:
+                value: $vol
+                show_value: true
+                max: 10
+              - adabraka.Rating:
+                value: $stars
+                half: true
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Navigation"
+                style: {weight: semibold}
+              - adabraka.Breadcrumbs:
+                children:
+                  - adabraka.BreadcrumbItem:
+                    label: "Home"
+                  - adabraka.BreadcrumbItem:
+                    label: "Library"
+                  - adabraka.BreadcrumbItem:
+                    label: "Data"
+              - adabraka.Tabs:
+                variant: Pills
+                children:
+                  - adabraka.Tab:
+                    label: "First"
+                    children:
+                      - Text: "tab one content"
+                  - adabraka.Tab:
+                    label: "Second"
+                    children:
+                      - Text: "tab two content"
+              - adabraka.Pagination:
+                total: 8
+                page: $page
+              - adabraka.Stepper:
+                clickable: true
+                children:
+                  - adabraka.StepperItem:
+                    label: "Cart"
+                    status: Completed
+                  - adabraka.StepperItem:
+                    label: "Payment"
+                    status: Current
+                  - adabraka.StepperItem:
+                    label: "Done"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Containers"
+                style: {weight: semibold}
+              - adabraka.Accordion:
+                children:
+                  - adabraka.AccordionItem:
+                    title: "Section one"
+                    open: true
+                    children:
+                      - Text: "first panel"
+                  - adabraka.AccordionItem:
+                    title: "Section two"
+                    children:
+                      - Text: "second panel"
+              - adabraka.ExpandableCard:
+                children:
+                  - Text: "always visible"
+                  - Text#expanded: "only when expanded"
+              - adabraka.HStack:
+                children:
+                  - adabraka.AvatarGroup:
+                    limit: 2
+                    children:
+                      - adabraka.Avatar:
+                        name: "Alice"
+                      - adabraka.Avatar:
+                        name: "Bob"
+                      - adabraka.Avatar:
+                        name: "Carol"
+                  - adabraka.FloatingActionButton:
+                    children:
+                      - adabraka.FABAction#edit:
+                        label: "Edit"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Stateful inputs"
+                style: {weight: semibold}
+              - adabraka.Textarea:
+                placeholder: "multi-line"
+                rows: 3
+                value: $ta
+              - adabraka.HStack:
+                children:
+                  - adabraka.NumberInputField:
+                    min: 0
+                    max: 10
+                    step: 0.5
+                    value: $num
+                    placeholder: "0-10"
+                  - adabraka.InlineEdit:
+                    value: $inline
+                    placeholder: "click to edit"
+              - adabraka.RangeSlider:
+                min: 0
+                max: 100
+                value: $rng
+                show_values: true
+              - adabraka.TagInput:
+                placeholder: "add tag"
+                tags: $tags
+              - adabraka.SegmentedNav:
+                selected: $seg
+                children:
+                  - adabraka.SegmentedItem:
+                    label: "Day"
+                  - adabraka.SegmentedItem:
+                    label: "Week"
+                  - adabraka.SegmentedItem:
+                    label: "Month"
+              - adabraka.Combobox:
+                placeholder: "pick one"
+                value: $combo
+                options: ["alpha", "beta", "gamma"]
+              - adabraka.HStack:
+                children:
+                  - adabraka.SearchInput:
+                    placeholder: "search"
+                  - adabraka.HotkeyInput:
+                    placeholder: "press keys"
+                    hotkey: $hk
+              - adabraka.Dropdown:
+                label: "Actions"
+                children:
+                  - adabraka.DropdownItem:
+                    label: "Edit"
+                  - adabraka.DropdownItem:
+                    separator: true
+                  - adabraka.DropdownItem:
+                    label: "Delete"
+                    destructive: true
+      - adabraka.Gauge:
+        value: 0.7
+        label: "a Gauge"

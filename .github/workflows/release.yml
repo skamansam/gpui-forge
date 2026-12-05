@@ -131,6 +131,13 @@ jobs:
               echo "::warning::forge-preview-$base does not build on ${{ matrix.name }} — skipping"
             fi
           done
+          # adabraka lives in its own workspace (tree-sitter link conflict)
+          # — separate manifest, same best-effort rule.
+          if cargo build --release --locked               --manifest-path hosts/adabraka/Cargo.toml               --target "${{ matrix.target }}"; then
+            echo "built forge-preview-adabraka"
+          else
+            echo "::warning::forge-preview-adabraka does not build on ${{ matrix.name }} — skipping"
+          fi
 
       - name: Package (unix)
         if: runner.os != 'Windows'
@@ -142,6 +149,8 @@ jobs:
             src="target/${{ matrix.target }}/release/$bin"
             [ -f "$src" ] && cp "$src" dist/
           done
+          ada="hosts/adabraka/target/${{ matrix.target }}/release/forge-preview-adabraka"
+          [ -f "$ada" ] && cp "$ada" dist/
           strip dist/* || true
           tar -czf "gpui-forge-${{ matrix.name }}.tar.gz" -C dist .
 
@@ -263,6 +272,8 @@ jobs:
             $src = "target/${{ matrix.target }}/release/$bin.exe"
             if (Test-Path $src) { Copy-Item $src dist/ }
           }
+          $ada = "hosts/adabraka/target/${{ matrix.target }}/release/forge-preview-adabraka.exe"
+          if (Test-Path $ada) { Copy-Item $ada dist/ }
           # The gpui exes link the GStreamer MSVC runtime and playbin
           # loads its plugin DLLs at run time. Copy both next to the
           # exes so installs work without a system GStreamer.

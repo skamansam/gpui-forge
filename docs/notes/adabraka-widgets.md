@@ -1,0 +1,216 @@
+# adabraka-ui widget coverage
+
+Tracks which `adabraka.*` elements the `forge-lib-adabraka` adapter renders
+on the gpui-kit base, and why the rest are pending.
+
+The catalog (`catalogs/adabraka.catalog.yaml`) declares the full upstream
+surface: 92 elements, every one backed by real code in
+`vendor/adabraka-ui`. The adapter implements a smaller set — parity with
+the native `base: adabraka` host's widget arms plus the layout helpers.
+Unimplemented elements render the adapter's placeholder.
+
+Update this file when an arm lands or a widget's blocker changes.
+
+## Status
+
+- **Implemented: 43 elements** (+ 3 name aliases, + 7 item child elements)
+- **Declared, not implemented: 49**
+- **Vendored but not yet cataloged: ~50 modules** — see the last section.
+
+## Implemented
+
+Layout and display helpers plus the interactive set the demo exercises.
+Bound `Entity` widgets accept literal and bound values. Literal values
+push into the state on each render when they differ.
+
+| Element | Upstream component | Notes |
+|---|---|---|
+| VStack, HStack | `layout::VStack`/`HStack` | child slots via `LibProxy` |
+| Center, Container, Space, Divider | `layout` | Center/Container/Space/Divider are arms, not catalog names |
+| Text | `components::text::Text` | plain text run |
+| Button | `components::button::Button` | variants + sizes, `on click:` hook |
+| Checkbox | `components::checkbox::Checkbox` | `checked` binding two-way |
+| Switch, Toggle | `components::toggle::Toggle` | one arm covers both names |
+| Alert | `components::alert::Alert` | title, text, severity variants |
+| Badge | `display::badge::Badge` | variants |
+| Progress | `components::progress::ProgressBar` | `value` 0–1 |
+| Input, TextInput | `components::input::Input` | `Entity<InputState>` cached. Bound push stays silent |
+| Select | `components::select::Select` | rebuilt only when its shape signature changes |
+| Card | `display::card::Card` | children via proxy |
+| Avatar | `components::avatar::Avatar` | name, src, fallback |
+| Dialog | `overlays::dialog::Dialog` | `open` binding toggles the overlay |
+| Separator | `components::separator::Separator` | `orientation`, `label`, `decorative` |
+| Skeleton | `components::skeleton::Skeleton` | `variant` (Text, Circle, Rect), `secondary` |
+| Spinner | `components::spinner::Spinner` | `size`, `variant`, `label` |
+| KBD | `components::kbd::KBD` | `keys` prop or text content, `size` |
+| Accordion | `display::accordion::Accordion` | `AccordionItem` children, `multiple`, `bordered`, `on change:` |
+| AvatarGroup | `components::avatar_group::AvatarGroup` | `Avatar` children, `limit` sets the `+N` cap |
+| Breadcrumbs | `navigation::breadcrumbs::Breadcrumbs` | `BreadcrumbItem` children, `on click:` |
+| ExpandableCard | `components::expandable_card::ExpandableCard` | `#expanded` children form the expanded part, `expanded` binding |
+| FloatingActionButton | `components::floating_action_button::FloatingActionButton` | `FABAction#id` children carry `icon` and `on click:` |
+| CopyButton | `components::copy_button::CopyButton` | `Entity<CopyButtonState>` + `text` prop |
+| Radio | `components::radio::Radio` | `label`, `selected`/`checked`, `on change:` |
+| RadioGroup | `components::radio::RadioGroup` | `Radio` children, `selected` index binding, `layout` |
+| Slider | `components::slider::Slider` | `Entity<SliderState>`, `value` binding + `min`/`max`/`step`/`vertical` |
+| Rating | `components::rating::Rating` | `Entity<RatingState>`, `value` binding + `max`/`half`/`size` |
+| Stepper | `components::stepper::Stepper` | `StepperItem` children, `selected` binding, `layout`, `clickable` |
+| Tabs | `navigation::tabs::Tabs` | `Tab` children, `selected` binding, `variant` |
+| Pagination | `components::pagination::Pagination` | `page` binding, `total`, `visible`, `compact` |
+| Gauge | `charts::gauge::Gauge` | `value` 0–1, `label`, `size` |
+| Textarea | `components::textarea::Textarea` | `RenderOnce`, `value` binding + `on change:`/`on blur:` |
+| NumberInputField | `components::number_input::NumberInput` | `Entity<NumberInputState>` — min/max/step/precision ride the entity signature |
+| InlineEdit | `components::inline_edit::InlineEdit` | `Entity<InlineEditState>`, `value` writes on `on save:` |
+| TagInput | `components::tag_input::TagInput` | `Entity<TagInputState>`, `tags` list binding |
+| RangeSlider | `components::range_slider::RangeSlider` | `Entity<RangeSliderState>`, `value` `[lo, hi]` list binding |
+| SegmentedNav | `components::segmented_nav::SegmentedNav` | `SegmentedItem` children, `selected` index binding |
+| Dropdown | `components::dropdown::Dropdown` | `DropdownItem` children, `label` trigger or `#trigger` child |
+| Combobox | `components::combobox::Combobox` | widget `Entity` cached for focus, `value` binding, `options` list |
+| SearchInput | `components::search_input::SearchInput` | widget `Entity` cached for focus, `value` written on `on search:` |
+| HotkeyInput | `components::hotkey_input::HotkeyInput` | `Entity<HotkeyInputState>`, `hotkey` string binding (`ctrl+shift+k`) |
+
+### Item child elements
+
+These exist so composite children pass the schema. Their props
+feed the parent widget. Rendered alone, they stack their children.
+
+| Element | Parent | Props |
+|---|---|---|
+| Tab | Tabs | `label`, `disabled` + children as panel |
+| AccordionItem | Accordion | `title`, `open`, `icon` + children as panel |
+| StepperItem | Stepper | `label`, `icon`, `description`, `status` |
+| BreadcrumbItem | Breadcrumbs | `label`, `icon` |
+| FABAction | FloatingActionButton | `label`, `icon`, `on click:` + `#id` |
+| SegmentedItem | SegmentedNav | `label`, `id` |
+| DropdownItem | Dropdown | `label`, `icon`, `disabled`, `destructive`, `separator`, `on click:` |
+
+### Icon loading
+
+adabraka ships no icon files. `Icon::new("name")` resolves through the
+app `AssetSource`. The adapter calls `set_icon_base_path("icons")` so
+named icons hit the staged `icons/*.svg` set on both targets.
+
+## Declared, not implemented
+
+Grouped by what the port needs. "Stateful" means the widget keeps a
+`Entity<…State>` — the `Input`/`Select` pattern in `lib.rs` — plus event
+subscriptions for `on *:` hooks and binding write-back.
+
+### Stateful — Entity cache + subscriptions
+
+Each needs the cached-entity pattern and hook plumbing.
+
+| Element | Blocker |
+|---|---|
+| Calendar | `Entity` + date bindings |
+| ColorPicker | `Entity` + color write-back |
+| DatePicker | `Entity` + date bindings |
+
+### Overlays — focus + dismissal plumbing
+
+The Dialog arm is the pattern. These add positioning, focus traps or
+imperative open/close.
+
+| Element | Blocker |
+|---|---|
+| AlertDialog | Dialog variant — close on confirm/cancel |
+| BottomSheet | edge-anchored overlay |
+| CommandPalette | overlay + filter input + item list |
+| ContextMenu | positioned overlay |
+| HoverCard | hover-triggered overlay |
+| Popover | anchored overlay |
+| PopoverMenu | anchored menu overlay |
+| Sheet | side overlay |
+| Toast | notification queue — needs a view-level store |
+
+### Navigation and composite containers
+
+Larger widgets. Port them per part when a demo needs them.
+
+| Element | Blocker |
+|---|---|
+| DataTable | rows/columns data + sort state — large |
+| Dock | child slots + item magnification — medium |
+| Drawer, DrawerNavigation | slide-in container — medium |
+| FileTree | tree data + expand state — large |
+| Form | field wiring across children — medium |
+| NavigationMenuWidget | menu model — medium |
+| ResizablePanel, ResizablePanelGroup | drag-to-resize layout — medium |
+| Sidebar | nav item model — medium |
+| StatusBarWidget | segments — small |
+| Table | column/row props — medium |
+| TreeList | tree data — medium |
+| ViewRouter | route state + view switching — medium |
+
+### Charts
+
+The vendored `charts/` module compiles on both targets. Each chart needs
+prop mapping (series, labels, colors) and a demo.
+
+| Element | Blocker |
+|---|---|
+| AreaChart | data-series props |
+| BarChart | data-series props |
+| DonutChart | data-series props |
+| LineChartAda | data-series props |
+| RadarChartAda | data-series props |
+
+### Animation and effect primitives
+
+These drive their own update loops. They need a canvas-frame tick or an
+`Entity` timer, then verification that the effect animates on wasm.
+
+| Element | Blocker |
+|---|---|
+| AnimatedCounter | tick driver |
+| AnimatedList | tick driver |
+| AnimatedPresence | mount/unmount animation |
+| AnimatedText | tick driver |
+| Confetti | particle driver |
+| GlassMorphism | backdrop effect — confirm wasm blending |
+| MagneticButton | pointer-tracking transform |
+| Marquee | scroll tick |
+| Meteors | particle driver |
+| Spotlight | pointer-tracking gradient |
+| TextReveal | staged text animation |
+| TiltCard | pointer-tracking transform |
+| TypeWriter | timed text reveal |
+
+### Special cases
+
+| Element | Blocker |
+|---|---|
+| Editor | the wasm tree-sitter stub means no highlighting. Decide whether a highlighting-free Editor is useful before wiring |
+| DropZone | file drag into a wasm page — needs DOM drop plumbing, not just a widget arm |
+| InfiniteScroll | needs scroll-event plumbing to a hook |
+| CropArea | image crop UI — needs an image surface |
+| SortableList | drag reorder + list binding |
+
+## Vendored but not cataloged
+
+These modules exist upstream but have no catalog entry. A catalog entry
+(props, summary, canvas mapping) comes first, then an adapter arm.
+Biggest groups: `code_block`, `collapsible`, `countdown`, `empty_state`,
+`file_upload`, `icon`/`icon_button`, `image_viewer`, `mention_input`,
+`notification_center`, `otp_input`, `qr_code`, `scrollable`/`scrollbar`,
+`sparkline`, `split_pane`, `text_field`, `time_picker`, `timeline`,
+`toggle_group`, `tooltip`, `video_player`, `waveform`, plus the remaining
+charts (`heatmap`, `pie_chart`, `treemap`) and animation primitives
+(`aurora`, `dot_pattern`, `noise`, `particle_emitter`, `ripple`,
+`shimmer`, `shared_element_transition`, `layout_transition`, `countdown`,
+`number_ticker`, `pulse_indicator`).
+
+## How to add a widget
+
+1. Confirm the catalog entry exists. Declare the props the arm reads —
+   the schema only allows declared props, `children`, `style`, `tooltip`
+   and `on <event>` keys. Mirror the gpui-kit `canvas:` analogue's prop
+   names where the upstream builder maps cleanly.
+2. Add the match arm in `crates/forge-lib-adabraka/src/lib.rs`. Stateful
+   widgets copy the `Input`/`Select` pattern: cached `Entity`, live
+   binding cell, subscription that writes state and fires hooks. Item
+   children get their own catalog element and a stack arm.
+3. Extend the demo doc or add one, then confirm it on the canvas with a
+   screenshot. Named children (`Text#expanded`) select the slot a
+   composite reads them into.
+4. If the widget is wasm-limited, note it here and in the catalog
+   `summary`.
