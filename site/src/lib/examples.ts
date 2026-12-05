@@ -137,16 +137,16 @@ export const showcases: Showcase[] = [
 	},
 	{
 		slug: 'iced-showcase',
-		base: 'native',
+		base: 'iced',
 		title: 'Iced',
-		summary: '`base: iced` — the same document on the Elm-style Iced runtime; its web canvas does not paint yet.',
+		summary: '`base: iced` — the same document on the Elm-style Iced runtime.',
 		yaml: icedShowcase
 	},
 	{
 		slug: 'bezel-showcase',
-		base: 'native',
+		base: 'bezel',
 		title: 'Bezel',
-		summary: '`base: bezel` — the gpui-web/bezel render path; its web canvas does not paint yet.',
+		summary: '`base: bezel` — the gpui-web/bezel render path.',
 		yaml: bezelShowcase
 	},
 	{

@@ -34,6 +34,9 @@ use gpui_kit::*;
 use serde_json::json;
 use std::sync::mpsc;
 
+mod embedded_themes {
+    include!(concat!(env!("OUT_DIR"), "/themes.rs"));
+}
 mod protocol;
 use protocol::{HostMsg, emit, spawn_reader};
 
@@ -47,18 +50,11 @@ fn main() {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
-            // Same theme catalog as Studio — `theme` commands resolve names
-            // against the workspace `themes/` dir.
-            let themes_dir =
-                std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
-            if let Ok(entries) = std::fs::read_dir(&themes_dir) {
-                for entry in entries.flatten() {
-                    if entry.path().extension().and_then(|s| s.to_str()) == Some("json")
-                        && let Ok(content) = std::fs::read_to_string(entry.path())
-                    {
-                        let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(&content);
-                    }
-                }
+            // Same theme catalog as Studio — `theme` commands resolve
+            // names against the embedded set, so installed hosts list
+            // more than the two bundled defaults.
+            for content in embedded_themes::THEMES {
+                let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(content);
             }
             let bounds = Bounds::centered(None, size(px(800.0), px(600.0)), cx);
             gpui_kit::open_window(

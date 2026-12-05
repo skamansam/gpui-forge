@@ -4,7 +4,7 @@
 //! state that `bind` writes to, and dispatches `on <event>` bindings to registered
 //! hooks or the hook sink.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use crate::render::{get_path, set_path, style_edit_value};
@@ -5554,19 +5554,29 @@ impl ForgeView {
                     // carrying mutable view state.
                     if node.events.iter().any(|e| e.event == "click") {
                         let weak = cx.entity().downgrade();
+                        let entries = node.style.clone();
                         let node = node.clone();
-                        return div()
-                            .id(format!("lib-{key}"))
-                            .child(el)
-                            .on_click(move |_, _, cx| {
-                                try_update(&weak, cx, "event", |this, cx| {
-                                    this.fire(&node, "click", cx)
-                                })
-                                .ok();
-                            })
-                            .into_any_element();
+                        return style(
+                            div()
+                                .id(format!("lib-{key}"))
+                                .child(el)
+                                .on_click(move |_, _, cx| {
+                                    try_update(&weak, cx, "event", |this, cx| {
+                                        this.fire(&node, "click", cx)
+                                    })
+                                    .ok();
+                                }),
+                            &entries,
+                            cx,
+                        )
+                        .into_any_element();
                     }
-                    return el;
+                    // `style:` on a library element goes to a wrapper div —
+                    // entity elements cannot take a StyleRefinement directly.
+                    if node.style.is_empty() {
+                        return el;
+                    }
+                    return style(div(), &node.style, cx).child(el).into_any_element();
                 }
             }
             let element: AnyElement = match (library, node.element.name.as_str()) {
@@ -5947,11 +5957,27 @@ impl ForgeView {
                                 std::fs::read_to_string(&path)
                                     .ok()
                                     .and_then(|src| yaml::from_str(&src).ok())
+                                    // Installed builds lack the checkout —
+                                    // probe `AssetSource` for the embedded
+                                    // doc (spec minus its `../` prefixes).
+                                    .or_else(|| {
+                                        let key = spec.trim_start_matches("../");
+                                        cx.asset_source().load(key).ok().flatten().and_then(
+                                            |bytes| {
+                                                std::str::from_utf8(&bytes)
+                                                    .ok()
+                                                    .and_then(|src| yaml::from_str(src).ok())
+                                            },
+                                        )
+                                    })
                             };
+                            // Record the spec even on a miss — otherwise
+                            // the fs-stat + AssetSource probe re-runs
+                            // every frame.
                             if let Some(doc) = loaded {
                                 preview.update(cx, |view, cx| view.set_document(doc, cx));
-                                self.preview_srcs.insert(id.clone(), spec);
                             }
+                            self.preview_srcs.insert(id.clone(), spec);
                         }
                         // A view element sizes to content in a flex column.
                         // The `size_full` wrapper gives the nested view a
@@ -7558,8 +7584,15 @@ impl ForgeView {
                     }
                     _ => {}
                 }
-                for (i, child) in node.children.iter().enumerate() {
-                    let key = format!("{key}/{i}");
+                // Layout wrappers pass through — docs often group the slots in
+                // a VStack, and a wrapped header/menu is still a header/menu.
+                let mut queue: VecDeque<(&Node, String)> = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, child)| (child, format!("{}/{}", key, i)))
+                    .collect();
+                while let Some((child, key)) = queue.pop_front() {
                     match child.element.name.as_str() {
                         "SidebarHeader" => {
                             let kids = self.slot_children(child, &key, window, cx);
@@ -7575,7 +7608,7 @@ impl ForgeView {
                                 .iter()
                                 .enumerate()
                                 .map(|(j, item)| {
-                                    self.sidebar_item(item, &format!("{key}/{j}"), window, cx)
+                                    self.sidebar_item(item, &format!("{}/{}", key, j), window, cx)
                                 })
                                 .collect();
                             sidebar = sidebar.child(SidebarMenu::new().children(items));
@@ -7583,6 +7616,11 @@ impl ForgeView {
                         "SidebarMenuItem" => {
                             let item = self.sidebar_item(child, &key, window, cx);
                             sidebar = sidebar.child(SidebarMenu::new().child(item));
+                        }
+                        "VStack" | "HStack" | "Container" | "Center" => {
+                            for (i, grandchild) in child.children.iter().enumerate() {
+                                queue.push_back((grandchild, format!("{}/{}", key, i)));
+                            }
                         }
                         _ => {}
                     }
@@ -8971,6 +9009,14 @@ impl Render for ForgeView {
             .flex_col()
             .bg(background)
             .text_color(foreground)
+            // DejaVu covers glyphs the UI fonts lack (math palette, Greek,
+            // braille). Font fallback inherits down the tree, so one chain
+            // here catches every unstyled label. Hosts without the font
+            // resolve no faces and keep their own default.
+            .font(Font {
+                fallbacks: Some(FontFallbacks::from_fonts(vec!["DejaVu Sans".into()])),
+                ..Default::default()
+            })
             .on_action::<CancelPick>(move |_, _, cx| {
                 try_update(&weak, cx, "cancel-place", |p, cx| {
                     if p.pick {

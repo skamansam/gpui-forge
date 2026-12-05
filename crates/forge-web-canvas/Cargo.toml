@@ -55,6 +55,9 @@ forge-lib-flow = { path = "../forge-lib-flow", optional = true }
 # wasm-bindgen feature, leaving `now()` an undefined extern at link time.
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 instant = { version = "0.1", features = ["wasm-bindgen"] }
+# video.Player's DOM <video> overlay — the browser decodes, wasm positions it.
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "HtmlVideoElement", "Node", "Performance", "Window"] }
 # getrandom 0.3 refuses to compile on wasm32-unknown-unknown unless a crate
 # in the graph enables `wasm_js`. tui_confirm_dialog pulls it via `rand`
 # without the feature. gpui-pre/bezel-gpui already enable it for their

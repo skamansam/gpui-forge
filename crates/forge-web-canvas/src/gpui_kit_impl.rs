@@ -65,6 +65,9 @@ pub fn start(dark: bool, assets: String) {
                 Cow::Borrowed(include_bytes!("../fonts/Inter-Regular.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../fonts/IBMPlexSans-Regular.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../fonts/JetBrainsMono-Regular.ttf").as_slice()),
+                // Symbol coverage the UI fonts lack — math palette glyphs,
+                // Greek, braille — resolve through cosmic's fontdb fallback.
+                Cow::Borrowed(include_bytes!("../fonts/DejaVuSans.ttf").as_slice()),
             ])
             .expect("bundled fonts load");
         apply_theme(dark, cx);
@@ -93,15 +96,18 @@ pub fn start(dark: bool, assets: String) {
                 view.register_library(forge_lib_hig::Hig);
                 view.register_library(forge_lib_base::Base::new());
                 view.register_library(forge_lib_flow::Flow::new());
+                view.register_library(crate::video::Video);
                 view.set_sinks(
                     Rc::new(|call, _, _| forge_hook(call)),
                     Rc::new(|state, _, _| forge_state(&state.to_string())),
                 );
-                if let Some(state) = PENDING_STATE.with(|p| p.borrow_mut().take()) {
-                    view.set_state(state, cx);
-                }
+                // Doc before state — set_document seeds declared `state:`
+                // defaults, which would overwrite a queued page push.
                 if let Some(doc) = PENDING.with(|p| p.borrow_mut().take()) {
                     view.set_document(doc, cx);
+                }
+                if let Some(state) = PENDING_STATE.with(|p| p.borrow_mut().take()) {
+                    view.set_state(state, cx);
                 }
                 view
             })

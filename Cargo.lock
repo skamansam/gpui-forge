@@ -4065,9 +4065,11 @@ dependencies = [
  "gpui-kit",
  "iced",
  "instant",
+ "js-sys",
  "ratatui",
  "serde_json",
  "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -12205,6 +12207,7 @@ dependencies = [
  "ratatui-core",
  "thiserror 2.0.21",
  "unicode-width",
+ "web-time",
 ]
 
 [[package]]

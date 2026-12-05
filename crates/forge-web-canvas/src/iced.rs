@@ -18,8 +18,8 @@ thread_local! {
     // The JS exports feed the running app through this channel. `ForgeView`
     // moves into `App` at boot, so an mpsc subscription is the only way
     // documents, state and hook fires reach it.
-    static FEED_TX: RefCell<Option<mpsc::Sender<Feed>>> = const { RefCell::new(None) };
-    static FEED_RX: RefCell<Option<mpsc::Receiver<Feed>>> = const { RefCell::new(None) };
+    static FEED_TX: RefCell<Option<mpsc::UnboundedSender<Feed>>> = const { RefCell::new(None) };
+    static FEED_RX: RefCell<Option<mpsc::UnboundedReceiver<Feed>>> = const { RefCell::new(None) };
 }
 
 #[cfg(target_family = "wasm")]
@@ -83,7 +83,7 @@ impl App {
 #[wasm_bindgen]
 pub fn start(_dark: bool, _assets: String) {
     console_error_panic_hook::set_once();
-    let (tx, rx) = mpsc::channel(8);
+    let (tx, rx) = mpsc::unbounded();
     FEED_TX.with(|t| *t.borrow_mut() = Some(tx));
     FEED_RX.with(|r| *r.borrow_mut() = Some(rx));
     // iced 0.14 — `application` takes the boot fn directly and `run_with`
@@ -173,7 +173,8 @@ pub fn catalog_yaml() -> String {
 fn feed(msg: Feed) {
     FEED_TX.with(|t| {
         if let Some(tx) = t.borrow_mut().as_mut() {
-            let _ = tx.try_send(msg);
+            // Unbounded — a render burst queues instead of dropping.
+            let _ = tx.unbounded_send(msg);
         }
     });
 }

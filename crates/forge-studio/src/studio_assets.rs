@@ -129,10 +129,58 @@ fn list_dir(root: &Path, path: &str, out: &mut Vec<SharedString>) {
     }
 }
 
+/// Embedded `examples/` docs — build.rs emits `DOCS` keyed by the
+/// repo-relative path. A `forge.Preview doc:` spec trims its `../`s and
+/// probes this table when the filesystem misses (installed builds).
+/// `HELP` keys `docs/<relpath>` — the help browser's markdown library.
+mod docs {
+    include!(concat!(env!("OUT_DIR"), "/docs.rs"));
+}
+
+/// The embedded doc for a repo-relative path, e.g.
+/// `examples/showcases/gpui-kit-showcase.forge.yaml`.
+pub fn embedded_doc(path: &str) -> Option<&'static [u8]> {
+    docs::DOCS.iter().find(|(p, _)| *p == path).map(|(_, b)| *b)
+}
+
+/// File stems under an embedded dir — `examples/templates` gives the
+/// names `wizard_template_docs` offers when no checkout is around.
+pub fn embedded_doc_stems(dir: &str) -> impl Iterator<Item = String> + '_ {
+    let prefix = format!("{dir}/");
+    docs::DOCS.iter().filter_map(move |(p, _)| {
+        p.strip_prefix(&prefix)
+            .filter(|r| !r.contains('/'))
+            .and_then(|r| r.strip_suffix(".forge.yaml"))
+            .map(str::to_owned)
+    })
+}
+
+/// Writes the embedded help pages under `~/.gpui-forge/docs/` when they
+/// are missing or stale, and returns that dir. Installed builds have no
+/// checkout to root the `forge.Files` help tree at, so the pages become
+/// real files. Dev runs keep the checkout dir instead.
+pub fn materialize_help() -> PathBuf {
+    let dir = crate::home_dir().join(".gpui-forge").join("docs");
+    for (rel, bytes) in docs::HELP {
+        let file = dir.join(rel.strip_prefix("docs/").unwrap_or(rel));
+        let fresh = std::fs::read(&file).is_ok_and(|on_disk| on_disk == *bytes);
+        if !fresh
+            && let Some(parent) = file.parent()
+            && std::fs::create_dir_all(parent).is_ok()
+        {
+            let _ = std::fs::write(&file, bytes);
+        }
+    }
+    dir
+}
+
 impl AssetSource for StudioAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         if let Some((_, bytes)) = BRAND.iter().find(|(p, _)| *p == path) {
             return Ok(Some(Cow::Borrowed(*bytes)));
+        }
+        if let Some(bytes) = embedded_doc(path) {
+            return Ok(Some(Cow::Borrowed(bytes)));
         }
         if let Some((_, bytes)) = HEROICONS.iter().find(|(p, _)| *p == path) {
             return Ok(Some(Cow::Borrowed(*bytes)));

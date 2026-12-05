@@ -11,13 +11,16 @@
 //! inspector are all declared in YAML and interpreted by `ForgeView`. Events in that
 //! document call the hooks registered below.
 
+mod embedded_themes {
+    include!(concat!(env!("OUT_DIR"), "/themes.rs"));
+}
 mod manifest;
 mod studio_log;
 
 use manifest::{manifest_section, manifest_value};
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gpui_forge_runtime::base::BASE_ID;
@@ -263,6 +266,13 @@ fn main() {
                 let _ = host.child.kill();
                 let _ = host.child.wait();
             }
+            // A downloaded update installs on quit — the child outlives
+            // this process, so spawning it here is the whole flow.
+            if let Some(f) = UPDATE_FILE.lock().unwrap().take()
+                && f.is_file()
+            {
+                let _ = apply_update(&f);
+            }
         })
         .detach();
         // The windowed shell IS the app — quit when its last window closes so
@@ -405,22 +415,18 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     view.register_library(forge_lib_flow::Flow::new());
     view.set_base_dir(env!("CARGO_MANIFEST_DIR"));
     let dark = Theme::global(cx).is_dark();
-    // Load every vendored theme JSON — `default-theme.json` is only
-    // light+dark. The full catalog lives in the workspace `themes/` dir.
-    // Load every vendored theme JSON — `default-theme.json` is only
-    // light+dark. The full catalog lives in the workspace `themes/` dir.
-    let themes_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
-    if let Ok(entries) = std::fs::read_dir(&themes_dir) {
-        for entry in entries.flatten() {
-            if entry.path().extension().and_then(|s| s.to_str()) == Some("json")
-                && let Ok(content) = std::fs::read_to_string(entry.path())
-            {
-                let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(&content);
-            }
-        }
+    // Load every embedded theme JSON — `default-theme.json` is only
+    // light+dark. The catalog ships inside the binary so installed
+    // builds see it too.
+    for content in embedded_themes::THEMES {
+        let _ = ThemeRegistry::global_mut(cx).load_themes_from_str(content);
     }
-    // Watch the dir too — editing a theme JSON reloads the registry live.
-    let _ = ThemeRegistry::watch_dir(themes_dir, cx, |_| {});
+    // Watch the checkout dir too — editing a theme JSON reloads the
+    // registry live during development. Installed builds lack the dir.
+    let themes_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    if themes_dir.is_dir() {
+        let _ = ThemeRegistry::watch_dir(themes_dir, cx, |_| {});
+    }
     let sorted = ThemeRegistry::global(cx).sorted_themes();
     let light_themes: Vec<String> = sorted
         .iter()
@@ -564,6 +570,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "help_text": "",
                         "update_status": "",
                         "update_url": "",
+                        "update_ready": "",
                         "app_version": env!("CARGO_PKG_VERSION"),
                         // Files sidebar "project" toggle — the document's folder.
                         "doc_dir": "",
@@ -628,6 +635,8 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "logs_load",
         "logs_reveal",
         "check_updates",
+        "install_update",
+        "open_release",
         "raise_host",
         "pane_key",
         "pane_mouse",
@@ -638,6 +647,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "apply_theme",
         "apply_theme_name",
         "apply_theme_json",
+        "save_theme",
         "reset_theme",
         "cycle_preview_base",
         "persist_preview_base",
@@ -1226,6 +1236,60 @@ fn apply_theme_json(
     }
 }
 
+/// `save_theme()` — write the editor's `ThemeSet` JSON into the open
+/// project's themes dir (`[themes] dir` or `themes/`), then refresh so
+/// the saved theme lands in the pickers. `forge build` ships the dir
+/// with the app, so the theme rides along.
+#[forge_hooks_macros::forge_hook]
+fn save_theme(view: &mut ForgeView, _ctx: &HookCtx, _args: &[String], cx: &mut Context<ForgeView>) {
+    let Some(json) = view
+        .state()
+        .get("studio")
+        .and_then(|s| s.get("theme_json"))
+        .and_then(|j| j.as_str())
+        .map(|s| s.to_owned())
+    else {
+        return;
+    };
+    let name = match serde_json::from_str::<ThemeSet>(&json)
+        .ok()
+        .and_then(|set| set.themes.into_iter().next())
+    {
+        Some(config) => config.name.to_string(),
+        None => {
+            view.report("theme json: parse failed — fix it before saving".to_owned());
+            return;
+        }
+    };
+    let project = view.state()["studio"]["project"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    if project.is_empty() {
+        status(view, "no project open — open one to save a theme", cx);
+        return;
+    }
+    let root = PathBuf::from(project);
+    let dir = themes_root(&root);
+    let slug: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect();
+    let slug = slug.trim_matches('-').to_owned();
+    let file = dir.join(format!(
+        "{}.json",
+        if slug.is_empty() { "theme" } else { &slug }
+    ));
+    match std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, &json)) {
+        Ok(()) => {
+            refresh_themes(view, &root, cx);
+            status(view, &format!("saved theme to {}", file.display()), cx);
+        }
+        Err(e) => view.report(format!("save theme: {e}")),
+    }
+}
+
 fn dispatch(
     view: &mut ForgeView,
     name: &str,
@@ -1335,6 +1399,18 @@ fn dispatch(
         "logs_reveal" => logs_reveal(view, args, cx),
         "help_load" => help_load(view, args, cx),
         "check_updates" => check_updates(view, args, cx),
+        "install_update" => install_update(view, cx),
+        "open_release" => {
+            let url = view.state()["studio"]["update_url"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            if url.is_empty() {
+                status(view, "no release to open — run Check for Updates first", cx);
+            } else {
+                cx.open_url(&url);
+            }
+        }
         "raise_host" => host_send(&json!({"cmd":"raise"})),
         // Stream cards (ratatui `mode: stream`) — the card fires `pane_key` /
         // `pane_mouse` for input over its tracked TermView. Forward to that
@@ -1893,7 +1969,7 @@ fn wizard_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Forge
         ("studio.wizard_name", Json::String(String::new())),
         (
             "studio.wizard_loc",
-            Json::String(std::env::var("HOME").unwrap_or_else(|_| ".".into())),
+            Json::String(home_dir().display().to_string()),
         ),
         ("studio.wizard_desc", Json::String(String::new())),
         ("studio.wizard_template", Json::String("blank".into())),
@@ -1979,45 +2055,60 @@ fn wizard_reseed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     );
 }
 
-/// The base's shipped example doc — `(stem, path)` — when the repo ships a
-/// showcase/dashboard the new project can start from.
-/// `(stem, path)` pairs the wizard's template select can offer for `base`:
-/// the base's shipped example doc plus every `examples/templates/*.forge.yaml`
-/// whose `base:` matches.
-fn wizard_template_docs(base: &str) -> Vec<(String, PathBuf)> {
-    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+/// A doc's source — the checkout file first, the embedded copy when the
+/// app runs installed. `key` is the repo-relative path, e.g.
+/// `examples/templates/kanban-board.forge.yaml`.
+fn doc_source(key: &str) -> Option<String> {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(key);
+    std::fs::read_to_string(&file).ok().or_else(|| {
+        studio_assets::embedded_doc(key)
+            .and_then(|b| std::str::from_utf8(b).ok())
+            .map(str::to_owned)
+    })
+}
+
+/// `(stem, source)` pairs the wizard's template select can offer for
+/// `base`: the base's shipped example doc plus every
+/// `examples/templates/*.forge.yaml` whose `base:` matches. Sources come
+/// from `doc_source` — the filesystem wins on a checkout so template
+/// edits apply.
+fn wizard_template_docs(base: &str) -> Vec<(String, String)> {
     let mut docs = Vec::new();
     let name = match base {
         "ratatui" => "demos/ratatui-dashboard".to_owned(),
         b => format!("showcases/{b}-showcase"),
     };
-    let path = examples.join(format!("{name}.forge.yaml"));
-    if path.is_file() {
+    if let Some(src) = doc_source(&format!("examples/{name}.forge.yaml")) {
         let stem = name.rsplit('/').next().unwrap_or(&name).to_owned();
-        docs.push((stem, path));
+        docs.push((stem, src));
     }
-    if let Ok(entries) = std::fs::read_dir(examples.join("templates")) {
-        let mut paths: Vec<PathBuf> = entries
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.to_string_lossy().ends_with(".forge.yaml"))
-            .filter(|p| template_base(p).as_deref() == Some(base))
-            .collect();
-        paths.sort();
-        for path in paths {
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let stem = name.strip_suffix(".forge.yaml").unwrap_or(name).to_owned();
-            docs.push((stem, path));
+    // Template stems — the checkout dir and the embedded table, deduped.
+    let mut stems: Vec<String> = Vec::new();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/templates");
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        stems.extend(entries.flatten().filter_map(|e| {
+            e.file_name()
+                .to_str()
+                .and_then(|n| n.strip_suffix(".forge.yaml").map(str::to_owned))
+        }));
+    }
+    stems.extend(studio_assets::embedded_doc_stems("examples/templates"));
+    stems.sort();
+    stems.dedup();
+    for stem in stems {
+        if let Some(src) = doc_source(&format!("examples/templates/{stem}.forge.yaml"))
+            && template_base(&src).as_deref() == Some(base)
+        {
+            docs.push((stem, src));
         }
     }
     docs
 }
 
 /// The `base:` line of a template doc, read from its first lines.
-fn template_base(path: &std::path::Path) -> Option<String> {
-    let text = std::fs::read_to_string(path).ok()?;
+fn template_base(text: &str) -> Option<String> {
     text.lines().take(20).find_map(|l| {
         l.trim()
             .strip_prefix("base:")
@@ -2183,10 +2274,9 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
     // A picked template replaces the scaffold's `app.forge.yaml` — same
     // base either way, so only `meta.title` needs the project name.
     if template != "blank"
-        && let Some((_, src)) = wizard_template_docs(&base)
+        && let Some((_, doc)) = wizard_template_docs(&base)
             .into_iter()
             .find(|(stem, _)| *stem == template)
-        && let Ok(doc) = std::fs::read_to_string(&src)
     {
         let mut in_meta = false;
         let mut titled = false;
@@ -2215,10 +2305,22 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
     status(view, &format!("created project `{name}`"), cx);
 }
 
+/// The dir the help browser reads — the checkout's `docs/` when it is
+/// there, the materialized embedded copy under `~/.gpui-forge/docs/`
+/// when the app runs installed.
+fn help_root_dir() -> std::path::PathBuf {
+    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    if docs.is_dir() {
+        docs
+    } else {
+        studio_assets::materialize_help()
+    }
+}
+
 /// The bundled help library — `docs/**/*.md` from the workspace root,
 /// as `{title, path}` rows for the help browser's topic list.
 fn help_pages() -> Vec<Json> {
-    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let docs = help_root_dir();
     let mut pages = Vec::new();
     let mut stack = vec![docs.clone()];
     while let Some(dir) = stack.pop() {
@@ -2263,7 +2365,7 @@ fn help_pages() -> Vec<Json> {
 /// tree at the bundled docs folder, preloads the first page, then opens the
 /// help browser dialog.
 fn help_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
-    let docs = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let docs = help_root_dir();
     view.update_state(
         &parse_path("studio.help_root").unwrap(),
         Json::String(docs.display().to_string()),
@@ -2355,9 +2457,14 @@ fn logs_reveal(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeVie
     status(view, &format!("revealed {}", dir.display()), cx);
 }
 
-/// GitHub's latest-release payload for `check_updates` — the tag and the
-/// release page URL, nothing else.
-fn latest_release() -> Option<(String, String)> {
+/// The latest-release record — tag, release page URL, and the release's
+/// `(asset name, download URL)` pairs.
+type ReleaseInfo = (String, String, Vec<(String, String)>);
+
+/// GitHub's latest-release payload for `check_updates` — the tag, the
+/// release page URL, and `(asset name, download URL)` pairs so the
+/// updater can pick an installer for this platform.
+fn latest_release() -> Option<ReleaseInfo> {
     let out = std::process::Command::new("curl")
         .args([
             "-fsSL",
@@ -2373,20 +2480,186 @@ fn latest_release() -> Option<(String, String)> {
     let json: Json = serde_json::from_slice(&out.stdout).ok()?;
     let tag = json["tag_name"].as_str()?.to_owned();
     let url = json["html_url"].as_str().unwrap_or_default().to_owned();
-    Some((tag, url))
+    let assets = json["assets"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| {
+                    Some((
+                        x["name"].as_str()?.to_owned(),
+                        x["browser_download_url"].as_str()?.to_owned(),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some((tag, url, assets))
 }
 
 /// Numeric so a zero-padded tag counter (0.9.003) matches the crate
-/// semver (0.9.3).
+/// semver (0.9.3). Preview tags like `0.9.6-preview.branch.2` keep only
+/// their leading digits per component.
 fn version_key(s: &str) -> Option<(u64, u64, u64)> {
-    let mut it = s.split('.').map(|p| p.parse::<u64>().ok());
+    let mut it = s.split('.').map(|p| {
+        p.chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect::<String>()
+            .parse::<u64>()
+            .ok()
+    });
     Some((it.next()??, it.next()??, it.next()??))
+}
+
+/// The downloaded update payload — the background download writes it,
+/// `install_update` and the quit hook run it.
+static UPDATE_FILE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// One download at a time — a manual Check for Updates can overlap the
+/// startup run and two `curl`s would fight over the same `.part` file.
+static UPDATE_FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `~/.gpui-forge/update/` — the background download's target dir.
+fn update_dir() -> PathBuf {
+    home_dir().join(".gpui-forge/update")
+}
+
+/// The running .app bundle on macOS — `Forge Studio.app` three levels
+/// up from `Contents/MacOS/forge-studio`. Dev runs in `target/` return
+/// None, which keeps them out of the self-update path.
+#[cfg(target_os = "macos")]
+fn running_app() -> Option<PathBuf> {
+    let app = std::env::current_exe()
+        .ok()?
+        .ancestors()
+        .nth(3)?
+        .to_path_buf();
+    (app.extension() == Some("app".as_ref()) && app.join("Contents/MacOS").is_dir()).then_some(app)
+}
+
+/// The release asset an installed build can self-apply. Windows runs the
+/// NSIS setup silently, and macOS mounts the dmg and replaces the .app.
+/// Linux stays manual — package installs go through apt/dnf and tarball
+/// installs have no canonical location.
+fn update_asset(assets: &[(String, String)]) -> Option<(String, String)> {
+    #[cfg(target_os = "windows")]
+    {
+        assets
+            .iter()
+            .find(|(n, _)| n == "forge-studio-setup-windows-x86_64.exe")
+            .cloned()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        running_app()?;
+        let arch = if cfg!(target_arch = "aarch64") {
+            "aarch64"
+        } else {
+            "x86_64"
+        };
+        assets
+            .iter()
+            .find(|(n, _)| n == &format!("gpui-forge-macos-{arch}.dmg"))
+            .cloned()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = assets;
+        None
+    }
+}
+
+/// `curl` an asset into `update_dir()` — the same download pattern
+/// `latest_release` uses. The `.part` temp file + rename keeps a
+/// half-written download from ever counting as the payload.
+fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
+    let dir = update_dir();
+    std::fs::create_dir_all(&dir).ok()?;
+    let dest = dir.join(name);
+    let part = dir.join(format!("{name}.part"));
+    let ok = std::process::Command::new("curl")
+        .args(["-fSL", "--max-time", "300", "-o"])
+        .arg(&part)
+        .arg(url)
+        .output()
+        .ok()?
+        .status
+        .success();
+    if ok && std::fs::rename(&part, &dest).is_ok() {
+        Some(dest)
+    } else {
+        let _ = std::fs::remove_file(&part);
+        None
+    }
+}
+
+/// Applies the downloaded update payload and returns true when the
+/// spawn worked. Windows waits ~2s, then runs the NSIS setup with the
+/// silent flag. macOS waits on the parent's death, mounts the dmg at a
+/// fresh mountpoint, swaps the .app, strips quarantine and relaunches.
+fn apply_update(file: &Path) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        // The installer must not run while this exe is still mapped, or a
+        // silent overwrite fails. `cmd /c` waits ~2s (three pings), then
+        // starts the NSIS setup with the silent flag.
+        let line = format!(
+            "ping -n 3 127.0.0.1 >nul & start \"\" \"{}\" /S",
+            file.display()
+        );
+        std::process::Command::new("cmd")
+            .args(["/c", &line])
+            .spawn()
+            .is_ok()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // Dev runs have no bundle — nothing to swap. Paths containing
+        // `'` would break the single-quoted shell line.
+        let Some(app) = running_app() else {
+            return false;
+        };
+        if file.to_string_lossy().contains('\'') || app.to_string_lossy().contains('\'') {
+            return false;
+        }
+        // Wait on the parent's death, not a fixed sleep. `mktemp -d` keeps
+        // a stale mountpoint from breaking the attach. The rm+open pair
+        // swaps the bundle cleanly instead of merging into it.
+        let script = format!(
+            "while kill -0 $PPID 2>/dev/null; do sleep 0.2; done; \
+             mnt=$(mktemp -d /tmp/forge-update.XXXXXX) && \
+             hdiutil attach -nobrowse -readonly -mountpoint \"$mnt\" '{}' && \
+             ditto \"$mnt/Forge Studio.app\" '{}.new' && \
+             hdiutil detach \"$mnt\" -quiet && \
+             rm -rf '{}' && \
+             mv '{}.new' '{}' && \
+             xattr -dr com.apple.quarantine '{}' 2>/dev/null; \
+             open '{}'",
+            file.display(),
+            app.display(),
+            app.display(),
+            app.display(),
+            app.display(),
+            app.display(),
+            app.display()
+        );
+        std::process::Command::new("sh")
+            .args(["-c", &script])
+            .spawn()
+            .is_ok()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = file;
+        false
+    }
 }
 
 /// `check_updates('quiet')` — Help → Check for Updates…, and the auto run
 /// at startup (the `quiet` arg). Writes `studio.update_status` and
-/// `studio.update_url`. A newer tag reports the release. Anything else —
-/// same tag, older tag, unreachable API — stays silent in quiet mode.
+/// `studio.update_url`. A strictly newer tag reports the release and
+/// starts the background download on platforms with a self-applying
+/// installer. Anything else — same tag, older tag, unreachable API —
+/// stays silent in quiet mode.
 fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
     let quiet = args
         .first()
@@ -2399,63 +2672,145 @@ fn check_updates(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
             .background_executor()
             .spawn(async move { latest_release() })
             .await;
-        view.update(cx, move |view, cx| {
-            let current = env!("CARGO_PKG_VERSION");
-            match outcome {
-                Some((tag, url)) => {
-                    let latest = tag.trim_start_matches('v');
-                    // Tags carry a zero-padded counter (0.9.003) and the
-                    // crate reports semver (0.9.3) — compare numerically.
-                    if version_key(latest) != version_key(current) {
-                        // Package-managed installs update through the package
-                        // manager, not the release page. The .deb and .rpm
-                        // land the binary under /usr/lib/gpui-forge.
-                        let managed = std::env::current_exe()
-                            .is_ok_and(|p| p.starts_with("/usr/lib/gpui-forge"));
-                        let how = if managed {
-                            "update via your package manager (apt/dnf)"
-                        } else {
-                            "download the installer from Releases"
-                        };
-                        view.update_state(
-                            &parse_path("studio.update_status").unwrap(),
-                            Json::String(format!(
-                                "update available: {tag} (you have {current}) — {how}"
-                            )),
-                            cx,
-                        );
-                        view.update_state(
-                            &parse_path("studio.update_url").unwrap(),
-                            Json::String(url),
-                            cx,
-                        );
-                        status(view, &format!("forge-studio {tag} available — {how}"), cx);
+        let current = env!("CARGO_PKG_VERSION");
+        // Decide the outcome outside the view lock — `view.update` takes a
+        // `move` closure, so anything it assigns stays captured.
+        let (status_line, ready_msg, download) = match &outcome {
+            Some((tag, _url, assets)) => {
+                let latest = tag.trim_start_matches('v');
+                // Tags carry a zero-padded counter (0.9.003) and the crate
+                // reports semver (0.9.3), so compare numerically. Only
+                // newer releases count (preview builds stay ahead of the
+                // latest stable).
+                let keys = (version_key(latest), version_key(current));
+                let newer = matches!(keys, (Some(l), Some(c)) if l > c);
+                if keys.0.is_none() {
+                    // A tag that will not parse means the scheme drifted —
+                    // say so instead of a wrong "up to date".
+                    (
+                        format!("unparseable release tag: {tag}"),
+                        (!quiet).then(|| format!("cannot compare tag {tag}")),
+                        None,
+                    )
+                } else if !newer {
+                    (
+                        format!("up to date ({current})"),
+                        (!quiet).then(|| format!("forge-studio {current} is up to date")),
+                        None,
+                    )
+                } else {
+                    // Package-managed installs update through the package
+                    // manager, not the release page. The .deb and .rpm land
+                    // the binary under /usr/lib/gpui-forge.
+                    let managed = std::env::current_exe()
+                        .is_ok_and(|p| p.starts_with("/usr/lib/gpui-forge"));
+                    let asset = (!managed).then(|| update_asset(assets)).flatten();
+                    let how = if managed {
+                        "update via your package manager (apt/dnf)"
+                    } else if asset.is_some() {
+                        "downloading — installs on quit, or Help → Install Update"
                     } else {
-                        view.update_state(
-                            &parse_path("studio.update_status").unwrap(),
-                            Json::String(format!("up to date ({current})")),
-                            cx,
-                        );
-                        if !quiet {
-                            status(view, &format!("forge-studio {current} is up to date"), cx);
-                        }
-                    }
+                        "download the installer from Releases"
+                    };
+                    (
+                        format!("update available: {tag} (you have {current}) — {how}"),
+                        Some(format!("forge-studio {tag} available — {how}")),
+                        asset.map(|a| (tag.clone(), a)),
+                    )
                 }
-                None => {
-                    view.update_state(
-                        &parse_path("studio.update_status").unwrap(),
-                        Json::String("update check unavailable".to_owned()),
-                        cx,
-                    );
-                    if !quiet {
-                        status(view, "update check failed — no releases or offline", cx);
-                    }
-                }
+            }
+            None => (
+                "update check unavailable".to_owned(),
+                (!quiet).then(|| "update check failed — no releases or offline".to_owned()),
+                None,
+            ),
+        };
+        let update_url = outcome
+            .as_ref()
+            .map(|(_, u, _)| u.clone())
+            .unwrap_or_default();
+        view.update(cx, move |view, cx| {
+            view.update_state(
+                &parse_path("studio.update_status").unwrap(),
+                Json::String(status_line),
+                cx,
+            );
+            view.update_state(
+                &parse_path("studio.update_url").unwrap(),
+                Json::String(update_url),
+                cx,
+            );
+            if let Some(msg) = ready_msg {
+                status(view, &msg, cx);
             }
         })
         .ok();
+        // The download runs after the status write — it is slow, and the
+        // "available" line already told the user.
+        if let Some((tag, (name, asset_url))) = download {
+            use std::sync::atomic::Ordering::SeqCst;
+            if UPDATE_FETCHING.swap(true, SeqCst) {
+                return;
+            }
+            let file = cx
+                .background_executor()
+                .spawn(async move { fetch_asset(&asset_url, &name) })
+                .await;
+            UPDATE_FETCHING.store(false, SeqCst);
+            if let Some(file) = file {
+                *UPDATE_FILE.lock().unwrap() = Some(file);
+                view.update(cx, move |view, cx| {
+                    view.update_state(
+                        &parse_path("studio.update_ready").unwrap(),
+                        Json::String(tag.clone()),
+                        cx,
+                    );
+                    view.update_state(
+                        &parse_path("studio.update_status").unwrap(),
+                        Json::String(format!(
+                            "{tag} downloaded — installs on quit, or Help → Install Update"
+                        )),
+                        cx,
+                    );
+                    status(
+                        view,
+                        &format!(
+                            "forge-studio {tag} downloaded — installs on quit, or Help → Install Update"
+                        ),
+                        cx,
+                    );
+                })
+                .ok();
+            } else {
+                let _ = view.update(cx, move |view, cx| {
+                    view.update_state(
+                        &parse_path("studio.update_status").unwrap(),
+                        Json::String(format!("{tag} download failed — get it from Releases")),
+                        cx,
+                    );
+                });
+            }
+        }
     })
     .detach();
+}
+
+/// Help → Install Update — quits so the quit hook applies the
+/// downloaded payload. Spawning the installer here would race the
+/// still-running app, so the file stays in `UPDATE_FILE` for the hook.
+/// With nothing downloaded the item reports and stays put.
+fn install_update(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    let ready = UPDATE_FILE
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|f| f.is_file());
+    if ready {
+        status(view, "installing update — quitting…", cx);
+        cx.quit();
+    } else {
+        status(view, "no update downloaded yet", cx);
+    }
 }
 
 /// #148 context menu — the row's path may be a dir or a file. `dir_of` picks
@@ -3133,7 +3488,6 @@ fn themes_root(root: &std::path::Path) -> PathBuf {
         .ok()
         .and_then(|src| manifest_section(&src, "themes", "dir"))
         .map(|d| root.join(d))
-        .filter(|d| d.is_dir())
         .unwrap_or_else(|| root.join("themes"))
 }
 
@@ -3226,12 +3580,13 @@ fn flatten_assets(entries: &[Json], root: &std::path::Path, out: &mut Vec<Json>)
 }
 
 /// The `forge` CLI beside the running Studio — the same sibling-binary
-/// convention the preview hosts use.
+/// convention the preview hosts use. `EXE_SUFFIX` covers `forge.exe` on
+/// Windows, where a bare `forge` path never matches a file.
 fn find_forge_binary() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()?
         .parent()
-        .map(|d| d.join("forge"))
+        .map(|d| d.join(format!("forge{}", std::env::consts::EXE_SUFFIX)))
         .filter(|p| p.is_file())
 }
 
@@ -3316,22 +3671,23 @@ fn find_preview_binary(base: &str) -> Option<PathBuf> {
     let dir = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|p| p.to_path_buf()));
+    let exe = std::env::consts::EXE_SUFFIX;
     let named = dir
         .as_ref()
-        .map(|d| d.join(format!("forge-preview-{base}")));
+        .map(|d| d.join(format!("forge-preview-{base}{exe}")));
     let nested = dir.as_ref().and_then(|d| {
         let profile = d.file_name()?;
         let root = d.parent()?.parent()?;
         let p = root.join(format!(
-            "hosts/{base}/target/{}/forge-preview-{base}",
+            "hosts/{base}/target/{}/forge-preview-{base}{exe}",
             profile.to_string_lossy()
         ));
         p.exists().then_some(p)
     });
     named.filter(|p| p.exists()).or(nested).or_else(|| {
         (base == BASE_ID).then(|| {
-            dir.map(|d| d.join("forge-preview"))
-                .unwrap_or_else(|| PathBuf::from("forge-preview"))
+            dir.map(|d| d.join(format!("forge-preview{exe}")))
+                .unwrap_or_else(|| PathBuf::from(format!("forge-preview{exe}")))
         })
     })
 }
@@ -4017,6 +4373,15 @@ fn pane_sync(shared: SharedState, cx: &mut Context<ForgeView>) {
                 // once per spawn), `source` for refs/parent docs (on change).
                 match pane.doc.as_deref() {
                     Some(rel) if !rel.is_empty() => {
+                        // `doc:` may name a `refs` entry instead of a
+                        // file — those go through `pane_doc_source`,
+                        // which inlines the named body as `source`.
+                        let is_ref = view
+                            .update(cx, |view, _| {
+                                view.document()
+                                    .is_some_and(|d| d.refs.iter().any(|(n, _)| n == rel))
+                            })
+                            .unwrap_or(false);
                         let path = dir
                             .as_ref()
                             .map(|d| d.join(rel))
@@ -4025,7 +4390,28 @@ fn pane_sync(shared: SharedState, cx: &mut Context<ForgeView>) {
                         // mtime folds into the fed key so edits outside Studio
                         // (and to non-buffer files) still live-reload.
                         let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-                        let cmd = json!({"cmd":"load","doc":path.display().to_string()});
+                        // Installed builds lack the checkout — feed the
+                        // embedded doc over `source` instead.
+                        let embedded = (!is_ref && !path.exists())
+                            .then(|| studio_assets::embedded_doc(rel.trim_start_matches("../")))
+                            .flatten();
+                        let cmd = if is_ref {
+                            let d = dir
+                                .as_ref()
+                                .map(|d| d.display().to_string())
+                                .unwrap_or_default();
+                            view.update(cx, |view, _| pane_doc_source(view, pane, &d))
+                                .unwrap_or_else(|_| json!({"cmd":"source","src":"","dir":""}))
+                        } else {
+                            match embedded {
+                                Some(bytes) => json!({
+                                    "cmd": "source",
+                                    "src": String::from_utf8_lossy(bytes),
+                                    "dir": dir.as_ref().map(|d| d.display().to_string()).unwrap_or_default(),
+                                }),
+                                None => json!({"cmd":"load","doc":path.display().to_string()}),
+                            }
+                        };
                         let key = format!("{cmd}|{mtime:?}");
                         if fed.get(&pane.id) != Some(&key) {
                             pane_send(&pane.id, &cmd);
@@ -4935,12 +5321,23 @@ fn load_file(
     }
 }
 
+/// `$HOME` on Unix, `%USERPROFILE%` on Windows — the base for
+/// `~/.gpui-forge/`. Native Windows apps get no `HOME`, so the temp dir
+/// backs both up. Shared by `prefs_file`, `recents_file` and the new-
+/// project wizard's default location.
+pub(crate) fn home_dir() -> PathBuf {
+    std::env::var("HOME")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var("USERPROFILE").ok().filter(|v| !v.is_empty()))
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+}
+
 /// Recent-files list, persisted one absolute path per line under
 /// `~/.local/share/gpui-forge/recent.txt` (first = most recent).
 fn recents_file() -> Option<PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .map(|h| PathBuf::from(h).join(".local/share/gpui-forge/recent.txt"))
+    Some(home_dir().join(".local/share/gpui-forge/recent.txt"))
 }
 
 fn load_recents() -> Vec<PathBuf> {
@@ -4955,9 +5352,7 @@ fn load_recents() -> Vec<PathBuf> {
 /// #123 — persisted preferences at `~/.gpui-forge/settings.toml` —
 /// `theme` + `dark` per user, in TOML like a real settings file.
 fn prefs_file() -> Option<PathBuf> {
-    std::env::var("HOME")
-        .ok()
-        .map(|h| PathBuf::from(h).join(".gpui-forge/settings.toml"))
+    Some(home_dir().join(".gpui-forge/settings.toml"))
 }
 
 /// The `native_decorations` preference — true means the WM draws the

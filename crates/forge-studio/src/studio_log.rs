@@ -19,14 +19,8 @@ struct Log {
 static LOG: OnceLock<Option<Mutex<Log>>> = OnceLock::new();
 
 /// `~/.gpui-forge/logs/` — the same tree `settings.toml` lives under.
-/// `USERPROFILE` and the temp dir back up `HOME` on Windows.
 pub fn dir() -> PathBuf {
-    let home = std::env::var("HOME")
-        .ok()
-        .or_else(|| std::env::var("USERPROFILE").ok())
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    home.join(".gpui-forge").join("logs")
+    crate::home_dir().join(".gpui-forge").join("logs")
 }
 
 /// Opens the run's log file and installs the panic hook. Call once at
