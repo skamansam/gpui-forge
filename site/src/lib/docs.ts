@@ -53,6 +53,7 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'catalog-manifest',
 		'components',
 		'ratatui-widgets',
+		'adabraka-widgets',
 		'forge-cli',
 		'forge-toml'
 	],

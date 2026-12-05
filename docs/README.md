@@ -55,6 +55,7 @@ material for maintainers). `notes/` collects trackers.
 | [catalog-manifest.md](reference/catalog-manifest.md) | The manifest format behind element validation |
 | [components.md](reference/components.md) | Generated list of all supported elements (do not edit by hand) |
 | [ratatui-widgets.md](reference/ratatui-widgets.md) | The ratatui base's element set |
+| [adabraka-widgets.md](reference/adabraka-widgets.md) | The adabraka adapter's element set on gpui-kit |
 | [forge-cli.md](reference/forge-cli.md) | Every `forge` command |
 | [forge-toml.md](reference/forge-toml.md) | The `forge.toml` project manifest |
 
@@ -78,4 +79,43 @@ material for maintainers). `notes/` collects trackers.
 | [design/hooks.md](design/hooks.md) | Design — the hook bridge between documents and Rust |
 | [design/canvas-embedding.md](design/canvas-embedding.md) | RFC — embedding foreign previews in the canvas |
 | [notes/upstream-ports.md](notes/upstream-ports.md) | Tracker — library ports to registered bases |
-| [notes/adabraka-widgets.md](notes/adabraka-widgets.md) | Tracker — adabraka-ui widget coverage on the gpui-kit canvas |
+| [notes/adabraka-coverage.md](notes/adabraka-coverage.md) | Tracker — adabraka-ui widget coverage on the gpui-kit canvas |
+
+## Writing documentation
+
+Pick the directory by reader intent:
+
+- Teach a newcomer step by step — `tutorials/`
+- Help a reader finish a task — `how-to/`
+- Describe a surface completely and accurately — `reference/`
+- Explain a design decision or mechanism — `explanation/`
+- Record a decision or RFC for maintainers — `design/`
+- Track work in progress — `notes/`
+
+Rules:
+
+- Keep file slugs unique across the whole tree. Moving a page between
+  quadrants keeps its `/docs/<slug>` URL.
+- Register every new page in its quadrant table above and in the
+  `PAGE_ORDER` list in `site/src/lib/docs.ts`.
+- Do not edit `reference/components.md` — `site/scripts/` generates it.
+- `design/` and `notes/` stay internal. The site does not publish them.
+  Links from published pages into `notes/` work on GitHub only.
+- The STE prose gate lints every `.md` a change touches. Keep sentences
+  at or below 25 words and use active voice.
+
+## Per-library docs
+
+Each widget set gets one published reference page and one internal
+tracker while coverage is incomplete:
+
+- `docs/reference/<library>-widgets.md` — the published element
+  reference. Follow `ratatui-widgets.md`: intro, style keys,
+  interaction model, element tables by catalog group.
+- `docs/notes/<library>-coverage.md` — the implementation tracker.
+  Mark it complete or retire it when the set finishes.
+- `catalogs/<library>.catalog.yaml` is the machine-readable contract.
+  The reference page summarizes it and `components.md` enumerates it.
+
+The `-coverage` suffix keeps the tracker slug clear of the reference
+page's `-widgets` slug.
