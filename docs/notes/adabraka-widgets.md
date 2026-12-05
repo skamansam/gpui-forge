@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 33 elements** (+ 3 name aliases, + 5 item child elements)
-- **Declared, not implemented: 59**
+- **Implemented: 43 elements** (+ 3 name aliases, + 7 item child elements)
+- **Declared, not implemented: 49**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -57,6 +57,16 @@ push into the state on each render when they differ.
 | Tabs | `navigation::tabs::Tabs` | `Tab` children, `selected` binding, `variant` |
 | Pagination | `components::pagination::Pagination` | `page` binding, `total`, `visible`, `compact` |
 | Gauge | `charts::gauge::Gauge` | `value` 0–1, `label`, `size` |
+| Textarea | `components::textarea::Textarea` | `RenderOnce`, `value` binding + `on change:`/`on blur:` |
+| NumberInputField | `components::number_input::NumberInput` | `Entity<NumberInputState>` — min/max/step/precision ride the entity signature |
+| InlineEdit | `components::inline_edit::InlineEdit` | `Entity<InlineEditState>`, `value` writes on `on save:` |
+| TagInput | `components::tag_input::TagInput` | `Entity<TagInputState>`, `tags` list binding |
+| RangeSlider | `components::range_slider::RangeSlider` | `Entity<RangeSliderState>`, `value` `[lo, hi]` list binding |
+| SegmentedNav | `components::segmented_nav::SegmentedNav` | `SegmentedItem` children, `selected` index binding |
+| Dropdown | `components::dropdown::Dropdown` | `DropdownItem` children, `label` trigger or `#trigger` child |
+| Combobox | `components::combobox::Combobox` | widget `Entity` cached for focus, `value` binding, `options` list |
+| SearchInput | `components::search_input::SearchInput` | widget `Entity` cached for focus, `value` written on `on search:` |
+| HotkeyInput | `components::hotkey_input::HotkeyInput` | `Entity<HotkeyInputState>`, `hotkey` string binding (`ctrl+shift+k`) |
 
 ### Item child elements
 
@@ -70,6 +80,8 @@ feed the parent widget. Rendered alone, they stack their children.
 | StepperItem | Stepper | `label`, `icon`, `description`, `status` |
 | BreadcrumbItem | Breadcrumbs | `label`, `icon` |
 | FABAction | FloatingActionButton | `label`, `icon`, `on click:` + `#id` |
+| SegmentedItem | SegmentedNav | `label`, `id` |
+| DropdownItem | Dropdown | `label`, `icon`, `disabled`, `destructive`, `separator`, `on click:` |
 
 ### Icon loading
 
@@ -91,17 +103,7 @@ Each needs the cached-entity pattern and hook plumbing.
 |---|---|
 | Calendar | `Entity` + date bindings |
 | ColorPicker | `Entity` + color write-back |
-| Combobox | `Entity` + options + selection |
 | DatePicker | `Entity` + date bindings |
-| Dropdown | `Entity` + item list |
-| HotkeyInput | `Entity` + key capture |
-| InlineEdit | `Entity` + text binding |
-| NumberInputField | `Entity` + numeric binding |
-| RangeSlider | `Entity` + range binding |
-| SearchInput | `Entity` + text binding |
-| SegmentedNav | `Entity` + selection |
-| TagInput | `Entity` + tag list binding |
-| Textarea | `Entity` + multi-line text binding |
 
 ### Overlays — focus + dismissal plumbing
 

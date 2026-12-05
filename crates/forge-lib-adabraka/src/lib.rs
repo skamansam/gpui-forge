@@ -16,22 +16,32 @@ use adabraka_ui::components::avatar::Avatar;
 use adabraka_ui::components::avatar_group::{AvatarGroup, AvatarItem};
 use adabraka_ui::components::button::{Button, ButtonSize, ButtonVariant};
 use adabraka_ui::components::checkbox::Checkbox;
+use adabraka_ui::components::combobox::{Combobox, ComboboxState};
 use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
+use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, DropdownState};
 use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
 use adabraka_ui::components::floating_action_button::{FABSize, FABState, FloatingActionButton};
-use adabraka_ui::components::input::Input;
+use adabraka_ui::components::hotkey_input::{HotkeyInput, HotkeyInputState, HotkeyValue};
+use adabraka_ui::components::inline_edit::{InlineEdit, InlineEditState, InlineEditTrigger};
+use adabraka_ui::components::input::{Input, InputVariant};
 use adabraka_ui::components::input_state::{InputEvent, InputState};
 use adabraka_ui::components::kbd::{KBD, KBDSize};
+use adabraka_ui::components::number_input::{NumberInput, NumberInputSize, NumberInputState};
 use adabraka_ui::components::pagination::Pagination;
 use adabraka_ui::components::progress::ProgressBar;
 use adabraka_ui::components::radio::{Radio, RadioGroup, RadioLayout};
+use adabraka_ui::components::range_slider::{RangeSlider, RangeSliderState};
 use adabraka_ui::components::rating::{Rating, RatingSize, RatingState};
+use adabraka_ui::components::search_input::SearchInput;
+use adabraka_ui::components::segmented_nav::{SegmentedNav, SegmentedNavSize, SegmentedNavState};
 use adabraka_ui::components::select::{Select, SelectOption};
 use adabraka_ui::components::separator::{Separator, SeparatorOrientation};
 use adabraka_ui::components::skeleton::{Skeleton, SkeletonVariant};
 use adabraka_ui::components::slider::{Slider, SliderSize, SliderState};
 use adabraka_ui::components::spinner::{Spinner, SpinnerSize, SpinnerVariant};
 use adabraka_ui::components::stepper::{StepItem, StepStatus, Stepper, StepperState};
+use adabraka_ui::components::tag_input::{TagInput, TagInputState};
+use adabraka_ui::components::textarea::Textarea;
 use adabraka_ui::components::toggle::Toggle;
 use adabraka_ui::display::accordion::Accordion;
 use adabraka_ui::display::badge::{Badge, BadgeVariant};
@@ -1174,11 +1184,649 @@ impl ForgeLibrary for Adabraka {
                 }
                 Some(g.into_any_element())
             }
+            "Textarea" => {
+                let mut t = Textarea::new(SharedString::from(key.to_owned()));
+                if prop(node, "value").is_some() {
+                    let text = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .unwrap_or_default();
+                    if !text.is_empty() {
+                        t = t.value(text);
+                    }
+                }
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    t = t.placeholder(ph);
+                }
+                t = t.variant(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Outline") => InputVariant::Outline,
+                    Some("Ghost") => InputVariant::Ghost,
+                    _ => InputVariant::Default,
+                });
+                if let Some(r) = prop_num(node, "rows") {
+                    t = t.rows(r as usize);
+                }
+                if let Some(r) = prop_num(node, "min_rows") {
+                    t = t.min_rows(r as usize);
+                }
+                if let Some(r) = prop_num(node, "max_rows") {
+                    t = t.max_rows(r as usize);
+                }
+                if prop_bool(node, "auto_grow") {
+                    t = t.auto_grow(true);
+                }
+                if prop_bool(node, "resizable") {
+                    t = t.resizable(true);
+                }
+                if prop_bool(node, "disabled") {
+                    t = t.disabled(true);
+                }
+                if prop_bool(node, "error") {
+                    t = t.error(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_change(move |v: SharedString, _w, cx| {
+                        if let Some(path) = &path {
+                            let (path, s) = (path.clone(), v.to_string());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(s), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(v.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let blurs = calls_for(view, node, "blur");
+                if !blurs.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_blur(move |v: SharedString, _w, cx| {
+                        for (name, args) in &blurs {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(v.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(t.into_any_element())
+            }
+            "NumberInputField" => {
+                // min/max/step/precision have no getters — they bake into
+                // the entity signature and recreate the state when changed.
+                let (min, max, step, prec) = (
+                    prop_num(node, "min"),
+                    prop_num(node, "max"),
+                    prop_num(node, "step").unwrap_or(1.0),
+                    prop_num(node, "precision").unwrap_or(0.0) as usize,
+                );
+                let sig = format!("{min:?}|{max:?}|{step}|{prec}");
+                let state = self.entity(key, &sig, cx, move |cx| {
+                    let mut s = NumberInputState::new(cx);
+                    s.set_min(min, cx);
+                    s.set_max(max, cx);
+                    s.set_step(step);
+                    s.set_precision(prec);
+                    s
+                });
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_f64())
+                        .unwrap_or(0.0);
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut n = NumberInput::new(state);
+                n = n.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("XSmall") | Some("Small") => NumberInputSize::Sm,
+                    Some("Large") | Some("XLarge") => NumberInputSize::Lg,
+                    _ => NumberInputSize::Md,
+                });
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    n = n.placeholder(ph);
+                }
+                if prop(node, "appearance").is_some() {
+                    n = n.show_buttons(prop_bool(node, "appearance"));
+                }
+                if prop_bool(node, "disabled") {
+                    n = n.disabled(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    n = n.on_change(move |v: f64, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(v), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{v}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(n.into_any_element())
+            }
+            "InlineEdit" => {
+                let state = self.entity(key, "", cx, InlineEditState::new);
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .unwrap_or_default();
+                    if v != state.read(cx).value() {
+                        state.update(cx, |s, cx| s.set_value(v, cx));
+                    }
+                }
+                let mut e = InlineEdit::new(state);
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    e = e.placeholder(ph);
+                }
+                if prop_bool(node, "disabled") {
+                    e = e.disabled(true);
+                }
+                e = e.trigger(match prop_str_opt(node, "trigger").as_deref() {
+                    Some("DoubleClick") => InlineEditTrigger::DoubleClick,
+                    _ => InlineEditTrigger::Click,
+                });
+                let saves = calls_for(view, node, "save");
+                let path = binding_of(node, "value");
+                if path.is_some() || !saves.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    e = e.on_save(move |v: &str, _w, cx| {
+                        if let Some(path) = &path {
+                            let (path, s) = (path.clone(), v.to_owned());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(s), cx)
+                            });
+                        }
+                        for (name, args) in &saves {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(v.to_owned());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                if let Some(h) = handler(view, node, "cancel", cx) {
+                    e = e.on_cancel(h);
+                }
+                Some(e.into_any_element())
+            }
+            "TagInput" => {
+                let state = self.entity(key, "", cx, TagInputState::new);
+                if let Some(mt) = prop_num(node, "max_tags") {
+                    let mt = Some(mt as usize);
+                    if mt != state.read(cx).max_tags() {
+                        state.update(cx, |s, cx| s.set_max_tags(mt, cx));
+                    }
+                }
+                if prop(node, "tags").is_some() {
+                    let tags: Vec<String> = match prop(node, "tags").map(|v| view.resolve(v)) {
+                        Some(Json::Array(a)) => a
+                            .iter()
+                            .filter_map(|v| v.as_str().map(str::to_owned))
+                            .collect(),
+                        Some(Json::String(s)) => s
+                            .lines()
+                            .map(str::trim)
+                            .filter(|l| !l.is_empty())
+                            .map(str::to_owned)
+                            .collect(),
+                        _ => Vec::new(),
+                    };
+                    let cur: Vec<String> = state
+                        .read(cx)
+                        .tags()
+                        .iter()
+                        .map(|t| t.to_string())
+                        .collect();
+                    if tags != cur {
+                        state.update(cx, |s, cx| s.set_tags(tags.clone(), cx));
+                    }
+                }
+                let mut t = TagInput::new(state);
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    t = t.placeholder(ph);
+                }
+                if prop_bool(node, "disabled") {
+                    t = t.disabled(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "tags");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_change(move |tags: &[SharedString], _w, cx| {
+                        let json =
+                            Json::Array(tags.iter().map(|t| Json::String(t.to_string())).collect());
+                        if let Some(path) = &path {
+                            let (path, json) = (path.clone(), json.clone());
+                            try_update(&weak, cx, |view, cx| view.update_state(&path, json, cx));
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(
+                                tags.iter()
+                                    .map(|t| t.as_ref())
+                                    .collect::<Vec<_>>()
+                                    .join(","),
+                            );
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(t.into_any_element())
+            }
+            "RangeSlider" => {
+                let state = self.entity(key, "", cx, RangeSliderState::new);
+                let (min, max, step) = (
+                    prop_num(node, "min").unwrap_or(0.0) as f32,
+                    prop_num(node, "max").unwrap_or(100.0) as f32,
+                    prop_num(node, "step").unwrap_or(1.0) as f32,
+                );
+                state.update(cx, |s, cx| {
+                    if s.min() != min {
+                        s.set_min(min, cx);
+                    }
+                    if s.max() != max {
+                        s.set_max(max, cx);
+                    }
+                    if s.step() != step {
+                        s.set_step(step, cx);
+                    }
+                });
+                if prop(node, "value").is_some() {
+                    let pair = match prop(node, "value").map(|v| view.resolve(v)) {
+                        Some(Json::Array(a)) if a.len() == 2 => Some((
+                            a[0].as_f64().unwrap_or(0.0) as f32,
+                            a[1].as_f64().unwrap_or(100.0) as f32,
+                        )),
+                        Some(Json::String(s)) => {
+                            let mut it = s.split(',');
+                            match (it.next(), it.next()) {
+                                (Some(a), Some(b)) => Some((
+                                    a.trim().parse().unwrap_or(0.0),
+                                    b.trim().parse().unwrap_or(100.0),
+                                )),
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    if let Some((lo, hi)) = pair
+                        && (lo, hi) != state.read(cx).range()
+                    {
+                        state.update(cx, |s, cx| s.set_range(lo, hi, cx));
+                    }
+                }
+                let mut r = RangeSlider::new(state);
+                r = r.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => SliderSize::Sm,
+                    Some("Lg") | Some("Xl") => SliderSize::Lg,
+                    _ => SliderSize::Md,
+                });
+                if prop_bool(node, "vertical") {
+                    r = r.vertical();
+                }
+                if prop_bool(node, "disabled") {
+                    r = r.disabled(true);
+                }
+                if prop_bool(node, "show_values") {
+                    r = r.show_values(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "value");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    r = r.on_change(move |lo: f32, hi: f32, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(
+                                    &path,
+                                    Json::Array(vec![Json::from(lo as f64), Json::from(hi as f64)]),
+                                    cx,
+                                )
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(format!("{lo},{hi}"));
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(r.into_any_element())
+            }
+            "SegmentedNav" => {
+                // Items are (id, label) pairs from SegmentedItem children,
+                // `selected` binds a zero-based index like Tabs.
+                let items: Vec<(String, String)> = node
+                    .children
+                    .iter()
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| label.clone());
+                        (id, label)
+                    })
+                    .collect();
+                let selected = prop(node, "selected")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_u64())
+                    .map(|i| i as usize);
+                let initial = selected
+                    .and_then(|i| items.get(i))
+                    .map(|(id, _)| id.clone())
+                    .unwrap_or_default();
+                let sig = format!(
+                    "{}\u{1}{}",
+                    items
+                        .iter()
+                        .map(|(id, _)| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join("\u{1}"),
+                    initial
+                );
+                let state = self.entity(key, &sig, cx, move |_| SegmentedNavState::new(initial));
+                if let Some(i) = selected
+                    && let Some((id, _)) = items.get(i)
+                    && state.read(cx).active().as_str() != id.as_str()
+                {
+                    let id = id.clone();
+                    state.update(cx, |s, cx| s.set_active(id, cx));
+                }
+                let mut nav = SegmentedNav::new(SharedString::from(key.to_owned()), state);
+                for (id, label) in &items {
+                    nav = nav.item(id.clone(), label.clone());
+                }
+                nav = nav.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") | Some("Xs") => SegmentedNavSize::Sm,
+                    Some("Lg") | Some("Xl") => SegmentedNavSize::Lg,
+                    _ => SegmentedNavSize::Md,
+                });
+                if let Some(d) = prop_num(node, "duration") {
+                    nav = nav.duration(std::time::Duration::from_secs_f64(d));
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let ids: Vec<String> = items.iter().map(|(id, _)| id.clone()).collect();
+                    let weak = cx.entity().downgrade();
+                    nav = nav.on_change(move |id: SharedString, _w, cx| {
+                        let idx = ids.iter().position(|i| i == id.as_ref());
+                        if let (Some(path), Some(idx)) = (&path, idx) {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::from(idx as u64), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(nav.into_any_element())
+            }
+            "Dropdown" => {
+                let state = self.entity(key, "", cx, DropdownState::new);
+                // `#trigger` child wins as the trigger. Otherwise a plain
+                // button row from the `label` prop.
+                let trigger: AnyElement = match node
+                    .children
+                    .iter()
+                    .position(|c| c.id.as_deref() == Some("trigger"))
+                {
+                    Some(i) => self
+                        .child_view(&node.children[i], &format!("{key}/trigger"), cx)
+                        .into_any_element(),
+                    None => div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(prop_str(node, "label"))
+                        .child("▾")
+                        .into_any_element(),
+                };
+                let items: Vec<DropdownItem> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "DropdownItem")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        if prop_bool(c, "separator") {
+                            return DropdownItem::separator();
+                        }
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| label.clone());
+                        let mut it = DropdownItem::new(id, label);
+                        let icon = prop_str(c, "icon");
+                        if !icon.is_empty() {
+                            it = it.icon(icon);
+                        }
+                        if prop_bool(c, "disabled") {
+                            it = it.disabled(true);
+                        }
+                        if prop_bool(c, "destructive") {
+                            it = it.destructive(true);
+                        }
+                        if let Some(h) = handler(view, c, "click", cx) {
+                            it = it.on_click(h);
+                        }
+                        it
+                    })
+                    .collect();
+                let mut d = Dropdown::new(state, trigger).items(items);
+                d = d.align(match prop_str_opt(node, "align").as_deref() {
+                    Some("End") => DropdownAlign::End,
+                    _ => DropdownAlign::Start,
+                });
+                if let Some(w) = prop_num(node, "min_width") {
+                    d = d.min_width(px(w as f32));
+                }
+                Some(d.into_any_element())
+            }
+            "Combobox" => {
+                // The widget entity is cached (it owns the focus handle),
+                // selection/search state lives in a separate stable entity.
+                let options: Vec<String> = match prop(node, "options").map(|v| view.resolve(v)) {
+                    Some(Json::Array(a)) => a
+                        .iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect(),
+                    Some(Json::String(s)) => s
+                        .lines()
+                        .map(str::trim)
+                        .filter(|l| !l.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                let cstate = self.entity(&format!("{key}/state"), "", cx, |_| {
+                    ComboboxState::<String>::new()
+                });
+                if prop(node, "value").is_some() {
+                    let v = prop(node, "value")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .unwrap_or_default();
+                    let want: Vec<String> = if v.is_empty() { vec![] } else { vec![v] };
+                    if cstate.read(cx).selected != want {
+                        cstate.update(cx, |s, _| s.selected = want);
+                    }
+                }
+                let ph = prop_str(node, "placeholder");
+                let (multi, disabled, clearable) = (
+                    prop_bool(node, "multiple"),
+                    prop_bool(node, "disabled"),
+                    prop_bool(node, "clearable"),
+                );
+                let sig = format!(
+                    "{}\u{1}{ph}\u{1}{multi}\u{1}{disabled}\u{1}{clearable}",
+                    options.join("\u{1}")
+                );
+                let calls = calls_for(view, node, "change");
+                let searches = calls_for(view, node, "search");
+                let path = binding_of(node, "value");
+                let weak = cx.entity().downgrade();
+                let widget = self.entity(key, &sig, cx, move |cx| {
+                    let mut c = Combobox::<String>::new(options.clone(), &cstate, cx);
+                    if !ph.is_empty() {
+                        c = c.placeholder(ph.clone());
+                    }
+                    c = c
+                        .multi_select(multi)
+                        .disabled(disabled)
+                        .clearable(clearable)
+                        .filter_fn(|item, q| item.to_lowercase().contains(&q.to_lowercase()))
+                        .render_item(|item| SharedString::from(item.clone()));
+                    if path.is_some() || !calls.is_empty() {
+                        let weak = weak.clone();
+                        let path = path.clone();
+                        let calls = calls.clone();
+                        c = c.on_select(move |item: &String, _w, cx| {
+                            if let Some(path) = &path {
+                                let (path, v) = (path.clone(), item.clone());
+                                try_update(&weak, cx, |view, cx| {
+                                    view.update_state(&path, Json::String(v), cx)
+                                });
+                            }
+                            for (name, args) in &calls {
+                                let (name, mut a) = (name.clone(), args.clone());
+                                a.push(item.clone());
+                                try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                            }
+                        });
+                    }
+                    if !searches.is_empty() {
+                        let weak = weak.clone();
+                        c = c.on_search(move |q: &str, cx| {
+                            for (name, args) in &searches {
+                                let (name, mut a) = (name.clone(), args.clone());
+                                a.push(q.to_owned());
+                                try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                            }
+                        });
+                    }
+                    c
+                });
+                let any: AnyView = widget.into();
+                Some(any.into_any_element())
+            }
+            "SearchInput" => {
+                // Cached widget entity — rebuilding would drop focus mid-
+                // typing. The widget owns its SearchInputState internally.
+                let ph = prop_str(node, "placeholder");
+                let calls: Vec<(String, Vec<String>)> = calls_for(view, node, "search")
+                    .into_iter()
+                    .chain(calls_for(view, node, "change"))
+                    .collect();
+                let path = binding_of(node, "value");
+                let weak = cx.entity().downgrade();
+                let widget = self.entity(key, &ph.clone(), cx, move |cx| {
+                    let mut w = SearchInput::new(cx);
+                    if !ph.is_empty() {
+                        w = w.placeholder(ph.clone(), _window, cx);
+                    }
+                    if path.is_some() || !calls.is_empty() {
+                        let weak = weak.clone();
+                        w = w.on_search(
+                            move |q: &str, cx| {
+                                if let Some(path) = &path {
+                                    let (path, s) = (path.clone(), q.to_owned());
+                                    try_update(&weak, cx, |view, cx| {
+                                        view.update_state(&path, Json::String(s), cx)
+                                    });
+                                }
+                                for (name, args) in &calls {
+                                    let (name, mut a) = (name.clone(), args.clone());
+                                    a.push(q.to_owned());
+                                    try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                                }
+                            },
+                            cx,
+                        );
+                    }
+                    w
+                });
+                let any: AnyView = widget.into();
+                Some(any.into_any_element())
+            }
+            "HotkeyInput" => {
+                let state = self.entity(key, "", cx, HotkeyInputState::new);
+                if prop(node, "hotkey").is_some() {
+                    let want = prop(node, "hotkey")
+                        .map(|v| view.resolve(v))
+                        .and_then(|j| j.as_str().map(str::to_owned))
+                        .and_then(|s| parse_hotkey(&s));
+                    let cur = state
+                        .read(cx)
+                        .hotkey()
+                        .map(|h| (h.key.clone(), h.modifiers));
+                    let want = want.map(|h| (h.key.clone(), h.modifiers));
+                    if cur != want {
+                        let hv = want.map(|(k, m)| HotkeyValue::new(k, m));
+                        state.update(cx, |s, cx| s.set_hotkey(hv, cx));
+                    }
+                }
+                let mut h = HotkeyInput::new(state);
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    h = h.placeholder(ph);
+                }
+                if prop_bool(node, "disabled") {
+                    h = h.disabled(true);
+                }
+                let calls = calls_for(view, node, "change");
+                let path = binding_of(node, "hotkey");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    h = h.on_change(move |hv: Option<&HotkeyValue>, _w, cx| {
+                        let s = hv.map(format_hotkey).unwrap_or_default();
+                        if let Some(path) = &path {
+                            let (path, s) = (path.clone(), s.clone());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(s), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(s.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(h.into_any_element())
+            }
             // Item elements render standalone as a stack of their
             // children — parents read their props for the widget parts.
-            "Tab" | "AccordionItem" | "StepperItem" | "BreadcrumbItem" | "FABAction" => {
-                Some(self.stack(node, key, cx, false))
-            }
+            "Tab" | "AccordionItem" | "StepperItem" | "BreadcrumbItem" | "FABAction"
+            | "SegmentedItem" | "DropdownItem" => Some(self.stack(node, key, cx, false)),
             _ => None,
         }
     }
@@ -1306,6 +1954,57 @@ fn handler(
                 .ok();
         }
     })
+}
+
+/// `ctrl+alt+shift+cmd+key` → `HotkeyValue` for the `hotkey` prop.
+fn parse_hotkey(s: &str) -> Option<HotkeyValue> {
+    let mut mods = Modifiers::default();
+    let mut parts = s
+        .split('+')
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .peekable();
+    let mut key = None;
+    while let Some(p) = parts.next() {
+        match p.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" => mods.control = true,
+            "alt" | "option" => mods.alt = true,
+            "shift" => mods.shift = true,
+            "cmd" | "meta" | "super" | "platform" => mods.platform = true,
+            "fn" | "function" => mods.function = true,
+            _ => {
+                if parts.peek().is_some() {
+                    return None;
+                }
+                key = Some(p.to_owned());
+            }
+        }
+    }
+    key.map(|k| HotkeyValue::new(k, mods))
+}
+
+/// `HotkeyValue` → `ctrl+alt+shift+cmd+key` for `{{hotkey}}` write-back.
+fn format_hotkey(h: &HotkeyValue) -> String {
+    let m = &h.modifiers;
+    let mut parts: Vec<&str> = Vec::new();
+    if m.control {
+        parts.push("ctrl");
+    }
+    if m.alt {
+        parts.push("alt");
+    }
+    if m.shift {
+        parts.push("shift");
+    }
+    if m.platform {
+        parts.push("cmd");
+    }
+    if m.function {
+        parts.push("fn");
+    }
+    format!("{}+{}", parts.join("+"), h.key)
+        .trim_start_matches('+')
+        .to_owned()
 }
 
 type ChangeFn = Rc<dyn Fn(Json, &mut Window, &mut App)>;

@@ -10,6 +10,14 @@ state:
   vol: number
   stars: number
   page: number
+  ta: string
+  num: number
+  rng: list<number>
+  tags: list<string>
+  inline: string
+  seg: number
+  combo: string
+  hk: string
 
 base: gpui-kit
 use:
@@ -218,6 +226,65 @@ root:
                     children:
                       - adabraka.FABAction#edit:
                         label: "Edit"
+      - adabraka.Card:
+        children:
+          - adabraka.VStack:
+            children:
+              - Text: "Stateful inputs"
+                style: {weight: semibold}
+              - adabraka.Textarea:
+                placeholder: "multi-line"
+                rows: 3
+                value: $ta
+              - adabraka.HStack:
+                children:
+                  - adabraka.NumberInputField:
+                    min: 0
+                    max: 10
+                    step: 0.5
+                    value: $num
+                    placeholder: "0-10"
+                  - adabraka.InlineEdit:
+                    value: $inline
+                    placeholder: "click to edit"
+              - adabraka.RangeSlider:
+                min: 0
+                max: 100
+                value: $rng
+                show_values: true
+              - adabraka.TagInput:
+                placeholder: "add tag"
+                tags: $tags
+              - adabraka.SegmentedNav:
+                selected: $seg
+                children:
+                  - adabraka.SegmentedItem:
+                    label: "Day"
+                  - adabraka.SegmentedItem:
+                    label: "Week"
+                  - adabraka.SegmentedItem:
+                    label: "Month"
+              - adabraka.Combobox:
+                placeholder: "pick one"
+                value: $combo
+                options: ["alpha", "beta", "gamma"]
+              - adabraka.HStack:
+                children:
+                  - adabraka.SearchInput:
+                    placeholder: "search"
+                  - adabraka.HotkeyInput:
+                    placeholder: "press keys"
+                    hotkey: $hk
+              - adabraka.Dropdown:
+                label: "Actions"
+                children:
+                  - adabraka.DropdownItem:
+                    label: "Edit"
+                  - adabraka.DropdownItem:
+                    separator: true
+                  - adabraka.DropdownItem:
+                    label: "Delete"
+                    destructive: true
       - adabraka.Gauge:
         value: 0.7
         label: "a Gauge"
