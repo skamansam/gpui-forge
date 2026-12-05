@@ -24,6 +24,9 @@ state:
   sh: bool
   bs: bool
   ad: bool
+  cm: bool
+  pm: bool
+  cp: bool
 
 base: gpui-kit
 use:
@@ -326,12 +329,60 @@ root:
                 checked: $bs
               - adabraka.Switch:
                 checked: $ad
+              - adabraka.Switch:
+                checked: $cm
+              - adabraka.Switch:
+                checked: $pm
+              - adabraka.Switch:
+                checked: $cp
           - adabraka.HoverCard:
             children:
               - adabraka.Button#trigger:
                 label: "hover me"
               - Text: "card body"
                 style: {size: 12}
+          - adabraka.Popover:
+            label: "popover"
+            children:
+              - Text: "popover body"
+                style: {size: 12}
+          - adabraka.Toast:
+            position: BottomRight
+            children:
+              - adabraka.ToastItem#hello:
+                title: "saved"
+                variant: Success
+                persistent: true
+          - adabraka.ContextMenu:
+            open: $cm
+            x: 40
+            y: 220
+            children:
+              - adabraka.ContextMenuItem:
+                label: "cut"
+              - adabraka.ContextMenuItem:
+                separator: true
+              - adabraka.ContextMenuItem:
+                label: "delete"
+                disabled: true
+          - adabraka.PopoverMenu:
+            open: $pm
+            x: 40
+            y: 300
+            children:
+              - adabraka.PopoverMenuItem:
+                label: "one"
+              - adabraka.PopoverMenuItem:
+                label: "two"
+          - adabraka.CommandPalette:
+            open: $cp
+            children:
+              - adabraka.CommandItem:
+                label: "open file"
+                shortcut: "ctrl+o"
+              - adabraka.CommandItem:
+                label: "quit"
+                category: "app"
           - adabraka.Sheet:
             open: $sh
             title: "a Sheet"

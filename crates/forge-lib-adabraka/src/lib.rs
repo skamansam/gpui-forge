@@ -55,8 +55,13 @@ use adabraka_ui::navigation::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
 use adabraka_ui::navigation::tabs::{TabItem, TabPanel, TabVariant, Tabs};
 use adabraka_ui::overlays::alert_dialog::AlertDialog;
 use adabraka_ui::overlays::bottom_sheet::{BottomSheet, BottomSheetSize};
+use adabraka_ui::overlays::command_palette::{Command, CommandPalette};
+use adabraka_ui::overlays::context_menu::{ContextMenu, ContextMenuItem};
 use adabraka_ui::overlays::hover_card::{HoverCard, HoverCardAlignment, HoverCardPosition};
+use adabraka_ui::overlays::popover::{Popover, PopoverContent};
+use adabraka_ui::overlays::popover_menu::{PopoverMenu, PopoverMenuItem};
 use adabraka_ui::overlays::sheet::{Sheet, SheetSide, SheetSize};
+use adabraka_ui::overlays::toast::{ToastItem, ToastManager, ToastPosition, ToastVariant};
 
 /// `adabraka.*` adapter — register with `view.register_library(Adabraka)`.
 ///
@@ -81,6 +86,11 @@ pub struct Adabraka {
     /// is a shape signature. A changed signature drops and recreates the
     /// entity so a doc edit cannot leave stale widget state behind.
     states: RefCell<HashMap<String, (AnyEntity, String)>>,
+    /// `Toast` reconcile — `(dedupe key, toast id)` per node key. A toast
+    /// fires once when its `ToastItem` child appears and never re-fires.
+    toasted: RefCell<HashMap<String, Vec<(String, u64)>>>,
+    /// Toast id source — ids must not collide while a toast is live.
+    toast_seq: Cell<u64>,
 }
 
 /// The binding a subscription reads at event time — refreshed every render
@@ -124,6 +134,8 @@ impl Adabraka {
             selects: RefCell::new(HashMap::new()),
             views: RefCell::new(HashMap::new()),
             states: RefCell::new(HashMap::new()),
+            toasted: RefCell::new(HashMap::new()),
+            toast_seq: Cell::new(0),
         }
     }
 
@@ -146,6 +158,28 @@ impl Adabraka {
             return e;
         }
         let e = cx.new(init);
+        states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
+        e
+    }
+
+    /// `entity` for widgets whose constructor also needs the window —
+    /// `CommandPalette::new(window, cx, …)` for example.
+    fn entity_win<T: 'static>(
+        &self,
+        key: &str,
+        sig: &str,
+        window: &mut Window,
+        cx: &mut Context<ForgeView>,
+        init: impl FnOnce(&mut Window, &mut Context<T>) -> T,
+    ) -> Entity<T> {
+        let mut states = self.states.borrow_mut();
+        if let Some((e, old)) = states.get(key)
+            && *old == sig
+            && let Ok(e) = e.clone().downcast()
+        {
+            return e;
+        }
+        let e = cx.new(|cx| init(window, cx));
         states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
         e
     }
@@ -779,6 +813,275 @@ impl ForgeLibrary for Adabraka {
                     h = h.close_delay(std::time::Duration::from_secs_f64(d / 1000.0));
                 }
                 Some(h.into_any_element())
+            }
+            "Popover" => {
+                // `#trigger` child wins. The `label` prop is the fallback.
+                // Other children form the content — proxy `AnyView`s stay
+                // live inside the deferred anchored layer.
+                let mut trigger: Option<AnyElement> = None;
+                let mut bodies: Vec<AnyView> = Vec::new();
+                for (i, c) in node.children.iter().enumerate() {
+                    if c.id.as_deref() == Some("trigger") {
+                        trigger = Some(
+                            self.child_view(c, &format!("{key}/{i}"), cx)
+                                .into_any_element(),
+                        );
+                    } else {
+                        bodies.push(self.child_view(c, &format!("{key}/{i}"), cx));
+                    }
+                }
+                let mut p = Popover::new(SharedString::from(key.to_owned())).anchor(
+                    match prop_str_opt(node, "anchor").as_deref() {
+                        Some("TopCenter") | Some("top-center") => Anchor::TopCenter,
+                        Some("TopRight") | Some("top-right") => Anchor::TopRight,
+                        Some("BottomLeft") | Some("bottom-left") => Anchor::BottomLeft,
+                        Some("BottomCenter") | Some("bottom-center") => Anchor::BottomCenter,
+                        Some("BottomRight") | Some("bottom-right") => Anchor::BottomRight,
+                        _ => Anchor::TopLeft,
+                    },
+                );
+                if prop_str_opt(node, "mouse_button").as_deref() == Some("right") {
+                    p = p.mouse_button(MouseButton::Right);
+                }
+                p = p.trigger(trigger.unwrap_or_else(|| {
+                    div()
+                        .child(if prop_str(node, "label").is_empty() {
+                            "Open".into()
+                        } else {
+                            prop_str(node, "label")
+                        })
+                        .into_any_element()
+                }));
+                p = p.content(move |window, cx| {
+                    let bodies = bodies.clone();
+                    cx.new(|cx| {
+                        PopoverContent::new(window, cx, move |_, _| {
+                            let mut d = div().flex().flex_col().gap_1().p_2();
+                            for v in &bodies {
+                                d = d.child(v.clone());
+                            }
+                            d.into_any_element()
+                        })
+                    })
+                });
+                Some(p.into_any_element())
+            }
+            "ContextMenu" => {
+                // Declarative mount: `open` + `x`/`y` place the menu. Place
+                // the element at doc root so the dismiss backdrop covers it.
+                if !resolve_bool(view, node, "open") {
+                    return Some(div().into_any_element());
+                }
+                let pos = point(
+                    px(prop_num(node, "x").unwrap_or(0.0) as f32),
+                    px(prop_num(node, "y").unwrap_or(0.0) as f32),
+                );
+                let items: Vec<ContextMenuItem> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "ContextMenuItem")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        if prop_bool(c, "separator") || prop_bool(c, "divider") {
+                            return ContextMenuItem::separator();
+                        }
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| label.clone());
+                        let mut it = ContextMenuItem::new(id, label);
+                        let icon = prop_str(c, "icon");
+                        if !icon.is_empty() {
+                            it = it.icon(icon);
+                        }
+                        if prop_bool(c, "disabled") {
+                            it = it.disabled(true);
+                        }
+                        if let Some(h) = handler(view, c, "click", cx) {
+                            it = it.on_click(h);
+                        }
+                        it
+                    })
+                    .collect();
+                Some(
+                    ContextMenu::new(pos)
+                        .items(items)
+                        .on_close(dismiss(view, node, "close", cx))
+                        .into_any_element(),
+                )
+            }
+            "PopoverMenu" => {
+                if !resolve_bool(view, node, "open") {
+                    return Some(div().into_any_element());
+                }
+                let pos = point(
+                    px(prop_num(node, "x").unwrap_or(0.0) as f32),
+                    px(prop_num(node, "y").unwrap_or(0.0) as f32),
+                );
+                let items: Vec<PopoverMenuItem> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "PopoverMenuItem")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| label.clone());
+                        let mut it = PopoverMenuItem::new(id, label);
+                        let icon = prop_str(c, "icon");
+                        if !icon.is_empty() {
+                            it = it.icon(icon);
+                        }
+                        if prop_bool(c, "disabled") {
+                            it = it.disabled(true);
+                        }
+                        if let Some(h) = handler(view, c, "click", cx) {
+                            it = it.on_click(h);
+                        }
+                        it
+                    })
+                    .collect();
+                Some(
+                    PopoverMenu::new(pos, items)
+                        .on_close(dismiss(view, node, "close", cx))
+                        .into_any_element(),
+                )
+            }
+            "CommandPalette" => {
+                if !resolve_bool(view, node, "open") {
+                    return Some(div().into_any_element());
+                }
+                let commands: Vec<Command> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "CommandItem")
+                    .map(|c| {
+                        let name = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| name.clone());
+                        let mut cmd = Command::new(id, name);
+                        let d = prop_str(c, "description");
+                        if !d.is_empty() {
+                            cmd = cmd.description(d);
+                        }
+                        let icon = prop_str(c, "icon");
+                        if !icon.is_empty() {
+                            cmd = cmd.icon(icon);
+                        }
+                        let cat = prop_str(c, "category");
+                        if !cat.is_empty() {
+                            cmd = cmd.category(cat);
+                        }
+                        let sc = prop_str(c, "shortcut");
+                        if !sc.is_empty() {
+                            cmd = cmd.shortcut(sc);
+                        }
+                        if let Some(h) = handler(view, c, "select", cx) {
+                            cmd = cmd.on_select(h);
+                        }
+                        cmd
+                    })
+                    .collect();
+                let sig = commands
+                    .iter()
+                    .map(|c| c.id.to_string())
+                    .collect::<Vec<_>>()
+                    .join("|");
+                let on_close = dismiss(view, node, "close", cx);
+                let state = self.entity_win(
+                    &format!("{key}/palette"),
+                    &sig,
+                    window,
+                    cx,
+                    move |window, cx| CommandPalette::new(window, cx, commands).on_close(on_close),
+                );
+                let any: AnyView = state.into();
+                Some(any.into_any_element())
+            }
+            "Toast" => {
+                // Manager mounts at `open` + `position`. `ToastItem` children
+                // reconcile against the live queue — an item fires once when
+                // it appears in the doc, never re-fires.
+                let pos = prop_str_opt(node, "position").unwrap_or_else(|| "BottomRight".into());
+                let max = prop_num(node, "max").unwrap_or(5.0) as usize;
+                let sig = format!("{pos}|{max}");
+                let tkey = format!("{key}/toasts");
+                let fresh = !matches!(self.states.borrow().get(&tkey), Some((_, s)) if *s == sig);
+                if fresh {
+                    self.toasted.borrow_mut().remove(key);
+                }
+                let mgr = self.entity(&tkey, &sig, cx, move |cx| {
+                    ToastManager::new(cx)
+                        .position(match pos.as_str() {
+                            "TopLeft" | "top-left" => ToastPosition::TopLeft,
+                            "TopCenter" | "top-center" => ToastPosition::TopCenter,
+                            "TopRight" | "top-right" => ToastPosition::TopRight,
+                            "BottomLeft" | "bottom-left" => ToastPosition::BottomLeft,
+                            "BottomCenter" | "bottom-center" => ToastPosition::BottomCenter,
+                            _ => ToastPosition::BottomRight,
+                        })
+                        .max_toasts(max)
+                });
+                let mut added = self.toasted.borrow_mut();
+                let entry = added.entry(key.to_owned()).or_default();
+                let mut seen: Vec<String> = Vec::new();
+                for (i, c) in node.children.iter().enumerate() {
+                    if c.element.name != "ToastItem" {
+                        continue;
+                    }
+                    let dedupe =
+                        c.id.clone()
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| format!("{}:{i}", prop_str(c, "title")));
+                    seen.push(dedupe.clone());
+                    if entry.iter().any(|(k, _)| *k == dedupe) {
+                        continue;
+                    }
+                    let tid = self.toast_seq.get() + 1;
+                    self.toast_seq.set(tid);
+                    let mut t = ToastItem::new(tid, prop_str(c, "title"));
+                    let d = prop_str(c, "description");
+                    if !d.is_empty() {
+                        t = t.description(d);
+                    }
+                    t = t.variant(match prop_str_opt(c, "variant").as_deref() {
+                        Some("Success") | Some("success") => ToastVariant::Success,
+                        Some("Warning") | Some("warning") => ToastVariant::Warning,
+                        Some("Error") | Some("error") => ToastVariant::Error,
+                        _ => ToastVariant::Default,
+                    });
+                    if let Some(ms) = prop_num(c, "duration") {
+                        t = t.duration(std::time::Duration::from_millis(ms as u64));
+                    }
+                    if prop_bool(c, "persistent") {
+                        t = t.persistent();
+                    }
+                    mgr.update(cx, |m, cx| m.add_toast_no_dismiss(t, cx));
+                    entry.push((dedupe, tid));
+                }
+                let gone: Vec<u64> = entry
+                    .iter()
+                    .filter(|(k, _)| !seen.contains(k))
+                    .map(|(_, tid)| *tid)
+                    .collect();
+                for tid in gone {
+                    mgr.update(cx, |m, cx| m.dismiss_toast(tid, cx));
+                }
+                entry.retain(|(k, _)| seen.contains(k));
+                let any: AnyView = mgr.into();
+                Some(any.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(

@@ -34,7 +34,7 @@ into the widget on the next render when it differs.
 | `value: $s` on pickers | `Calendar`/`DatePicker` write ISO `yyyy-mm-dd` strings. `ColorPicker` writes `#rrggbb` hex |
 | `page: $i` | `Pagination` writes the one-based page |
 | `expanded: $b` | `Accordion`/`ExpandableCard` expansion state, per item or per card |
-| `open: $b` | `AlertDialog`, `Sheet`, `BottomSheet` mount while truthy. Dismiss (cancel/action/backdrop/close) writes `false` back |
+| `open: $b` | `AlertDialog`, `Sheet`, `BottomSheet`, `ContextMenu`, `PopoverMenu`, `CommandPalette` mount while truthy. Dismiss writes `false` back |
 | `on change:` / `on select:` / `on click:` / `on blur:` | Fires the named `call:` handler. `on change:` does not fire for programmatic `value:` pushes |
 | `on click:` on `DropdownItem` / `FABAction` | Fires per item |
 | `on close:` / `on cancel:` / `on action:` | Overlay dismissal hooks — fire after the `open:` write-back |
@@ -54,6 +54,10 @@ Item elements act as typed children with their own props:
 | `BreadcrumbItem` | `Breadcrumbs` | `label`, `href` |
 | `DropdownItem` | `Dropdown` | `label`, `icon`, `disabled`, `destructive`, `separator`, `on click:` |
 | `FABAction` | `FloatingActionButton` | `icon`, `label`, `on click:` |
+| `ContextMenuItem` | `ContextMenu` | `label`, `icon`, `disabled`, `separator`, `on click:` |
+| `PopoverMenuItem` | `PopoverMenu` | `label`, `icon`, `disabled`, `on click:` |
+| `CommandItem` | `CommandPalette` | `label`, `description`, `icon`, `category`, `shortcut`, `on select:` |
+| `ToastItem` | `Toast` | `title`, `description`, `variant`, `duration` (ms), `persistent` |
 
 Named slots (`#name`) carry content the parent places itself. A child
 element named `#trigger` becomes the `Dropdown` trigger instead of the
@@ -133,6 +137,11 @@ layout helpers the catalog does not name.
 | `Sheet` | `open`, `title`, `side`, `size`, `close_on_backdrop`, `hide_close` + children, `#footer` child |
 | `BottomSheet` | `open`, `title`, `size`, `close_on_backdrop` + children, `#actions` child |
 | `HoverCard` | `#trigger` child + content children, `position`, `align`, `open_delay`, `close_delay` (ms) |
+| `Popover` | `label` or `#trigger` child + content children, `anchor`, `mouse_button` |
+| `ContextMenu` | `open`, `x`, `y` + `ContextMenuItem` children, `on close:` |
+| `PopoverMenu` | `open`, `x`, `y` + `PopoverMenuItem` children, `on close:` |
+| `CommandPalette` | `open` + `CommandItem` children, `on select:`/`on close:` |
+| `Toast` | `position`, `max` + `ToastItem` children — each fires once when it appears |
 
 Overlay elements mount an `absolute inset-0` layer inside their parent.
 Put them at doc root so the backdrop covers the window.

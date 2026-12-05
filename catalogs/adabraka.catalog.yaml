@@ -335,14 +335,54 @@ elements:
     summary: "CommandPalette — adabraka-ui, via Command."
     component: adabraka_ui::overlays::command_palette::CommandPalette
     canvas: Command
-    children: any
+    children: [CommandItem]
+    props:
+      open: bool
+    events:
+      close: null
+  CommandItem:
+    icon: terminal
+    group: Components
+    summary: "One command in a `CommandPalette`."
+    component: adabraka_ui::overlays::command_palette::Command
+    content: label
+    props:
+      label: string
+      id: string
+      description: string
+      icon: icon
+      category: string
+      shortcut: string
+    events:
+      select:
   ContextMenu:
     icon: mouse-pointer-click
     group: Components
     summary: "ContextMenu — adabraka-ui, via ContextMenu."
     component: adabraka_ui::overlays::context_menu::ContextMenu
     canvas: ContextMenu
-    children: any
+    children: [ContextMenuItem]
+    props:
+      open: bool
+      x: number
+      y: number
+    events:
+      close: null
+  ContextMenuItem:
+    icon: menu
+    group: Components
+    summary: "One entry in a `ContextMenu` — `separator: true` makes a divider."
+    component: adabraka_ui::overlays::context_menu::ContextMenuItem
+    content: label
+    props:
+      label: string
+      id: string
+      icon: icon
+      disabled: bool
+      separator: bool
+      divider: bool
+    events:
+      click:
   CopyButton:
     icon: clipboard
     group: Components
@@ -563,6 +603,14 @@ elements:
     component: adabraka_ui::overlays::popover::Popover
     canvas: Popover
     children: any
+    props:
+      label: string
+      anchor:
+        type: enum
+        values: [TopLeft, TopCenter, TopRight, BottomLeft, BottomCenter, BottomRight]
+      mouse_button:
+        type: enum
+        values: [left, right]
   RadioGroup:
     icon: circle-dot
     group: Components
@@ -742,9 +790,30 @@ elements:
   Toast:
     icon: bell
     group: Components
-    summary: "Toast — adabraka-ui, via Notification."
-    component: adabraka_ui::overlays::toast::ToastItem
+    summary: "Toast — adabraka-ui toast queue manager + ToastItem children."
+    component: adabraka_ui::overlays::toast::ToastManager
     canvas: Notification
+    children: [ToastItem]
+    props:
+      position:
+        type: enum
+        values: [TopLeft, TopCenter, TopRight, BottomLeft, BottomCenter, BottomRight]
+      max: number
+  ToastItem:
+    icon: bell
+    group: Components
+    summary: "One toast queued on a `Toast` manager — fires once when it appears."
+    component: adabraka_ui::overlays::toast::ToastItem
+    content: title
+    props:
+      title: string
+      id: string
+      description: string
+      variant:
+        type: enum
+        values: [Default, Success, Warning, Error]
+      duration: number
+      persistent: bool
   Toggle:
     icon: toggle-left
     group: Components
@@ -1029,7 +1098,26 @@ elements:
     summary: Popover-hosted menu.
     component: adabraka_ui::overlays::popover_menu::PopoverMenu
     canvas: Popover
-    children: any
+    children: [PopoverMenuItem]
+    props:
+      open: bool
+      x: number
+      y: number
+    events:
+      close: null
+  PopoverMenuItem:
+    icon: square-menu
+    group: Overlays
+    summary: "One entry in a `PopoverMenu`."
+    component: adabraka_ui::overlays::popover_menu::PopoverMenuItem
+    content: label
+    props:
+      label: string
+      id: string
+      icon: icon
+      disabled: bool
+    events:
+      click:
 
   DropZone:
     icon: square-dashed

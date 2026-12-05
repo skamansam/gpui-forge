@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 50 elements** (+ 3 name aliases, + 7 item child elements)
-- **Declared, not implemented: 42**
+- **Implemented: 55 elements** (+ 3 name aliases, + 11 item child elements)
+- **Declared, not implemented: 37**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -74,6 +74,11 @@ push into the state on each render when they differ.
 | Sheet | `overlays::sheet::Sheet` | `Entity`, `open` gates mount, `side`/`size`, `#footer` slot, `on_close` dismiss |
 | BottomSheet | `overlays::bottom_sheet::BottomSheet` | `RenderOnce`, `open` gates mount, `size`, `#actions` slot, `on_close` dismiss |
 | HoverCard | `overlays::hover_card::HoverCard` | `RenderOnce`, `#trigger` + content children, `position`/`align`/`open_delay`/`close_delay` (ms) |
+| Popover | `overlays::popover::Popover` | `RenderOnce`, `#trigger` or `label`, content children via proxy views, `anchor`, `mouse_button` |
+| ContextMenu | `overlays::context_menu::ContextMenu` | `RenderOnce`, `open` + `x`/`y` mount, `ContextMenuItem` children, `on close:` |
+| PopoverMenu | `overlays::popover_menu::PopoverMenu` | `RenderOnce`, `open` + `x`/`y` mount, `PopoverMenuItem` children, `on close:` |
+| CommandPalette | `overlays::command_palette::CommandPalette` | `Entity` (window ctor), `open` gate, `CommandItem` children, `on select:`/`on close:` |
+| Toast | `overlays::toast::ToastManager` | `Entity` queue manager, `ToastItem` children reconcile once-only, `position`/`max` |
 
 ### Item child elements
 
@@ -100,19 +105,12 @@ named icons hit the staged `icons/*.svg` set on both targets.
 
 Grouped by what the port needs.
 
-### Overlays — anchored + imperative cases
+### Overlays — done
 
-`AlertDialog`/`Sheet`/`BottomSheet`/`HoverCard` have arms. Their `inset_0`
-layers span the parent container — put overlay elements at doc root so
-they cover the window. The remaining five need real anchoring or a store.
-
-| Element | Blocker |
-|---|---|
-| CommandPalette | overlay + filter input + item list |
-| ContextMenu | positioned overlay |
-| Popover | `content` closure `Fn(&mut Window, &mut App) -> Entity<PopoverContent>` — needs factory plumbing |
-| PopoverMenu | anchored menu overlay |
-| Toast | `ToastManager` imperative queue — needs a view-level store |
+All nine overlay arms landed. Their `inset_0` layers span the parent
+container — put overlay elements at doc root so they cover the window.
+`ContextMenu`/`PopoverMenu` mount declaratively (`open` + `x`/`y`) —
+right-click position wiring stays upstream-side for now.
 
 ### Navigation and composite containers
 

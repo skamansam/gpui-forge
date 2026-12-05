@@ -65,6 +65,35 @@ root:
     - adabraka.AlertDialog:
       open: $ad
       title: "sure?"
+    - adabraka.Popover:
+      label: "open"
+      children:
+        - Text: "body"
+    - adabraka.ContextMenu:
+      open: $cm
+      x: 10
+      y: 10
+      children:
+        - adabraka.ContextMenuItem:
+          label: "cut"
+    - adabraka.PopoverMenu:
+      open: $pm
+      x: 10
+      y: 40
+      children:
+        - adabraka.PopoverMenuItem:
+          label: "one"
+    - adabraka.CommandPalette:
+      open: $cp
+      children:
+        - adabraka.CommandItem:
+          label: "quit"
+    - adabraka.Toast:
+      position: BottomRight
+      children:
+        - adabraka.ToastItem#one:
+          title: "saved"
+          persistent: true
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"
