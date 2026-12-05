@@ -52,7 +52,7 @@ frame.
   choices.
 
 `Tab` cycles focusables in document order. The widget contract is in
-[ratatui-widgets.md](../format/ratatui-widgets.md).
+[ratatui-widgets.md](../reference/ratatui-widgets.md).
 
 ## Native-only widgets
 

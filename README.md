@@ -31,7 +31,7 @@
 <h4>
     <a href="https://gpui-forge.rudeboy.dev">Docs &amp; Live Editor</a>
   <span> · </span>
-    <a href="docs/start/getting-started.md">Getting Started</a>
+    <a href="docs/tutorials/getting-started.md">Getting Started</a>
   <span> · </span>
     <a href="https://github.com/skamansam/gpui-forge/issues/">Report Bug</a>
   <span> · </span>
@@ -362,7 +362,7 @@ view.set_hook("app.increment", |args, view, cx| { /* your logic */ });
 ```
 
 The full command surface is documented in
-[docs/cli/forge-cli.md](docs/cli/forge-cli.md) — highlights:
+[docs/reference/forge-cli.md](docs/reference/forge-cli.md) — highlights:
 
 | Command | Purpose |
 |---|---|

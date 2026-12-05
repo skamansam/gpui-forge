@@ -32,4 +32,4 @@ The page picks a canvas per example, matching what the
 
 The editor's **Examples…** picker loads any of these documents — curated
 examples and showcases share one list. You can remix them, then
-[share the result](editor.md#sharing-and-files) as a link.
+[share the result](../how-to/editor.md#sharing-and-files) as a link.

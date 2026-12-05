@@ -2,7 +2,7 @@
 
 > Generated from [ALL-COMPONENTS.md](https://github.com/skamansam/gpui-forge/blob/main/ALL-COMPONENTS.md) by `site/scripts/generate-components.mjs` — do not edit by hand.
 
-Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with `base:` and pulls adapter libraries in through `use:` imports — see [adapters](adapters.md).
+Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with `base:` and pulls adapter libraries in through `use:` imports — see [adapters](../how-to/adapters.md).
 
 **1007 supported elements** across 21 sets. 314 upstream exports were reviewed and deliberately not exposed. Each carries a reason below — value types, traits, engine handles, or runtime requirements a declarative document cannot express.
 

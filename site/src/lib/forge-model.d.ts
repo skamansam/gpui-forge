@@ -65,7 +65,7 @@ export type Path = PathSegment[];
 export type Unit = "Px" | "Rem" | "Percent" | "Fr";
 export type BindingMode = "OneWay" | "TwoWay";
 /**
- * Control-flow modifier — `if`, `for`, `with` or `match` (`docs/format/forge-yaml.md`).
+ * Control-flow modifier — `if`, `for`, `with` or `match` (`docs/reference/forge-yaml.md`).
  *
  * `children` always holds the primary branch: the then-body, loop body,
 * or scoped body. `match` uses `cases` instead and carries no `children`.
