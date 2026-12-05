@@ -53,6 +53,10 @@ use adabraka_ui::display::badge::{Badge, BadgeVariant};
 use adabraka_ui::display::card::Card;
 use adabraka_ui::navigation::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
 use adabraka_ui::navigation::tabs::{TabItem, TabPanel, TabVariant, Tabs};
+use adabraka_ui::overlays::alert_dialog::AlertDialog;
+use adabraka_ui::overlays::bottom_sheet::{BottomSheet, BottomSheetSize};
+use adabraka_ui::overlays::hover_card::{HoverCard, HoverCardAlignment, HoverCardPosition};
+use adabraka_ui::overlays::sheet::{Sheet, SheetSide, SheetSize};
 
 /// `adabraka.*` adapter — register with `view.register_library(Adabraka)`.
 ///
@@ -87,7 +91,7 @@ type Live = (
     Vec<(String, Vec<String>)>,
 );
 
-/// A cached `Select` entity plus the shape signature it was built from —
+/// A cached `Select` entity plus the shape signature from its creation —
 /// a rebuild only happens when the signature changes.
 type SelectCache = HashMap<String, (Entity<Select<String>>, String)>;
 
@@ -587,6 +591,194 @@ impl ForgeLibrary for Adabraka {
                     d = d.child(v);
                 }
                 Some(d.into_any_element())
+            }
+            "AlertDialog" => {
+                // Real overlay — mounts only while `open` resolves true. An
+                // empty element (not `None`) keeps the canvas from falling
+                // back to the `canvas:` analog for a closed overlay.
+                if !resolve_bool(view, node, "open") {
+                    return Some(div().into_any_element());
+                }
+                let title = prop_str(node, "title");
+                let description = prop_str(node, "description");
+                let cancel = prop_str(node, "cancel");
+                let action = prop_str(node, "action");
+                let destructive = prop_bool(node, "destructive");
+                let sig = format!("{title}|{description}|{cancel}|{action}|{destructive}");
+                let on_cancel = dismiss(view, node, "cancel", cx);
+                let on_action = dismiss(view, node, "action", cx);
+                let state = self.entity(&format!("{key}/alert"), &sig, cx, move |cx| {
+                    let mut d = AlertDialog::new(cx);
+                    if !title.is_empty() {
+                        d = d.title(title);
+                    }
+                    if !description.is_empty() {
+                        d = d.description(description);
+                    }
+                    if !cancel.is_empty() {
+                        d = d.cancel_text(cancel);
+                    }
+                    if !action.is_empty() {
+                        d = d.action_text(action);
+                    }
+                    d.destructive(destructive)
+                        .on_cancel(on_cancel)
+                        .on_action(on_action)
+                });
+                let any: AnyView = state.into();
+                Some(any.into_any_element())
+            }
+            "Sheet" => {
+                if !resolve_bool(view, node, "open") {
+                    return Some(div().into_any_element());
+                }
+                // Child proxy views refresh each render, so `AnyView` handles
+                // baked into the entity stay live. The sig carries the child
+                // names so structural edits recreate the sheet.
+                let mut content = div().flex().flex_col().gap_2().p_4();
+                let mut footer = div().flex().gap_2();
+                let mut has_footer = false;
+                for (i, c) in node.children.iter().enumerate() {
+                    let v = self
+                        .child_view(c, &format!("{key}/{i}"), cx)
+                        .into_any_element();
+                    if c.id.as_deref() == Some("footer") {
+                        has_footer = true;
+                        footer = footer.child(v);
+                    } else {
+                        content = content.child(v);
+                    }
+                }
+                let title = prop_str(node, "title");
+                let side = prop_str_opt(node, "side").unwrap_or_else(|| "Right".into());
+                let size = prop_str_opt(node, "size").unwrap_or_else(|| "Md".into());
+                let backdrop = !prop(node, "close_on_backdrop")
+                    .map(|v| matches!(view.resolve(v), Json::Bool(false)))
+                    .unwrap_or(false);
+                let show_close = !prop_bool(node, "hide_close");
+                let kids: String = node
+                    .children
+                    .iter()
+                    .map(|c| c.element.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join("|");
+                let sig =
+                    format!("{title}|{side}|{size}|{backdrop}|{show_close}|{has_footer}|{kids}");
+                let on_close = dismiss(view, node, "close", cx);
+                let state = self.entity(&format!("{key}/sheet"), &sig, cx, move |cx| {
+                    let mut s = Sheet::new(cx)
+                        .side(match side.as_str() {
+                            "Left" | "left" => SheetSide::Left,
+                            "Top" | "top" => SheetSide::Top,
+                            "Bottom" | "bottom" => SheetSide::Bottom,
+                            _ => SheetSide::Right,
+                        })
+                        .size(match size.as_str() {
+                            "Sm" | "sm" => SheetSize::Sm,
+                            "Lg" | "lg" => SheetSize::Lg,
+                            "Xl" | "xl" => SheetSize::Xl,
+                            _ => SheetSize::Md,
+                        })
+                        .close_on_backdrop_click(backdrop)
+                        .show_close_button(show_close)
+                        .content(content)
+                        .on_close(on_close);
+                    if !title.is_empty() {
+                        s = s.title(title);
+                    }
+                    if has_footer {
+                        s = s.footer(footer);
+                    }
+                    s
+                });
+                let any: AnyView = state.into();
+                Some(any.into_any_element())
+            }
+            "BottomSheet" => {
+                if !resolve_bool(view, node, "open") {
+                    return Some(div().into_any_element());
+                }
+                let title = prop_str(node, "title");
+                let size = prop_str_opt(node, "size").unwrap_or_else(|| "Md".into());
+                let backdrop = !prop(node, "close_on_backdrop")
+                    .map(|v| matches!(view.resolve(v), Json::Bool(false)))
+                    .unwrap_or(false);
+                let mut content = div().flex().flex_col().gap_2();
+                let mut actions = div().flex().gap_2();
+                let mut has_actions = false;
+                for (i, c) in node.children.iter().enumerate() {
+                    let v = self
+                        .child_view(c, &format!("{key}/{i}"), cx)
+                        .into_any_element();
+                    if c.id.as_deref() == Some("actions") {
+                        has_actions = true;
+                        actions = actions.child(v);
+                    } else {
+                        content = content.child(v);
+                    }
+                }
+                let mut s = BottomSheet::new()
+                    .size(match size.as_str() {
+                        "Sm" | "sm" => BottomSheetSize::Sm,
+                        "Lg" | "lg" => BottomSheetSize::Lg,
+                        "Xl" | "xl" => BottomSheetSize::Xl,
+                        _ => BottomSheetSize::Md,
+                    })
+                    .close_on_backdrop_click(backdrop)
+                    .content(content)
+                    .on_close(dismiss(view, node, "close", cx));
+                if !title.is_empty() {
+                    s = s.title(title);
+                }
+                if has_actions {
+                    s = s.actions(actions);
+                }
+                Some(s.into_any_element())
+            }
+            "HoverCard" => {
+                // `id: trigger` child is the trigger. `id: content` (or the
+                // remaining children) form the card body.
+                let mut trigger: Option<AnyElement> = None;
+                let mut body = div().flex().flex_col().gap_1();
+                for (i, c) in node.children.iter().enumerate() {
+                    let v = self
+                        .child_view(c, &format!("{key}/{i}"), cx)
+                        .into_any_element();
+                    match c.id.as_deref() {
+                        Some("trigger") => trigger = Some(v),
+                        _ => body = body.child(v),
+                    }
+                }
+                let trigger = trigger.unwrap_or_else(|| {
+                    div()
+                        .child(if node_text(node).is_empty() {
+                            "?".into()
+                        } else {
+                            node_text(node)
+                        })
+                        .into_any_element()
+                });
+                let mut h = HoverCard::new()
+                    .trigger(trigger)
+                    .content(body)
+                    .position(match prop_str_opt(node, "position").as_deref() {
+                        Some("Top") | Some("top") => HoverCardPosition::Top,
+                        Some("Left") | Some("left") => HoverCardPosition::Left,
+                        Some("Right") | Some("right") => HoverCardPosition::Right,
+                        _ => HoverCardPosition::Bottom,
+                    })
+                    .alignment(match prop_str_opt(node, "align").as_deref() {
+                        Some("Start") | Some("start") => HoverCardAlignment::Start,
+                        Some("End") | Some("end") => HoverCardAlignment::End,
+                        _ => HoverCardAlignment::Center,
+                    });
+                if let Some(d) = prop_num(node, "open_delay") {
+                    h = h.open_delay(std::time::Duration::from_secs_f64(d / 1000.0));
+                }
+                if let Some(d) = prop_num(node, "close_delay") {
+                    h = h.close_delay(std::time::Duration::from_secs_f64(d / 1000.0));
+                }
+                Some(h.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(
@@ -1656,8 +1848,8 @@ impl ForgeLibrary for Adabraka {
                 Some(d.into_any_element())
             }
             "Combobox" => {
-                // The widget entity is cached (it owns the focus handle),
-                // selection/search state lives in a separate stable entity.
+                // Cache the widget entity (it owns the focus handle).
+                // Selection/search state lives in a separate stable entity.
                 let options: Vec<String> = match prop(node, "options").map(|v| view.resolve(v)) {
                     Some(Json::Array(a)) => a
                         .iter()
@@ -2072,6 +2264,31 @@ fn handler(
             try_update(&weak, cx, |view, cx| view.fire_call(&name, args, cx));
         }
     })
+}
+
+/// Overlay dismiss path — writes `false` to the `open:` binding (if bound)
+/// and fires `on <event>:` calls. Used by AlertDialog/Sheet/BottomSheet.
+fn dismiss(
+    view: &ForgeView,
+    node: &Node,
+    event: &str,
+    cx: &mut Context<ForgeView>,
+) -> impl Fn(&mut Window, &mut App) + 'static {
+    let calls = calls_for(view, node, event);
+    let path = binding_of(node, "open");
+    let weak = cx.entity().downgrade();
+    move |_: &mut Window, cx: &mut App| {
+        if let Some(path) = &path {
+            let path = path.clone();
+            try_update(&weak, cx, |view, cx| {
+                view.update_state(&path, Json::Bool(false), cx)
+            });
+        }
+        for (name, args) in &calls {
+            let (name, args) = (name.clone(), args.clone());
+            try_update(&weak, cx, |view, cx| view.fire_call(&name, args, cx));
+        }
+    }
 }
 
 /// `ctrl+alt+shift+cmd+key` → `HotkeyValue` for the `hotkey` prop.

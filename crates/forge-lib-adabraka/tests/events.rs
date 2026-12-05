@@ -45,6 +45,26 @@ root:
     - adabraka.ColorPicker:
       value: $paint
       colors: ["#ef4444", "#3b82f6"]
+    - adabraka.HoverCard:
+      children:
+        - adabraka.Button#trigger:
+          label: "hover"
+        - Text: "card body"
+    - adabraka.Sheet:
+      open: $sh
+      title: "a Sheet"
+      children:
+        - adabraka.Button#footer:
+          label: "close"
+    - adabraka.BottomSheet:
+      open: $bs
+      title: "a BottomSheet"
+      children:
+        - adabraka.Button#actions:
+          label: "ok"
+    - adabraka.AlertDialog:
+      open: $ad
+      title: "sure?"
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

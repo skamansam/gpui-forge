@@ -21,6 +21,9 @@ state:
   cal: string
   picked: string
   paint: string
+  sh: bool
+  bs: bool
+  ad: bool
 
 base: gpui-kit
 use:
@@ -311,3 +314,43 @@ root:
       - adabraka.Gauge:
         value: 0.7
         label: "a Gauge"
+      - adabraka.VStack:
+        children:
+          - Text: "Overlays"
+            style: {weight: semibold}
+          - adabraka.HStack:
+            children:
+              - adabraka.Switch:
+                checked: $sh
+              - adabraka.Switch:
+                checked: $bs
+              - adabraka.Switch:
+                checked: $ad
+          - adabraka.HoverCard:
+            children:
+              - adabraka.Button#trigger:
+                label: "hover me"
+              - Text: "card body"
+                style: {size: 12}
+          - adabraka.Sheet:
+            open: $sh
+            title: "a Sheet"
+            side: Right
+            children:
+              - Text: "sheet content"
+              - adabraka.Button#footer:
+                label: "close"
+          - adabraka.BottomSheet:
+            open: $bs
+            title: "a BottomSheet"
+            children:
+              - Text: "sheet content"
+              - adabraka.Button#actions:
+                label: "ok"
+          - adabraka.AlertDialog:
+            open: $ad
+            title: "really?"
+            description: "destructive op"
+            cancel: "no"
+            action: "yes"
+            destructive: true

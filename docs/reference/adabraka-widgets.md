@@ -34,8 +34,10 @@ into the widget on the next render when it differs.
 | `value: $s` on pickers | `Calendar`/`DatePicker` write ISO `yyyy-mm-dd` strings. `ColorPicker` writes `#rrggbb` hex |
 | `page: $i` | `Pagination` writes the one-based page |
 | `expanded: $b` | `Accordion`/`ExpandableCard` expansion state, per item or per card |
+| `open: $b` | `AlertDialog`, `Sheet`, `BottomSheet` mount while truthy. Dismiss (cancel/action/backdrop/close) writes `false` back |
 | `on change:` / `on select:` / `on click:` / `on blur:` | Fires the named `call:` handler. `on change:` does not fire for programmatic `value:` pushes |
 | `on click:` on `DropdownItem` / `FABAction` | Fires per item |
+| `on close:` / `on cancel:` / `on action:` | Overlay dismissal hooks — fire after the `open:` write-back |
 
 ## Composite children
 
@@ -127,6 +129,13 @@ layout helpers the catalog does not name.
 | `Alert` | `text`, `title`, `variant` |
 | `Spinner` | `label`, `size`, `variant` |
 | `Dialog` | `title` |
+| `AlertDialog` | `open`, `title`, `description`, `cancel`, `action`, `destructive` + `on cancel:`/`on action:` |
+| `Sheet` | `open`, `title`, `side`, `size`, `close_on_backdrop`, `hide_close` + children, `#footer` child |
+| `BottomSheet` | `open`, `title`, `size`, `close_on_backdrop` + children, `#actions` child |
+| `HoverCard` | `#trigger` child + content children, `position`, `align`, `open_delay`, `close_delay` (ms) |
+
+Overlay elements mount an `absolute inset-0` layer inside their parent.
+Put them at doc root so the backdrop covers the window.
 
 ## Named icons
 

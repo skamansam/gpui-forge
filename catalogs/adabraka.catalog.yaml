@@ -222,6 +222,16 @@ elements:
     summary: "AlertDialog — adabraka-ui, via AlertDialog."
     component: adabraka_ui::overlays::alert_dialog::AlertDialog
     canvas: AlertDialog
+    props:
+      open: bool
+      title: string
+      description: string
+      cancel: string
+      action: string
+      destructive: bool
+    events:
+      cancel: null
+      action: null
   AreaChart:
     icon: chart-area
     group: Components
@@ -250,6 +260,15 @@ elements:
     component: adabraka_ui::overlays::bottom_sheet::BottomSheet
     canvas: Sheet
     children: any
+    props:
+      open: bool
+      title: string
+      size:
+        type: enum
+        values: [Sm, Md, Lg, Xl]
+      close_on_backdrop: bool
+    events:
+      close: null
   Breadcrumbs:
     icon: chevrons-right
     group: Components
@@ -477,6 +496,15 @@ elements:
     component: adabraka_ui::overlays::hover_card::HoverCard
     canvas: HoverCard
     children: any
+    props:
+      position:
+        type: enum
+        values: [Top, Bottom, Left, Right]
+      align:
+        type: enum
+        values: [Start, Center, End]
+      open_delay: number
+      close_delay: number
   InfiniteScroll:
     icon: infinity
     group: Components
@@ -574,6 +602,19 @@ elements:
     component: adabraka_ui::overlays::sheet::Sheet
     canvas: Sheet
     children: any
+    props:
+      open: bool
+      title: string
+      side:
+        type: enum
+        values: [Left, Right, Top, Bottom]
+      size:
+        type: enum
+        values: [Sm, Md, Lg, Xl]
+      close_on_backdrop: bool
+      hide_close: bool
+    events:
+      close: null
   Sidebar:
     icon: panel-left
     group: Components

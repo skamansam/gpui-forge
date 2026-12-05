@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 46 elements** (+ 3 name aliases, + 7 item child elements)
-- **Declared, not implemented: 46**
+- **Implemented: 50 elements** (+ 3 name aliases, + 7 item child elements)
+- **Declared, not implemented: 42**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -70,6 +70,10 @@ push into the state on each render when they differ.
 | Calendar | `components::calendar::Calendar` | `RenderOnce`, `value` writes ISO `yyyy-mm-dd`, `month` prop |
 | DatePicker | `components::date_picker::DatePicker` | `Entity<DatePickerState>`, `value` ISO binding, `format`/`min`/`max`/`mode` |
 | ColorPicker | `components::color_picker::ColorPicker` | `Entity<ColorPickerState>`, `value` writes `#rrggbb` hex, `colors` swatches |
+| AlertDialog | `overlays::alert_dialog::AlertDialog` | `Entity`, `open` gates mount, `cancel`/`action` dismiss writes `open:false` + calls |
+| Sheet | `overlays::sheet::Sheet` | `Entity`, `open` gates mount, `side`/`size`, `#footer` slot, `on_close` dismiss |
+| BottomSheet | `overlays::bottom_sheet::BottomSheet` | `RenderOnce`, `open` gates mount, `size`, `#actions` slot, `on_close` dismiss |
+| HoverCard | `overlays::hover_card::HoverCard` | `RenderOnce`, `#trigger` + content children, `position`/`align`/`open_delay`/`close_delay` (ms) |
 
 ### Item child elements
 
@@ -96,22 +100,19 @@ named icons hit the staged `icons/*.svg` set on both targets.
 
 Grouped by what the port needs.
 
-### Overlays — focus + dismissal plumbing
+### Overlays — anchored + imperative cases
 
-The Dialog arm is the pattern. These add positioning, focus traps or
-imperative open/close.
+`AlertDialog`/`Sheet`/`BottomSheet`/`HoverCard` have arms. Their `inset_0`
+layers span the parent container — put overlay elements at doc root so
+they cover the window. The remaining five need real anchoring or a store.
 
 | Element | Blocker |
 |---|---|
-| AlertDialog | Dialog variant — close on confirm/cancel |
-| BottomSheet | edge-anchored overlay |
 | CommandPalette | overlay + filter input + item list |
 | ContextMenu | positioned overlay |
-| HoverCard | hover-triggered overlay |
-| Popover | anchored overlay |
+| Popover | `content` closure `Fn(&mut Window, &mut App) -> Entity<PopoverContent>` — needs factory plumbing |
 | PopoverMenu | anchored menu overlay |
-| Sheet | side overlay |
-| Toast | notification queue — needs a view-level store |
+| Toast | `ToastManager` imperative queue — needs a view-level store |
 
 ### Navigation and composite containers
 
