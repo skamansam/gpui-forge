@@ -22,7 +22,11 @@
     <script type="module">
       // `?base=<id>` picks the wasm bundle — each wasm-capable base builds
       // `canvas-<base>.wasm` into `pkg/<base>/`. Default is gpui-kit (#99).
-      const base = new URLSearchParams(location.search).get('base') || 'gpui-kit';
+      // The id drops into a URL path — allow only real bundle names, reject
+      // traversal and unknown ids.
+      const BASES = ['gpui-kit', 'bezel', 'iced', 'ratatui'];
+      const requested = new URLSearchParams(location.search).get('base') || 'gpui-kit';
+      const base = BASES.includes(requested) ? requested : 'gpui-kit';
       const glue = await import(`./pkg/${base}/forge_web_canvas.js`);
       const { start, render, set_state, set_theme, refresh } = glue;
       const init = glue.default;
@@ -30,7 +34,7 @@
       const params = new URLSearchParams(location.search);
       const dark = params.get('theme') !== 'light';
       document.documentElement.classList.toggle('dark', dark);
-      const post = (message) => parent.postMessage({ ...message, source: 'forge-canvas' }, '*');
+      const post = (message) => parent.postMessage({ ...message, source: 'forge-canvas' }, location.origin);
 
       globalThis.forgeHook = (call) => post({ type: 'forge:hook', call });
       globalThis.forgeState = (json) => post({ type: 'forge:state', state: JSON.parse(json) });
@@ -51,14 +55,43 @@
         timers = [100, 500, 1500, 4000].map((ms) => setTimeout(refresh, ms));
       };
 
-      addEventListener('message', ({ data }) => {
+      // video.Player paints a DOM <video> overlay from wasm and stamps it each frame. A
+      // render that drops the player stops stamping — remove overlays the doc no longer
+      // paints once the settle repaints have had a chance to run.
+      let sweepTimer;
+      const sweepVideos = () => {
+        clearTimeout(sweepTimer);
+        sweepTimer = setTimeout(() => {
+          // An overlay that missed every settle repaint has left the doc.
+          // Stamps come from `performance.now()` in wasm.
+          const stale = performance.now() - 1100;
+          document.querySelectorAll('video[data-forge-video]').forEach((el) => {
+            if (!el.dataset.stamp || +el.dataset.stamp < stale) el.remove();
+          });
+        }, 1200);
+      };
+
+      // Only the embedding page may drive this canvas — both live on the
+      // same origin, so any other sender is dropped.
+      addEventListener('message', ({ data, origin }) => {
+        if (origin !== location.origin) return;
         if (data?.type === 'forge:hello') {
           // The page may hydrate after the canvas started and miss the first `ready`.
           if (started) post({ type: 'forge:ready' });
         } else if (data?.type === 'forge:render') {
-          if (data.state !== undefined) set_state(JSON.stringify(data.state));
-          post({ type: 'forge:diagnostics', diagnostics: JSON.parse(render(data.yaml)) });
+          try {
+            if (data.state !== undefined) set_state(JSON.stringify(data.state));
+            post({ type: 'forge:diagnostics', diagnostics: JSON.parse(render(data.yaml)) });
+          } catch (err) {
+            // A throwing render must not skip the sweep — stale overlays
+            // would linger over a failed frame.
+            post({
+              type: 'forge:diagnostics',
+              diagnostics: [{ severity: 'error', message: String(err) }],
+            });
+          }
           settle();
+          sweepVideos();
         } else if (data?.type === 'forge:theme') {
           document.documentElement.classList.toggle('dark', data.dark);
           set_theme(data.dark);

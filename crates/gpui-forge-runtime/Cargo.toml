@@ -113,8 +113,6 @@ image = { version = "0.25", optional = true }
 # ratatui-core/ratatui-widgets only, so it stays wasm-safe. `default-features`
 # drops the optional `crossterm` driver — Forge dispatches keys itself.
 ratatui-textarea = { version = "0.9", optional = true, default-features = false }
-# iced base (#113): Elm-architecture toolkit — view()/update()/Element.
-iced = { version = "0.14", optional = true }
 serde_json = "1"
 dirs = "6"
 # `render_node` recurses once per document level. `maybe_grow` switches to
@@ -122,7 +120,18 @@ dirs = "6"
 # limits from the heap, not a fixed stack.
 stacker = "0.1"
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# iced base (#113): Elm-architecture toolkit — view()/update()/Element.
+# Split per target: on wasm the wgpu path claims the canvas context. The
+# tiny_skia fallback then panics asking softbuffer for a 2d context on the
+# same element. The wasm build ships the software compositor only.
+iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "web-colors", "crisp", "thread-pool"] }
+# tachyonfx seeds its RNG and clocks effects through `std::time` unless the
+# crate's `wasm` feature swaps in `web-time` — wasm32 panics without it.
+tachyonfx = { version = "0.25", optional = true, features = ["wasm"] }
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+iced = { version = "0.14", optional = true }
 # Terminal emulation for `mode: stream` preview panes (#120) — alacritty's
 # vte parser folds host ANSI bytes into a styled cell grid the card paints.
 # Native-only: alacritty_terminal pulls `polling`, which has no wasm32 impl.

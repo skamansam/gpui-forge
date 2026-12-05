@@ -14,7 +14,7 @@ library:
   version: "0.30"
 toolchain: stable
 platforms: [linux, macos, windows]
-wasm: false
+wasm: true
 theme: ratatui
 catalog: ratatui
 license: MIT

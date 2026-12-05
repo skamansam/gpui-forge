@@ -60,7 +60,11 @@
 	// palette: its catalog plus every `use:`-imported library the base marks
 	// compatible. `forge.*` intrinsics stay out of the palette.
 	const docBase = $derived(String(doc?.get('base') ?? ''));
-	const baseId = $derived(bases.some((b) => b.id === docBase) ? docBase : (bases[0]?.id ?? 'gpui-kit'));
+	// No `base:` in the doc → fall back to a wasm base (list order is
+	// alphabetical, so `bases[0]` may be a native-only base).
+	const baseId = $derived(
+		bases.some((b) => b.id === docBase) ? docBase : (bases.find((b) => b.wasm)?.id ?? 'gpui-kit')
+	);
 	const baseDef = $derived(bases.find((b) => b.id === baseId));
 	const catalog = $derived(catalogs[baseDef?.catalog ?? 'gpui-kit'] ?? {});
 	const libs = $derived.by(() => {
