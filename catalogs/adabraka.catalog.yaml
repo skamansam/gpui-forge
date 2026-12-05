@@ -276,12 +276,24 @@ elements:
     summary: "Calendar — adabraka-ui, via Calendar."
     component: adabraka_ui::components::calendar::Calendar
     canvas: Calendar
+    props:
+      value: string
+      month: string
+    events:
+      change: null
   ColorPicker:
     icon: pipette
     group: Components
     summary: "ColorPicker — adabraka-ui, via ColorPicker."
     component: adabraka_ui::components::color_picker::ColorPicker
     canvas: ColorPicker
+    props:
+      value: string
+      alpha: bool
+      colors: list<color>
+      disabled: bool
+    events:
+      change: null
   Combobox:
     icon: chevrons-up-down
     group: Components
@@ -333,6 +345,22 @@ elements:
     summary: "DatePicker — adabraka-ui, via DatePicker."
     component: adabraka_ui::components::date_picker::DatePicker
     canvas: DatePicker
+    props:
+      value: string
+      placeholder: string
+      format:
+        type: enum
+        values: [IsoDate, UsDate, EuDate, LongDate]
+      min: string
+      max: string
+      mode:
+        type: enum
+        values: [Single, Range]
+      disabled: bool
+      clearable: bool
+      today: bool
+    events:
+      change: null
   DonutChart:
     icon: chart-pie
     group: Components

@@ -10,7 +10,7 @@ use:
 ```
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
-adapter implements 43 of them plus seven item child elements. The rest
+adapter implements 46 of them plus seven item child elements. The rest
 render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
 records what lands next. The generated [components.md](components.md)
 page lists the full declared surface.
@@ -31,6 +31,7 @@ into the widget on the next render when it differs.
 | `selected: $i` | `Radio`, `RadioGroup`, `Tabs`, `SegmentedNav`, `Stepper` write a zero-based index |
 | `tags: $t` | `TagInput` writes the string list |
 | `hotkey: $s` | `HotkeyInput` writes a `ctrl+shift+k` style string |
+| `value: $s` on pickers | `Calendar`/`DatePicker` write ISO `yyyy-mm-dd` strings. `ColorPicker` writes `#rrggbb` hex |
 | `page: $i` | `Pagination` writes the one-based page |
 | `expanded: $b` | `Accordion`/`ExpandableCard` expansion state, per item or per card |
 | `on change:` / `on select:` / `on click:` / `on blur:` | Fires the named `call:` handler. `on change:` does not fire for programmatic `value:` pushes |
@@ -101,7 +102,10 @@ layout helpers the catalog does not name.
 | --- | --- |
 | `Accordion` | `multiple`, `bordered`, `disabled` + `AccordionItem` children |
 | `Breadcrumbs` | `BreadcrumbItem` children |
+| `Calendar` | `value` ISO date, `month` for the shown month |
+| `ColorPicker` | `value` hex, `alpha`, `colors` swatch list, `disabled` |
 | `Combobox` | `options`, `value`, `placeholder`, `multiple`, `clearable`, `disabled` |
+| `DatePicker` | `value` ISO date, `placeholder`, `format`, `min`, `max`, `mode`, `disabled`, `clearable`, `today` |
 | `Dropdown` | `label` or a `#trigger` child, `align`, `min_width` + `DropdownItem` children |
 | `ExpandableCard` | `expanded` |
 | `FloatingActionButton` | `icon`, `size` + `FABAction` children |

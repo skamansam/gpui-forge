@@ -15,7 +15,7 @@ use gpui_forge_runtime::render::ForgeView;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-const WIDGETS: &str = r#"forge: "1.0"
+const WIDGETS: &str = r##"forge: "1.0"
 base: gpui-kit
 use:
   adabraka: adabraka
@@ -37,7 +37,15 @@ root:
       options: "one\ntwo\nthree"
       value: $sel
       placeholder: "pick one"
-"#;
+    - adabraka.Calendar:
+      value: $cal
+    - adabraka.DatePicker:
+      placeholder: "pick a date"
+      value: $picked
+    - adabraka.ColorPicker:
+      value: $paint
+      colors: ["#ef4444", "#3b82f6"]
+"##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"
 base: gpui-kit

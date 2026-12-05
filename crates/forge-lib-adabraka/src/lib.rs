@@ -15,9 +15,14 @@ use adabraka_ui::components::alert::{Alert, AlertVariant};
 use adabraka_ui::components::avatar::Avatar;
 use adabraka_ui::components::avatar_group::{AvatarGroup, AvatarItem};
 use adabraka_ui::components::button::{Button, ButtonSize, ButtonVariant};
+use adabraka_ui::components::calendar::{Calendar, DateValue};
 use adabraka_ui::components::checkbox::Checkbox;
+use adabraka_ui::components::color_picker::{ColorPicker, ColorPickerState};
 use adabraka_ui::components::combobox::{Combobox, ComboboxState};
 use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
+use adabraka_ui::components::date_picker::{
+    DateFormat, DatePicker, DatePickerState, DateSelectionMode,
+};
 use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, DropdownState};
 use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
 use adabraka_ui::components::floating_action_button::{FABSize, FABState, FloatingActionButton};
@@ -1822,6 +1827,123 @@ impl ForgeLibrary for Adabraka {
                 }
                 Some(h.into_any_element())
             }
+            "Calendar" => {
+                let selected = prop(node, "value")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_str().map(str::to_owned))
+                    .and_then(|s| parse_date(&s));
+                let month = prop_str_opt(node, "month")
+                    .and_then(|s| parse_date(&s))
+                    .or(selected);
+                let mut c = Calendar::new();
+                if let Some(d) = month {
+                    c = c.current_month(d);
+                }
+                if let Some(d) = selected {
+                    c = c.selected_date(d);
+                }
+                if let Some(f) = change(view, node, cx, "value") {
+                    c = c.on_date_select(move |d, w, cx| f(Json::String(format_date(d)), w, cx));
+                }
+                Some(c.into_any_element())
+            }
+            "DatePicker" => {
+                let mode = prop_str_opt(node, "mode").unwrap_or_default();
+                let initial = prop(node, "value")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_str().map(str::to_owned))
+                    .and_then(|s| parse_date(&s));
+                let sig = match initial {
+                    Some(d) => format!("date:{}|mode:{mode}", format_date(&d)),
+                    None => format!("date:-|mode:{mode}"),
+                };
+                let state = self.entity(&format!("{key}/state"), &sig, cx, |cx| {
+                    if mode.eq_ignore_ascii_case("range") {
+                        DatePickerState::new_with_mode(DateSelectionMode::Range, cx)
+                    } else if let Some(d) = initial {
+                        DatePickerState::new_with_date(d, cx)
+                    } else {
+                        DatePickerState::new(cx)
+                    }
+                });
+                if let Some(d) = initial
+                    && state.read(cx).selected_date != Some(d)
+                {
+                    state.update(cx, |s, cx| s.select_date(d, cx));
+                }
+                let mut p = DatePicker::new(state.clone());
+                let ph = prop_str(node, "placeholder");
+                if !ph.is_empty() {
+                    p = p.placeholder(ph);
+                }
+                if let Some(f) = prop_str_opt(node, "format") {
+                    p = p.format(match f.as_str() {
+                        "UsDate" | "us" => DateFormat::UsDate,
+                        "EuDate" | "eu" => DateFormat::EuDate,
+                        "LongDate" | "long" => DateFormat::LongDate,
+                        _ => DateFormat::IsoDate,
+                    });
+                }
+                if let Some(d) = prop_str_opt(node, "min").and_then(|s| parse_date(&s)) {
+                    p = p.min_date(d);
+                }
+                if let Some(d) = prop_str_opt(node, "max").and_then(|s| parse_date(&s)) {
+                    p = p.max_date(d);
+                }
+                if prop_bool(node, "disabled") {
+                    p = p.disabled(true);
+                }
+                if resolve_bool(view, node, "clearable") {
+                    p = p.clearable(true);
+                }
+                if prop(node, "today").is_some() {
+                    p = p.show_today_button(resolve_bool(view, node, "today"));
+                }
+                if let Some(f) = change(view, node, cx, "value") {
+                    p = p.on_select(move |d, w, cx| f(Json::String(format_date(d)), w, cx));
+                }
+                Some(p.into_any_element())
+            }
+            "ColorPicker" => {
+                let initial = prop(node, "value")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_str().map(str::to_owned))
+                    .and_then(|s| parse_color(&s));
+                let sig = format!("color:{initial:?}");
+                let state = self.entity(&format!("{key}/state"), &sig, cx, |_cx| {
+                    ColorPickerState::new(initial.unwrap_or_else(|| hsla(0.6, 0.7, 0.5, 1.0)))
+                });
+                if let Some(c) = initial
+                    && state.read(cx).selected_color() != c
+                {
+                    state.update(cx, |s, _cx| s.set_color(c));
+                }
+                let mut p = ColorPicker::new(SharedString::from(key.to_owned()), state.clone());
+                if prop(node, "alpha").is_some() {
+                    p = p.show_alpha(resolve_bool(view, node, "alpha"));
+                }
+                let swatches: Vec<Hsla> = match prop(node, "colors").map(|v| view.resolve(v)) {
+                    Some(Json::Array(a)) => a
+                        .iter()
+                        .filter_map(|v| v.as_str())
+                        .filter_map(parse_color)
+                        .collect(),
+                    Some(Json::String(s)) => {
+                        s.lines().filter_map(|l| parse_color(l.trim())).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                if !swatches.is_empty() {
+                    p = p.swatches(swatches);
+                }
+                if prop_bool(node, "disabled") {
+                    p = p.disabled(true);
+                }
+                if let Some(f) = change(view, node, cx, "value") {
+                    p = p.on_change(move |c, w, cx| f(Json::String(format_color(c)), w, cx));
+                }
+                Some(p.into_any_element())
+            }
             // Item elements render standalone as a stack of their
             // children — parents read their props for the widget parts.
             "Tab" | "AccordionItem" | "StepperItem" | "BreadcrumbItem" | "FABAction"
@@ -2033,4 +2155,58 @@ fn change(
             try_update(&weak, cx, |view, cx| view.fire_call(&name, args, cx));
         }
     }))
+}
+
+/// `2025-01-15` or `2025-01` → `DateValue`. The day defaults to the first.
+fn parse_date(s: &str) -> Option<DateValue> {
+    let mut p = s.trim().split('-');
+    let y: i32 = p.next()?.parse().ok()?;
+    let m: u32 = p.next()?.parse().ok()?;
+    let d: u32 = match p.next() {
+        Some(d) => d.parse().ok()?,
+        None => 1,
+    };
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || p.next().is_some() {
+        return None;
+    }
+    Some(DateValue::new(y, m, d))
+}
+
+fn format_date(d: &DateValue) -> String {
+    format!("{:04}-{:02}-{:02}", d.year, d.month, d.day)
+}
+
+/// `#rgb` / `#rrggbb` / `#rrggbbaa` → `Hsla`. No alpha means opaque.
+fn parse_color(s: &str) -> Option<Hsla> {
+    let hex = s.trim().strip_prefix('#')?;
+    let hex = match hex.len() {
+        3 | 4 => hex.chars().map(|c| format!("{c}{c}")).collect::<String>(),
+        _ => hex.to_owned(),
+    };
+    if hex.len() != 6 && hex.len() != 8 {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    Some(Hsla::from(Rgba {
+        r: byte(0)? as f32 / 255.0,
+        g: byte(2)? as f32 / 255.0,
+        b: byte(4)? as f32 / 255.0,
+        a: if hex.len() == 8 {
+            byte(6)? as f32 / 255.0
+        } else {
+            1.0
+        },
+    }))
+}
+
+/// `Hsla` → `#rrggbb`, with a trailing alpha byte when translucent.
+fn format_color(c: Hsla) -> String {
+    let rgba = Rgba::from(c);
+    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+    let (r, g, b, a) = (byte(rgba.r), byte(rgba.g), byte(rgba.b), byte(rgba.a));
+    if a == 255 {
+        format!("#{r:02x}{g:02x}{b:02x}")
+    } else {
+        format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
+    }
 }

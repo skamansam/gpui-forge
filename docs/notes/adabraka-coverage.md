@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 43 elements** (+ 3 name aliases, + 7 item child elements)
-- **Declared, not implemented: 49**
+- **Implemented: 46 elements** (+ 3 name aliases, + 7 item child elements)
+- **Declared, not implemented: 46**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -67,6 +67,9 @@ push into the state on each render when they differ.
 | Combobox | `components::combobox::Combobox` | widget `Entity` cached for focus, `value` binding, `options` list |
 | SearchInput | `components::search_input::SearchInput` | widget `Entity` cached for focus, `value` written on `on search:` |
 | HotkeyInput | `components::hotkey_input::HotkeyInput` | `Entity<HotkeyInputState>`, `hotkey` string binding (`ctrl+shift+k`) |
+| Calendar | `components::calendar::Calendar` | `RenderOnce`, `value` writes ISO `yyyy-mm-dd`, `month` prop |
+| DatePicker | `components::date_picker::DatePicker` | `Entity<DatePickerState>`, `value` ISO binding, `format`/`min`/`max`/`mode` |
+| ColorPicker | `components::color_picker::ColorPicker` | `Entity<ColorPickerState>`, `value` writes `#rrggbb` hex, `colors` swatches |
 
 ### Item child elements
 
@@ -91,19 +94,7 @@ named icons hit the staged `icons/*.svg` set on both targets.
 
 ## Declared, not implemented
 
-Grouped by what the port needs. "Stateful" means the widget keeps a
-`Entity<…State>` — the `Input`/`Select` pattern in `lib.rs` — plus event
-subscriptions for `on *:` hooks and binding write-back.
-
-### Stateful — Entity cache + subscriptions
-
-Each needs the cached-entity pattern and hook plumbing.
-
-| Element | Blocker |
-|---|---|
-| Calendar | `Entity` + date bindings |
-| ColorPicker | `Entity` + color write-back |
-| DatePicker | `Entity` + date bindings |
+Grouped by what the port needs.
 
 ### Overlays — focus + dismissal plumbing
 

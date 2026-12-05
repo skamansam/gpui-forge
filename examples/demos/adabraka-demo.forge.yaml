@@ -18,6 +18,9 @@ state:
   seg: number
   combo: string
   hk: string
+  cal: string
+  picked: string
+  paint: string
 
 base: gpui-kit
 use:
@@ -285,6 +288,26 @@ root:
                   - adabraka.DropdownItem:
                     label: "Delete"
                     destructive: true
+      - adabraka.VStack:
+        children:
+          - Text: "Pickers"
+            style: {weight: semibold}
+          - adabraka.HStack:
+            children:
+              - adabraka.DatePicker:
+                placeholder: "pick a date"
+                value: $picked
+                clearable: true
+              - adabraka.ColorPicker:
+                value: $paint
+                alpha: false
+                colors:
+                  - "#ef4444"
+                  - "#22c55e"
+                  - "#3b82f6"
+                  - "#eab308"
+          - adabraka.Calendar:
+            value: $cal
       - adabraka.Gauge:
         value: 0.7
         label: "a Gauge"
