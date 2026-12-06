@@ -78,11 +78,14 @@ use adabraka_ui::components::view_router::{PageTransition, ViewRouter, ViewRoute
 use adabraka_ui::display::accordion::Accordion;
 use adabraka_ui::display::badge::{Badge, BadgeVariant};
 use adabraka_ui::display::card::Card;
+use adabraka_ui::display::data_table::{ColumnDef, DataTable};
 use adabraka_ui::display::table::{Table, TableColumn, TableRow};
 use adabraka_ui::navigation::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
+use adabraka_ui::navigation::file_tree::{FileNode, FileTree};
 use adabraka_ui::navigation::sidebar::{Sidebar, SidebarItem, SidebarPosition, SidebarVariant};
 use adabraka_ui::navigation::status_bar::{StatusBar, StatusItem};
 use adabraka_ui::navigation::tabs::{TabItem, TabPanel, TabVariant, Tabs};
+use adabraka_ui::navigation::tree::{TreeList, TreeNode};
 use adabraka_ui::overlays::alert_dialog::AlertDialog;
 use adabraka_ui::overlays::bottom_sheet::{BottomSheet, BottomSheetSize};
 use adabraka_ui::overlays::command_palette::{Command, CommandPalette};
@@ -2125,6 +2128,248 @@ impl ForgeLibrary for Adabraka {
                     });
                 }
                 Some(m.into_any_element())
+            }
+            "FileTree" => {
+                // `FileNode` children map to FileNode::file/directory trees.
+                fn file_nodes(children: &[Node]) -> Vec<FileNode> {
+                    children
+                        .iter()
+                        .filter(|c| c.element.name == "FileNode")
+                        .map(|c| {
+                            let path = prop_str(c, "path");
+                            let mut n = if prop_bool(c, "directory") {
+                                FileNode::directory(&path)
+                            } else {
+                                FileNode::file(&path)
+                            };
+                            let name = {
+                                let t = prop_str(c, "label");
+                                if t.is_empty() { node_text(c) } else { t }
+                            };
+                            if !name.is_empty() {
+                                n = n.with_name(name);
+                            }
+                            let kids = file_nodes(&c.children);
+                            if !kids.is_empty() {
+                                n = n.with_children(kids);
+                            }
+                            if let Some(v) = prop_num(c, "size") {
+                                n = n.with_size(v as u64);
+                            }
+                            if prop_bool(c, "hidden") {
+                                n = n.hidden(true);
+                            }
+                            if prop_bool(c, "lazy") {
+                                n = n.with_unloaded_children(true);
+                            }
+                            n
+                        })
+                        .collect()
+                }
+                let mut t = FileTree::new().nodes(file_nodes(&node.children));
+                let selected = prop(node, "selected")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_str().map(str::to_owned));
+                if let Some(p) = selected {
+                    t = t.selected_path(p);
+                }
+                let expanded = str_list(view, node, "expanded");
+                if !expanded.is_empty() {
+                    t = t.expanded_paths(expanded.iter().map(std::path::PathBuf::from).collect());
+                }
+                if prop(node, "show_hidden").is_some() {
+                    t = t.show_hidden(prop_bool(node, "show_hidden"));
+                }
+                if prop(node, "show_sizes").is_some() {
+                    t = t.show_file_size(prop_bool(node, "show_sizes"));
+                }
+                let calls = calls_for(view, node, "select");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_select(move |p: &std::path::PathBuf, _w, cx| {
+                        let p = p.to_string_lossy().to_string();
+                        if let Some(path) = &path {
+                            let (path, p) = (path.clone(), p.clone());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(p), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(p.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let calls = calls_for(view, node, "open");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_open(move |p: &std::path::PathBuf, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(p.to_string_lossy().to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let calls = calls_for(view, node, "toggle");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    t = t.on_toggle(move |p: &std::path::PathBuf, open: bool, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(p.to_string_lossy().to_string());
+                            a.push(open.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(t.into_any_element())
+            }
+            "TreeList" => {
+                fn tree_nodes(children: &[Node]) -> Vec<TreeNode<String>> {
+                    children
+                        .iter()
+                        .filter(|c| c.element.name == "TreeNode")
+                        .map(|c| {
+                            let label = {
+                                let t = prop_str(c, "label");
+                                if t.is_empty() { node_text(c) } else { t }
+                            };
+                            let id = prop_str_opt(c, "value")
+                                .or_else(|| c.id.clone())
+                                .filter(|s| !s.is_empty())
+                                .unwrap_or_else(|| label.clone());
+                            let mut n = TreeNode::new(id, label);
+                            let icon = prop_str(c, "icon");
+                            if !icon.is_empty() {
+                                n = n.with_icon(icon);
+                            }
+                            if prop_bool(c, "disabled") {
+                                n.disabled = true;
+                            }
+                            n.children = tree_nodes(&c.children);
+                            n
+                        })
+                        .collect()
+                }
+                let mut l = TreeList::new().nodes(tree_nodes(&node.children));
+                let selected = prop(node, "selected")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_str().map(str::to_owned));
+                if let Some(s) = selected {
+                    l = l.selected_id(s);
+                }
+                let expanded = str_list(view, node, "expanded");
+                if !expanded.is_empty() {
+                    l = l.expanded_ids(expanded);
+                }
+                let filter = prop_str(node, "filter");
+                if !filter.is_empty() {
+                    l = l.filter(filter);
+                }
+                if prop(node, "auto_expand").is_some() {
+                    l = l.auto_expand_matches(prop_bool(node, "auto_expand"));
+                }
+                if prop(node, "highlight").is_some() {
+                    l = l.highlight_matches(prop_bool(node, "highlight"));
+                }
+                let calls = calls_for(view, node, "select");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    l = l.on_select(move |id: &String, _w, cx| {
+                        let id = id.clone();
+                        if let Some(path) = &path {
+                            let (path, id) = (path.clone(), id.clone());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(id), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let calls = calls_for(view, node, "toggle");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    l = l.on_toggle(move |id: &String, open: bool, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.to_string());
+                            a.push(open.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let calls = calls_for(view, node, "right_click");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    l = l.on_right_click(move |id: &String, _e, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(l.into_any_element())
+            }
+            "DataTable" => {
+                // Rows are `DataRow` children (cells list). Columns are
+                // `DataColumn` children whose accessor indexes the row vec.
+                let columns: Vec<ColumnDef<Vec<SharedString>>> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "DataColumn")
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let header = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| header.clone());
+                        let mut col = ColumnDef::new(id, header, move |row: &Vec<SharedString>| {
+                            row.get(i).cloned().unwrap_or_default()
+                        });
+                        if let Some(w) = prop_num(c, "width") {
+                            col = col.width(px(w as f32));
+                        }
+                        if prop(c, "sortable").is_some() {
+                            col.sortable = prop_bool(c, "sortable");
+                        }
+                        if prop(c, "resizable").is_some() {
+                            col.resizable = prop_bool(c, "resizable");
+                        }
+                        col
+                    })
+                    .collect();
+                let rows: Vec<Vec<SharedString>> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "DataRow")
+                    .map(|c| match prop(c, "cells").map(|v| view.resolve(v)) {
+                        Some(Json::Array(a)) => a
+                            .iter()
+                            .filter_map(|v| v.as_str().map(SharedString::from))
+                            .collect(),
+                        _ => str_list(view, c, "cells")
+                            .iter()
+                            .map(SharedString::from)
+                            .collect(),
+                    })
+                    .collect();
+                let sig = format!("{}\u{1}{}", columns.len(), rows.len());
+                let table = self.entity(key, &sig, cx, move |cx| DataTable::new(rows, columns, cx));
+                let any: AnyView = table.into();
+                Some(any.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(

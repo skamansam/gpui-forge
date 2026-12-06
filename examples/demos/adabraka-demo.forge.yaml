@@ -602,3 +602,37 @@ root:
               - adabraka.ResizablePanel:
                 children:
                   - Text: "right pane"
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Data views"
+          - adabraka.FileTree:
+            children:
+              - adabraka.FileNode:
+                path: src
+                directory: true
+                children:
+                  - adabraka.FileNode:
+                    path: src/main.rs
+                  - adabraka.FileNode:
+                    path: src/lib.rs
+              - adabraka.FileNode:
+                path: Cargo.toml
+          - adabraka.TreeList:
+            children:
+              - adabraka.TreeNode:
+                label: "root"
+                icon: "folder"
+                children:
+                  - adabraka.TreeNode:
+                    label: "child"
+          - adabraka.DataTable:
+            children:
+              - adabraka.DataColumn:
+                label: name
+              - adabraka.DataColumn:
+                label: role
+              - adabraka.DataRow:
+                cells: [ada, eng]
+              - adabraka.DataRow:
+                cells: [grace, ops]

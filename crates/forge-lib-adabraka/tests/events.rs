@@ -220,6 +220,27 @@ root:
         - adabraka.ResizablePanel:
           children:
             - Text: "right"
+    - adabraka.FileTree:
+      children:
+        - adabraka.FileNode:
+          path: src
+          directory: true
+          children:
+            - adabraka.FileNode:
+              path: src/main.rs
+    - adabraka.TreeList:
+      children:
+        - adabraka.TreeNode:
+          label: root
+          children:
+            - adabraka.TreeNode:
+              label: child
+    - adabraka.DataTable:
+      children:
+        - adabraka.DataColumn:
+          label: name
+        - adabraka.DataRow:
+          cells: [ada, eng]
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

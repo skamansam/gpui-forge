@@ -432,13 +432,34 @@ elements:
     canvas: Clipboard
     props:
       text: string
+  DataColumn:
+    icon: table-column
+    group: Components
+    summary: One column of a `DataTable`; binds to the row cell at its index.
+    component: adabraka_ui::display::data_table::ColumnDef
+    content: label
+    props:
+      label: string
+      id: string
+      width: number
+      sortable: bool
+      resizable: bool
+
+  DataRow:
+    icon: table-row
+    group: Components
+    summary: One row of a `DataTable`.
+    component: adabraka_ui::display::data_table::DataTable
+    props:
+      cells: list<string>
+
   DataTable:
     icon: table
     group: Components
     summary: "DataTable — adabraka-ui, via DataTable."
     component: adabraka_ui::display::data_table::DataTable
     canvas: DataTable
-    children: any
+    children: [DataColumn, DataRow]
   DatePicker:
     icon: calendar-days
     group: Components
@@ -564,13 +585,37 @@ elements:
     events:
       click:
 
+  FileNode:
+    icon: file
+    group: Components
+    summary: One node in a `FileTree`; nested children make a directory tree.
+    component: adabraka_ui::navigation::file_tree::FileNode
+    content: label
+    children: [FileNode]
+    props:
+      path: string
+      label: string
+      directory: bool
+      size: number
+      hidden: bool
+      lazy: bool
+
   FileTree:
     icon: folder-tree
     group: Components
     summary: "FileTree — adabraka-ui, via Tree."
     component: adabraka_ui::navigation::file_tree::FileTree
     canvas: Tree
-    children: any
+    children: [FileNode]
+    props:
+      selected: string
+      expanded: list<string>
+      show_hidden: bool
+      show_sizes: bool
+    events:
+      select: null
+      open: null
+      toggle: null
   Form:
     icon: clipboard-list
     group: Components
@@ -1259,13 +1304,36 @@ elements:
     events:
       change:
 
+  TreeNode:
+    icon: git-branch
+    group: Data
+    summary: One node in a `TreeList`; nested children build the tree.
+    component: adabraka_ui::navigation::tree::TreeNode
+    content: label
+    children: [TreeNode]
+    props:
+      label: string
+      value: string
+      icon: string
+      disabled: bool
+
   TreeList:
     icon: network
     group: Data
     summary: Expandable tree view.
     component: adabraka_ui::navigation::tree::TreeList
     canvas: Tree
-    children: any
+    children: [TreeNode]
+    props:
+      selected: string
+      expanded: list<string>
+      filter: string
+      auto_expand: bool
+      highlight: bool
+    events:
+      select: null
+      toggle: null
+      right_click: null
 
   DrawerNavigation:
     icon: panel-left

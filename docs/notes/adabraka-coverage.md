@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 84 elements** (+ 3 name aliases, + 21 item child elements)
-- **Declared, not implemented: 8**
+- **Implemented: 87 elements** (+ 3 name aliases, + 25 item child elements)
+- **Declared, not implemented: 5**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -106,6 +106,9 @@ push into the state on each render when they differ.
 | Dock | `components::dock::Dock` | `Entity<DockState>`, children are the items, `max_scale`/`item_size`/`gap` |
 | ViewRouter | `components::view_router::ViewRouter` | `Entity<ViewRouterState>`, `Route` children, `route` prop drives `replace`, `transition` |
 | NavigationMenuWidget | `components::navigation_menu::NavigationMenu` | recursive `NavigationMenuItem` children, `selected`/`expanded`/`orientation`, `on select:`/`on toggle:` |
+| FileTree | `navigation::file_tree::FileTree` | recursive `FileNode` children, `selected`/`expanded` paths, `on select:`/`on open:`/`on toggle:` |
+| TreeList | `navigation::tree::TreeList` | recursive `TreeNode` children, `selected`/`expanded`/`filter`, `on select:`/`on toggle:`/`on right_click:` |
+| DataTable | `display::data_table::DataTable` | `Entity`, `DataColumn`/`DataRow` children — row cells index-match columns |
 
 ### Item child elements
 
@@ -135,6 +138,10 @@ feed the parent widget. Rendered alone, they stack their children.
 | Segment | DonutChart | `label`, `value`, `color` |
 | NavigationMenuItem | NavigationMenuWidget | `label`, `value`, `icon`, `disabled`, nested children |
 | Route | ViewRouter | `id` or `#id`, children are the view |
+| FileNode | FileTree | `path`, `label`, `directory`, `size`, `hidden`, `lazy` + nested children |
+| TreeNode | TreeList | `label`, `value`, `icon`, `disabled` + nested children |
+| DataColumn | DataTable | `label`, `id`, `width`, `sortable`, `resizable` |
+| DataRow | DataTable | `cells` list |
 
 ### Icon loading
 
@@ -159,9 +166,6 @@ Larger widgets. Port them per part when a demo needs them.
 
 | Element | Blocker |
 |---|---|
-| DataTable | rows/columns data + sort state — large |
-| FileTree | tree data + expand state — large |
-| TreeList | tree data — medium |
 
 ### Charts — done
 

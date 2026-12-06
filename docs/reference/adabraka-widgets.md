@@ -10,7 +10,7 @@ use:
 ```
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
-adapter implements 84 of them plus twenty-one item child elements. The rest
+adapter implements 87 of them plus twenty-five item child elements. The rest
 render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
 records what lands next. The generated [components.md](components.md)
 page lists the full declared surface.
@@ -68,6 +68,10 @@ Item elements act as typed children with their own props:
 | `Segment` | `DonutChart` | `label`, `value`, `color` |
 | `NavigationMenuItem` | `NavigationMenuWidget` | `label`, `value`, `icon`, `disabled` + nested items |
 | `Route` | `ViewRouter` | `id` or `#id` + children as the view |
+| `FileNode` | `FileTree` | `path`, `label`, `directory`, `size`, `hidden`, `lazy` + nested nodes |
+| `TreeNode` | `TreeList` | `label`, `value`, `icon`, `disabled` + nested nodes |
+| `DataColumn` | `DataTable` | `label`, `id`, `width`, `sortable`, `resizable` |
+| `DataRow` | `DataTable` | `cells` list |
 
 Named slots (`#name`) carry content the parent places itself. A child
 element named `#trigger` becomes the `Dropdown` trigger instead of the
@@ -136,6 +140,9 @@ layout helpers the catalog does not name.
 | `Sidebar` | `selected`, `expanded`, `variant`, `position`, `expanded_width`, `collapsed_width`, `show_toggle` + `SidebarItem` children |
 | `Stepper` | `selected`, `layout`, `linear`, `clickable` + `StepperItem` children |
 | `Table` | `TableColumn` + `TableRow` children |
+| `DataTable` | `DataColumn` + `DataRow` children — column order binds cells |
+| `FileTree` | `selected`, `expanded`, `show_hidden`, `show_sizes` + `FileNode` children |
+| `TreeList` | `selected`, `expanded`, `filter`, `auto_expand`, `highlight` + `TreeNode` children |
 | `ResizablePanelGroup` | `axis` + `ResizablePanel` children |
 | `ResizablePanel` | `size`, `min_size`, `max_size`, `visible` + children |
 | `Tabs` | `selected`, `variant` + `Tab` children |
