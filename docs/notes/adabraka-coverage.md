@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 87 elements** (+ 3 name aliases, + 25 item child elements)
-- **Declared, not implemented: 5**
+- **Implemented: 91 elements** (+ 3 name aliases, + 25 item child elements)
+- **Declared, not implemented: 1**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -109,6 +109,10 @@ push into the state on each render when they differ.
 | FileTree | `navigation::file_tree::FileTree` | recursive `FileNode` children, `selected`/`expanded` paths, `on select:`/`on open:`/`on toggle:` |
 | TreeList | `navigation::tree::TreeList` | recursive `TreeNode` children, `selected`/`expanded`/`filter`, `on select:`/`on toggle:`/`on right_click:` |
 | DataTable | `display::data_table::DataTable` | `Entity`, `DataColumn`/`DataRow` children — row cells index-match columns |
+| SortableList | `components::sortable_list::SortableList` | `Entity`, `items` list renders rows, `direction`, `gap`, `on reorder:` writes `items` back |
+| InfiniteScroll | `components::infinite_scroll::InfiniteScroll` | `Entity`, `threshold`, `on load:`, `#loading`/`#end` slot children |
+| CropArea | `components::crop_area::CropArea` | `Entity`, `aspect_ratio`, `min_size`, content children |
+| DropZone | `components::drag_drop::DropZone` | `variant` Dashed/Solid/Filled, `active`, `min_height`, `on drop:` gets data + label |
 
 ### Item child elements
 
@@ -188,10 +192,6 @@ These drive their own update loops. They need a canvas-frame tick or an
 | Element | Blocker |
 |---|---|
 | Editor | the wasm tree-sitter stub means no highlighting. Decide whether a highlighting-free Editor is useful before wiring |
-| DropZone | file drag into a wasm page — needs DOM drop plumbing, not just a widget arm |
-| InfiniteScroll | needs scroll-event plumbing to a hook |
-| CropArea | image crop UI — needs an image surface |
-| SortableList | drag reorder + list binding |
 
 ## Vendored but not cataloged
 

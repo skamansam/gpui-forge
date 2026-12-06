@@ -636,3 +636,24 @@ root:
                 cells: [ada, eng]
               - adabraka.DataRow:
                 cells: [grace, ops]
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Lists and drop"
+          - adabraka.SortableList:
+            items: [alpha, beta, gamma]
+          - adabraka.InfiniteScroll:
+            children:
+              - adabraka.InfiniteScroll#loading:
+                children:
+                  - Text: "loading more"
+              - Text: "row one"
+              - Text: "row two"
+          - adabraka.DropZone:
+            min_height: 60
+            children:
+              - Text: "drop here"
+          - adabraka.CropArea:
+            aspect_ratio: 1.5
+            children:
+              - Text: "crop me"

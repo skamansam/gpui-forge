@@ -241,6 +241,20 @@ root:
           label: name
         - adabraka.DataRow:
           cells: [ada, eng]
+    - adabraka.SortableList:
+      items: [alpha, beta]
+    - adabraka.InfiniteScroll:
+      threshold: 100
+      children:
+        - Text: "row"
+    - adabraka.CropArea:
+      aspect_ratio: 1.5
+      children:
+        - Text: "crop"
+    - adabraka.DropZone:
+      min_height: 40
+      children:
+        - Text: "drop"
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

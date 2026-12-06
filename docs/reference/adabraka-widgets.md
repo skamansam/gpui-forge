@@ -115,6 +115,8 @@ layout helpers the catalog does not name.
 | `HotkeyInput` | `hotkey`, `placeholder`, `disabled` |
 | `TagInput` | `tags`, `placeholder`, `max_tags`, `disabled` |
 | `Switch`, `Toggle` | `checked`, `disabled`, label text |
+| `DropZone` | `variant`, `active`, `min_height` + children, `on drop:` |
+| `CropArea` | `aspect_ratio`, `min_size` + children |
 
 ## Components
 
@@ -130,6 +132,7 @@ layout helpers the catalog does not name.
 | `Dropdown` | `label` or a `#trigger` child, `align`, `min_width` + `DropdownItem` children |
 | `ExpandableCard` | `expanded` |
 | `Form` | children + `on submit:` |
+| `InfiniteScroll` | `threshold` + children, `#loading`/`#end` slots, `on load:` |
 | `FloatingActionButton` | `icon`, `size` + `FABAction` children |
 | `Gauge` | `label`, `value`, `size` |
 | `InlineEdit` | `value`, `placeholder`, `disabled`, `trigger` |
@@ -141,6 +144,7 @@ layout helpers the catalog does not name.
 | `Stepper` | `selected`, `layout`, `linear`, `clickable` + `StepperItem` children |
 | `Table` | `TableColumn` + `TableRow` children |
 | `DataTable` | `DataColumn` + `DataRow` children — column order binds cells |
+| `SortableList` | `items`, `direction`, `gap` + `on reorder:` |
 | `FileTree` | `selected`, `expanded`, `show_hidden`, `show_sizes` + `FileNode` children |
 | `TreeList` | `selected`, `expanded`, `filter`, `auto_expand`, `highlight` + `TreeNode` children |
 | `ResizablePanelGroup` | `axis` + `ResizablePanel` children |

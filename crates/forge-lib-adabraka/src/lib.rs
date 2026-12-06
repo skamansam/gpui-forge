@@ -31,10 +31,12 @@ use adabraka_ui::components::color_picker::{ColorPicker, ColorPickerState};
 use adabraka_ui::components::combobox::{Combobox, ComboboxState};
 use adabraka_ui::components::confetti::{Confetti, ConfettiState};
 use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
+use adabraka_ui::components::crop_area::{CropArea, CropAreaState};
 use adabraka_ui::components::date_picker::{
     DateFormat, DatePicker, DatePickerState, DateSelectionMode,
 };
 use adabraka_ui::components::dock::{Dock, DockState};
+use adabraka_ui::components::drag_drop::{DragData, DropZone, DropZoneStyle};
 use adabraka_ui::components::drawer_navigation::{DrawerNavigation, DrawerSide, DrawerState};
 use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, DropdownState};
 use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
@@ -42,6 +44,7 @@ use adabraka_ui::components::floating_action_button::{FABSize, FABState, Floatin
 use adabraka_ui::components::form::{Form, FormState};
 use adabraka_ui::components::glass_morphism::{GlassIntensity, GlassMorphism};
 use adabraka_ui::components::hotkey_input::{HotkeyInput, HotkeyInputState, HotkeyValue};
+use adabraka_ui::components::infinite_scroll::{InfiniteScroll, InfiniteScrollState};
 use adabraka_ui::components::inline_edit::{InlineEdit, InlineEditState, InlineEditTrigger};
 use adabraka_ui::components::input::{Input, InputVariant};
 use adabraka_ui::components::input_state::{InputEvent, InputState};
@@ -65,6 +68,7 @@ use adabraka_ui::components::select::{Select, SelectOption};
 use adabraka_ui::components::separator::{Separator, SeparatorOrientation};
 use adabraka_ui::components::skeleton::{Skeleton, SkeletonVariant};
 use adabraka_ui::components::slider::{Slider, SliderSize, SliderState};
+use adabraka_ui::components::sortable_list::{SortableList, SortableListState};
 use adabraka_ui::components::spinner::{Spinner, SpinnerSize, SpinnerVariant};
 use adabraka_ui::components::spotlight::{Spotlight, SpotlightState};
 use adabraka_ui::components::stepper::{StepItem, StepStatus, Stepper, StepperState};
@@ -2370,6 +2374,150 @@ impl ForgeLibrary for Adabraka {
                 let table = self.entity(key, &sig, cx, move |cx| DataTable::new(rows, columns, cx));
                 let any: AnyView = table.into();
                 Some(any.into_any_element())
+            }
+            "SortableList" => {
+                // `items` strings are the drag payload. Reorder writes back.
+                let items = str_list(view, node, "items");
+                let sig = items.join(" ");
+                let state = self.entity(key, &sig, cx, move |_| SortableListState::new(items));
+                let mut l = SortableList::new(state, move |label: &String, _i, dragging| {
+                    let mut d = div()
+                        .flex()
+                        .items_center()
+                        .px_2()
+                        .py_1()
+                        .child(label.clone());
+                    if dragging {
+                        d = d.opacity(0.5);
+                    }
+                    d.into_any_element()
+                });
+                l = l.direction(match prop_str_opt(node, "direction").as_deref() {
+                    Some("Horizontal") | Some("horizontal") => gpui::Axis::Horizontal,
+                    _ => gpui::Axis::Vertical,
+                });
+                if let Some(g) = prop_num(node, "gap") {
+                    l = l.gap(px(g as f32));
+                }
+                let calls = calls_for(view, node, "reorder");
+                let path = binding_of(node, "items");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    l = l.on_reorder(move |items: Vec<String>, _w, cx| {
+                        if let Some(path) = &path {
+                            let (path, items) = (path.clone(), items.clone());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(
+                                    &path,
+                                    Json::Array(
+                                        items.iter().map(|i| Json::String(i.clone())).collect(),
+                                    ),
+                                    cx,
+                                )
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(items.len().to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(l.into_any_element())
+            }
+            "InfiniteScroll" => {
+                let state = self.entity_new(key, "", cx, InfiniteScrollState::new);
+                let mut l = InfiniteScroll::new(state);
+                if let Some(v) = prop_num(node, "threshold") {
+                    l = l.threshold(v as f32);
+                }
+                for c in node.children.iter() {
+                    match c.id.as_deref() {
+                        Some("loading") => {
+                            l = l.loading_indicator(self.child_view(
+                                c,
+                                &format!("{key}/loading"),
+                                cx,
+                            ));
+                        }
+                        Some("end") => {
+                            l = l.end_indicator(self.child_view(c, &format!("{key}/end"), cx));
+                        }
+                        _ => {}
+                    }
+                }
+                for v in self
+                    .child_views(node, key, cx)
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(i, _)| {
+                        !matches!(
+                            node.children[*i].id.as_deref(),
+                            Some("loading") | Some("end")
+                        )
+                    })
+                    .map(|(_, v)| v)
+                {
+                    l = l.child(v);
+                }
+                let calls = calls_for(view, node, "load");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    l = l.on_load_more(move |page: usize, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(page.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(l.into_any_element())
+            }
+            "CropArea" => {
+                let state = self.entity(key, "", cx, CropAreaState::new);
+                let mut c = CropArea::new(SharedString::from(key.to_owned()), state);
+                if let Some(v) = prop_num(node, "aspect_ratio") {
+                    c = c.aspect_ratio(v as f32);
+                }
+                if let Some(v) = prop_num(node, "min_size") {
+                    c = c.min_size(v as f32);
+                }
+                for v in self.child_views(node, key, cx) {
+                    c = c.child(v);
+                }
+                Some(c.into_any_element())
+            }
+            "DropZone" => {
+                let mut z = DropZone::<String>::new(SharedString::from(key.to_owned()));
+                z = z.drop_zone_style(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Solid") | Some("solid") => DropZoneStyle::Solid,
+                    Some("Filled") | Some("filled") => DropZoneStyle::Filled,
+                    _ => DropZoneStyle::Dashed,
+                });
+                if prop(node, "active").is_some() {
+                    z = z.active(prop_bool(node, "active"));
+                }
+                if let Some(v) = prop_num(node, "min_height") {
+                    z = z.min_h(px(v as f32));
+                }
+                for v in self.child_views(node, key, cx) {
+                    z = z.child(v);
+                }
+                let calls = calls_for(view, node, "drop");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    z = z.on_drop(move |data: &DragData<String>, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(data.data.clone());
+                            if let Some(l) = &data.label {
+                                a.push(l.to_string());
+                            }
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(z.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(

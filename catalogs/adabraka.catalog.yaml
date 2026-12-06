@@ -661,6 +661,10 @@ elements:
     component: adabraka_ui::components::infinite_scroll::InfiniteScroll
     canvas: List
     children: any
+    props:
+      threshold: number
+    events:
+      load:
   InlineEdit:
     icon: pencil
     group: Components
@@ -1300,9 +1304,14 @@ elements:
     summary: Drag-to-reorder list.
     component: adabraka_ui::components::sortable_list::SortableList
     canvas: List
-    children: any
+    props:
+      items: list<string>
+      direction:
+        type: enum
+        values: [Vertical, Horizontal]
+      gap: number
     events:
-      change:
+      reorder:
 
   TreeNode:
     icon: git-branch
@@ -1453,8 +1462,14 @@ elements:
     component: adabraka_ui::components::drag_drop::DropZone
     canvas: GroupBox
     children: any
+    props:
+      variant:
+        type: enum
+        values: [Dashed, Solid, Filled]
+      active: bool
+      min_height: number
     events:
-      change:
+      drop:
 
   HotkeyInput:
     icon: keyboard
@@ -1596,4 +1611,7 @@ elements:
     component: adabraka_ui::components::crop_area::CropArea
     canvas: GroupBox
     children: any
+    props:
+      aspect_ratio: number
+      min_size: number
 
