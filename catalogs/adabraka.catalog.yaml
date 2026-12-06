@@ -433,6 +433,16 @@ elements:
     component: adabraka_ui::components::drawer_navigation::DrawerNavigation
     canvas: Sheet
     children: any
+    props:
+      open: bool
+      side:
+        type: enum
+        values: [Left, Right]
+      width: number
+      show_backdrop: bool
+      duration: number
+    events:
+      close: null
   Dropdown:
     icon: chevron-down
     group: Components
@@ -516,6 +526,8 @@ elements:
     component: adabraka_ui::components::form::Form
     canvas: Form
     children: any
+    events:
+      submit: null
   Gauge:
     icon: gauge
     group: Components
@@ -669,7 +681,36 @@ elements:
     summary: "Sidebar — adabraka-ui, via Sidebar."
     component: adabraka_ui::navigation::sidebar::Sidebar
     canvas: Sidebar
-    children: any
+    children: [SidebarItem]
+    props:
+      selected: string
+      variant:
+        type: enum
+        values: [Fixed, Collapsible, Overlay]
+      position:
+        type: enum
+        values: [Left, Right]
+      expanded_width: number
+      collapsed_width: number
+      expanded: bool
+      show_toggle: bool
+    events:
+      select: null
+      toggle: null
+
+  SidebarItem:
+    icon: circle-dot
+    group: Components
+    summary: One item in a `Sidebar`.
+    component: adabraka_ui::navigation::sidebar::SidebarItem
+    content: label
+    props:
+      label: string
+      value: string
+      icon: string
+      badge: string
+      disabled: bool
+      separator: bool
   Skeleton:
     icon: loader
     group: Components
@@ -737,7 +778,36 @@ elements:
     summary: "Table — adabraka-ui, via Table."
     component: adabraka_ui::display::table::Table
     canvas: Table
-    children: any
+    children: [TableColumn, TableRow]
+
+  TableColumn:
+    icon: table-column
+    group: Components
+    summary: One column header of a `Table`.
+    component: adabraka_ui::display::table::TableColumn
+    content: label
+    props:
+      label: string
+      width: number
+
+  TableRow:
+    icon: table-row
+    group: Components
+    summary: One row of a `Table`; `cells` or `TableCell` children carry data.
+    component: adabraka_ui::display::table::TableRow
+    children: [TableCell]
+    props:
+      cells: list<string>
+      selected: bool
+
+  TableCell:
+    icon: grid-2x2
+    group: Components
+    summary: One cell of a `TableRow`.
+    component: adabraka_ui::display::table::TableRow
+    content: label
+    props:
+      label: string
   Tabs:
     icon: folder
     group: Components
@@ -925,7 +995,30 @@ elements:
     summary: App status bar with items.
     component: adabraka_ui::navigation::status_bar::StatusBar
     canvas: StatusBar
-    children: any
+    children: [StatusItem]
+    props:
+      height: number
+
+  StatusItem:
+    icon: info
+    group: Navigation
+    summary: One item in a `StatusBarWidget`; `slot` picks a region.
+    component: adabraka_ui::navigation::status_bar::StatusItem
+    content: label
+    props:
+      label: string
+      icon: string
+      badge: string
+      tooltip: string
+      slot:
+        type: enum
+        values: [Left, Center, Right]
+      variant:
+        type: enum
+        values: [Default, Secondary, Destructive, Outline, Warning]
+      disabled: bool
+    events:
+      click: null
 
   Dock:
     icon: layout-grid
@@ -1058,6 +1151,16 @@ elements:
     component: adabraka_ui::components::drawer_navigation::DrawerNavigation
     canvas: Sidebar
     children: any
+    props:
+      open: bool
+      side:
+        type: enum
+        values: [Left, Right]
+      width: number
+      show_backdrop: bool
+      duration: number
+    events:
+      close: null
 
   SegmentedItem:
     icon: square-menu

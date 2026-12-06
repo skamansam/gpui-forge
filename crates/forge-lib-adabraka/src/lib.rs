@@ -23,9 +23,11 @@ use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
 use adabraka_ui::components::date_picker::{
     DateFormat, DatePicker, DatePickerState, DateSelectionMode,
 };
+use adabraka_ui::components::drawer_navigation::{DrawerNavigation, DrawerSide, DrawerState};
 use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, DropdownState};
 use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
 use adabraka_ui::components::floating_action_button::{FABSize, FABState, FloatingActionButton};
+use adabraka_ui::components::form::{Form, FormState};
 use adabraka_ui::components::hotkey_input::{HotkeyInput, HotkeyInputState, HotkeyValue};
 use adabraka_ui::components::inline_edit::{InlineEdit, InlineEditState, InlineEditTrigger};
 use adabraka_ui::components::input::{Input, InputVariant};
@@ -51,7 +53,10 @@ use adabraka_ui::components::toggle::Toggle;
 use adabraka_ui::display::accordion::Accordion;
 use adabraka_ui::display::badge::{Badge, BadgeVariant};
 use adabraka_ui::display::card::Card;
+use adabraka_ui::display::table::{Table, TableColumn, TableRow};
 use adabraka_ui::navigation::breadcrumbs::{BreadcrumbItem, Breadcrumbs};
+use adabraka_ui::navigation::sidebar::{Sidebar, SidebarItem, SidebarPosition, SidebarVariant};
+use adabraka_ui::navigation::status_bar::{StatusBar, StatusItem};
 use adabraka_ui::navigation::tabs::{TabItem, TabPanel, TabVariant, Tabs};
 use adabraka_ui::overlays::alert_dialog::AlertDialog;
 use adabraka_ui::overlays::bottom_sheet::{BottomSheet, BottomSheetSize};
@@ -180,6 +185,27 @@ impl Adabraka {
             return e;
         }
         let e = cx.new(|cx| init(window, cx));
+        states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
+        e
+    }
+
+    /// `entity` for constructors that return an `Entity` rather than `T` —
+    /// `FormState::new(cx)` for example. `init` only runs on a cache miss.
+    fn entity_new<T: 'static>(
+        &self,
+        key: &str,
+        sig: &str,
+        cx: &mut Context<ForgeView>,
+        init: impl FnOnce(&mut App) -> Entity<T>,
+    ) -> Entity<T> {
+        let mut states = self.states.borrow_mut();
+        if let Some((e, old)) = states.get(key)
+            && *old == sig
+            && let Ok(e) = e.clone().downcast()
+        {
+            return e;
+        }
+        let e = init(cx);
         states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
         e
     }
@@ -1082,6 +1108,279 @@ impl ForgeLibrary for Adabraka {
                 entry.retain(|(k, _)| seen.contains(k));
                 let any: AnyView = mgr.into();
                 Some(any.into_any_element())
+            }
+            "Table" => {
+                let columns: Vec<TableColumn> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "TableColumn")
+                    .map(|c| {
+                        let header = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let mut col = TableColumn::new(header);
+                        if let Some(w) = prop_num(c, "width") {
+                            col = col.width(px(w as f32));
+                        }
+                        col
+                    })
+                    .collect();
+                let rows: Vec<TableRow> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "TableRow")
+                    .map(|c| {
+                        let cells: Vec<SharedString> =
+                            match prop(c, "cells").map(|v| view.resolve(v)) {
+                                Some(Json::Array(a)) => a
+                                    .iter()
+                                    .filter_map(|v| v.as_str().map(SharedString::from))
+                                    .collect(),
+                                _ => c
+                                    .children
+                                    .iter()
+                                    .filter(|t| t.element.name == "TableCell")
+                                    .map(|t| {
+                                        let s = {
+                                            let x = prop_str(t, "label");
+                                            if x.is_empty() { node_text(t) } else { x }
+                                        };
+                                        SharedString::from(s)
+                                    })
+                                    .collect(),
+                            };
+                        TableRow::new(cells).selected(prop_bool(c, "selected"))
+                    })
+                    .collect();
+                Some(Table::new().columns(columns).rows(rows).into_any_element())
+            }
+            "StatusBarWidget" => {
+                // `StatusItem` children split into left/center/right by `slot`.
+                let mut items: (Vec<StatusItem>, Vec<StatusItem>, Vec<StatusItem>) =
+                    (vec![], vec![], vec![]);
+                for c in node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "StatusItem")
+                {
+                    let text = {
+                        let t = prop_str(c, "label");
+                        if t.is_empty() { node_text(c) } else { t }
+                    };
+                    let icon = prop_str(c, "icon");
+                    let badge = prop_str(c, "badge");
+                    let tooltip = prop_str(c, "tooltip");
+                    let mut it = if !icon.is_empty() && !badge.is_empty() {
+                        StatusItem::icon_badge(icon, badge)
+                    } else if !badge.is_empty() {
+                        StatusItem::badge(badge, tooltip.clone())
+                    } else if !icon.is_empty() && !text.is_empty() {
+                        StatusItem::icon_text(icon, text)
+                    } else if !icon.is_empty() {
+                        StatusItem::icon(icon)
+                    } else {
+                        StatusItem::text(text)
+                    };
+                    it = it.badge_variant(match prop_str_opt(c, "variant").as_deref() {
+                        Some("Secondary") => BadgeVariant::Secondary,
+                        Some("Destructive") => BadgeVariant::Destructive,
+                        Some("Outline") => BadgeVariant::Outline,
+                        Some("Warning") => BadgeVariant::Warning,
+                        _ => BadgeVariant::Default,
+                    });
+                    if prop_bool(c, "disabled") {
+                        it = it.disabled(true);
+                    }
+                    if !tooltip.is_empty() {
+                        it = it.tooltip(tooltip);
+                    }
+                    if let Some(h) = handler(view, c, "click", cx) {
+                        it = it.on_click(h);
+                    }
+                    match prop_str_opt(c, "slot").as_deref() {
+                        Some("Center") | Some("center") => items.1.push(it),
+                        Some("Right") | Some("right") => items.2.push(it),
+                        _ => items.0.push(it),
+                    }
+                }
+                let height = prop_num(node, "height").map(|h| px(h as f32));
+                let sig = format!(
+                    "{}\u{1}{}\u{1}{}\u{1}{:?}",
+                    items
+                        .0
+                        .iter()
+                        .filter_map(|i| i.text.as_ref().map(SharedString::as_ref))
+                        .collect::<Vec<_>>()
+                        .join("|"),
+                    items.1.len(),
+                    items.2.len(),
+                    height
+                );
+                let bar = self.entity(key, &sig, cx, move |_| {
+                    let mut b = StatusBar::new()
+                        .left(items.0)
+                        .center(items.1)
+                        .right(items.2);
+                    if let Some(h) = height {
+                        b = b.height(h);
+                    }
+                    b
+                });
+                let any: AnyView = bar.into();
+                Some(any.into_any_element())
+            }
+            "Form" => {
+                // The state entity survives renders so field wiring sticks.
+                let state = self.entity_new(key, "", cx, FormState::new);
+                let mut f = Form::new(state);
+                for v in self.child_views(node, key, cx) {
+                    f = f.child(v);
+                }
+                if let Some(h) = handler(view, node, "submit", cx) {
+                    f = f.on_submit(h);
+                }
+                Some(f.into_any_element())
+            }
+            "Drawer" | "DrawerNavigation" => {
+                // `open` binding drives the entity. Backdrop close writes back.
+                let state = self.entity(key, "", cx, |_| DrawerState::new());
+                if prop(node, "open").is_some() {
+                    let open = resolve_bool(view, node, "open");
+                    state.update(cx, |s, cx| {
+                        if open && !s.is_open() {
+                            s.open(cx);
+                        } else if !open && s.is_open() {
+                            s.close(cx);
+                        }
+                    });
+                }
+                let mut d = DrawerNavigation::new(SharedString::from(key.to_owned()), state);
+                d = d.side(match prop_str_opt(node, "side").as_deref() {
+                    Some("Right") | Some("right") => DrawerSide::Right,
+                    _ => DrawerSide::Left,
+                });
+                if let Some(w) = prop_num(node, "width") {
+                    d = d.width(px(w as f32));
+                }
+                if prop(node, "show_backdrop").is_some() {
+                    d = d.show_backdrop(prop_bool(node, "show_backdrop"));
+                }
+                if let Some(dur) = prop_num(node, "duration") {
+                    d = d.duration(std::time::Duration::from_millis(dur as u64));
+                }
+                if binding_of(node, "open").is_some() || !calls_for(view, node, "close").is_empty()
+                {
+                    d = d.on_close(dismiss(view, node, "close", cx));
+                }
+                for v in self.child_views(node, key, cx) {
+                    d = d.child(v);
+                }
+                Some(d.into_any_element())
+            }
+            "Sidebar" => {
+                // `SidebarItem` children carry (id, label, icon, badge).
+                let items: Vec<SidebarItem<String>> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "SidebarItem")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let id = prop_str_opt(c, "value")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| label.clone());
+                        let mut it = SidebarItem::new(id, label);
+                        let icon = prop_str(c, "icon");
+                        if !icon.is_empty() {
+                            it = it.with_icon(icon);
+                        }
+                        let badge = prop_str(c, "badge");
+                        if !badge.is_empty() {
+                            it = it.with_badge(badge);
+                        }
+                        if prop_bool(c, "disabled") {
+                            it = it.disabled(true);
+                        }
+                        if prop_bool(c, "separator") {
+                            it = it.separator(true);
+                        }
+                        it
+                    })
+                    .collect();
+                let selected = prop_str_opt(node, "selected")
+                    .or_else(|| {
+                        prop(node, "selected")
+                            .map(|v| view.resolve(v))
+                            .and_then(|j| j.as_str().map(str::to_owned))
+                    })
+                    .unwrap_or_default();
+                let mut sb = Sidebar::new(cx).items(items);
+                if !selected.is_empty() {
+                    sb = sb.selected_id(selected);
+                }
+                sb = sb.variant(match prop_str_opt(node, "variant").as_deref() {
+                    Some("Fixed") | Some("fixed") => SidebarVariant::Fixed,
+                    Some("Overlay") | Some("overlay") => SidebarVariant::Overlay,
+                    _ => SidebarVariant::Collapsible,
+                });
+                sb = sb.position(match prop_str_opt(node, "position").as_deref() {
+                    Some("Right") | Some("right") => SidebarPosition::Right,
+                    _ => SidebarPosition::Left,
+                });
+                if let Some(w) = prop_num(node, "expanded_width") {
+                    sb = sb.expanded_width(px(w as f32));
+                }
+                if let Some(w) = prop_num(node, "collapsed_width") {
+                    sb = sb.collapsed_width(px(w as f32));
+                }
+                if prop(node, "expanded").is_some() {
+                    sb = sb.expanded(resolve_bool(view, node, "expanded"));
+                }
+                if prop(node, "show_toggle").is_some() {
+                    sb = sb.show_toggle_button(prop_bool(node, "show_toggle"));
+                }
+                let calls = calls_for(view, node, "select");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    sb = sb.on_select(move |id: &String, _w, cx| {
+                        let id = id.clone();
+                        if let Some(path) = &path {
+                            let (path, id) = (path.clone(), id.clone());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(id), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let calls = calls_for(view, node, "toggle");
+                let path = binding_of(node, "expanded");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    sb = sb.on_toggle(move |open: bool, _w, cx| {
+                        if let Some(path) = &path {
+                            let path = path.clone();
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::Bool(open), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(open.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(sb.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(

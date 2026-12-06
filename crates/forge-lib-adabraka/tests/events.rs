@@ -94,6 +94,33 @@ root:
         - adabraka.ToastItem#one:
           title: "saved"
           persistent: true
+    - adabraka.Table:
+      children:
+        - adabraka.TableColumn:
+          label: name
+        - adabraka.TableRow:
+          children:
+            - adabraka.TableCell:
+              label: ada
+    - adabraka.StatusBarWidget:
+      children:
+        - adabraka.StatusItem:
+          label: "ready"
+        - adabraka.StatusItem:
+          slot: Right
+          badge: "3"
+    - adabraka.Form:
+      on submit: submitted()
+      children:
+        - Text: "form field"
+    - adabraka.DrawerNavigation:
+      open: $dr
+      children:
+        - Text: "drawer"
+    - adabraka.Sidebar:
+      children:
+        - adabraka.SidebarItem:
+          label: home
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 55 elements** (+ 3 name aliases, + 11 item child elements)
-- **Declared, not implemented: 37**
+- **Implemented: 61 elements** (+ 3 name aliases, + 16 item child elements)
+- **Declared, not implemented: 31**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -79,6 +79,11 @@ push into the state on each render when they differ.
 | PopoverMenu | `overlays::popover_menu::PopoverMenu` | `RenderOnce`, `open` + `x`/`y` mount, `PopoverMenuItem` children, `on close:` |
 | CommandPalette | `overlays::command_palette::CommandPalette` | `Entity` (window ctor), `open` gate, `CommandItem` children, `on select:`/`on close:` |
 | Toast | `overlays::toast::ToastManager` | `Entity` queue manager, `ToastItem` children reconcile once-only, `position`/`max` |
+| Table | `display::table::Table` | `TableColumn`/`TableRow`(`TableCell`) children, `selected` rows |
+| StatusBarWidget | `navigation::status_bar::StatusBar` | `Entity`, `StatusItem` children split by `slot`, `height` |
+| Form | `components::form::Form` | `Entity<FormState>`, children via proxies, `on submit:` |
+| Drawer, DrawerNavigation | `components::drawer_navigation::DrawerNavigation` | `Entity<DrawerState>`, `open` binding sync, `side`/`width`/`show_backdrop`, `on close:` |
+| Sidebar | `navigation::sidebar::Sidebar` | `SidebarItem` children, `selected`/`expanded` bindings, `variant`/`position`/widths |
 
 ### Item child elements
 
@@ -94,6 +99,15 @@ feed the parent widget. Rendered alone, they stack their children.
 | FABAction | FloatingActionButton | `label`, `icon`, `on click:` + `#id` |
 | SegmentedItem | SegmentedNav | `label`, `id` |
 | DropdownItem | Dropdown | `label`, `icon`, `disabled`, `destructive`, `separator`, `on click:` |
+| ContextMenuItem | ContextMenu | `label`, `id`, `icon`, `disabled`, `separator`, `divider`, `on click:` |
+| PopoverMenuItem | PopoverMenu | `label`, `id`, `icon`, `disabled`, `on click:` |
+| CommandItem | CommandPalette | `label`, `id`, `description`, `icon`, `category`, `shortcut`, `on select:` |
+| ToastItem | Toast | `title`, `id`, `description`, `variant`, `duration`, `persistent` |
+| TableColumn | Table | `label`, `width` |
+| TableRow | Table | `cells` list or `TableCell` children, `selected` |
+| TableCell | TableRow | `label` |
+| StatusItem | StatusBarWidget | `label`, `icon`, `badge`, `tooltip`, `slot` (Left/Center/Right), `variant`, `on click:` |
+| SidebarItem | Sidebar | `label`, `value`, `icon`, `badge`, `disabled`, `separator` |
 
 ### Icon loading
 
@@ -120,14 +134,9 @@ Larger widgets. Port them per part when a demo needs them.
 |---|---|
 | DataTable | rows/columns data + sort state — large |
 | Dock | child slots + item magnification — medium |
-| Drawer, DrawerNavigation | slide-in container — medium |
 | FileTree | tree data + expand state — large |
-| Form | field wiring across children — medium |
 | NavigationMenuWidget | menu model — medium |
 | ResizablePanel, ResizablePanelGroup | drag-to-resize layout — medium |
-| Sidebar | nav item model — medium |
-| StatusBarWidget | segments — small |
-| Table | column/row props — medium |
 | TreeList | tree data — medium |
 | ViewRouter | route state + view switching — medium |
 

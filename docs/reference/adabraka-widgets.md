@@ -10,7 +10,7 @@ use:
 ```
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
-adapter implements 46 of them plus seven item child elements. The rest
+adapter implements 61 of them plus sixteen item child elements. The rest
 render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
 records what lands next. The generated [components.md](components.md)
 page lists the full declared surface.
@@ -58,6 +58,11 @@ Item elements act as typed children with their own props:
 | `PopoverMenuItem` | `PopoverMenu` | `label`, `icon`, `disabled`, `on click:` |
 | `CommandItem` | `CommandPalette` | `label`, `description`, `icon`, `category`, `shortcut`, `on select:` |
 | `ToastItem` | `Toast` | `title`, `description`, `variant`, `duration` (ms), `persistent` |
+| `TableColumn` | `Table` | `label`, `width` |
+| `TableRow` | `Table` | `cells` list or `TableCell` children, `selected` |
+| `TableCell` | `TableRow` | `label` |
+| `StatusItem` | `StatusBarWidget` | `label`, `icon`, `badge`, `tooltip`, `slot` (Left/Center/Right), `variant`, `on click:` |
+| `SidebarItem` | `Sidebar` | `label`, `value`, `icon`, `badge`, `disabled`, `separator` |
 
 Named slots (`#name`) carry content the parent places itself. A child
 element named `#trigger` becomes the `Dropdown` trigger instead of the
@@ -112,8 +117,10 @@ layout helpers the catalog does not name.
 | `ColorPicker` | `value` hex, `alpha`, `colors` swatch list, `disabled` |
 | `Combobox` | `options`, `value`, `placeholder`, `multiple`, `clearable`, `disabled` |
 | `DatePicker` | `value` ISO date, `placeholder`, `format`, `min`, `max`, `mode`, `disabled`, `clearable`, `today` |
+| `Drawer` | `open`, `side`, `width`, `show_backdrop`, `duration` + children, `on close:` |
 | `Dropdown` | `label` or a `#trigger` child, `align`, `min_width` + `DropdownItem` children |
 | `ExpandableCard` | `expanded` |
+| `Form` | children + `on submit:` |
 | `FloatingActionButton` | `icon`, `size` + `FABAction` children |
 | `Gauge` | `label`, `value`, `size` |
 | `InlineEdit` | `value`, `placeholder`, `disabled`, `trigger` |
@@ -121,9 +128,18 @@ layout helpers the catalog does not name.
 | `RadioGroup` | `selected`, `layout`, `disabled` |
 | `Rating` | `value`, `max`, `size`, `half`, `readonly`, `disabled` |
 | `SegmentedNav` | `selected`, `size`, `duration` + `SegmentedItem` children |
+| `Sidebar` | `selected`, `expanded`, `variant`, `position`, `expanded_width`, `collapsed_width`, `show_toggle` + `SidebarItem` children |
 | `Stepper` | `selected`, `layout`, `linear`, `clickable` + `StepperItem` children |
+| `Table` | `TableColumn` + `TableRow` children |
 | `Tabs` | `selected`, `variant` + `Tab` children |
 | `Textarea` | `value`, `placeholder`, `variant`, `rows`, `min_rows`, `max_rows`, `auto_grow`, `resizable`, `disabled`, `error` |
+
+## Navigation
+
+| Element | Key props |
+| --- | --- |
+| `DrawerNavigation` | `open`, `side`, `width`, `show_backdrop`, `duration` + children, `on close:` |
+| `StatusBarWidget` | `height` + `StatusItem` children |
 
 ## Feedback and windows
 

@@ -27,6 +27,9 @@ state:
   cm: bool
   pm: bool
   cp: bool
+  dr: bool
+  nav: string
+  wide: bool
 
 base: gpui-kit
 use:
@@ -405,3 +408,59 @@ root:
             cancel: "no"
             action: "yes"
             destructive: true
+
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Composite"
+          - adabraka.Switch:
+            checked: $dr
+          - adabraka.Switch:
+            checked: $wide
+          - adabraka.Table:
+            children:
+              - adabraka.TableColumn:
+                label: name
+              - adabraka.TableColumn:
+                label: role
+              - adabraka.TableRow:
+                children:
+                  - adabraka.TableCell:
+                    label: ada
+                  - adabraka.TableCell:
+                    label: eng
+              - adabraka.TableRow:
+                selected: true
+                children:
+                  - adabraka.TableCell:
+                    label: grace
+                  - adabraka.TableCell:
+                    label: ops
+          - adabraka.StatusBarWidget:
+            children:
+              - adabraka.StatusItem:
+                label: "ready"
+              - adabraka.StatusItem:
+                slot: Right
+                badge: "3"
+                tooltip: "warnings"
+          - adabraka.Form:
+            children:
+              - adabraka.Input:
+                placeholder: "field in form"
+          - adabraka.Sidebar:
+            selected: $nav
+            expanded: $wide
+            children:
+              - adabraka.SidebarItem:
+                label: "home"
+                icon: "house"
+              - adabraka.SidebarItem:
+                label: "files"
+                icon: "folder"
+                badge: "2"
+          - adabraka.DrawerNavigation:
+            open: $dr
+            side: Left
+            children:
+              - Text: "drawer content"
