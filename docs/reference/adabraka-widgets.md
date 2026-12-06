@@ -133,6 +133,7 @@ layout helpers the catalog does not name.
 | `ExpandableCard` | `expanded` |
 | `Form` | children + `on submit:` |
 | `InfiniteScroll` | `threshold` + children, `#loading`/`#end` slots, `on load:` |
+| `Editor` | `value`, `language` (file ext), `line_numbers`, `min_lines`, `max_lines`, `show_border`. Plain text on wasm |
 | `FloatingActionButton` | `icon`, `size` + `FABAction` children |
 | `Gauge` | `label`, `value`, `size` |
 | `InlineEdit` | `value`, `placeholder`, `disabled`, `trigger` |

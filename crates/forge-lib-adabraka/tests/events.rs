@@ -255,6 +255,10 @@ root:
       min_height: 40
       children:
         - Text: "drop"
+    - adabraka.Editor:
+      value: "fn main() {{ }}"
+      language: rs
+      min_lines: 4
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

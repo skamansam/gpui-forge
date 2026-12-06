@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 91 elements** (+ 3 name aliases, + 25 item child elements)
-- **Declared, not implemented: 1**
+- **Implemented: 92 elements** (+ 3 name aliases, + 25 item child elements)
+- **Declared, not implemented: 0**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -113,6 +113,7 @@ push into the state on each render when they differ.
 | InfiniteScroll | `components::infinite_scroll::InfiniteScroll` | `Entity`, `threshold`, `on load:`, `#loading`/`#end` slot children |
 | CropArea | `components::crop_area::CropArea` | `Entity`, `aspect_ratio`, `min_size`, content children |
 | DropZone | `components::drag_drop::DropZone` | `variant` Dashed/Solid/Filled, `active`, `min_height`, `on drop:` gets data + label |
+| Editor | `components::editor::Editor` | `Entity<EditorState>`, `value`, `language` (file ext), `line_numbers`, `min_lines`/`max_lines`, `show_border`. Plain text on wasm: the tree-sitter stub parses nothing, so no highlighting or folds |
 
 ### Item child elements
 
@@ -186,12 +187,6 @@ These drive their own update loops. They need a canvas-frame tick or an
 | Element | Blocker |
 |---|---|
 | Confetti | particle driver |
-
-### Special cases
-
-| Element | Blocker |
-|---|---|
-| Editor | the wasm tree-sitter stub means no highlighting. Decide whether a highlighting-free Editor is useful before wiring |
 
 ## Vendored but not cataloged
 

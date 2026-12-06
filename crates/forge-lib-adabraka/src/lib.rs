@@ -39,6 +39,7 @@ use adabraka_ui::components::dock::{Dock, DockState};
 use adabraka_ui::components::drag_drop::{DragData, DropZone, DropZoneStyle};
 use adabraka_ui::components::drawer_navigation::{DrawerNavigation, DrawerSide, DrawerState};
 use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, DropdownState};
+use adabraka_ui::components::editor::{Editor, EditorState, Language as EditorLanguage};
 use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
 use adabraka_ui::components::floating_action_button::{FABSize, FABState, FloatingActionButton};
 use adabraka_ui::components::form::{Form, FormState};
@@ -2518,6 +2519,39 @@ impl ForgeLibrary for Adabraka {
                     });
                 }
                 Some(z.into_any_element())
+            }
+            "Editor" => {
+                // The wasm tree-sitter stub parses nothing, so this edits plain text.
+                let content = prop_str_opt(node, "value").unwrap_or_default();
+                let language = prop_str_opt(node, "language");
+                let line_numbers =
+                    prop(node, "line_numbers").map(|_| prop_bool(node, "line_numbers"));
+                let sig = format!("{content}|{language:?}|{line_numbers:?}");
+                let state = self.entity_new(key, &sig, cx, move |cx| {
+                    let state = cx.new(EditorState::new);
+                    state.update(cx, |st, cx| {
+                        st.set_content(&content, cx);
+                        if let Some(l) = &language {
+                            st.set_language(EditorLanguage::from_extension(l));
+                        }
+                        if let Some(b) = line_numbers {
+                            st.show_line_numbers = b;
+                            cx.notify();
+                        }
+                    });
+                    state
+                });
+                let mut e = Editor::new(&state);
+                if let Some(v) = prop_num(node, "min_lines") {
+                    e = e.min_lines(v as usize);
+                }
+                if let Some(v) = prop_num(node, "max_lines") {
+                    e = e.max_lines(v as usize);
+                }
+                if prop(node, "show_border").is_some() {
+                    e = e.show_border(prop_bool(node, "show_border"));
+                }
+                Some(e.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(

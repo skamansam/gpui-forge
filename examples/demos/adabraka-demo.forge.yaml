@@ -657,3 +657,7 @@ root:
             aspect_ratio: 1.5
             children:
               - Text: "crop me"
+          - adabraka.Editor:
+            value: "fn main() {{ }}"
+            language: rs
+            min_lines: 5

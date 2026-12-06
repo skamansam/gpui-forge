@@ -548,9 +548,16 @@ elements:
   Editor:
     icon: code
     group: Components
-    summary: "Editor — adabraka-ui, via Editor."
+    summary: "Editor — adabraka-ui, via Editor. Plain text on wasm (no highlighting)."
     component: adabraka_ui::components::editor::Editor
     canvas: Editor
+    props:
+      value: string
+      language: string
+      line_numbers: bool
+      min_lines: number
+      max_lines: number
+      show_border: bool
   ExpandableCard:
     icon: chevrons-down-up
     group: Components
