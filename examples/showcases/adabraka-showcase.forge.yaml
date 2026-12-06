@@ -13,7 +13,7 @@ meta:
 
 root:
   VStack:
-  style: {padding: 16px, gap: 12px}
+  style: {padding: 16px, gap: 12px, overflow: scroll}
   children:
       - Text: "adabraka showcase — every adabraka-ui widget"
         style: {size: xl, weight: bold}

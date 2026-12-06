@@ -39,7 +39,7 @@ meta:
 
 root:
   VStack:
-  style: {padding: 16px, gap: 12px}
+  style: {padding: 16px, gap: 12px, overflow: scroll}
   children:
       - Text: "adabraka-ui widgets — vendored on gpui-pre"
         style: {size: xl, weight: bold}

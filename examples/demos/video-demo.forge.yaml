@@ -19,6 +19,7 @@ root:
         grow: 1
         padding: 24px
         gap: 12px
+        overflow: scroll
       children:
         - Text: gpui-video-player
           style:

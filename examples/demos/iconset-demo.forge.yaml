@@ -15,6 +15,7 @@ root:
   style:
     padding: 24px
     gap: 16px
+    overflow: scroll
   children:
     - Text: "Heroicons — meta.iconset: heroicons"
       style: {size: lg, weight: semibold}

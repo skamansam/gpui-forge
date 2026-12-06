@@ -11,83 +11,86 @@ meta:
   title: guise showcase
 
 root:
-  VStack:
-  style: {padding: 16px, gap: 12px}
+  ScrollArea:
+  fill: true
   children:
-      - Title: "guise showcase — every guise widget"
-        order: H2
-      - Paper:
-        children:
-          - VStack:
+    - VStack:
+      style: {padding: 16px, gap: 12px}
+      children:
+          - Title: "guise showcase — every guise widget"
+            order: H2
+          - Paper:
             children:
-              - Title: "a window as a Paper"
-                order: H4
-              - HStack:
+              - VStack:
                 children:
-                  - Text: "styled surface — background, radius, shadow from the theme"
-                  - Badge:
-                    text: "live"
-                    variant: Light
-      - Divider:
-        label: "Layout"
-      - HStack:
-        children:
-          - Card:
+                  - Title: "a window as a Paper"
+                    order: H4
+                  - HStack:
+                    children:
+                      - Text: "styled surface — background, radius, shadow from the theme"
+                      - Badge:
+                        text: "live"
+                        variant: Light
+          - Divider:
+            label: "Layout"
+          - HStack:
             children:
-              - Text: "a Card"
-          - Center:
+              - Card:
+                children:
+                  - Text: "a Card"
+              - Center:
+                children:
+                  - Text: "Center"
+              - Container:
+                children:
+                  - Text: "Container"
+          - HStack:
             children:
-              - Text: "Center"
-          - Container:
+              - Text: "Space →"
+              - Space:
+                size: Xl
+              - Text: "← Space (Xl)"
+          - Divider:
+            label: "Inputs"
+          - HStack:
             children:
-              - Text: "Container"
-      - HStack:
-        children:
-          - Text: "Space →"
-          - Space:
-            size: Xl
-          - Text: "← Space (Xl)"
-      - Divider:
-        label: "Inputs"
-      - HStack:
-        children:
-          - Button:
-            label: "Filled"
-            variant: Filled
-          - Button:
-            label: "Light"
-            variant: Light
-          - Button:
-            label: "Outline"
-            variant: Outline
-          - Button:
-            label: "Subtle"
-            variant: Subtle
-          - Button:
-            label: "disabled"
-            disabled: true
-      - TextInput:
-        label: "a TextInput"
-        placeholder: "type here…"
-        description: "with a description line"
-        value: $q
-      - HStack:
-        children:
-          - Checkbox:
-            label: "a checkbox"
-            checked: $check
-          - Switch:
-            label: "a switch"
-            checked: $sw
-          - Select:
-            label: "a Select"
-            placeholder: "pick one"
-            options: "one\ntwo\nthree"
-            value: $sel
-      - Divider:
-        label: "Feedback"
-      - Alert:
-        title: "Heads up"
-        text: "an Alert under the guise theme"
-      - Progress:
-        value: 0.65
+              - Button:
+                label: "Filled"
+                variant: Filled
+              - Button:
+                label: "Light"
+                variant: Light
+              - Button:
+                label: "Outline"
+                variant: Outline
+              - Button:
+                label: "Subtle"
+                variant: Subtle
+              - Button:
+                label: "disabled"
+                disabled: true
+          - TextInput:
+            label: "a TextInput"
+            placeholder: "type here…"
+            description: "with a description line"
+            value: $q
+          - HStack:
+            children:
+              - Checkbox:
+                label: "a checkbox"
+                checked: $check
+              - Switch:
+                label: "a switch"
+                checked: $sw
+              - Select:
+                label: "a Select"
+                placeholder: "pick one"
+                options: "one\ntwo\nthree"
+                value: $sel
+          - Divider:
+            label: "Feedback"
+          - Alert:
+            title: "Heads up"
+            text: "an Alert under the guise theme"
+          - Progress:
+            value: 0.65
