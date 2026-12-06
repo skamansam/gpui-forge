@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 66 elements** (+ 3 name aliases, + 19 item child elements)
-- **Declared, not implemented: 26**
+- **Implemented: 71 elements** (+ 3 name aliases, + 19 item child elements)
+- **Declared, not implemented: 21**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -89,6 +89,11 @@ push into the state on each render when they differ.
 | BarChart | `charts::bar_chart::BarChart` | `Bar` children or `labels`+`values` lists, `orientation`, `mode` |
 | DonutChart | `charts::donut_chart::DonutChart` | `Segment` children, `inner_radius`, `center_label`/`center_value`, `size`/`size_px` |
 | RadarChartAda | `charts::radar_chart::RadarChart` | `axes` list + `Series` children, `grid_levels`, `fill_opacity` |
+| Marquee | `components::marquee::Marquee` | `render_content` closure over child proxies, `speed`/`direction`/`gap` |
+| AnimatedCounter | `components::animated_counter::AnimatedCounter` | `Entity`, `value` binding, `duration`/`decimal_places`/`prefix`/`suffix` |
+| GlassMorphism | `components::glass_morphism::GlassMorphism` | `RenderOnce`, children, `opacity`/`tint`/`intensity`/`noise` |
+| TiltCard | `components::tilt_card::TiltCard` | `Entity`, children, `intensity`/`shadow_color` |
+| MagneticButton | `components::magnetic_button::MagneticButton` | `Entity`, children, `strength`/`range` |
 
 ### Item child elements
 
@@ -162,18 +167,13 @@ These drive their own update loops. They need a canvas-frame tick or an
 
 | Element | Blocker |
 |---|---|
-| AnimatedCounter | tick driver |
 | AnimatedList | tick driver |
 | AnimatedPresence | mount/unmount animation |
 | AnimatedText | tick driver |
 | Confetti | particle driver |
-| GlassMorphism | backdrop effect — confirm wasm blending |
-| MagneticButton | pointer-tracking transform |
-| Marquee | scroll tick |
 | Meteors | particle driver |
 | Spotlight | pointer-tracking gradient |
 | TextReveal | staged text animation |
-| TiltCard | pointer-tracking transform |
 | TypeWriter | timed text reveal |
 
 ### Special cases

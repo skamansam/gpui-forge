@@ -150,6 +150,23 @@ root:
         - adabraka.Series:
           label: unit
           values: [4, 6]
+    - adabraka.AnimatedCounter:
+      value: 42
+      suffix: "%"
+    - adabraka.Marquee:
+      children:
+        - Text: "scroll"
+    - adabraka.TiltCard:
+      children:
+        - Text: "tilt"
+    - adabraka.MagneticButton:
+      children:
+        - adabraka.Button:
+          label: pull
+    - adabraka.GlassMorphism:
+      intensity: Light
+      children:
+        - Text: "frosted"
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

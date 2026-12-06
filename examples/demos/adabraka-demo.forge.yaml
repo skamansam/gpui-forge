@@ -512,3 +512,25 @@ root:
               - adabraka.Series:
                 label: "unit"
                 values: [4, 6, 3]
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Motion"
+          - adabraka.AnimatedCounter:
+            value: 42
+            suffix: "%"
+          - adabraka.Marquee:
+            speed: 80
+            children:
+              - Text: "scrolling content →"
+          - adabraka.TiltCard:
+            children:
+              - Text: "tilt me"
+          - adabraka.MagneticButton:
+            children:
+              - adabraka.Button:
+                label: "pull"
+          - adabraka.GlassMorphism:
+            intensity: Light
+            children:
+              - Text: "frosted"

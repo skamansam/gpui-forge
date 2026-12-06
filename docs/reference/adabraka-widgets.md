@@ -10,7 +10,7 @@ use:
 ```
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
-adapter implements 66 of them plus nineteen item child elements. The rest
+adapter implements 71 of them plus nineteen item child elements. The rest
 render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
 records what lands next. The generated [components.md](components.md)
 page lists the full declared surface.
@@ -153,6 +153,16 @@ layout helpers the catalog does not name.
 | `BarChart` | `orientation`, `mode`, `show_values`, `show_grid`, `show_legend` + `Bar` children or `labels` + `values` lists |
 | `DonutChart` | `inner_radius`, `center_label`, `center_value`, `size`, `size_px`, `show_legend`, `show_percentages` + `Segment` children |
 | `RadarChartAda` | `axes` list, `size`, `show_grid`, `show_legend`, `grid_levels`, `fill_opacity` + `Series` children |
+
+## Motion
+
+| Element | Key props |
+| --- | --- |
+| `AnimatedCounter` | `value`, `duration` (ms), `decimal_places`, `prefix`, `suffix` |
+| `Marquee` | `speed`, `direction`, `pause_on_hover`, `gap`, `content_width` + children |
+| `TiltCard` | `intensity`, `shadow_color` + children |
+| `MagneticButton` | `strength`, `range` + children (a `Button` inside carries `on click:`) |
+| `GlassMorphism` | `opacity`, `tint`, `border`, `intensity`, `noise` + children |
 
 ## Feedback and windows
 

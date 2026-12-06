@@ -1100,6 +1100,14 @@ elements:
     component: adabraka_ui::components::marquee::Marquee
     canvas: Scrollable
     children: any
+    props:
+      speed: number
+      direction:
+        type: enum
+        values: [Left, Right]
+      pause_on_hover: bool
+      gap: number
+      content_width: number
 
   Confetti:
     icon: party-popper
@@ -1122,6 +1130,9 @@ elements:
     component: adabraka_ui::components::tilt_card::TiltCard
     canvas: Card
     children: any
+    props:
+      intensity: number
+      shadow_color: color
 
   TypeWriter:
     icon: type
@@ -1141,8 +1152,11 @@ elements:
     component: adabraka_ui::components::animated_counter::AnimatedCounter
     canvas: Text
     props:
-      value: { type: number }
-      duration: { type: number, default: 1000 }
+      value: number
+      decimal_places: number
+      prefix: string
+      suffix: string
+      duration: number
 
   AnimatedText:
     icon: sparkles
@@ -1374,6 +1388,14 @@ elements:
     component: adabraka_ui::components::glass_morphism::GlassMorphism
     canvas: Card
     children: any
+    props:
+      opacity: number
+      tint: color
+      border: bool
+      intensity:
+        type: enum
+        values: [Light, Medium, Heavy]
+      noise: bool
 
   MagneticButton:
     icon: magnet
@@ -1381,11 +1403,10 @@ elements:
     summary: Cursor-attracting button.
     component: adabraka_ui::components::magnetic_button::MagneticButton
     canvas: Button
-    content: label
+    children: any
     props:
-      label: string
-    events:
-      click:
+      strength: number
+      range: number
 
   ViewRouter:
     icon: route

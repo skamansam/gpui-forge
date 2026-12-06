@@ -18,6 +18,7 @@ use adabraka_ui::charts::line_chart::{LineChart, LineChartPoint, LineChartSeries
 use adabraka_ui::charts::pie_chart::PieChartSegment;
 use adabraka_ui::charts::radar_chart::{RadarChart, RadarChartSize, RadarDataset};
 use adabraka_ui::components::alert::{Alert, AlertVariant};
+use adabraka_ui::components::animated_counter::{AnimatedCounter, AnimatedCounterState};
 use adabraka_ui::components::avatar::Avatar;
 use adabraka_ui::components::avatar_group::{AvatarGroup, AvatarItem};
 use adabraka_ui::components::button::{Button, ButtonSize, ButtonVariant};
@@ -34,11 +35,14 @@ use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, D
 use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
 use adabraka_ui::components::floating_action_button::{FABSize, FABState, FloatingActionButton};
 use adabraka_ui::components::form::{Form, FormState};
+use adabraka_ui::components::glass_morphism::{GlassIntensity, GlassMorphism};
 use adabraka_ui::components::hotkey_input::{HotkeyInput, HotkeyInputState, HotkeyValue};
 use adabraka_ui::components::inline_edit::{InlineEdit, InlineEditState, InlineEditTrigger};
 use adabraka_ui::components::input::{Input, InputVariant};
 use adabraka_ui::components::input_state::{InputEvent, InputState};
 use adabraka_ui::components::kbd::{KBD, KBDSize};
+use adabraka_ui::components::magnetic_button::{MagneticButton, MagneticButtonState};
+use adabraka_ui::components::marquee::{Marquee, MarqueeDirection};
 use adabraka_ui::components::number_input::{NumberInput, NumberInputSize, NumberInputState};
 use adabraka_ui::components::pagination::Pagination;
 use adabraka_ui::components::progress::ProgressBar;
@@ -55,6 +59,7 @@ use adabraka_ui::components::spinner::{Spinner, SpinnerSize, SpinnerVariant};
 use adabraka_ui::components::stepper::{StepItem, StepStatus, Stepper, StepperState};
 use adabraka_ui::components::tag_input::{TagInput, TagInputState};
 use adabraka_ui::components::textarea::Textarea;
+use adabraka_ui::components::tilt_card::{TiltCard, TiltCardState};
 use adabraka_ui::components::toggle::Toggle;
 use adabraka_ui::display::accordion::Accordion;
 use adabraka_ui::display::badge::{Badge, BadgeVariant};
@@ -1624,6 +1629,111 @@ impl ForgeLibrary for Adabraka {
                     ch = ch.fill_opacity(o as f32);
                 }
                 Some(ch.into_any_element())
+            }
+            "Marquee" => {
+                // One proxy row holds all children — the marquee duplicates it.
+                let content = self.child_views(node, key, cx);
+                let mut m = Marquee::new(SharedString::from(key.to_owned()), move || {
+                    div().flex().children(content.clone()).into_any_element()
+                });
+                if let Some(v) = prop_num(node, "speed") {
+                    m = m.speed(v as f32);
+                }
+                m = m.direction(match prop_str_opt(node, "direction").as_deref() {
+                    Some("Right") | Some("right") => MarqueeDirection::Right,
+                    _ => MarqueeDirection::Left,
+                });
+                if prop(node, "pause_on_hover").is_some() {
+                    m = m.pause_on_hover(prop_bool(node, "pause_on_hover"));
+                }
+                if let Some(g) = prop_num(node, "gap") {
+                    m = m.gap(px(g as f32));
+                }
+                if let Some(w) = prop_num(node, "content_width") {
+                    m = m.content_width(px(w as f32));
+                }
+                Some(m.into_any_element())
+            }
+            "AnimatedCounter" => {
+                let initial = prop_num(node, "value").unwrap_or(0.0);
+                let duration = prop_num(node, "duration").unwrap_or(1000.0);
+                let sig = format!("{initial}\u{1}{duration}");
+                let state = self.entity(key, &sig, cx, move |_| {
+                    AnimatedCounterState::new(initial)
+                        .with_duration(std::time::Duration::from_millis(duration as u64))
+                });
+                if let Some(v) = prop(node, "value")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_f64())
+                    && state.read(cx).target_value() != v
+                {
+                    state.update(cx, |s, cx| s.set_value(v, cx));
+                }
+                let mut c = AnimatedCounter::new(SharedString::from(key.to_owned()), state);
+                if let Some(d) = prop_num(node, "decimal_places") {
+                    c = c.decimal_places(d as usize);
+                }
+                let pre = prop_str(node, "prefix");
+                if !pre.is_empty() {
+                    c = c.prefix(pre);
+                }
+                let suf = prop_str(node, "suffix");
+                if !suf.is_empty() {
+                    c = c.suffix(suf);
+                }
+                Some(c.into_any_element())
+            }
+            "GlassMorphism" => {
+                let mut g = GlassMorphism::new();
+                if let Some(o) = prop_num(node, "opacity") {
+                    g = g.opacity(o as f32);
+                }
+                if let Some(t) = prop_str_opt(node, "tint").and_then(|h| parse_color(&h)) {
+                    g = g.tint(t);
+                }
+                if prop(node, "border").is_some() {
+                    g = g.border(prop_bool(node, "border"));
+                }
+                g = g.intensity(match prop_str_opt(node, "intensity").as_deref() {
+                    Some("Light") | Some("light") => GlassIntensity::Light,
+                    Some("Heavy") | Some("heavy") => GlassIntensity::Heavy,
+                    _ => GlassIntensity::Medium,
+                });
+                if prop(node, "noise").is_some() {
+                    g = g.noise(prop_bool(node, "noise"));
+                }
+                for v in self.child_views(node, key, cx) {
+                    g = g.child(v);
+                }
+                Some(g.into_any_element())
+            }
+            "TiltCard" => {
+                let state = self.entity(key, "", cx, TiltCardState::new);
+                let mut t = TiltCard::new(SharedString::from(key.to_owned()), state);
+                if let Some(i) = prop_num(node, "intensity") {
+                    t = t.intensity(i as f32);
+                }
+                if let Some(c) = prop_str_opt(node, "shadow_color").and_then(|h| parse_color(&h)) {
+                    t = t.shadow_color(c);
+                }
+                for v in self.child_views(node, key, cx) {
+                    t = t.child(v);
+                }
+                Some(t.into_any_element())
+            }
+            "MagneticButton" => {
+                let state = self.entity(key, "", cx, MagneticButtonState::new);
+                let mut b = MagneticButton::new(SharedString::from(key.to_owned()), state);
+                if let Some(v) = prop_num(node, "strength") {
+                    b = b.strength(v as f32);
+                }
+                if let Some(r) = prop_num(node, "range") {
+                    b = b.range(px(r as f32));
+                }
+                for v in self.child_views(node, key, cx) {
+                    b = b.child(v);
+                }
+                Some(b.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(
