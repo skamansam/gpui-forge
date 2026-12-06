@@ -600,7 +600,13 @@ root:
                           children:
                             - CommandItem: "a CommandItem"
                             - CommandGroup:
+                              children:
+                                - CommandItem: "a CommandItem"
                             - CommandSeparator:
+                            - MenuItem:
+                              label: "a MenuItem"
+                              checked: true
+                            - MenuSeparator:
                         - InputGroup:
                           children:
                             - InputGroupInput:
@@ -642,7 +648,19 @@ root:
                                     - TableCell:
                                       children:
                                             - Text: "in a TableCell"
+                                    - TableHead:
+                                      children:
+                                            - Text: "in a TableHead"
                             - TableFooter:
+                              children:
+                                - TableRow:
+                                  children:
+                                    - TableCell:
+                                      children:
+                                            - Text: "in a TableCell"
+                                    - TableHead:
+                                      children:
+                                            - Text: "in a TableHead"
                             - TableCaption:
                               children:
                                     - Text: "in a TableCaption"

@@ -82,6 +82,12 @@ root:
           - FileNode:
             label: "a FileNode"
       - FileTree:
+        children:
+          - FileNode:
+            label: "a FileNode"
+            children:
+              - FileNode:
+                label: "a FileNode"
       - Form:
         children:
               - Text: "in a Form"
@@ -173,6 +179,12 @@ root:
           - TreeNode:
             label: "a TreeNode"
       - TreeList:
+        children:
+          - TreeNode:
+            label: "a TreeNode"
+            children:
+              - TreeNode:
+                label: "a TreeNode"
       - DrawerNavigation:
         open: true
         children:
@@ -185,6 +197,9 @@ root:
         children:
           - NavigationMenuItem:
             label: "a NavigationMenuItem"
+            children:
+              - NavigationMenuItem:
+                label: "a NavigationMenuItem"
       - PopoverMenu:
         open: true
         children:
@@ -195,7 +210,11 @@ root:
       - HotkeyInput:
       - TagInput:
       - LineChartAda:
+        children:
+          - Series: "a Series"
       - RadarChartAda:
+        children:
+          - Series: "a Series"
       - GlassMorphism:
         children:
               - Text: "in a GlassMorphism"

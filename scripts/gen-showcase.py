@@ -47,7 +47,7 @@ def prop_value(name, spec):
     return TYPE_DEFAULTS.get(t, '"x"')
 
 
-def element_entry(name, spec, elements, indent, prefix, emitted):
+def element_entry(name, spec, elements, indent, prefix, emitted, path):
     """Emit one YAML node for an element. Returns list of lines."""
     pad = " " * indent
     prop_pad = " " * (indent + 2)
@@ -57,7 +57,8 @@ def element_entry(name, spec, elements, indent, prefix, emitted):
     props = spec.get("props") or {}
     children_spec = spec.get("children")
 
-    # Item children declared by name get nested — covers them too.
+    # Item children nest inside every parent that declares them. `path`
+    # holds ancestors and stops cycles such as FileNode nesting itself.
     item_children = []
     if isinstance(children_spec, list):
         item_children = [c for c in children_spec if c in elements]
@@ -90,7 +91,7 @@ def element_entry(name, spec, elements, indent, prefix, emitted):
             prop_lines.insert(0, f'{prop_pad}{content}: "a {name}"')
     lines.extend(prop_lines)
 
-    fresh_items = [c for c in item_children if c not in emitted]
+    fresh_items = [c for c in item_children if c not in path]
     if fresh_items:
         lines.append(f"{prop_pad}children:")
         for item_name in fresh_items:
@@ -98,7 +99,7 @@ def element_entry(name, spec, elements, indent, prefix, emitted):
             lines.extend(
                 element_entry(
                     item_name, elements[item_name], elements,
-                    indent + 4, prefix, emitted,
+                    indent + 4, prefix, emitted, path | {name},
                 )
             )
     elif children_spec == "any" and content is None:
@@ -138,7 +139,7 @@ def main():
         if name in used or name in emitted:
             continue
         spec = elements[name]
-        lines.extend(element_entry(name, spec, elements, 0, prefix, emitted))
+        lines.extend(element_entry(name, spec, elements, 0, prefix, emitted, set()))
     print("\n".join(lines))
 
 
