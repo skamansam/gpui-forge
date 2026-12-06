@@ -167,6 +167,31 @@ root:
       intensity: Light
       children:
         - Text: "frosted"
+    - adabraka.TypeWriter:
+      text: "typing"
+      speed: 40
+    - adabraka.TextReveal:
+      text: "revealed"
+      mode: ByWord
+    - adabraka.AnimatedText:
+      text: "waved"
+      animation: Wave
+    - adabraka.Spotlight:
+      children:
+        - Text: "zone"
+    - adabraka.Meteors:
+      count: 4
+      children:
+        - Text: "sky"
+    - adabraka.Confetti:
+      auto: false
+    - adabraka.AnimatedList:
+      children:
+        - Text: "one"
+    - adabraka.AnimatedPresence:
+      visible: true
+      children:
+        - Text: "present"
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

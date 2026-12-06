@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 71 elements** (+ 3 name aliases, + 19 item child elements)
-- **Declared, not implemented: 21**
+- **Implemented: 79 elements** (+ 3 name aliases, + 19 item child elements)
+- **Declared, not implemented: 13**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -94,6 +94,14 @@ push into the state on each render when they differ.
 | GlassMorphism | `components::glass_morphism::GlassMorphism` | `RenderOnce`, children, `opacity`/`tint`/`intensity`/`noise` |
 | TiltCard | `components::tilt_card::TiltCard` | `Entity`, children, `intensity`/`shadow_color` |
 | MagneticButton | `components::magnetic_button::MagneticButton` | `Entity`, children, `strength`/`range` |
+| TypeWriter | `components::type_writer::TypeWriter` | `Entity`, `text`/`speed` in sig, `cursor`, `on complete:` |
+| TextReveal | `components::text_reveal::TextReveal` | `RenderOnce`, `mode`, `stagger`/`duration`, `text_size`, `weight`, `color` |
+| AnimatedText | `components::animated_text::AnimatedText` | `RenderOnce`, `animation` enum, `stagger`/`duration`/`text_size`/`color` |
+| Spotlight | `components::spotlight::Spotlight` | `Entity`, children, `color`/`size`/`intensity` |
+| Meteors | `components::meteors::Meteors` | `Entity`, children, `count`/`speed`/`angle`/`color`/`trail_length` |
+| Confetti | `components::confetti::Confetti` | `Entity`, `auto` bursts once at init, `count`/`colors`/`gravity` in sig |
+| AnimatedList | `components::animated_list::AnimatedList` | `Entity`, keyed child proxies, `enter_duration`/`exit_duration` in sig |
+| AnimatedPresence | `components::animated_presence::AnimatedPresence` | `Entity`, `visible` gate, `enter_duration`/`exit_duration` |
 
 ### Item child elements
 
@@ -167,14 +175,7 @@ These drive their own update loops. They need a canvas-frame tick or an
 
 | Element | Blocker |
 |---|---|
-| AnimatedList | tick driver |
-| AnimatedPresence | mount/unmount animation |
-| AnimatedText | tick driver |
 | Confetti | particle driver |
-| Meteors | particle driver |
-| Spotlight | pointer-tracking gradient |
-| TextReveal | staged text animation |
-| TypeWriter | timed text reveal |
 
 ### Special cases
 

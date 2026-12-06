@@ -534,3 +534,27 @@ root:
             intensity: Light
             children:
               - Text: "frosted"
+          - adabraka.TypeWriter:
+            text: "types itself"
+            speed: 60
+          - adabraka.TextReveal:
+            text: "revealed"
+            mode: ByWord
+          - adabraka.AnimatedText:
+            text: "waved"
+            animation: Wave
+          - adabraka.Spotlight:
+            children:
+              - Text: "spotlight zone"
+          - adabraka.Meteors:
+            count: 6
+            children:
+              - Text: "under the sky"
+          - adabraka.AnimatedList:
+            children:
+              - Text: "one"
+              - Text: "two"
+          - adabraka.AnimatedPresence:
+            visible: true
+            children:
+              - Text: "present"

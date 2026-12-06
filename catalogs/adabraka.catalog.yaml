@@ -1115,6 +1115,11 @@ elements:
     summary: Confetti particle burst overlay.
     component: adabraka_ui::components::confetti::Confetti
     canvas: Box
+    props:
+      auto: bool
+      count: number
+      colors: list<string>
+      gravity: number
 
   Meteors:
     icon: cloud-rain
@@ -1122,6 +1127,13 @@ elements:
     summary: Meteor-shower background effect.
     component: adabraka_ui::components::meteors::Meteors
     canvas: Box
+    children: any
+    props:
+      count: number
+      speed: number
+      angle: number
+      color: color
+      trail_length: number
 
   TiltCard:
     icon: rotate-3d
@@ -1143,7 +1155,11 @@ elements:
     content: text
     props:
       text: string
-      speed: { type: number, default: 50 }
+      speed: number
+      cursor: bool
+      cursor_char: string
+    events:
+      complete: null
 
   AnimatedCounter:
     icon: timer
@@ -1167,6 +1183,14 @@ elements:
     content: text
     props:
       text: string
+      animation:
+        type: enum
+        values: [FadeUp, FadeDown, SlideUp, SlideDown, Scale, Wave]
+      stagger: number
+      duration: number
+      text_size: number
+      weight: string
+      color: color
 
   TextReveal:
     icon: eye
@@ -1177,6 +1201,14 @@ elements:
     content: text
     props:
       text: string
+      mode:
+        type: enum
+        values: [ByWord, ByLine, ByCharacter]
+      stagger: number
+      duration: number
+      text_size: number
+      weight: string
+      color: color
 
   AnimatedList:
     icon: list
@@ -1185,6 +1217,9 @@ elements:
     component: adabraka_ui::components::animated_list::AnimatedList
     canvas: List
     children: any
+    props:
+      enter_duration: number
+      exit_duration: number
 
   AnimatedPresence:
     icon: ghost
@@ -1193,17 +1228,22 @@ elements:
     component: adabraka_ui::components::animated_presence::AnimatedPresence
     canvas: Box
     children: any
+    props:
+      visible: bool
+      enter_duration: number
+      exit_duration: number
 
   Spotlight:
     icon: flashlight
     group: Overlays
-    summary: Spotlight-style search overlay.
+    summary: Pointer-tracking spotlight gradient.
     component: adabraka_ui::components::spotlight::Spotlight
-    canvas: Command
+    canvas: Card
+    children: any
     props:
-      placeholder: string
-    events:
-      change:
+      color: color
+      size: number
+      intensity: number
 
   SortableList:
     icon: arrow-up-down

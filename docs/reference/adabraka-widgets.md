@@ -10,7 +10,7 @@ use:
 ```
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
-adapter implements 71 of them plus nineteen item child elements. The rest
+adapter implements 79 of them plus nineteen item child elements. The rest
 render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
 records what lands next. The generated [components.md](components.md)
 page lists the full declared surface.
@@ -163,6 +163,14 @@ layout helpers the catalog does not name.
 | `TiltCard` | `intensity`, `shadow_color` + children |
 | `MagneticButton` | `strength`, `range` + children (a `Button` inside carries `on click:`) |
 | `GlassMorphism` | `opacity`, `tint`, `border`, `intensity`, `noise` + children |
+| `TypeWriter` | `text`, `speed` (ms), `cursor`, `cursor_char` + `on complete:` |
+| `TextReveal` | `text`, `mode`, `stagger`, `duration`, `text_size`, `weight`, `color` |
+| `AnimatedText` | `text`, `animation`, `stagger`, `duration`, `text_size`, `weight`, `color` |
+| `Spotlight` | `color`, `size`, `intensity` + children |
+| `Meteors` | `count`, `speed`, `angle`, `color`, `trail_length` + children |
+| `Confetti` | `auto`, `count`, `colors`, `gravity` |
+| `AnimatedList` | `enter_duration`, `exit_duration` + children |
+| `AnimatedPresence` | `visible`, `enter_duration`, `exit_duration` + children |
 
 ## Feedback and windows
 

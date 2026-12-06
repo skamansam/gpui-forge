@@ -19,6 +19,9 @@ use adabraka_ui::charts::pie_chart::PieChartSegment;
 use adabraka_ui::charts::radar_chart::{RadarChart, RadarChartSize, RadarDataset};
 use adabraka_ui::components::alert::{Alert, AlertVariant};
 use adabraka_ui::components::animated_counter::{AnimatedCounter, AnimatedCounterState};
+use adabraka_ui::components::animated_list::{AnimatedList, AnimatedListState};
+use adabraka_ui::components::animated_presence::{AnimatedPresence, AnimatedPresenceState};
+use adabraka_ui::components::animated_text::{AnimatedText, TextAnimation};
 use adabraka_ui::components::avatar::Avatar;
 use adabraka_ui::components::avatar_group::{AvatarGroup, AvatarItem};
 use adabraka_ui::components::button::{Button, ButtonSize, ButtonVariant};
@@ -26,6 +29,7 @@ use adabraka_ui::components::calendar::{Calendar, DateValue};
 use adabraka_ui::components::checkbox::Checkbox;
 use adabraka_ui::components::color_picker::{ColorPicker, ColorPickerState};
 use adabraka_ui::components::combobox::{Combobox, ComboboxState};
+use adabraka_ui::components::confetti::{Confetti, ConfettiState};
 use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
 use adabraka_ui::components::date_picker::{
     DateFormat, DatePicker, DatePickerState, DateSelectionMode,
@@ -43,6 +47,7 @@ use adabraka_ui::components::input_state::{InputEvent, InputState};
 use adabraka_ui::components::kbd::{KBD, KBDSize};
 use adabraka_ui::components::magnetic_button::{MagneticButton, MagneticButtonState};
 use adabraka_ui::components::marquee::{Marquee, MarqueeDirection};
+use adabraka_ui::components::meteors::{MeteorState, Meteors};
 use adabraka_ui::components::number_input::{NumberInput, NumberInputSize, NumberInputState};
 use adabraka_ui::components::pagination::Pagination;
 use adabraka_ui::components::progress::ProgressBar;
@@ -56,11 +61,14 @@ use adabraka_ui::components::separator::{Separator, SeparatorOrientation};
 use adabraka_ui::components::skeleton::{Skeleton, SkeletonVariant};
 use adabraka_ui::components::slider::{Slider, SliderSize, SliderState};
 use adabraka_ui::components::spinner::{Spinner, SpinnerSize, SpinnerVariant};
+use adabraka_ui::components::spotlight::{Spotlight, SpotlightState};
 use adabraka_ui::components::stepper::{StepItem, StepStatus, Stepper, StepperState};
 use adabraka_ui::components::tag_input::{TagInput, TagInputState};
+use adabraka_ui::components::text_reveal::{RevealMode, TextReveal};
 use adabraka_ui::components::textarea::Textarea;
 use adabraka_ui::components::tilt_card::{TiltCard, TiltCardState};
 use adabraka_ui::components::toggle::Toggle;
+use adabraka_ui::components::type_writer::{TypeWriter, TypeWriterState};
 use adabraka_ui::display::accordion::Accordion;
 use adabraka_ui::display::badge::{Badge, BadgeVariant};
 use adabraka_ui::display::card::Card;
@@ -1734,6 +1742,203 @@ impl ForgeLibrary for Adabraka {
                     b = b.child(v);
                 }
                 Some(b.into_any_element())
+            }
+            "TypeWriter" => {
+                // Text + speed + the completion hook ride the entity sig.
+                let text = {
+                    let t = prop_str(node, "text");
+                    if t.is_empty() { node_text(node) } else { t }
+                };
+                let speed = prop_num(node, "speed").unwrap_or(50.0);
+                let sig = format!("{}\u{1}{}", text, speed);
+                let calls = calls_for(view, node, "complete");
+                let weak = cx.entity().downgrade();
+                let state = self.entity(key, &sig, cx, move |_| {
+                    let mut s = TypeWriterState::new(text)
+                        .with_speed(std::time::Duration::from_millis(speed as u64));
+                    if !calls.is_empty() {
+                        s = s.on_complete(move |cx| {
+                            for (name, args) in &calls {
+                                let (name, args) = (name.clone(), args.clone());
+                                try_update(&weak, cx, |view, cx| view.fire_call(&name, args, cx));
+                            }
+                        });
+                    }
+                    s
+                });
+                let mut w = TypeWriter::new(SharedString::from(key.to_owned()), state);
+                if prop(node, "cursor").is_some() {
+                    w = w.cursor(prop_bool(node, "cursor"));
+                }
+                if let Some(ch) = prop_str_opt(node, "cursor_char").and_then(|s| s.chars().next()) {
+                    w = w.cursor_char(ch);
+                }
+                Some(w.into_any_element())
+            }
+            "TextReveal" => {
+                let text = {
+                    let t = prop_str(node, "text");
+                    if t.is_empty() { node_text(node) } else { t }
+                };
+                let mut r = TextReveal::new(SharedString::from(key.to_owned()), text);
+                r = r.mode(match prop_str_opt(node, "mode").as_deref() {
+                    Some("ByLine") | Some("by_line") => RevealMode::ByLine,
+                    Some("ByCharacter") | Some("by_character") => RevealMode::ByCharacter,
+                    _ => RevealMode::ByWord,
+                });
+                if let Some(d) = prop_num(node, "stagger") {
+                    r = r.stagger(std::time::Duration::from_millis(d as u64));
+                }
+                if let Some(d) = prop_num(node, "duration") {
+                    r = r.duration(std::time::Duration::from_millis(d as u64));
+                }
+                if let Some(s) = prop_num(node, "text_size") {
+                    r = r.text_size(px(s as f32));
+                }
+                if prop_str(node, "weight").eq_ignore_ascii_case("bold") {
+                    r = r.font_weight(gpui::FontWeight::BOLD);
+                }
+                if let Some(c) = prop_str_opt(node, "color").and_then(|h| parse_color(&h)) {
+                    r = r.text_color(c);
+                }
+                Some(r.into_any_element())
+            }
+            "AnimatedText" => {
+                let text = {
+                    let t = prop_str(node, "text");
+                    if t.is_empty() { node_text(node) } else { t }
+                };
+                let mut a = AnimatedText::new(SharedString::from(key.to_owned()), text);
+                a = a.animation(match prop_str_opt(node, "animation").as_deref() {
+                    Some("FadeDown") | Some("fade_down") => TextAnimation::FadeDown,
+                    Some("SlideUp") | Some("slide_up") => TextAnimation::SlideUp,
+                    Some("SlideDown") | Some("slide_down") => TextAnimation::SlideDown,
+                    Some("Scale") | Some("scale") => TextAnimation::Scale,
+                    Some("Wave") | Some("wave") => TextAnimation::Wave,
+                    _ => TextAnimation::FadeUp,
+                });
+                if let Some(d) = prop_num(node, "stagger") {
+                    a = a.stagger(std::time::Duration::from_millis(d as u64));
+                }
+                if let Some(d) = prop_num(node, "duration") {
+                    a = a.duration(std::time::Duration::from_millis(d as u64));
+                }
+                if let Some(s) = prop_num(node, "text_size") {
+                    a = a.text_size(px(s as f32));
+                }
+                if prop_str(node, "weight").eq_ignore_ascii_case("bold") {
+                    a = a.font_weight(gpui::FontWeight::BOLD);
+                }
+                if let Some(c) = prop_str_opt(node, "color").and_then(|h| parse_color(&h)) {
+                    a = a.text_color(c);
+                }
+                Some(a.into_any_element())
+            }
+            "Spotlight" => {
+                let state = self.entity(key, "", cx, |_| SpotlightState::new());
+                let mut s = Spotlight::new(SharedString::from(key.to_owned()), state);
+                if let Some(c) = prop_str_opt(node, "color").and_then(|h| parse_color(&h)) {
+                    s = s.color(c);
+                }
+                if let Some(v) = prop_num(node, "size") {
+                    s = s.size(px(v as f32));
+                }
+                if let Some(v) = prop_num(node, "intensity") {
+                    s = s.intensity(v as f32);
+                }
+                for v in self.child_views(node, key, cx) {
+                    s = s.child(v);
+                }
+                Some(s.into_any_element())
+            }
+            "Meteors" => {
+                let state = self.entity(key, "", cx, MeteorState::new);
+                let mut m = Meteors::new(SharedString::from(key.to_owned()), state);
+                if let Some(v) = prop_num(node, "count") {
+                    m = m.count(v as usize);
+                }
+                if let Some(v) = prop_num(node, "speed") {
+                    m = m.speed(v as f32);
+                }
+                if let Some(v) = prop_num(node, "angle") {
+                    m = m.angle(v as f32);
+                }
+                if let Some(c) = prop_str_opt(node, "color").and_then(|h| parse_color(&h)) {
+                    m = m.color(c);
+                }
+                if let Some(v) = prop_num(node, "trail_length") {
+                    m = m.trail_length(px(v as f32));
+                }
+                for v in self.child_views(node, key, cx) {
+                    m = m.child(v);
+                }
+                Some(m.into_any_element())
+            }
+            "Confetti" => {
+                // `auto` bursts on first mount — the entity persists so a
+                // re-render never re-fires the burst.
+                let auto = prop_bool(node, "auto");
+                let count = prop_num(node, "count").unwrap_or(0.0) as usize;
+                let colors: Vec<Hsla> = str_list(view, node, "colors")
+                    .iter()
+                    .filter_map(|h| parse_color(h))
+                    .collect();
+                let gravity = prop_num(node, "gravity");
+                let sig = format!("{count}\u{1}{}\u{1}{gravity:?}", colors.len());
+                let state = self.entity(key, &sig, cx, move |cx| {
+                    let mut s = ConfettiState::new(cx);
+                    if count > 0 {
+                        s.set_particle_count(count);
+                    }
+                    if !colors.is_empty() {
+                        s.set_colors(colors);
+                    }
+                    if let Some(g) = gravity {
+                        s.set_gravity(g as f32);
+                    }
+                    if auto {
+                        s.burst(cx);
+                    }
+                    s
+                });
+                Some(Confetti::new(SharedString::from(key.to_owned()), state).into_any_element())
+            }
+            "AnimatedList" => {
+                let enter = prop_num(node, "enter_duration").unwrap_or(0.0);
+                let exit = prop_num(node, "exit_duration").unwrap_or(0.0);
+                let sig = format!("{enter}\u{1}{exit}");
+                let state = self.entity(key, &sig, cx, move |cx| {
+                    let mut s = AnimatedListState::new(cx);
+                    if enter > 0.0 {
+                        s = s.enter_duration(std::time::Duration::from_millis(enter as u64));
+                    }
+                    if exit > 0.0 {
+                        s = s.exit_duration(std::time::Duration::from_millis(exit as u64));
+                    }
+                    s
+                });
+                let mut l = AnimatedList::new(SharedString::from(key.to_owned()), state);
+                for (i, v) in self.child_views(node, key, cx).into_iter().enumerate() {
+                    l = l.child_keyed(format!("{key}/{i}"), v);
+                }
+                Some(l.into_any_element())
+            }
+            "AnimatedPresence" => {
+                let state = self.entity(key, "", cx, |_| AnimatedPresenceState::new());
+                let mut a = AnimatedPresence::new(SharedString::from(key.to_owned()), state);
+                if prop(node, "visible").is_some() {
+                    a = a.show(resolve_bool(view, node, "visible"));
+                }
+                if let Some(d) = prop_num(node, "enter_duration") {
+                    a = a.enter_duration(std::time::Duration::from_millis(d as u64));
+                }
+                if let Some(d) = prop_num(node, "exit_duration") {
+                    a = a.exit_duration(std::time::Duration::from_millis(d as u64));
+                }
+                for v in self.child_views(node, key, cx) {
+                    a = a.child(v);
+                }
+                Some(a.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(
