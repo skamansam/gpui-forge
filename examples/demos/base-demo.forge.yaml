@@ -19,6 +19,82 @@ root:
         gap: 12px
         overflow: scroll
       children:
+        # ── generated coverage — every remaining catalog element ──
+        - base.Collapsible:
+          label: "a Collapsible"
+          open: true
+        - base.CheckboxGroup:
+          children:
+            - base.Checkbox:
+              label: "a Checkbox"
+              checked: true
+        - base.ToggleGroup:
+          children:
+            - base.Toggle: "a Toggle"
+        - base.Fieldset:
+          children:
+                - Text: "in a Fieldset"
+        - base.Field:
+          children:
+                - Text: "in a Field"
+        - base.Form:
+          children:
+                - Text: "in a Form"
+        - base.OTPField:
+        - base.ScrollArea:
+          children:
+                - Text: "in a ScrollArea"
+        - base.Toolbar:
+          children:
+            - base.ToolbarButton: "a ToolbarButton"
+            - base.ToolbarLink: "a ToolbarLink"
+            - base.ToolbarInput:
+            - base.ToolbarGroup:
+            - base.ToolbarSeparator:
+        - base.AlertDialog:
+          label: "a AlertDialog"
+          open: true
+        - base.Popover:
+          label: "a Popover"
+          open: true
+        - base.PreviewCard:
+          label: "a PreviewCard"
+        - base.Drawer:
+          label: "a Drawer"
+          open: true
+        - base.OptionGroup:
+          children:
+            - base.Option: "a Option"
+            - base.OptionSeparator:
+        - base.Combobox:
+          children:
+            - base.OptionGroup:
+        - base.Autocomplete:
+        - base.Menubar:
+          children:
+            - base.Menu:
+              children:
+                - base.MenuItem: "a MenuItem"
+                - base.MenuLinkItem: "a MenuLinkItem"
+                - base.MenuCheckboxItem:
+                  label: "a MenuCheckboxItem"
+                  checked: true
+                - base.MenuRadioGroup:
+                  children:
+                    - base.MenuRadioItem: "a MenuRadioItem"
+                    - base.MenuGroupLabel: "a MenuGroupLabel"
+                    - base.MenuSeparator:
+                - base.MenuGroup:
+                - base.Submenu:
+        - base.ContextMenu:
+          children:
+            - base.ContextMenuArea:
+              children:
+                    - Text: "in a ContextMenuArea"
+        - base.NavigationMenu:
+          children:
+            - base.NavigationMenuItem:
+              label: "a NavigationMenuItem"
         - Text: Base GPUI Components
           style:
             size: xl
@@ -135,3 +211,4 @@ root:
             - base.MenuCheckboxItem: Checked row
               checked: true
               on change: status('menu check changed')
+

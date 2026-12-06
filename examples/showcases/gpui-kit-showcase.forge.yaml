@@ -552,6 +552,109 @@ root:
                                           value: bind $color
                         - Text: "window chrome — TitleBar, Toolbar, Sidebar and StatusBar — frames this whole document"
                           style: {color: $theme.muted_foreground}
+                        # ── generated coverage — every remaining catalog element ──
+                        - ThemeSwitcher:
+                        - Grid:
+                          children:
+                                - Text: "in a Grid"
+                        - GridLayout:
+                          children:
+                                - Text: "in a GridLayout"
+                        - Scrollable:
+                          children:
+                                - Text: "in a Scrollable"
+                        - FocusTrap:
+                          children:
+                                - Text: "in a FocusTrap"
+                        - TextView: "a TextView"
+                        - Shimmer: "a Shimmer"
+                        - Marker: "a Marker"
+                        - Bubble:
+                          children:
+                                - Text: "in a Bubble"
+                        - Notification:
+                        - Clipboard:
+                          value: "sample"
+                        - Attachment:
+                          title: "sample"
+                        - Popover:
+                          children:
+                                - Text: "in a Popover"
+                        - HoverCard:
+                          children:
+                                - Text: "in a HoverCard"
+                        - AlertDialog:
+                          children:
+                                - Text: "in a AlertDialog"
+                        - ContextMenu:
+                          children:
+                                - Text: "in a ContextMenu"
+                        - DropdownButton:
+                          children:
+                            - MenuItem:
+                              label: "a MenuItem"
+                              checked: true
+                            - MenuSeparator:
+                        - Combobox:
+                        - Command:
+                          children:
+                            - CommandItem: "a CommandItem"
+                            - CommandGroup:
+                            - CommandSeparator:
+                        - InputGroup:
+                          children:
+                            - InputGroupInput:
+                            - InputGroupTextarea:
+                            - InputGroupAddon:
+                              children:
+                                    - Text: "in a InputGroupAddon"
+                        - InputGroupText:
+                          text: "a InputGroupText"
+                        - InputGroupButton: "a InputGroupButton"
+                        - Carousel:
+                          children:
+                                - Text: "in a Carousel"
+                        - Diff:
+                        - Questionnaire:
+                          children:
+                            - QuestionnaireItem:
+                              title: "a QuestionnaireItem"
+                              children:
+                                - QuestionnaireChoice: "a QuestionnaireChoice"
+                        - LineChart:
+                        - BarChart:
+                        - PieChart:
+                        - Toggle:
+                          checked: true
+                        - SwitchButton:
+                          checked: true
+                        - DataTable:
+                          children:
+                            - TableHeader:
+                              children:
+                                - TableHead:
+                                  children:
+                                        - Text: "in a TableHead"
+                            - TableBody:
+                              children:
+                                - TableRow:
+                                  children:
+                                    - TableCell:
+                                      children:
+                                            - Text: "in a TableCell"
+                            - TableFooter:
+                            - TableCaption:
+                              children:
+                                    - Text: "in a TableCaption"
+                        - VirtualList:
+                          children:
+                                - Text: "in a VirtualList"
+                        - Sheet:
+                        - RadarChart:
+                        - SankeyChart:
+                        - WindowBorder:
+                          children:
+                                - Text: "in a WindowBorder"
     - StatusBar:
       children:
         - HStack:

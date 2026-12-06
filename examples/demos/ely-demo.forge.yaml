@@ -19,6 +19,541 @@ root:
         gap: 12px
         overflow: scroll
       children:
+        # ── generated coverage — every remaining catalog element ──
+        - ely.SegmentedControl:
+          children:
+                - Text: "in a SegmentedControl"
+        - ely.ToggleButton: "a ToggleButton"
+        - ely.Callout: "a Callout"
+        - ely.EmptyState:
+        - ely.Switch:
+          checked: true
+        - ely.Rating:
+        - ely.Stepper:
+        - ely.Tag: "a Tag"
+        - ely.Container:
+          children:
+                - Text: "in a Container"
+        - ely.ZStack:
+          children:
+                - Text: "in a ZStack"
+        - ely.Collapsible:
+          children:
+                - Text: "in a Collapsible"
+        - ely.Disclosure:
+          children:
+                - Text: "in a Disclosure"
+        - ely.Sidebar:
+          children:
+                - Text: "in a Sidebar"
+        - ely.Radio:
+          children:
+                - Text: "in a Radio"
+        - ely.RadioCard:
+          children:
+                - Text: "in a RadioCard"
+        - ely.Checkbox:
+          children:
+                - Text: "in a Checkbox"
+        - ely.Slider:
+          children:
+                - Text: "in a Slider"
+        - ely.Knob:
+          children:
+                - Text: "in a Knob"
+        - ely.ProgressBar:
+        - ely.NumberInput:
+          children:
+                - Text: "in a NumberInput"
+        - ely.Pagination:
+          children:
+                - Text: "in a Pagination"
+        - ely.PinInput:
+          children:
+                - Text: "in a PinInput"
+        - ely.ListItem: "a ListItem"
+        - ely.GroupedList:
+          children:
+                - Text: "in a GroupedList"
+        - ely.Form:
+          children:
+                - Text: "in a Form"
+        - ely.Skeleton:
+          children:
+                - Text: "in a Skeleton"
+        - ely.Toolbar:
+          children:
+                - Text: "in a Toolbar"
+        - ely.Panel:
+          children:
+                - Text: "in a Panel"
+        - ely.Fieldset:
+          children:
+                - Text: "in a Fieldset"
+        - ely.Section:
+          children:
+                - Text: "in a Section"
+        - ely.Code:
+          children:
+                - Text: "in a Code"
+        - ely.CopyableText:
+          children:
+                - Text: "in a CopyableText"
+        - ely.PercentText:
+          children:
+                - Text: "in a PercentText"
+        - ely.NumberText:
+          children:
+                - Text: "in a NumberText"
+        - ely.InlineEdit:
+          children:
+                - Text: "in a InlineEdit"
+        - ely.NavItem:
+          children:
+                - Text: "in a NavItem"
+        - ely.Notification:
+          children:
+                - Text: "in a Notification"
+        - ely.HotkeyInput:
+          children:
+                - Text: "in a HotkeyInput"
+        - ely.Select:
+          children:
+                - Text: "in a Select"
+        - ely.MultiSelect:
+          children:
+                - Text: "in a MultiSelect"
+        - ely.ChoiceChips:
+          children:
+                - Text: "in a ChoiceChips"
+        - ely.AvatarGroup:
+        - ely.UserChip:
+        - ely.CountBadge:
+          children:
+                - Text: "in a CountBadge"
+        - ely.DotBadge:
+          children:
+                - Text: "in a DotBadge"
+        - ely.BeforeAfter:
+          children:
+                - Text: "in a BeforeAfter"
+        - ely.Changelog:
+          children:
+                - Text: "in a Changelog"
+        - ely.Release:
+        - ely.Comparison:
+        - ely.ActivityFeed:
+          children:
+                - Text: "in a ActivityFeed"
+        - ely.Activity:
+        - ely.Gauge:
+        - ely.DescriptionList:
+        - ely.PropertyGrid:
+          children:
+                - Text: "in a PropertyGrid"
+        - ely.PropertyGroup:
+        - ely.Sparkline:
+        - ely.Stars:
+        - ely.Timeline:
+          children:
+                - Text: "in a Timeline"
+        - ely.Watermark:
+        - ely.Gallery:
+        - ely.Carousel:
+          children:
+                - Text: "in a Carousel"
+        - ely.Barcode:
+        - ely.ActionBar:
+          children:
+                - Text: "in a ActionBar"
+        - ely.BulkActionBar:
+          children:
+                - Text: "in a BulkActionBar"
+        - ely.ConfirmButton:
+        - ely.FloatingActionButton:
+        - ely.ButtonGroup:
+          children:
+                - Text: "in a ButtonGroup"
+        - ely.ToggleGroup:
+        - ely.QuickActions:
+        - ely.ShareButton:
+        - ely.ActionSheet:
+        - ely.Countdown:
+        - ely.Timer:
+        - ely.ConfirmationCard:
+        - ely.NotificationCenter:
+          children:
+                - Text: "in a NotificationCenter"
+        - ely.ResultView:
+          children:
+                - Text: "in a ResultView"
+        - ely.ErrorView:
+        - ely.ErrorBoundary:
+          children:
+                - Text: "in a ErrorBoundary"
+        - ely.Suspense:
+          children:
+                - Text: "in a Suspense"
+        - ely.SavingIndicator:
+        - ely.SyncStatus:
+        - ely.ConnectionStatus:
+        - ely.ToastViewport:
+        - ely.Accordion:
+          children:
+                - Text: "in a Accordion"
+        - ely.AccordionItem:
+          children:
+                - Text: "in a AccordionItem"
+        - ely.SimpleGrid:
+          children:
+                - Text: "in a SimpleGrid"
+        - ely.Masonry:
+          children:
+                - Text: "in a Masonry"
+        - ely.Page:
+          children:
+                - Text: "in a Page"
+        - ely.AppShell:
+          children:
+                - Text: "in a AppShell"
+        - ely.MasterDetail:
+          children:
+                - Text: "in a MasterDetail"
+        - ely.PaneGroup:
+          children:
+                - Text: "in a PaneGroup"
+        - ely.Dock:
+          children:
+                - Text: "in a Dock"
+        - ely.Sheet:
+          children:
+                - Text: "in a Sheet"
+        - ely.Drawer:
+          children:
+                - Text: "in a Drawer"
+        - ely.FloatingPanel:
+          children:
+                - Text: "in a FloatingPanel"
+        - ely.SplitPane:
+          children:
+                - Text: "in a SplitPane"
+        - ely.ScrollArea:
+          children:
+                - Text: "in a ScrollArea"
+        - ely.ScrollShadow:
+        - ely.ScrollToTop:
+        - ely.StickyHeader:
+          children:
+                - Text: "in a StickyHeader"
+        - ely.Viewport:
+          children:
+                - Text: "in a Viewport"
+        - ely.Card:
+          children:
+                - Text: "in a Card"
+        - ely.CardHeader:
+          children:
+                - Text: "in a CardHeader"
+        - ely.Frame:
+          children:
+                - Text: "in a Frame"
+        - ely.Well:
+          children:
+                - Text: "in a Well"
+        - ely.Input:
+        - ely.PasswordInput:
+        - ely.EmailInput:
+        - ely.UrlInput:
+        - ely.SearchInput:
+        - ely.MaskedInput:
+        - ely.PhoneInput:
+        - ely.PathInput:
+        - ely.RegexInput:
+        - ely.ExpressionInput:
+        - ely.CodeInput:
+        - ely.JsonInput:
+        - ely.MentionInput:
+        - ely.Combobox:
+        - ely.FontPicker:
+        - ely.CronEditor:
+        - ely.TimezoneSelect:
+        - ely.InputGroup:
+          children:
+                - Text: "in a InputGroup"
+        - ely.CheckboxCard:
+          checked: true
+        - ely.CheckboxGroup:
+        - ely.RadioGroup:
+        - ely.ListBox:
+        - ely.Cascader:
+        - ely.TagInput:
+        - ely.RangeSlider:
+        - ely.TransferList:
+        - ely.UnitInput:
+        - ely.FieldArray:
+          children:
+                - Text: "in a FieldArray"
+        - ely.KeyValueInput:
+        - ely.ListInput:
+        - ely.FileInput:
+        - ely.DropZone:
+        - ely.UploadList:
+        - ely.AvatarUpload:
+        - ely.SignaturePad:
+        - ely.IconPicker:
+        - ely.EmojiPicker:
+        - ely.EyeDropper:
+        - ely.ColorPicker:
+        - ely.ColorSwatch:
+        - ely.GradientEditor:
+        - ely.Calendar:
+        - ely.DatePicker:
+        - ely.DateRangePicker:
+        - ely.WeekPicker:
+        - ely.MonthPicker:
+        - ely.QuarterPicker:
+        - ely.YearPicker:
+        - ely.TimePicker:
+        - ely.DateTimePicker:
+        - ely.DurationPicker:
+        - ely.RelativeDatePicker:
+        - ely.ScrubInput:
+        - ely.FormSection:
+          children:
+                - Text: "in a FormSection"
+        - ely.FormLabel: "a FormLabel"
+        - ely.FormError: "a FormError"
+        - ely.FormField:
+          children:
+                - Text: "in a FormField"
+        - ely.InlineForm:
+          children:
+                - Text: "in a InlineForm"
+        - ely.DirtyIndicator:
+        - ely.List:
+          children:
+                - Text: "in a List"
+        - ely.InfiniteList:
+          children:
+                - Text: "in a InfiniteList"
+        - ely.VirtualList:
+          children:
+                - Text: "in a VirtualList"
+        - ely.Outline:
+        - ely.Sections:
+          children:
+                - Text: "in a Sections"
+        - ely.SelectableList:
+        - ely.SortableList:
+        - ely.SwipeableListItem:
+          children:
+                - Text: "in a SwipeableListItem"
+        - ely.DirectoryListing:
+        - ely.FileTree:
+        - ely.Tree:
+          open: []
+        - ely.TreeSelect:
+        - ely.DropdownMenu:
+        - ely.OverflowMenu:
+        - ely.ContextMenu:
+          children:
+                - Text: "in a ContextMenu"
+        - ely.SearchableMenu:
+        - ely.SplitButton:
+        - ely.PieMenu:
+        - ely.Breadcrumb:
+        - ely.EditorTabs:
+        - ely.NavigationMenu:
+        - ely.TabOverflowMenu:
+        - ely.Steps:
+        - ely.Wizard:
+          children:
+                - Text: "in a Wizard"
+        - ely.Tabs:
+          children:
+                - Text: "in a Tabs"
+        - ely.GoToLine:
+        - ely.BackForwardNavigation:
+        - ely.LoadMore:
+        - ely.NavGroup:
+          open: true
+          children:
+                - Text: "in a NavGroup"
+        - ely.TableOfContents:
+        - ely.Anchor:
+          children:
+                - Text: "in a Anchor"
+        - ely.Dialog:
+          children:
+                - Text: "in a Dialog"
+        - ely.AlertDialog:
+        - ely.ConfirmDialog:
+        - ely.PromptDialog:
+        - ely.FloatingToolbar:
+          children:
+                - Text: "in a FloatingToolbar"
+        - ely.Peek:
+          open: true
+          children:
+                - Text: "in a Peek"
+        - ely.HoverCard:
+          children:
+                - Text: "in a HoverCard"
+        - ely.Popover:
+          children:
+                - Text: "in a Popover"
+        - ely.Lightbox:
+        - ely.ActivityBar:
+          children:
+                - Text: "in a ActivityBar"
+        - ely.StatusBar:
+          children:
+                - Text: "in a StatusBar"
+        - ely.StatusBarItem:
+          children:
+                - Text: "in a StatusBarItem"
+        - ely.ToolbarGroup:
+          children:
+                - Text: "in a ToolbarGroup"
+        - ely.ToolbarSeparator:
+        - ely.WindowControls:
+        - ely.ColumnShell:
+          children:
+                - Text: "in a ColumnShell"
+        - ely.ShellColumn:
+          children:
+                - Text: "in a ShellColumn"
+        - ely.CrashReporter:
+        - ely.OfflineIndicator:
+        - ely.ZoomControl:
+        - ely.WindowSwitcher:
+        - ely.TabBar:
+        - ely.UpdateBanner:
+        - ely.UpdateDialog:
+        - ely.Vibrancy:
+          children:
+                - Text: "in a Vibrancy"
+        - ely.ResizeBorder:
+          children:
+                - Text: "in a ResizeBorder"
+        - ely.Table:
+        - ely.HeatmapTable:
+        - ely.DataTable:
+        - ely.DataGrid:
+        - ely.Spreadsheet:
+        - ely.PivotTable:
+        - ely.TreeTable:
+          open: []
+        - ely.TableToolbar:
+        - ely.Typewriter: "a Typewriter"
+        - ely.GradientText: "a GradientText"
+        - ely.ShimmerText: "a ShimmerText"
+        - ely.Emoji: "a Emoji"
+        - ely.Ellipsis: "a Ellipsis"
+        - ely.MiddleEllipsis: "a MiddleEllipsis"
+        - ely.EllipsisTooltip: "a EllipsisTooltip"
+        - ely.Kbd: "a Kbd"
+        - ely.KbdCombo: "a KbdCombo"
+        - ely.Highlight: "a Highlight"
+        - ely.Blockquote:
+          children:
+                - Text: "in a Blockquote"
+        - ely.Link: "a Link"
+        - ely.ExternalLink: "a ExternalLink"
+        - ely.AnimatedNumber:
+        - ely.SelectableText: "a SelectableText"
+        - ely.CurrencyText:
+        - ely.FileSizeText:
+        - ely.DurationText:
+        - ely.PluralText:
+        - ely.RelativeTime:
+        - ely.DateTimeText:
+        - ely.Blink:
+          children:
+                - Text: "in a Blink"
+        - ely.Glow:
+          children:
+                - Text: "in a Glow"
+        - ely.Pulse:
+          children:
+                - Text: "in a Pulse"
+        - ely.Flash:
+          children:
+                - Text: "in a Flash"
+        - ely.Shake:
+          children:
+                - Text: "in a Shake"
+        - ely.Marquee:
+          children:
+                - Text: "in a Marquee"
+        - ely.Flip:
+          children:
+                - Text: "in a Flip"
+        - ely.AnimatePresence:
+          children:
+                - Text: "in a AnimatePresence"
+        - ely.LoadingOverlay:
+          children:
+                - Text: "in a LoadingOverlay"
+        - ely.LazyLoad:
+          children:
+                - Text: "in a LazyLoad"
+        - ely.RefreshIndicator:
+        - ely.TypingIndicator:
+        - ely.Confetti:
+        - ely.ParticleBackground:
+          children:
+                - Text: "in a ParticleBackground"
+        - ely.AnimatedGradient:
+          children:
+                - Text: "in a AnimatedGradient"
+        - ely.Ripple:
+          children:
+                - Text: "in a Ripple"
+        - ely.ProgressRing:
+          children:
+                - Text: "in a ProgressRing"
+        - ely.Reorder:
+          children:
+                - Text: "in a Reorder"
+        - ely.SkeletonText:
+        - ely.SkeletonAvatar:
+        - ely.SkeletonCard:
+        - ely.SkeletonTable:
+        - ely.Shimmer:
+          children:
+                - Text: "in a Shimmer"
+        - ely.Transition:
+          children:
+                - Text: "in a Transition"
+        - ely.Stagger:
+          children:
+                - Text: "in a Stagger"
+        - ely.Image:
+        - ely.TooltipTrigger:
+          children:
+                - Text: "in a TooltipTrigger"
+        - ely.HelpTooltip:
+        - ely.Backdrop:
+          children:
+                - Text: "in a Backdrop"
+        - ely.Measure:
+          children:
+                - Text: "in a Measure"
+        - ely.IntersectionObserver:
+          children:
+                - Text: "in a IntersectionObserver"
+        - ely.InputAddon:
+          children:
+                - Text: "in a InputAddon"
+        - ely.CommandPalette:
+        - ely.QuickOpen:
+        - ely.QuickSwitcher:
+        - ely.AnsiText: "a AnsiText"
+        - ely.LogViewer:
+        - ely.Terminal:
+        - ely.TerminalToolbar:
+        - ely.ShellSelector:
         - Text: Ely Components
           style:
             size: xl
@@ -79,3 +614,4 @@ root:
           label: Copy
         - ely.AspectRatio:
           ratio: 1.77
+

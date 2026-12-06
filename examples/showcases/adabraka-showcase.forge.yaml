@@ -15,6 +15,207 @@ root:
   VStack:
   style: {padding: 16px, gap: 12px, overflow: scroll}
   children:
+      # ── generated coverage — every remaining catalog element ──
+      - Accordion:
+        children:
+          - AccordionItem:
+            title: "a AccordionItem"
+            open: true
+      - AlertDialog:
+        open: true
+      - AreaChart:
+        children:
+          - Series: "a Series"
+      - AvatarGroup:
+        children:
+          - Avatar:
+      - Bar: "a Bar"
+      - BarChart:
+        children:
+          - Bar: "a Bar"
+      - BottomSheet:
+        open: true
+        children:
+              - Text: "in a BottomSheet"
+      - Breadcrumbs:
+        children:
+          - BreadcrumbItem: "a BreadcrumbItem"
+      - Calendar:
+      - ColorPicker:
+      - Combobox:
+      - CommandPalette:
+        open: true
+        children:
+          - CommandItem: "a CommandItem"
+      - ContextMenu:
+        open: true
+        children:
+          - ContextMenuItem: "a ContextMenuItem"
+      - CopyButton:
+      - DataColumn: "a DataColumn"
+      - DataRow:
+      - DataTable:
+        children:
+          - DataColumn: "a DataColumn"
+          - DataRow:
+      - DatePicker:
+      - DonutChart:
+        children:
+          - Segment: "a Segment"
+      - Drawer:
+        open: true
+        children:
+              - Text: "in a Drawer"
+      - Dropdown:
+        children:
+          - DropdownItem: "a DropdownItem"
+      - Editor:
+      - ExpandableCard:
+        children:
+              - Text: "in a ExpandableCard"
+      - FloatingActionButton:
+        children:
+          - FABAction: "a FABAction"
+      - FileNode:
+        label: "a FileNode"
+        children:
+          - FileNode:
+            label: "a FileNode"
+      - FileTree:
+      - Form:
+        children:
+              - Text: "in a Form"
+      - Gauge: "a Gauge"
+      - HoverCard:
+        children:
+              - Text: "in a HoverCard"
+      - InfiniteScroll:
+        children:
+              - Text: "in a InfiniteScroll"
+      - InlineEdit: "a InlineEdit"
+      - KBD: "a KBD"
+      - Pagination:
+        total: 42
+        visible: 42
+      - Popover:
+        children:
+              - Text: "in a Popover"
+      - RadioGroup:
+        children:
+          - Radio:
+      - Rating:
+      - Sheet:
+        open: true
+        children:
+              - Text: "in a Sheet"
+      - Sidebar:
+        children:
+          - SidebarItem: "a SidebarItem"
+      - Skeleton:
+      - Slider:
+      - Stepper:
+        children:
+          - StepperItem: "a StepperItem"
+      - Table:
+        children:
+          - TableColumn: "a TableColumn"
+          - TableRow:
+            children:
+              - TableCell: "a TableCell"
+      - Tabs:
+        children:
+          - Tab:
+            label: "a Tab"
+      - Textarea: "a Textarea"
+      - Toast:
+        children:
+          - ToastItem: "a ToastItem"
+      - Toggle:
+      - RangeSlider:
+      - NumberInputField:
+      - SearchInput:
+      - Separator: "a Separator"
+      - Spinner: "a Spinner"
+      - StatusBarWidget:
+        children:
+          - StatusItem: "a StatusItem"
+      - Dock:
+        children:
+              - Text: "in a Dock"
+      - Marquee:
+        children:
+              - Text: "in a Marquee"
+      - Confetti:
+      - Meteors:
+        children:
+              - Text: "in a Meteors"
+      - TiltCard:
+        children:
+              - Text: "in a TiltCard"
+      - TypeWriter: "a TypeWriter"
+      - AnimatedCounter:
+      - AnimatedText: "a AnimatedText"
+      - TextReveal: "a TextReveal"
+      - AnimatedList:
+        children:
+              - Text: "in a AnimatedList"
+      - AnimatedPresence:
+        visible: true
+        children:
+              - Text: "in a AnimatedPresence"
+      - Spotlight:
+        children:
+              - Text: "in a Spotlight"
+      - SortableList:
+      - TreeNode:
+        label: "a TreeNode"
+        children:
+          - TreeNode:
+            label: "a TreeNode"
+      - TreeList:
+      - DrawerNavigation:
+        open: true
+        children:
+              - Text: "in a DrawerNavigation"
+      - SegmentedItem: "a SegmentedItem"
+      - SegmentedNav:
+        children:
+          - SegmentedItem: "a SegmentedItem"
+      - NavigationMenuWidget:
+        children:
+          - NavigationMenuItem:
+            label: "a NavigationMenuItem"
+      - PopoverMenu:
+        open: true
+        children:
+          - PopoverMenuItem: "a PopoverMenuItem"
+      - DropZone:
+        children:
+              - Text: "in a DropZone"
+      - HotkeyInput:
+      - TagInput:
+      - LineChartAda:
+      - RadarChartAda:
+      - GlassMorphism:
+        children:
+              - Text: "in a GlassMorphism"
+      - MagneticButton:
+        children:
+              - Text: "in a MagneticButton"
+      - ViewRouter:
+        children:
+          - Route:
+            children:
+                  - Text: "in a Route"
+      - ResizablePanelGroup:
+        children:
+          - ResizablePanel:
+            visible: true
+            children:
+                  - Text: "in a ResizablePanel"
+      - CropArea:
+        children:
+              - Text: "in a CropArea"
       - Text: "adabraka showcase — every adabraka-ui widget"
         style: {size: xl, weight: bold}
       - Card:
@@ -97,3 +298,4 @@ root:
         title: "a Dialog"
         children:
           - Text: "toggled by the checkbox"
+

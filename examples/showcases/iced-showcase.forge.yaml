@@ -16,6 +16,58 @@ root:
     - VStack:
       style: {padding: 16px, gap: 12px}
       children:
+          # ── generated coverage — every remaining catalog element ──
+          - Canvas:
+            children:
+                  - Text: "in a Canvas"
+          - ComboBox:
+            children:
+                  - Text: "in a ComboBox"
+          - Image:
+            children:
+                  - Text: "in a Image"
+          - KeyedColumn:
+            children:
+                  - Text: "in a KeyedColumn"
+          - Markdown:
+            children:
+                  - Text: "in a Markdown"
+          - PaneGrid:
+            children:
+                  - Text: "in a PaneGrid"
+          - PickList:
+            children:
+                  - Text: "in a PickList"
+          - Radio:
+            children:
+                  - Text: "in a Radio"
+          - Rule:
+            children:
+                  - Text: "in a Rule"
+          - Space:
+            children:
+                  - Text: "in a Space"
+          - Stack:
+            children:
+                  - Text: "in a Stack"
+          - Svg:
+            children:
+                  - Text: "in a Svg"
+          - Table:
+            children:
+                  - Text: "in a Table"
+          - TextEditor:
+            children:
+                  - Text: "in a TextEditor"
+          - VerticalSlider:
+            children:
+                  - Text: "in a VerticalSlider"
+          - MouseArea:
+            children:
+                  - Text: "in a MouseArea"
+          - Tooltip:
+            children:
+                  - Text: "in a Tooltip"
           - Text: "iced showcase — every iced widget"
             size: 24
           - Container:
@@ -54,3 +106,4 @@ root:
                     max: 100
                     value: $slider
                   - Text: "slider → progress: {$slider}"
+

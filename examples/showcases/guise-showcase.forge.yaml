@@ -17,6 +17,173 @@ root:
     - VStack:
       style: {padding: 16px, gap: 12px}
       children:
+          # ── generated coverage — every remaining catalog element ──
+          - Input:
+          - Icon:
+            name: "sample"
+          - ThemeIcon:
+            name: "sample"
+          - Kbd:
+            text: "sample"
+          - Code:
+            text: "sample"
+          - Mark:
+            text: "sample"
+          - Blockquote:
+            text: "sample"
+          - Panel:
+            children:
+                  - Text: "in a Panel"
+          - Spoiler:
+            children:
+                  - Text: "in a Spoiler"
+          - Image:
+            src: "sample"
+          - Chip:
+            label: "a Chip"
+            checked: true
+          - ActionIcon:
+            name: "sample"
+          - CloseButton:
+          - CopyButton:
+            text: "sample"
+          - Skeleton:
+          - Indicator:
+            children:
+                  - Text: "in a Indicator"
+          - Slider:
+          - RangeSlider:
+          - Rating:
+          - Radio:
+            label: "a Radio"
+            checked: true
+          - RadioGroup:
+          - NumberInput:
+          - PasswordInput:
+          - PinInput:
+          - TextArea:
+          - TagsInput:
+          - Combobox:
+          - Autocomplete:
+          - ColorInput:
+          - DatePicker:
+          - TimePicker:
+          - Calendar:
+          - FileInput:
+          - Dropzone:
+          - CheckboxGroup:
+          - Field:
+            children:
+                  - Text: "in a Field"
+          - Transfer:
+          - SegmentedControl:
+          - Accordion:
+            open: 42
+            children:
+                  - Text: "in a Accordion"
+          - Tabs:
+            children:
+                  - Text: "in a Tabs"
+          - TabBar:
+          - Table:
+          - TableView:
+          - List:
+          - VirtualList:
+          - TreeView:
+          - DataView:
+          - Avatar:
+          - AvatarGroup:
+          - Timeline:
+          - Breadcrumbs:
+          - Pagination:
+            total: 42
+          - Stepper:
+          - NavLink:
+          - NavigationMenu:
+          - StatusBar:
+            children:
+                  - Text: "in a StatusBar"
+          - Loader:
+          - Notification:
+          - RingProgress:
+            value: 42
+          - ToastStack:
+          - Modal:
+            children:
+                  - Text: "in a Modal"
+          - ConfirmModal:
+            children:
+                  - Text: "in a ConfirmModal"
+          - Popover:
+            children:
+                  - Text: "in a Popover"
+          - HoverCard:
+            children:
+                  - Text: "in a HoverCard"
+          - Tooltip:
+          - ContextMenu:
+          - Menu:
+          - MenuBar:
+          - Drawer:
+            children:
+                  - Text: "in a Drawer"
+          - Spotlight:
+          - LoadingOverlay:
+            visible: true
+          - Tour:
+          - LineChart:
+          - BarChart:
+          - PieChart:
+          - AreaChart:
+          - ScatterChart:
+          - Sparkline:
+          - SimpleGrid:
+            children:
+                  - Text: "in a SimpleGrid"
+          - AppShell:
+            children:
+                  - Text: "in a AppShell"
+          - Anchor: "a Anchor"
+          - About:
+            name: "sample"
+          - WindowControls:
+          - Markdown:
+          - SortableList:
+          - SplitPanel:
+            children:
+                  - Text: "in a SplitPanel"
+          - Carousel:
+            children:
+                  - Text: "in a Carousel"
+          - MarkdownEditor:
+          - Editor:
+          - VideoView:
+          - WebView:
+          - AIChatView:
+          - AIComposer:
+          - AIMessage:
+            text: "a AIMessage"
+          - AIModelPicker:
+          - AIReasoning:
+            text: "a AIReasoning"
+            open: true
+          - AISources:
+          - AIStreamingText: "a AIStreamingText"
+          - AIThinking:
+          - AITokenMeter:
+          - AIToolCall:
+            open: true
+          - AICitation:
+          - AICost:
+          - AISettings:
+          - SettingsView:
+            children:
+                  - Text: "in a SettingsView"
+          - SettingsSection:
+            text: "a SettingsSection"
+          - SettingsRow:
+            text: "a SettingsRow"
+          - ThemePicker:
           - Title: "guise showcase — every guise widget"
             order: H2
           - Paper:
@@ -94,3 +261,4 @@ root:
             text: "an Alert under the guise theme"
           - Progress:
             value: 0.65
+

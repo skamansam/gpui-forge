@@ -41,6 +41,13 @@ root:
   VStack:
   style: {padding: 16px, gap: 12px, overflow: scroll}
   children:
+      # ── generated coverage — every remaining catalog element ──
+      - adabraka.Drawer:
+        open: true
+        children:
+              - Text: "in a Drawer"
+      - adabraka.Toggle:
+      - adabraka.Confetti:
       - Text: "adabraka-ui widgets — vendored on gpui-pre"
         style: {size: xl, weight: bold}
       - adabraka.Card:
@@ -661,3 +668,4 @@ root:
             value: "fn main() {{ }}"
             language: rs
             min_lines: 5
+

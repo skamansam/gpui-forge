@@ -323,3 +323,12 @@ root:
                   - Globe:
                     zoom: 1.2
                     style: {height: 3}
+                  # ── generated coverage — every remaining catalog element ──
+                  - TreeItem:
+                    children:
+                          - Text: "in a TreeItem"
+                  - TextArea:
+                  - WidgetList:
+                    children:
+                          - Text: "in a WidgetList"
+                  - Image:

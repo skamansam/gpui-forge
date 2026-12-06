@@ -20,6 +20,71 @@ root:
         gap: 12px
         overflow: scroll
       children:
+        # ── generated coverage — every remaining catalog element ──
+        - hig.Kbd: "a Kbd"
+        - hig.Gauge:
+        - hig.Chart:
+        - hig.ActivityRings:
+        - hig.Stepper:
+        - hig.RatingIndicator:
+        - hig.PageControl:
+        - hig.DigitEntry:
+        - hig.ColorWell:
+        - hig.ImageView:
+        - hig.ImageWell:
+        - hig.MaterialSurface:
+          children:
+                - Text: "in a MaterialSurface"
+        - hig.Panel:
+          children:
+                - Text: "in a Panel"
+        - hig.Disclosure:
+          children:
+                - Text: "in a Disclosure"
+        - hig.StatusBar:
+          children:
+                - Text: "in a StatusBar"
+        - hig.Window:
+          children:
+                - Text: "in a Window"
+        - hig.Dialog:
+          children:
+                - Text: "in a Dialog"
+        - hig.Popover:
+          children:
+                - Text: "in a Popover"
+        - hig.TextView:
+        - hig.Radio:
+        - hig.ComboBox:
+        - hig.DatePicker:
+        - hig.ColumnView:
+        - hig.Toolbar:
+          children:
+                - Text: "in a Toolbar"
+        - hig.TabBar:
+          children:
+                - Text: "in a TabBar"
+        - hig.SegmentedControl:
+        - hig.Sidebar:
+          children:
+                - Text: "in a Sidebar"
+        - hig.TableView:
+        - hig.OutlineView:
+        - hig.SplitView:
+          children:
+                - Text: "in a SplitView"
+        - hig.PathControl:
+        - hig.PopupButton:
+        - hig.PullDownButton:
+        - hig.ContextMenu:
+        - hig.MenuBar:
+        - hig.SettingsGroup:
+          children:
+                - Text: "in a SettingsGroup"
+        - hig.TextField:
+        - hig.SecureField:
+        - hig.SearchField:
+        - hig.TokenField:
         - Text: gpui-apple-hig
           style:
             size: xl
@@ -52,3 +117,4 @@ root:
               value: 0.65
             - hig.Spinner:
             - hig.Badge: 3
+
