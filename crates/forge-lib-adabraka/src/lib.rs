@@ -34,6 +34,7 @@ use adabraka_ui::components::copy_button::{CopyButton, CopyButtonState};
 use adabraka_ui::components::date_picker::{
     DateFormat, DatePicker, DatePickerState, DateSelectionMode,
 };
+use adabraka_ui::components::dock::{Dock, DockState};
 use adabraka_ui::components::drawer_navigation::{DrawerNavigation, DrawerSide, DrawerState};
 use adabraka_ui::components::dropdown::{Dropdown, DropdownAlign, DropdownItem, DropdownState};
 use adabraka_ui::components::expandable_card::{ExpandableCard, ExpandableCardState};
@@ -48,12 +49,16 @@ use adabraka_ui::components::kbd::{KBD, KBDSize};
 use adabraka_ui::components::magnetic_button::{MagneticButton, MagneticButtonState};
 use adabraka_ui::components::marquee::{Marquee, MarqueeDirection};
 use adabraka_ui::components::meteors::{MeteorState, Meteors};
+use adabraka_ui::components::navigation_menu::{
+    NavigationMenu, NavigationMenuItem, NavigationMenuOrientation,
+};
 use adabraka_ui::components::number_input::{NumberInput, NumberInputSize, NumberInputState};
 use adabraka_ui::components::pagination::Pagination;
 use adabraka_ui::components::progress::ProgressBar;
 use adabraka_ui::components::radio::{Radio, RadioGroup, RadioLayout};
 use adabraka_ui::components::range_slider::{RangeSlider, RangeSliderState};
 use adabraka_ui::components::rating::{Rating, RatingSize, RatingState};
+use adabraka_ui::components::resizable::{self, ResizableState};
 use adabraka_ui::components::search_input::SearchInput;
 use adabraka_ui::components::segmented_nav::{SegmentedNav, SegmentedNavSize, SegmentedNavState};
 use adabraka_ui::components::select::{Select, SelectOption};
@@ -69,6 +74,7 @@ use adabraka_ui::components::textarea::Textarea;
 use adabraka_ui::components::tilt_card::{TiltCard, TiltCardState};
 use adabraka_ui::components::toggle::Toggle;
 use adabraka_ui::components::type_writer::{TypeWriter, TypeWriterState};
+use adabraka_ui::components::view_router::{PageTransition, ViewRouter, ViewRouterState};
 use adabraka_ui::display::accordion::Accordion;
 use adabraka_ui::display::badge::{Badge, BadgeVariant};
 use adabraka_ui::display::card::Card;
@@ -1939,6 +1945,186 @@ impl ForgeLibrary for Adabraka {
                     a = a.child(v);
                 }
                 Some(a.into_any_element())
+            }
+            "ResizablePanelGroup" => {
+                let state = self.entity_new(key, "", cx, ResizableState::new);
+                let horizontal = !matches!(
+                    prop_str_opt(node, "axis").as_deref(),
+                    Some("Vertical") | Some("vertical")
+                );
+                let mut g = if horizontal {
+                    resizable::h_resizable(SharedString::from(key.to_owned()), state)
+                } else {
+                    resizable::v_resizable(SharedString::from(key.to_owned()), state)
+                };
+                for (i, c) in node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "ResizablePanel")
+                    .enumerate()
+                {
+                    let mut p = resizable::resizable_panel();
+                    if let Some(v) = prop_num(c, "size") {
+                        p = p.size(px(v as f32));
+                    }
+                    if let Some(v) = prop_num(c, "min_size") {
+                        p = p.min_size(px(v as f32));
+                    }
+                    if let Some(v) = prop_num(c, "max_size") {
+                        p = p.max_size(px(v as f32));
+                    }
+                    if prop(c, "visible").is_some() {
+                        p = p.visible(prop_bool(c, "visible"));
+                    }
+                    let v = self.child_view(c, &format!("{key}/p{i}"), cx);
+                    p = p.child(v);
+                    g = g.child(p);
+                }
+                Some(g.into_any_element())
+            }
+            "Dock" => {
+                let state = self.entity(key, "", cx, DockState::new);
+                let mut d = Dock::new(SharedString::from(key.to_owned()), state);
+                if let Some(v) = prop_num(node, "max_scale") {
+                    d = d.max_scale(v as f32);
+                }
+                if let Some(v) = prop_num(node, "item_size") {
+                    d = d.item_size(px(v as f32));
+                }
+                if let Some(v) = prop_num(node, "gap") {
+                    d = d.gap(px(v as f32));
+                }
+                for v in self.child_views(node, key, cx) {
+                    d = d.child(v);
+                }
+                Some(d.into_any_element())
+            }
+            "ViewRouter" => {
+                // `Route` children pair an id with content. The `route`
+                // prop picks the visible one and `replace` drives switches.
+                let state = self.entity(key, "", cx, |_| ViewRouterState::new());
+                let routes: Vec<(String, AnyView)> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "Route")
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let id = prop_str_opt(c, "id")
+                            .or_else(|| c.id.clone())
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| {
+                                let t = prop_str(c, "label");
+                                if t.is_empty() { node_text(c) } else { t }
+                            });
+                        (id, self.child_view(c, &format!("{key}/r{i}"), cx))
+                    })
+                    .collect();
+                let route = prop(node, "route")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_str().map(str::to_owned))
+                    .or_else(|| routes.first().map(|(id, _)| id.clone()));
+                if let Some(route) = route
+                    && let Some((_, view)) = routes.iter().find(|(id, _)| *id == route)
+                    && state.read(cx).current_id().as_deref() != Some(route.as_str())
+                {
+                    let v = view.clone();
+                    state.update(cx, |s, cx| {
+                        s.replace(
+                            route,
+                            move |_w: &mut Window, _cx: &mut App| v.clone().into_any_element(),
+                            cx,
+                        );
+                    });
+                }
+                let mut r = ViewRouter::new(SharedString::from(key.to_owned()), state);
+                r = r.transition(match prop_str_opt(node, "transition").as_deref() {
+                    Some("SlideRight") | Some("slide_right") => PageTransition::SlideRight,
+                    Some("SlideUp") | Some("slide_up") => PageTransition::SlideUp,
+                    Some("SlideDown") | Some("slide_down") => PageTransition::SlideDown,
+                    Some("Fade") | Some("fade") => PageTransition::Fade,
+                    Some("None") | Some("none") => PageTransition::None,
+                    _ => PageTransition::SlideLeft,
+                });
+                Some(r.into_any_element())
+            }
+            "NavigationMenuWidget" => {
+                fn nav_items(children: &[Node]) -> Vec<NavigationMenuItem<String>> {
+                    children
+                        .iter()
+                        .filter(|c| c.element.name == "NavigationMenuItem")
+                        .map(|c| {
+                            let label = {
+                                let t = prop_str(c, "label");
+                                if t.is_empty() { node_text(c) } else { t }
+                            };
+                            let id = prop_str_opt(c, "value")
+                                .or_else(|| c.id.clone())
+                                .filter(|s| !s.is_empty())
+                                .unwrap_or_else(|| label.clone());
+                            let mut it = NavigationMenuItem::new(id, label);
+                            let icon = prop_str(c, "icon");
+                            if !icon.is_empty() {
+                                it = it.with_icon(icon);
+                            }
+                            if prop_bool(c, "disabled") {
+                                it = it.disabled(true);
+                            }
+                            let kids = nav_items(&c.children);
+                            if !kids.is_empty() {
+                                it = it.with_children(kids);
+                            }
+                            it
+                        })
+                        .collect()
+                }
+                let items = nav_items(&node.children);
+                let mut m = NavigationMenu::new().items(items);
+                m = m.orientation(match prop_str_opt(node, "orientation").as_deref() {
+                    Some("Vertical") | Some("vertical") => NavigationMenuOrientation::Vertical,
+                    _ => NavigationMenuOrientation::Horizontal,
+                });
+                let selected = prop(node, "selected")
+                    .map(|v| view.resolve(v))
+                    .and_then(|j| j.as_str().map(str::to_owned));
+                if let Some(s) = selected {
+                    m = m.selected_id(s);
+                }
+                let expanded = str_list(view, node, "expanded");
+                if !expanded.is_empty() {
+                    m = m.expanded_ids(expanded);
+                }
+                let calls = calls_for(view, node, "select");
+                let path = binding_of(node, "selected");
+                if path.is_some() || !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    m = m.on_select(move |id: &String, _w, cx| {
+                        let id = id.clone();
+                        if let Some(path) = &path {
+                            let (path, id) = (path.clone(), id.clone());
+                            try_update(&weak, cx, |view, cx| {
+                                view.update_state(&path, Json::String(id), cx)
+                            });
+                        }
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.clone());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                let calls = calls_for(view, node, "toggle");
+                if !calls.is_empty() {
+                    let weak = cx.entity().downgrade();
+                    m = m.on_toggle(move |id: &String, open: bool, _w, cx| {
+                        for (name, args) in &calls {
+                            let (name, mut a) = (name.clone(), args.clone());
+                            a.push(id.to_string());
+                            a.push(open.to_string());
+                            try_update(&weak, cx, |view, cx| view.fire_call(&name, a, cx));
+                        }
+                    });
+                }
+                Some(m.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(

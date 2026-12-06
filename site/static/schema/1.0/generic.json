@@ -30368,6 +30368,48 @@
                 "items": true,
                 "type": "array"
               },
+              "gap": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "item_size": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "max_scale": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "panels": {
                 "anyOf": [
                   {
@@ -30404,7 +30446,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Dock(#[\\w-]+| \\.[\\w-]+)?|children|panels|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Dock(#[\\w-]+| \\.[\\w-]+)?|children|gap|item_size|max_scale|panels|style|tooltip)$"
             }
           }
         },
@@ -30437,6 +30479,48 @@
                 "items": true,
                 "type": "array"
               },
+              "gap": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "item_size": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "max_scale": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "panels": {
                 "anyOf": [
                   {
@@ -30473,7 +30557,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Dock(#[\\w-]+| \\.[\\w-]+)?|children|panels|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Dock(#[\\w-]+| \\.[\\w-]+)?|children|gap|item_size|max_scale|panels|style|tooltip)$"
             }
           }
         },
@@ -59564,6 +59648,14 @@
                       "boolean",
                       "null"
                     ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -59574,12 +59666,45 @@
                 "items": true,
                 "type": "array"
               },
-              "label": {
+              "disabled": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "icon": {
                 "type": [
                   "string",
                   "number",
                   "boolean",
                   "null"
+                ]
+              },
+              "label": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               },
               "style": {
@@ -59595,16 +59720,28 @@
                 ]
               },
               "value": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean",
-                  "null"
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|NavigationMenuItem(#[\\w-]+| \\.[\\w-]+)?|children|label|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|NavigationMenuItem(#[\\w-]+| \\.[\\w-]+)?|children|disabled|icon|label|style|tooltip|value)$"
             }
           }
         },
@@ -59629,6 +59766,14 @@
                       "boolean",
                       "null"
                     ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -59639,12 +59784,45 @@
                 "items": true,
                 "type": "array"
               },
-              "label": {
+              "disabled": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "icon": {
                 "type": [
                   "string",
                   "number",
                   "boolean",
                   "null"
+                ]
+              },
+              "label": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               },
               "style": {
@@ -59660,16 +59838,28 @@
                 ]
               },
               "value": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean",
-                  "null"
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
                 ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.NavigationMenuItem(#[\\w-]+| \\.[\\w-]+)?|children|label|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.NavigationMenuItem(#[\\w-]+| \\.[\\w-]+)?|children|disabled|icon|label|style|tooltip|value)$"
             }
           }
         },
@@ -59696,8 +59886,72 @@
             },
             "properties": {
               "children": {
-                "items": true,
+                "items": {
+                  "propertyNames": {
+                    "pattern": "^((([a-z][\\w-]*\\.)?NavigationMenuItem)(#[\\w-]+| \\.[\\w-]+)?|([a-z_][A-Za-z0-9_-]*|on [a-z_][A-Za-z0-9_-]*|<<))$"
+                  },
+                  "type": "object"
+                },
                 "type": "array"
+              },
+              "expanded": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "on select": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on toggle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "orientation": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "Horizontal",
+                      "Vertical"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "selected": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -59713,7 +59967,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|NavigationMenuWidget(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|NavigationMenuWidget(#[\\w-]+| \\.[\\w-]+)?|children|expanded|on (select|toggle)|orientation|selected|style|tooltip)$"
             }
           }
         },
@@ -59740,8 +59994,72 @@
             },
             "properties": {
               "children": {
-                "items": true,
+                "items": {
+                  "propertyNames": {
+                    "pattern": "^((([a-z][\\w-]*\\.)?NavigationMenuItem)(#[\\w-]+| \\.[\\w-]+)?|([a-z_][A-Za-z0-9_-]*|on [a-z_][A-Za-z0-9_-]*|<<))$"
+                  },
+                  "type": "object"
+                },
                 "type": "array"
+              },
+              "expanded": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "on select": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on toggle": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "orientation": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "Horizontal",
+                      "Vertical"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "selected": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -59757,7 +60075,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.NavigationMenuWidget(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.NavigationMenuWidget(#[\\w-]+| \\.[\\w-]+)?|children|expanded|on (select|toggle)|orientation|selected|style|tooltip)$"
             }
           }
         },
@@ -76190,20 +76508,6 @@
                 "items": true,
                 "type": "array"
               },
-              "default-size": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "pattern": "^(\\$|\\{)",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "fixed": {
                 "anyOf": [
                   {
@@ -76231,7 +76535,35 @@
                   }
                 ]
               },
+              "max_size": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "min-size": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "min_size": {
                 "anyOf": [
                   {
                     "type": "number"
@@ -76248,14 +76580,32 @@
               "size": {
                 "anyOf": [
                   {
-                    "type": "number"
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   {
-                    "pattern": "^(\\$|\\{)",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 ],
                 "description": "Initial size in px."
@@ -76275,19 +76625,36 @@
               "visible": {
                 "anyOf": [
                   {
-                    "type": "boolean"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|ResizablePanel(#[\\w-]+| \\.[\\w-]+)?|children|default-size|fixed|max-size|min-size|size|style|tooltip|visible)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|ResizablePanel(#[\\w-]+| \\.[\\w-]+)?|children|fixed|max-size|max_size|min-size|min_size|size|style|tooltip|visible)$"
             }
           }
         },
@@ -76320,20 +76687,6 @@
                 "items": true,
                 "type": "array"
               },
-              "default-size": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "pattern": "^(\\$|\\{)",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "fixed": {
                 "anyOf": [
                   {
@@ -76361,7 +76714,35 @@
                   }
                 ]
               },
+              "max_size": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "min-size": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "min_size": {
                 "anyOf": [
                   {
                     "type": "number"
@@ -76378,14 +76759,32 @@
               "size": {
                 "anyOf": [
                   {
-                    "type": "number"
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   {
-                    "pattern": "^(\\$|\\{)",
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 ],
                 "description": "Initial size in px."
@@ -76405,19 +76804,36 @@
               "visible": {
                 "anyOf": [
                   {
-                    "type": "boolean"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.ResizablePanel(#[\\w-]+| \\.[\\w-]+)?|children|default-size|fixed|max-size|min-size|size|style|tooltip|visible)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.ResizablePanel(#[\\w-]+| \\.[\\w-]+)?|children|fixed|max-size|max_size|min-size|min_size|size|style|tooltip|visible)$"
             }
           }
         },
@@ -76443,8 +76859,30 @@
               }
             },
             "properties": {
+              "axis": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "Horizontal",
+                      "Vertical"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "children": {
-                "items": true,
+                "items": {
+                  "propertyNames": {
+                    "pattern": "^((([a-z][\\w-]*\\.)?ResizablePanel)(#[\\w-]+| \\.[\\w-]+)?|([a-z_][A-Za-z0-9_-]*|on [a-z_][A-Za-z0-9_-]*|<<))$"
+                  },
+                  "type": "object"
+                },
                 "type": "array"
               },
               "style": {
@@ -76461,7 +76899,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|ResizablePanelGroup(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|ResizablePanelGroup(#[\\w-]+| \\.[\\w-]+)?|axis|children|style|tooltip)$"
             }
           }
         },
@@ -76487,8 +76925,30 @@
               }
             },
             "properties": {
+              "axis": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "Horizontal",
+                      "Vertical"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "children": {
-                "items": true,
+                "items": {
+                  "propertyNames": {
+                    "pattern": "^((([a-z][\\w-]*\\.)?ResizablePanel)(#[\\w-]+| \\.[\\w-]+)?|([a-z_][A-Za-z0-9_-]*|on [a-z_][A-Za-z0-9_-]*|<<))$"
+                  },
+                  "type": "object"
+                },
                 "type": "array"
               },
               "style": {
@@ -76505,7 +76965,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.ResizablePanelGroup(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.ResizablePanelGroup(#[\\w-]+| \\.[\\w-]+)?|axis|children|style|tooltip)$"
             }
           }
         },
@@ -77018,6 +77478,110 @@
             },
             "propertyNames": {
               "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Ripple(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
+                  "pattern": "^Route(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^Route(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "items": true,
+                "type": "array"
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Route(#[\\w-]+| \\.[\\w-]+)?|children|id|style|tooltip)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Route(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^[a-z][\\w-]*\\.Route(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "items": true,
+                "type": "array"
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Route(#[\\w-]+| \\.[\\w-]+)?|children|id|style|tooltip)$"
             }
           }
         },
@@ -111460,8 +112024,21 @@
             },
             "properties": {
               "children": {
-                "items": true,
+                "items": {
+                  "propertyNames": {
+                    "pattern": "^((([a-z][\\w-]*\\.)?Route)(#[\\w-]+| \\.[\\w-]+)?|([a-z_][A-Za-z0-9_-]*|on [a-z_][A-Za-z0-9_-]*|<<))$"
+                  },
+                  "type": "object"
+                },
                 "type": "array"
+              },
+              "route": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -111474,10 +112051,31 @@
                   "boolean",
                   "null"
                 ]
+              },
+              "transition": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "SlideLeft",
+                      "SlideRight",
+                      "SlideUp",
+                      "SlideDown",
+                      "Fade",
+                      "None"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|ViewRouter(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|ViewRouter(#[\\w-]+| \\.[\\w-]+)?|children|route|style|tooltip|transition)$"
             }
           }
         },
@@ -111504,8 +112102,21 @@
             },
             "properties": {
               "children": {
-                "items": true,
+                "items": {
+                  "propertyNames": {
+                    "pattern": "^((([a-z][\\w-]*\\.)?Route)(#[\\w-]+| \\.[\\w-]+)?|([a-z_][A-Za-z0-9_-]*|on [a-z_][A-Za-z0-9_-]*|<<))$"
+                  },
+                  "type": "object"
+                },
                 "type": "array"
+              },
+              "route": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -111518,10 +112129,31 @@
                   "boolean",
                   "null"
                 ]
+              },
+              "transition": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "SlideLeft",
+                      "SlideRight",
+                      "SlideUp",
+                      "SlideDown",
+                      "Fade",
+                      "None"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.ViewRouter(#[\\w-]+| \\.[\\w-]+)?|children|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.ViewRouter(#[\\w-]+| \\.[\\w-]+)?|children|route|style|tooltip|transition)$"
             }
           }
         },
@@ -114024,7 +114656,7 @@
         }
       },
       "propertyNames": {
-        "pattern": "^((BackForwardNavigation|FloatingActionButton|IntersectionObserver|NavigationMenuWidget|QuestionnaireChoice|ResizablePanelGroup|InputGroupTextarea|NavigationMenuItem|NotificationCenter|ParticleBackground|RelativeDatePicker|QuestionnaireItem|SwipeableListItem|AnimatedGradient|AnimatedPresence|CommandSeparator|ConfirmationCard|ConnectionStatus|DirectoryListing|DrawerNavigation|InputGroupButton|MenuCheckboxItem|NumberInputField|OfflineIndicator|RefreshIndicator|SegmentedControl|ToolbarSeparator|AIStreamingText|AnimatePresence|AnimatedCounter|ContextMenuArea|ContextMenuItem|DateRangePicker|DescriptionItem|DescriptionList|EllipsisTooltip|ExpressionInput|FloatingToolbar|InputGroupAddon|InputGroupInput|MaterialSurface|OptionSeparator|PopoverMenuItem|RatingIndicator|SavingIndicator|SettingsSection|SidebarMenuItem|StatusBarWidget|TabOverflowMenu|TableOfContents|TerminalToolbar|TypingIndicator|AnimatedNumber|BreadcrumbItem|CommandPalette|DateTimePicker|DirtyIndicator|DropdownButton|DurationPicker|ExpandableCard|GradientEditor|InfiniteScroll|InputGroupText|InspectorField|LoadingOverlay|MagneticButton|MarkdownEditor|MenuGroupLabel|MenuRadioGroup|MessageContent|MiddleEllipsis|NavigationMenu|ProgressCircle|PullDownButton|ResizablePanel|SearchableMenu|SelectableList|SelectableText|SkeletonAvatar|TimezoneSelect|TooltipTrigger|TrendIndicator|VerticalSlider|WindowControls|WindowSwitcher|AIModelPicker|AccordionItem|ActivityRings|BulkActionBar|CheckboxGroup|ConfirmButton|ConfirmDialog|CrashReporter|ErrorBoundary|FloatingPanel|GlassMorphism|InlineMessage|KeyValueInput|MenuRadioItem|MenuSeparator|MessageAvatar|MessageFooter|MessageHeader|PasswordInput|PropertyGroup|QuarterPicker|Questionnaire|QuickSwitcher|RadarChartAda|SegmentedItem|SettingsGroup|ShellSelector|SidebarFooter|SidebarHeader|SkeletonTable|StatusBarItem|StatusMessage|ThemeSwitcher|ToastViewport|ToolbarButton|AITokenMeter|ActivityFeed|AnimatedList|AnimatedText|Autocomplete|AvatarUpload|CheckboxCard|CommandGroup|ConfirmModal|CopyableText|CurrencyText|DateTimeText|DropdownItem|DropdownMenu|DurationText|ExternalLink|FileSizeText|GradientText|HeatmapTable|InfiniteList|LineChartAda|MasterDetail|MentionInput|MenuLinkItem|Notification|OverflowMenu|ProgressRing|PromptDialog|PropertyGrid|QuickActions|RelativeTime|ResizeBorder|RingProgress|ScatterChart|ScrollShadow|SegmentedNav|SettingsView|SignaturePad|SkeletonCard|SkeletonText|SortableList|StickyHeader|SwitchButton|TableCaption|TableToolbar|TimelineItem|ToggleButton|ToolbarGroup|ToolbarInput|TransferList|UpdateBanner|UpdateDialog|WindowBorder|AIReasoning|ActionSheet|ActivityBar|AlertDialog|AspectRatio|AvatarGroup|BeforeAfter|BottomSheet|Breadcrumbs|ButtonGroup|ChoiceChips|CloseButton|Collapsible|ColorPicker|ColorSwatch|ColumnShell|CommandItem|ContextMenu|EmojiPicker|FormSection|GroupedList|HelpTooltip|HotkeyInput|KeyedColumn|MaskedInput|MonthPicker|MultiSelect|NumberField|NumberInput|OptionGroup|OutlineView|PageControl|PathControl|PercentText|PopoverMenu|PopupButton|PreviewCard|ProgressBar|RangeSlider|SankeyChart|ScrollToTop|SearchField|SearchInput|SecureField|SettingItem|SettingPage|SettingsRow|ShareButton|ShellColumn|ShimmerText|SidebarItem|SidebarMenu|SplitButton|Spreadsheet|StepperItem|TableColumn|TableFooter|TableHeader|ThemePicker|ToggleGroup|ToolbarLink|VirtualList|ZoomControl|AIChatView|AICitation|AIComposer|AISettings|AIThinking|AIToolCall|ActionIcon|Attachment|Blockquote|Breadcrumb|CardHeader|CodeEditor|ColorInput|ColumnView|Comparison|CopyButton|CountBadge|CronEditor|DatePicker|DigitEntry|Disclosure|DonutChart|EditorTabs|EmailInput|EmptyState|EyeDropper|FieldArray|FontPicker|GridLayout|IconButton|IconPicker|InlineEdit|InlineForm|InputAddon|InputGroup|NumberText|Pagination|PhoneInput|PivotTable|PluralText|RadarChart|RadioGroup|RegexInput|ResultView|ScrollArea|ScrollView|Scrollable|ScrubInput|SimpleGrid|SplitPanel|StatusItem|SyncStatus|TextEditor|TextReveal|TimePicker|ToastStack|TokenField|Transition|TreeSelect|TypeWriter|Typewriter|UploadList|ViewRouter|WeekPicker|WidgetList|YearPicker|AIMessage|AISources|Accordion|ActionBar|AreaChart|Changelog|Clipboard|CodeInput|ColorWell|Container|Countdown|DataTable|ErrorView|FABAction|FileInput|FocusTrap|FormError|FormField|FormLabel|GraphNode|Highlight|HoverCard|ImageView|ImageWell|Indicator|Inspector|JsonInput|LineChart|LineGauge|ListInput|LogViewer|MenuGroup|MouseArea|PaneGroup|Paragraph|PathInput|QuickOpen|RadioCard|Resizable|Scrollbar|Separator|Sparkline|SplitPane|SplitView|Spotlight|Statistic|StatusBar|TableBody|TableCell|TableHead|TableView|TagsInput|TextField|TextInput|ThemeIcon|TimeField|ToastItem|TreeTable|UnitInput|VideoView|Watermark|Activity|AnsiText|AppShell|Backdrop|BarChart|Calendar|Carousel|Cascader|Checkbox|ComboBox|Combobox|Confetti|CropArea|DataGrid|DataView|DotBadge|DropZone|Dropdown|Dropzone|Ellipsis|Fieldset|FileTree|GoToLine|GroupBox|KbdCombo|LazyLoad|Lightbox|ListItem|LoadMore|Markdown|MenuItem|NavGroup|OTPField|OtpInput|Overline|PaneGrid|PickList|PieChart|PinInput|Progress|Sections|Settings|Showcase|Skeleton|Subtitle|Suspense|TableRow|TagInput|Terminal|TextArea|TextView|Textarea|TiltCard|Timeline|TitleBar|Transfer|TreeItem|TreeList|TreeView|UrlInput|UsageBar|UserChip|Vibrancy|Viewport|Barcode|BigText|Callout|Caption|Command|Divider|Gallery|Heading|KpiCard|ListBox|Marquee|Masonry|Measure|MenuBar|Menubar|Message|Meteors|NavItem|NavLink|Outline|Palette|PieMenu|Popover|Preview|Release|Reorder|Section|Segment|Shimmer|Sidebar|Spinner|Spoiler|Stagger|Stepper|Submenu|Toolbar|Tooltip|WebView|AICost|Anchor|Avatar|Banner|Bubble|Button|Canvas|Center|Dialog|Drawer|Editor|HStack|Loader|Marker|Mascot|Option|Player|QrCode|Rating|Ripple|Select|Series|Slider|Spacer|Switch|TabBar|Toggle|VStack|Viewer|Window|Wizard|ZStack|About|Alert|Badge|Blink|Block|Board|Chart|Clear|Emoji|Empty|Field|Files|Flash|Frame|Gauge|Globe|Icons|Image|Input|Label|Meter|Modal|Nodes|Panel|Paper|Popup|Pulse|Radio|Shake|Sheet|Space|Stack|Stars|Steps|Table|Timer|Title|Toast|Card|Chip|Code|Diff|Dock|Fade|Fill|Flip|Form|Glow|Grid|Icon|Knob|Link|List|Logo|Mark|Menu|Page|Peek|Rule|Tabs|Text|Tour|Tree|Vars|Well|Bar|Box|KBD|Kbd|Log|Svg|Tab|Tag|Tex|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(BackForwardNavigation|FloatingActionButton|IntersectionObserver|NavigationMenuWidget|QuestionnaireChoice|ResizablePanelGroup|InputGroupTextarea|NavigationMenuItem|NotificationCenter|ParticleBackground|RelativeDatePicker|QuestionnaireItem|SwipeableListItem|AnimatedGradient|AnimatedPresence|CommandSeparator|ConfirmationCard|ConnectionStatus|DirectoryListing|DrawerNavigation|InputGroupButton|MenuCheckboxItem|NumberInputField|OfflineIndicator|RefreshIndicator|SegmentedControl|ToolbarSeparator|AIStreamingText|AnimatePresence|AnimatedCounter|ContextMenuArea|ContextMenuItem|DateRangePicker|DescriptionItem|DescriptionList|EllipsisTooltip|ExpressionInput|FloatingToolbar|InputGroupAddon|InputGroupInput|MaterialSurface|OptionSeparator|PopoverMenuItem|RatingIndicator|SavingIndicator|SettingsSection|SidebarMenuItem|StatusBarWidget|TabOverflowMenu|TableOfContents|TerminalToolbar|TypingIndicator|AnimatedNumber|BreadcrumbItem|CommandPalette|DateTimePicker|DirtyIndicator|DropdownButton|DurationPicker|ExpandableCard|GradientEditor|InfiniteScroll|InputGroupText|InspectorField|LoadingOverlay|MagneticButton|MarkdownEditor|MenuGroupLabel|MenuRadioGroup|MessageContent|MiddleEllipsis|NavigationMenu|ProgressCircle|PullDownButton|ResizablePanel|SearchableMenu|SelectableList|SelectableText|SkeletonAvatar|TimezoneSelect|TooltipTrigger|TrendIndicator|VerticalSlider|WindowControls|WindowSwitcher|AIModelPicker|AccordionItem|ActivityRings|BulkActionBar|CheckboxGroup|ConfirmButton|ConfirmDialog|CrashReporter|ErrorBoundary|FloatingPanel|GlassMorphism|InlineMessage|KeyValueInput|MenuRadioItem|MenuSeparator|MessageAvatar|MessageFooter|MessageHeader|PasswordInput|PropertyGroup|QuarterPicker|Questionnaire|QuickSwitcher|RadarChartAda|SegmentedItem|SettingsGroup|ShellSelector|SidebarFooter|SidebarHeader|SkeletonTable|StatusBarItem|StatusMessage|ThemeSwitcher|ToastViewport|ToolbarButton|AITokenMeter|ActivityFeed|AnimatedList|AnimatedText|Autocomplete|AvatarUpload|CheckboxCard|CommandGroup|ConfirmModal|CopyableText|CurrencyText|DateTimeText|DropdownItem|DropdownMenu|DurationText|ExternalLink|FileSizeText|GradientText|HeatmapTable|InfiniteList|LineChartAda|MasterDetail|MentionInput|MenuLinkItem|Notification|OverflowMenu|ProgressRing|PromptDialog|PropertyGrid|QuickActions|RelativeTime|ResizeBorder|RingProgress|ScatterChart|ScrollShadow|SegmentedNav|SettingsView|SignaturePad|SkeletonCard|SkeletonText|SortableList|StickyHeader|SwitchButton|TableCaption|TableToolbar|TimelineItem|ToggleButton|ToolbarGroup|ToolbarInput|TransferList|UpdateBanner|UpdateDialog|WindowBorder|AIReasoning|ActionSheet|ActivityBar|AlertDialog|AspectRatio|AvatarGroup|BeforeAfter|BottomSheet|Breadcrumbs|ButtonGroup|ChoiceChips|CloseButton|Collapsible|ColorPicker|ColorSwatch|ColumnShell|CommandItem|ContextMenu|EmojiPicker|FormSection|GroupedList|HelpTooltip|HotkeyInput|KeyedColumn|MaskedInput|MonthPicker|MultiSelect|NumberField|NumberInput|OptionGroup|OutlineView|PageControl|PathControl|PercentText|PopoverMenu|PopupButton|PreviewCard|ProgressBar|RangeSlider|SankeyChart|ScrollToTop|SearchField|SearchInput|SecureField|SettingItem|SettingPage|SettingsRow|ShareButton|ShellColumn|ShimmerText|SidebarItem|SidebarMenu|SplitButton|Spreadsheet|StepperItem|TableColumn|TableFooter|TableHeader|ThemePicker|ToggleGroup|ToolbarLink|VirtualList|ZoomControl|AIChatView|AICitation|AIComposer|AISettings|AIThinking|AIToolCall|ActionIcon|Attachment|Blockquote|Breadcrumb|CardHeader|CodeEditor|ColorInput|ColumnView|Comparison|CopyButton|CountBadge|CronEditor|DatePicker|DigitEntry|Disclosure|DonutChart|EditorTabs|EmailInput|EmptyState|EyeDropper|FieldArray|FontPicker|GridLayout|IconButton|IconPicker|InlineEdit|InlineForm|InputAddon|InputGroup|NumberText|Pagination|PhoneInput|PivotTable|PluralText|RadarChart|RadioGroup|RegexInput|ResultView|ScrollArea|ScrollView|Scrollable|ScrubInput|SimpleGrid|SplitPanel|StatusItem|SyncStatus|TextEditor|TextReveal|TimePicker|ToastStack|TokenField|Transition|TreeSelect|TypeWriter|Typewriter|UploadList|ViewRouter|WeekPicker|WidgetList|YearPicker|AIMessage|AISources|Accordion|ActionBar|AreaChart|Changelog|Clipboard|CodeInput|ColorWell|Container|Countdown|DataTable|ErrorView|FABAction|FileInput|FocusTrap|FormError|FormField|FormLabel|GraphNode|Highlight|HoverCard|ImageView|ImageWell|Indicator|Inspector|JsonInput|LineChart|LineGauge|ListInput|LogViewer|MenuGroup|MouseArea|PaneGroup|Paragraph|PathInput|QuickOpen|RadioCard|Resizable|Scrollbar|Separator|Sparkline|SplitPane|SplitView|Spotlight|Statistic|StatusBar|TableBody|TableCell|TableHead|TableView|TagsInput|TextField|TextInput|ThemeIcon|TimeField|ToastItem|TreeTable|UnitInput|VideoView|Watermark|Activity|AnsiText|AppShell|Backdrop|BarChart|Calendar|Carousel|Cascader|Checkbox|ComboBox|Combobox|Confetti|CropArea|DataGrid|DataView|DotBadge|DropZone|Dropdown|Dropzone|Ellipsis|Fieldset|FileTree|GoToLine|GroupBox|KbdCombo|LazyLoad|Lightbox|ListItem|LoadMore|Markdown|MenuItem|NavGroup|OTPField|OtpInput|Overline|PaneGrid|PickList|PieChart|PinInput|Progress|Sections|Settings|Showcase|Skeleton|Subtitle|Suspense|TableRow|TagInput|Terminal|TextArea|TextView|Textarea|TiltCard|Timeline|TitleBar|Transfer|TreeItem|TreeList|TreeView|UrlInput|UsageBar|UserChip|Vibrancy|Viewport|Barcode|BigText|Callout|Caption|Command|Divider|Gallery|Heading|KpiCard|ListBox|Marquee|Masonry|Measure|MenuBar|Menubar|Message|Meteors|NavItem|NavLink|Outline|Palette|PieMenu|Popover|Preview|Release|Reorder|Section|Segment|Shimmer|Sidebar|Spinner|Spoiler|Stagger|Stepper|Submenu|Toolbar|Tooltip|WebView|AICost|Anchor|Avatar|Banner|Bubble|Button|Canvas|Center|Dialog|Drawer|Editor|HStack|Loader|Marker|Mascot|Option|Player|QrCode|Rating|Ripple|Select|Series|Slider|Spacer|Switch|TabBar|Toggle|VStack|Viewer|Window|Wizard|ZStack|About|Alert|Badge|Blink|Block|Board|Chart|Clear|Emoji|Empty|Field|Files|Flash|Frame|Gauge|Globe|Icons|Image|Input|Label|Meter|Modal|Nodes|Panel|Paper|Popup|Pulse|Radio|Shake|Sheet|Space|Stack|Stars|Steps|Table|Timer|Title|Toast|Card|Chip|Code|Diff|Dock|Fade|Fill|Flip|Form|Glow|Grid|Icon|Knob|Link|List|Logo|Mark|Menu|Page|Peek|Rule|Tabs|Text|Tour|Tree|Vars|Well|Bar|Box|KBD|Kbd|Log|Svg|Tab|Tag|Tex|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
+        "pattern": "^((BackForwardNavigation|FloatingActionButton|IntersectionObserver|NavigationMenuWidget|QuestionnaireChoice|ResizablePanelGroup|InputGroupTextarea|NavigationMenuItem|NotificationCenter|ParticleBackground|RelativeDatePicker|QuestionnaireItem|SwipeableListItem|AnimatedGradient|AnimatedPresence|CommandSeparator|ConfirmationCard|ConnectionStatus|DirectoryListing|DrawerNavigation|InputGroupButton|MenuCheckboxItem|NumberInputField|OfflineIndicator|RefreshIndicator|SegmentedControl|ToolbarSeparator|AIStreamingText|AnimatePresence|AnimatedCounter|ContextMenuArea|ContextMenuItem|DateRangePicker|DescriptionItem|DescriptionList|EllipsisTooltip|ExpressionInput|FloatingToolbar|InputGroupAddon|InputGroupInput|MaterialSurface|OptionSeparator|PopoverMenuItem|RatingIndicator|SavingIndicator|SettingsSection|SidebarMenuItem|StatusBarWidget|TabOverflowMenu|TableOfContents|TerminalToolbar|TypingIndicator|AnimatedNumber|BreadcrumbItem|CommandPalette|DateTimePicker|DirtyIndicator|DropdownButton|DurationPicker|ExpandableCard|GradientEditor|InfiniteScroll|InputGroupText|InspectorField|LoadingOverlay|MagneticButton|MarkdownEditor|MenuGroupLabel|MenuRadioGroup|MessageContent|MiddleEllipsis|NavigationMenu|ProgressCircle|PullDownButton|ResizablePanel|SearchableMenu|SelectableList|SelectableText|SkeletonAvatar|TimezoneSelect|TooltipTrigger|TrendIndicator|VerticalSlider|WindowControls|WindowSwitcher|AIModelPicker|AccordionItem|ActivityRings|BulkActionBar|CheckboxGroup|ConfirmButton|ConfirmDialog|CrashReporter|ErrorBoundary|FloatingPanel|GlassMorphism|InlineMessage|KeyValueInput|MenuRadioItem|MenuSeparator|MessageAvatar|MessageFooter|MessageHeader|PasswordInput|PropertyGroup|QuarterPicker|Questionnaire|QuickSwitcher|RadarChartAda|SegmentedItem|SettingsGroup|ShellSelector|SidebarFooter|SidebarHeader|SkeletonTable|StatusBarItem|StatusMessage|ThemeSwitcher|ToastViewport|ToolbarButton|AITokenMeter|ActivityFeed|AnimatedList|AnimatedText|Autocomplete|AvatarUpload|CheckboxCard|CommandGroup|ConfirmModal|CopyableText|CurrencyText|DateTimeText|DropdownItem|DropdownMenu|DurationText|ExternalLink|FileSizeText|GradientText|HeatmapTable|InfiniteList|LineChartAda|MasterDetail|MentionInput|MenuLinkItem|Notification|OverflowMenu|ProgressRing|PromptDialog|PropertyGrid|QuickActions|RelativeTime|ResizeBorder|RingProgress|ScatterChart|ScrollShadow|SegmentedNav|SettingsView|SignaturePad|SkeletonCard|SkeletonText|SortableList|StickyHeader|SwitchButton|TableCaption|TableToolbar|TimelineItem|ToggleButton|ToolbarGroup|ToolbarInput|TransferList|UpdateBanner|UpdateDialog|WindowBorder|AIReasoning|ActionSheet|ActivityBar|AlertDialog|AspectRatio|AvatarGroup|BeforeAfter|BottomSheet|Breadcrumbs|ButtonGroup|ChoiceChips|CloseButton|Collapsible|ColorPicker|ColorSwatch|ColumnShell|CommandItem|ContextMenu|EmojiPicker|FormSection|GroupedList|HelpTooltip|HotkeyInput|KeyedColumn|MaskedInput|MonthPicker|MultiSelect|NumberField|NumberInput|OptionGroup|OutlineView|PageControl|PathControl|PercentText|PopoverMenu|PopupButton|PreviewCard|ProgressBar|RangeSlider|SankeyChart|ScrollToTop|SearchField|SearchInput|SecureField|SettingItem|SettingPage|SettingsRow|ShareButton|ShellColumn|ShimmerText|SidebarItem|SidebarMenu|SplitButton|Spreadsheet|StepperItem|TableColumn|TableFooter|TableHeader|ThemePicker|ToggleGroup|ToolbarLink|VirtualList|ZoomControl|AIChatView|AICitation|AIComposer|AISettings|AIThinking|AIToolCall|ActionIcon|Attachment|Blockquote|Breadcrumb|CardHeader|CodeEditor|ColorInput|ColumnView|Comparison|CopyButton|CountBadge|CronEditor|DatePicker|DigitEntry|Disclosure|DonutChart|EditorTabs|EmailInput|EmptyState|EyeDropper|FieldArray|FontPicker|GridLayout|IconButton|IconPicker|InlineEdit|InlineForm|InputAddon|InputGroup|NumberText|Pagination|PhoneInput|PivotTable|PluralText|RadarChart|RadioGroup|RegexInput|ResultView|ScrollArea|ScrollView|Scrollable|ScrubInput|SimpleGrid|SplitPanel|StatusItem|SyncStatus|TextEditor|TextReveal|TimePicker|ToastStack|TokenField|Transition|TreeSelect|TypeWriter|Typewriter|UploadList|ViewRouter|WeekPicker|WidgetList|YearPicker|AIMessage|AISources|Accordion|ActionBar|AreaChart|Changelog|Clipboard|CodeInput|ColorWell|Container|Countdown|DataTable|ErrorView|FABAction|FileInput|FocusTrap|FormError|FormField|FormLabel|GraphNode|Highlight|HoverCard|ImageView|ImageWell|Indicator|Inspector|JsonInput|LineChart|LineGauge|ListInput|LogViewer|MenuGroup|MouseArea|PaneGroup|Paragraph|PathInput|QuickOpen|RadioCard|Resizable|Scrollbar|Separator|Sparkline|SplitPane|SplitView|Spotlight|Statistic|StatusBar|TableBody|TableCell|TableHead|TableView|TagsInput|TextField|TextInput|ThemeIcon|TimeField|ToastItem|TreeTable|UnitInput|VideoView|Watermark|Activity|AnsiText|AppShell|Backdrop|BarChart|Calendar|Carousel|Cascader|Checkbox|ComboBox|Combobox|Confetti|CropArea|DataGrid|DataView|DotBadge|DropZone|Dropdown|Dropzone|Ellipsis|Fieldset|FileTree|GoToLine|GroupBox|KbdCombo|LazyLoad|Lightbox|ListItem|LoadMore|Markdown|MenuItem|NavGroup|OTPField|OtpInput|Overline|PaneGrid|PickList|PieChart|PinInput|Progress|Sections|Settings|Showcase|Skeleton|Subtitle|Suspense|TableRow|TagInput|Terminal|TextArea|TextView|Textarea|TiltCard|Timeline|TitleBar|Transfer|TreeItem|TreeList|TreeView|UrlInput|UsageBar|UserChip|Vibrancy|Viewport|Barcode|BigText|Callout|Caption|Command|Divider|Gallery|Heading|KpiCard|ListBox|Marquee|Masonry|Measure|MenuBar|Menubar|Message|Meteors|NavItem|NavLink|Outline|Palette|PieMenu|Popover|Preview|Release|Reorder|Section|Segment|Shimmer|Sidebar|Spinner|Spoiler|Stagger|Stepper|Submenu|Toolbar|Tooltip|WebView|AICost|Anchor|Avatar|Banner|Bubble|Button|Canvas|Center|Dialog|Drawer|Editor|HStack|Loader|Marker|Mascot|Option|Player|QrCode|Rating|Ripple|Select|Series|Slider|Spacer|Switch|TabBar|Toggle|VStack|Viewer|Window|Wizard|ZStack|About|Alert|Badge|Blink|Block|Board|Chart|Clear|Emoji|Empty|Field|Files|Flash|Frame|Gauge|Globe|Icons|Image|Input|Label|Meter|Modal|Nodes|Panel|Paper|Popup|Pulse|Radio|Route|Shake|Sheet|Space|Stack|Stars|Steps|Table|Timer|Title|Toast|Card|Chip|Code|Diff|Dock|Fade|Fill|Flip|Form|Glow|Grid|Icon|Knob|Link|List|Logo|Mark|Menu|Page|Peek|Rule|Tabs|Text|Tour|Tree|Vars|Well|Bar|Box|KBD|Kbd|Log|Svg|Tab|Tag|Tex|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(BackForwardNavigation|FloatingActionButton|IntersectionObserver|NavigationMenuWidget|QuestionnaireChoice|ResizablePanelGroup|InputGroupTextarea|NavigationMenuItem|NotificationCenter|ParticleBackground|RelativeDatePicker|QuestionnaireItem|SwipeableListItem|AnimatedGradient|AnimatedPresence|CommandSeparator|ConfirmationCard|ConnectionStatus|DirectoryListing|DrawerNavigation|InputGroupButton|MenuCheckboxItem|NumberInputField|OfflineIndicator|RefreshIndicator|SegmentedControl|ToolbarSeparator|AIStreamingText|AnimatePresence|AnimatedCounter|ContextMenuArea|ContextMenuItem|DateRangePicker|DescriptionItem|DescriptionList|EllipsisTooltip|ExpressionInput|FloatingToolbar|InputGroupAddon|InputGroupInput|MaterialSurface|OptionSeparator|PopoverMenuItem|RatingIndicator|SavingIndicator|SettingsSection|SidebarMenuItem|StatusBarWidget|TabOverflowMenu|TableOfContents|TerminalToolbar|TypingIndicator|AnimatedNumber|BreadcrumbItem|CommandPalette|DateTimePicker|DirtyIndicator|DropdownButton|DurationPicker|ExpandableCard|GradientEditor|InfiniteScroll|InputGroupText|InspectorField|LoadingOverlay|MagneticButton|MarkdownEditor|MenuGroupLabel|MenuRadioGroup|MessageContent|MiddleEllipsis|NavigationMenu|ProgressCircle|PullDownButton|ResizablePanel|SearchableMenu|SelectableList|SelectableText|SkeletonAvatar|TimezoneSelect|TooltipTrigger|TrendIndicator|VerticalSlider|WindowControls|WindowSwitcher|AIModelPicker|AccordionItem|ActivityRings|BulkActionBar|CheckboxGroup|ConfirmButton|ConfirmDialog|CrashReporter|ErrorBoundary|FloatingPanel|GlassMorphism|InlineMessage|KeyValueInput|MenuRadioItem|MenuSeparator|MessageAvatar|MessageFooter|MessageHeader|PasswordInput|PropertyGroup|QuarterPicker|Questionnaire|QuickSwitcher|RadarChartAda|SegmentedItem|SettingsGroup|ShellSelector|SidebarFooter|SidebarHeader|SkeletonTable|StatusBarItem|StatusMessage|ThemeSwitcher|ToastViewport|ToolbarButton|AITokenMeter|ActivityFeed|AnimatedList|AnimatedText|Autocomplete|AvatarUpload|CheckboxCard|CommandGroup|ConfirmModal|CopyableText|CurrencyText|DateTimeText|DropdownItem|DropdownMenu|DurationText|ExternalLink|FileSizeText|GradientText|HeatmapTable|InfiniteList|LineChartAda|MasterDetail|MentionInput|MenuLinkItem|Notification|OverflowMenu|ProgressRing|PromptDialog|PropertyGrid|QuickActions|RelativeTime|ResizeBorder|RingProgress|ScatterChart|ScrollShadow|SegmentedNav|SettingsView|SignaturePad|SkeletonCard|SkeletonText|SortableList|StickyHeader|SwitchButton|TableCaption|TableToolbar|TimelineItem|ToggleButton|ToolbarGroup|ToolbarInput|TransferList|UpdateBanner|UpdateDialog|WindowBorder|AIReasoning|ActionSheet|ActivityBar|AlertDialog|AspectRatio|AvatarGroup|BeforeAfter|BottomSheet|Breadcrumbs|ButtonGroup|ChoiceChips|CloseButton|Collapsible|ColorPicker|ColorSwatch|ColumnShell|CommandItem|ContextMenu|EmojiPicker|FormSection|GroupedList|HelpTooltip|HotkeyInput|KeyedColumn|MaskedInput|MonthPicker|MultiSelect|NumberField|NumberInput|OptionGroup|OutlineView|PageControl|PathControl|PercentText|PopoverMenu|PopupButton|PreviewCard|ProgressBar|RangeSlider|SankeyChart|ScrollToTop|SearchField|SearchInput|SecureField|SettingItem|SettingPage|SettingsRow|ShareButton|ShellColumn|ShimmerText|SidebarItem|SidebarMenu|SplitButton|Spreadsheet|StepperItem|TableColumn|TableFooter|TableHeader|ThemePicker|ToggleGroup|ToolbarLink|VirtualList|ZoomControl|AIChatView|AICitation|AIComposer|AISettings|AIThinking|AIToolCall|ActionIcon|Attachment|Blockquote|Breadcrumb|CardHeader|CodeEditor|ColorInput|ColumnView|Comparison|CopyButton|CountBadge|CronEditor|DatePicker|DigitEntry|Disclosure|DonutChart|EditorTabs|EmailInput|EmptyState|EyeDropper|FieldArray|FontPicker|GridLayout|IconButton|IconPicker|InlineEdit|InlineForm|InputAddon|InputGroup|NumberText|Pagination|PhoneInput|PivotTable|PluralText|RadarChart|RadioGroup|RegexInput|ResultView|ScrollArea|ScrollView|Scrollable|ScrubInput|SimpleGrid|SplitPanel|StatusItem|SyncStatus|TextEditor|TextReveal|TimePicker|ToastStack|TokenField|Transition|TreeSelect|TypeWriter|Typewriter|UploadList|ViewRouter|WeekPicker|WidgetList|YearPicker|AIMessage|AISources|Accordion|ActionBar|AreaChart|Changelog|Clipboard|CodeInput|ColorWell|Container|Countdown|DataTable|ErrorView|FABAction|FileInput|FocusTrap|FormError|FormField|FormLabel|GraphNode|Highlight|HoverCard|ImageView|ImageWell|Indicator|Inspector|JsonInput|LineChart|LineGauge|ListInput|LogViewer|MenuGroup|MouseArea|PaneGroup|Paragraph|PathInput|QuickOpen|RadioCard|Resizable|Scrollbar|Separator|Sparkline|SplitPane|SplitView|Spotlight|Statistic|StatusBar|TableBody|TableCell|TableHead|TableView|TagsInput|TextField|TextInput|ThemeIcon|TimeField|ToastItem|TreeTable|UnitInput|VideoView|Watermark|Activity|AnsiText|AppShell|Backdrop|BarChart|Calendar|Carousel|Cascader|Checkbox|ComboBox|Combobox|Confetti|CropArea|DataGrid|DataView|DotBadge|DropZone|Dropdown|Dropzone|Ellipsis|Fieldset|FileTree|GoToLine|GroupBox|KbdCombo|LazyLoad|Lightbox|ListItem|LoadMore|Markdown|MenuItem|NavGroup|OTPField|OtpInput|Overline|PaneGrid|PickList|PieChart|PinInput|Progress|Sections|Settings|Showcase|Skeleton|Subtitle|Suspense|TableRow|TagInput|Terminal|TextArea|TextView|Textarea|TiltCard|Timeline|TitleBar|Transfer|TreeItem|TreeList|TreeView|UrlInput|UsageBar|UserChip|Vibrancy|Viewport|Barcode|BigText|Callout|Caption|Command|Divider|Gallery|Heading|KpiCard|ListBox|Marquee|Masonry|Measure|MenuBar|Menubar|Message|Meteors|NavItem|NavLink|Outline|Palette|PieMenu|Popover|Preview|Release|Reorder|Section|Segment|Shimmer|Sidebar|Spinner|Spoiler|Stagger|Stepper|Submenu|Toolbar|Tooltip|WebView|AICost|Anchor|Avatar|Banner|Bubble|Button|Canvas|Center|Dialog|Drawer|Editor|HStack|Loader|Marker|Mascot|Option|Player|QrCode|Rating|Ripple|Select|Series|Slider|Spacer|Switch|TabBar|Toggle|VStack|Viewer|Window|Wizard|ZStack|About|Alert|Badge|Blink|Block|Board|Chart|Clear|Emoji|Empty|Field|Files|Flash|Frame|Gauge|Globe|Icons|Image|Input|Label|Meter|Modal|Nodes|Panel|Paper|Popup|Pulse|Radio|Route|Shake|Sheet|Space|Stack|Stars|Steps|Table|Timer|Title|Toast|Card|Chip|Code|Diff|Dock|Fade|Fill|Flip|Form|Glow|Grid|Icon|Knob|Link|List|Logo|Mark|Menu|Page|Peek|Rule|Tabs|Text|Tour|Tree|Vars|Well|Bar|Box|KBD|Kbd|Log|Svg|Tab|Tag|Tex|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
       },
       "type": "object"
     },

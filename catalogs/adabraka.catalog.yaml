@@ -1092,6 +1092,10 @@ elements:
     component: adabraka_ui::components::dock::Dock
     canvas: Toolbar
     children: any
+    props:
+      max_scale: number
+      item_size: number
+      gap: number
 
   Marquee:
     icon: gallery-horizontal
@@ -1323,7 +1327,29 @@ elements:
     summary: Horizontal nav with dropdown items.
     component: adabraka_ui::components::navigation_menu::NavigationMenu
     canvas: Toolbar
-    children: any
+    children: [NavigationMenuItem]
+    props:
+      selected: string
+      expanded: list<string>
+      orientation:
+        type: enum
+        values: [Horizontal, Vertical]
+    events:
+      select: null
+      toggle: null
+
+  NavigationMenuItem:
+    icon: menu
+    group: Navigation
+    summary: One entry in a `NavigationMenuWidget`. Nested items make a dropdown.
+    component: adabraka_ui::components::navigation_menu::NavigationMenuItem
+    content: label
+    children: [NavigationMenuItem]
+    props:
+      label: string
+      value: string
+      icon: string
+      disabled: bool
 
   PopoverMenu:
     icon: square-menu
@@ -1454,7 +1480,21 @@ elements:
     summary: Declarative view switcher.
     component: adabraka_ui::components::view_router::ViewRouter
     canvas: Tabs
+    children: [Route]
+    props:
+      route: string
+      transition:
+        type: enum
+        values: [SlideLeft, SlideRight, SlideUp, SlideDown, Fade, None]
+
+  Route:
+    icon: route
+    group: Navigation
+    summary: One named view inside a `ViewRouter`; `#id` or `id` names it.
+    component: adabraka_ui::components::view_router::ViewRouter
     children: any
+    props:
+      id: string
 
   ResizablePanelGroup:
     icon: columns-3
@@ -1462,7 +1502,11 @@ elements:
     summary: Group of drag-resizable panels.
     component: adabraka_ui::components::resizable::ResizablePanelGroup
     canvas: Resizable
-    children: any
+    children: [ResizablePanel]
+    props:
+      axis:
+        type: enum
+        values: [Horizontal, Vertical]
 
   ResizablePanel:
     icon: panel-right
@@ -1472,7 +1516,10 @@ elements:
     canvas: ResizablePanel
     children: any
     props:
-      default-size: { type: number }
+      size: number
+      min_size: number
+      max_size: number
+      visible: bool
 
   CropArea:
     icon: crop

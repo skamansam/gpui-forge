@@ -192,6 +192,34 @@ root:
       visible: true
       children:
         - Text: "present"
+    - adabraka.Dock:
+      children:
+        - adabraka.Button:
+          label: a
+    - adabraka.NavigationMenuWidget:
+      children:
+        - adabraka.NavigationMenuItem:
+          label: home
+        - adabraka.NavigationMenuItem:
+          label: more
+          children:
+            - adabraka.NavigationMenuItem:
+              label: sub
+    - adabraka.ViewRouter:
+      route: home
+      children:
+        - adabraka.Route:
+          id: home
+          children:
+            - Text: "route home"
+    - adabraka.ResizablePanelGroup:
+      children:
+        - adabraka.ResizablePanel:
+          children:
+            - Text: "left"
+        - adabraka.ResizablePanel:
+          children:
+            - Text: "right"
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

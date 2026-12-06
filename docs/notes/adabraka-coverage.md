@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 79 elements** (+ 3 name aliases, + 19 item child elements)
-- **Declared, not implemented: 13**
+- **Implemented: 84 elements** (+ 3 name aliases, + 21 item child elements)
+- **Declared, not implemented: 8**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -102,6 +102,10 @@ push into the state on each render when they differ.
 | Confetti | `components::confetti::Confetti` | `Entity`, `auto` bursts once at init, `count`/`colors`/`gravity` in sig |
 | AnimatedList | `components::animated_list::AnimatedList` | `Entity`, keyed child proxies, `enter_duration`/`exit_duration` in sig |
 | AnimatedPresence | `components::animated_presence::AnimatedPresence` | `Entity`, `visible` gate, `enter_duration`/`exit_duration` |
+| ResizablePanelGroup, ResizablePanel | `components::resizable` | `Entity<ResizableState>` via `entity_new`, `h_`/`v_resizable` ctors, panel `size`/`min_size`/`max_size`/`visible` |
+| Dock | `components::dock::Dock` | `Entity<DockState>`, children are the items, `max_scale`/`item_size`/`gap` |
+| ViewRouter | `components::view_router::ViewRouter` | `Entity<ViewRouterState>`, `Route` children, `route` prop drives `replace`, `transition` |
+| NavigationMenuWidget | `components::navigation_menu::NavigationMenu` | recursive `NavigationMenuItem` children, `selected`/`expanded`/`orientation`, `on select:`/`on toggle:` |
 
 ### Item child elements
 
@@ -129,6 +133,8 @@ feed the parent widget. Rendered alone, they stack their children.
 | Series | LineChartAda, AreaChart, RadarChartAda | `label`, `values` list, `color`, `show_points`, `fill_area` |
 | Bar | BarChart | `label`, `value`, `color` |
 | Segment | DonutChart | `label`, `value`, `color` |
+| NavigationMenuItem | NavigationMenuWidget | `label`, `value`, `icon`, `disabled`, nested children |
+| Route | ViewRouter | `id` or `#id`, children are the view |
 
 ### Icon loading
 
@@ -154,12 +160,8 @@ Larger widgets. Port them per part when a demo needs them.
 | Element | Blocker |
 |---|---|
 | DataTable | rows/columns data + sort state — large |
-| Dock | child slots + item magnification — medium |
 | FileTree | tree data + expand state — large |
-| NavigationMenuWidget | menu model — medium |
-| ResizablePanel, ResizablePanelGroup | drag-to-resize layout — medium |
 | TreeList | tree data — medium |
-| ViewRouter | route state + view switching — medium |
 
 ### Charts — done
 

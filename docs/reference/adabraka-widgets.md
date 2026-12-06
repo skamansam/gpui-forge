@@ -10,7 +10,7 @@ use:
 ```
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
-adapter implements 79 of them plus nineteen item child elements. The rest
+adapter implements 84 of them plus twenty-one item child elements. The rest
 render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
 records what lands next. The generated [components.md](components.md)
 page lists the full declared surface.
@@ -66,6 +66,8 @@ Item elements act as typed children with their own props:
 | `Series` | `LineChartAda`, `AreaChart`, `RadarChartAda` | `label`, `values`, `color`, `show_points`, `fill_area` |
 | `Bar` | `BarChart` | `label`, `value`, `color` |
 | `Segment` | `DonutChart` | `label`, `value`, `color` |
+| `NavigationMenuItem` | `NavigationMenuWidget` | `label`, `value`, `icon`, `disabled` + nested items |
+| `Route` | `ViewRouter` | `id` or `#id` + children as the view |
 
 Named slots (`#name`) carry content the parent places itself. A child
 element named `#trigger` becomes the `Dropdown` trigger instead of the
@@ -134,6 +136,8 @@ layout helpers the catalog does not name.
 | `Sidebar` | `selected`, `expanded`, `variant`, `position`, `expanded_width`, `collapsed_width`, `show_toggle` + `SidebarItem` children |
 | `Stepper` | `selected`, `layout`, `linear`, `clickable` + `StepperItem` children |
 | `Table` | `TableColumn` + `TableRow` children |
+| `ResizablePanelGroup` | `axis` + `ResizablePanel` children |
+| `ResizablePanel` | `size`, `min_size`, `max_size`, `visible` + children |
 | `Tabs` | `selected`, `variant` + `Tab` children |
 | `Textarea` | `value`, `placeholder`, `variant`, `rows`, `min_rows`, `max_rows`, `auto_grow`, `resizable`, `disabled`, `error` |
 
@@ -143,6 +147,9 @@ layout helpers the catalog does not name.
 | --- | --- |
 | `DrawerNavigation` | `open`, `side`, `width`, `show_backdrop`, `duration` + children, `on close:` |
 | `StatusBarWidget` | `height` + `StatusItem` children |
+| `Dock` | `max_scale`, `item_size`, `gap` + children as dock items |
+| `NavigationMenuWidget` | `selected`, `expanded`, `orientation` + `NavigationMenuItem` children |
+| `ViewRouter` | `route`, `transition` + `Route` children |
 
 ## Charts
 

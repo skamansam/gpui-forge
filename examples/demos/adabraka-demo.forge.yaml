@@ -558,3 +558,47 @@ root:
             visible: true
             children:
               - Text: "present"
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Nav composite"
+          - adabraka.Dock:
+            children:
+              - adabraka.Button:
+                label: "a"
+              - adabraka.Button:
+                label: "b"
+          - adabraka.NavigationMenuWidget:
+            selected: $nav
+            children:
+              - adabraka.NavigationMenuItem:
+                label: "home"
+                icon: "house"
+              - adabraka.NavigationMenuItem:
+                label: "more"
+                children:
+                  - adabraka.NavigationMenuItem:
+                    label: "sub one"
+                  - adabraka.NavigationMenuItem:
+                    label: "sub two"
+          - adabraka.ViewRouter:
+            route: $nav
+            children:
+              - adabraka.Route:
+                id: home
+                children:
+                  - Text: "route home"
+              - adabraka.Route:
+                id: files
+                children:
+                  - Text: "route files"
+          - adabraka.ResizablePanelGroup:
+            axis: Horizontal
+            children:
+              - adabraka.ResizablePanel:
+                min_size: 80
+                children:
+                  - Text: "left pane"
+              - adabraka.ResizablePanel:
+                children:
+                  - Text: "right pane"
