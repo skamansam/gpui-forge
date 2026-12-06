@@ -16,6 +16,7 @@ root:
   style:
     padding: 24px
     gap: 16px
+    overflow: scroll
   children:
     - Text: "Material Design Icons — meta.iconset: mdi"
       style: {size: lg, weight: semibold}

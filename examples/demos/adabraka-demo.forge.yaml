@@ -18,6 +18,18 @@ state:
   seg: number
   combo: string
   hk: string
+  cal: string
+  picked: string
+  paint: string
+  sh: bool
+  bs: bool
+  ad: bool
+  cm: bool
+  pm: bool
+  cp: bool
+  dr: bool
+  nav: string
+  wide: bool
 
 base: gpui-kit
 use:
@@ -27,8 +39,15 @@ meta:
 
 root:
   VStack:
-  style: {padding: 16px, gap: 12px}
+  style: {padding: 16px, gap: 12px, overflow: scroll}
   children:
+      # ── generated coverage — every remaining catalog element ──
+      - adabraka.Drawer:
+        open: true
+        children:
+              - Text: "in a Drawer"
+      - adabraka.Toggle:
+      - adabraka.Confetti:
       - Text: "adabraka-ui widgets — vendored on gpui-pre"
         style: {size: xl, weight: bold}
       - adabraka.Card:
@@ -285,6 +304,368 @@ root:
                   - adabraka.DropdownItem:
                     label: "Delete"
                     destructive: true
+      - adabraka.VStack:
+        children:
+          - Text: "Pickers"
+            style: {weight: semibold}
+          - adabraka.HStack:
+            children:
+              - adabraka.DatePicker:
+                placeholder: "pick a date"
+                value: $picked
+                clearable: true
+              - adabraka.ColorPicker:
+                value: $paint
+                alpha: false
+                colors:
+                  - "#ef4444"
+                  - "#22c55e"
+                  - "#3b82f6"
+                  - "#eab308"
+          - adabraka.Calendar:
+            value: $cal
       - adabraka.Gauge:
         value: 0.7
         label: "a Gauge"
+      - adabraka.VStack:
+        children:
+          - Text: "Overlays"
+            style: {weight: semibold}
+          - adabraka.HStack:
+            children:
+              - adabraka.Switch:
+                checked: $sh
+              - adabraka.Switch:
+                checked: $bs
+              - adabraka.Switch:
+                checked: $ad
+              - adabraka.Switch:
+                checked: $cm
+              - adabraka.Switch:
+                checked: $pm
+              - adabraka.Switch:
+                checked: $cp
+          - adabraka.HoverCard:
+            children:
+              - adabraka.Button#trigger:
+                label: "hover me"
+              - Text: "card body"
+                style: {size: 12}
+          - adabraka.Popover:
+            label: "popover"
+            children:
+              - Text: "popover body"
+                style: {size: 12}
+          - adabraka.Toast:
+            position: BottomRight
+            children:
+              - adabraka.ToastItem#hello:
+                title: "saved"
+                variant: Success
+                persistent: true
+          - adabraka.ContextMenu:
+            open: $cm
+            x: 40
+            y: 220
+            children:
+              - adabraka.ContextMenuItem:
+                label: "cut"
+              - adabraka.ContextMenuItem:
+                separator: true
+              - adabraka.ContextMenuItem:
+                label: "delete"
+                disabled: true
+          - adabraka.PopoverMenu:
+            open: $pm
+            x: 40
+            y: 300
+            children:
+              - adabraka.PopoverMenuItem:
+                label: "one"
+              - adabraka.PopoverMenuItem:
+                label: "two"
+          - adabraka.CommandPalette:
+            open: $cp
+            children:
+              - adabraka.CommandItem:
+                label: "open file"
+                shortcut: "ctrl+o"
+              - adabraka.CommandItem:
+                label: "quit"
+                category: "app"
+          - adabraka.Sheet:
+            open: $sh
+            title: "a Sheet"
+            side: Right
+            children:
+              - Text: "sheet content"
+              - adabraka.Button#footer:
+                label: "close"
+          - adabraka.BottomSheet:
+            open: $bs
+            title: "a BottomSheet"
+            children:
+              - Text: "sheet content"
+              - adabraka.Button#actions:
+                label: "ok"
+          - adabraka.AlertDialog:
+            open: $ad
+            title: "really?"
+            description: "destructive op"
+            cancel: "no"
+            action: "yes"
+            destructive: true
+
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Composite"
+          - adabraka.Switch:
+            checked: $dr
+          - adabraka.Switch:
+            checked: $wide
+          - adabraka.Table:
+            children:
+              - adabraka.TableColumn:
+                label: name
+              - adabraka.TableColumn:
+                label: role
+              - adabraka.TableRow:
+                children:
+                  - adabraka.TableCell:
+                    label: ada
+                  - adabraka.TableCell:
+                    label: eng
+              - adabraka.TableRow:
+                selected: true
+                children:
+                  - adabraka.TableCell:
+                    label: grace
+                  - adabraka.TableCell:
+                    label: ops
+          - adabraka.StatusBarWidget:
+            children:
+              - adabraka.StatusItem:
+                label: "ready"
+              - adabraka.StatusItem:
+                slot: Right
+                badge: "3"
+                tooltip: "warnings"
+          - adabraka.Form:
+            children:
+              - adabraka.Input:
+                placeholder: "field in form"
+          - adabraka.Sidebar:
+            selected: $nav
+            expanded: $wide
+            children:
+              - adabraka.SidebarItem:
+                label: "home"
+                icon: "house"
+              - adabraka.SidebarItem:
+                label: "files"
+                icon: "folder"
+                badge: "2"
+          - adabraka.DrawerNavigation:
+            open: $dr
+            side: Left
+            children:
+              - Text: "drawer content"
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Charts"
+          - adabraka.LineChartAda:
+            show_legend: true
+            children:
+              - adabraka.Series:
+                label: "alpha"
+                values: [1, 4, 2, 6, 3]
+              - adabraka.Series:
+                label: "beta"
+                values: [2, 3, 5, 4, 7]
+          - adabraka.AreaChart:
+            size: Sm
+            children:
+              - adabraka.Series:
+                label: "load"
+                values: [3, 5, 4, 8, 6]
+          - adabraka.BarChart:
+            show_values: true
+            children:
+              - adabraka.Bar:
+                label: "q1"
+                value: 4
+              - adabraka.Bar:
+                label: "q2"
+                value: 7
+              - adabraka.Bar:
+                label: "q3"
+                value: 5
+          - adabraka.DonutChart:
+            size: Sm
+            show_legend: true
+            children:
+              - adabraka.Segment:
+                label: "rust"
+                value: 60
+              - adabraka.Segment:
+                label: "other"
+                value: 40
+          - adabraka.RadarChartAda:
+            size: Sm
+            axes: [speed, power, range]
+            children:
+              - adabraka.Series:
+                label: "unit"
+                values: [4, 6, 3]
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Motion"
+          - adabraka.AnimatedCounter:
+            value: 42
+            suffix: "%"
+          - adabraka.Marquee:
+            speed: 80
+            children:
+              - Text: "scrolling content →"
+          - adabraka.TiltCard:
+            children:
+              - Text: "tilt me"
+          - adabraka.MagneticButton:
+            children:
+              - adabraka.Button:
+                label: "pull"
+          - adabraka.GlassMorphism:
+            intensity: Light
+            children:
+              - Text: "frosted"
+          - adabraka.TypeWriter:
+            text: "types itself"
+            speed: 60
+          - adabraka.TextReveal:
+            text: "revealed"
+            mode: ByWord
+          - adabraka.AnimatedText:
+            text: "waved"
+            animation: Wave
+          - adabraka.Spotlight:
+            children:
+              - Text: "spotlight zone"
+          - adabraka.Meteors:
+            count: 6
+            children:
+              - Text: "under the sky"
+          - adabraka.AnimatedList:
+            children:
+              - Text: "one"
+              - Text: "two"
+          - adabraka.AnimatedPresence:
+            visible: true
+            children:
+              - Text: "present"
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Nav composite"
+          - adabraka.Dock:
+            children:
+              - adabraka.Button:
+                label: "a"
+              - adabraka.Button:
+                label: "b"
+          - adabraka.NavigationMenuWidget:
+            selected: $nav
+            children:
+              - adabraka.NavigationMenuItem:
+                label: "home"
+                icon: "house"
+              - adabraka.NavigationMenuItem:
+                label: "more"
+                children:
+                  - adabraka.NavigationMenuItem:
+                    label: "sub one"
+                  - adabraka.NavigationMenuItem:
+                    label: "sub two"
+          - adabraka.ViewRouter:
+            route: $nav
+            children:
+              - adabraka.Route:
+                id: home
+                children:
+                  - Text: "route home"
+              - adabraka.Route:
+                id: files
+                children:
+                  - Text: "route files"
+          - adabraka.ResizablePanelGroup:
+            axis: Horizontal
+            children:
+              - adabraka.ResizablePanel:
+                min_size: 80
+                children:
+                  - Text: "left pane"
+              - adabraka.ResizablePanel:
+                children:
+                  - Text: "right pane"
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Data views"
+          - adabraka.FileTree:
+            children:
+              - adabraka.FileNode:
+                path: src
+                directory: true
+                children:
+                  - adabraka.FileNode:
+                    path: src/main.rs
+                  - adabraka.FileNode:
+                    path: src/lib.rs
+              - adabraka.FileNode:
+                path: Cargo.toml
+          - adabraka.TreeList:
+            children:
+              - adabraka.TreeNode:
+                label: "root"
+                icon: "folder"
+                children:
+                  - adabraka.TreeNode:
+                    label: "child"
+          - adabraka.DataTable:
+            children:
+              - adabraka.DataColumn:
+                label: name
+              - adabraka.DataColumn:
+                label: role
+              - adabraka.DataRow:
+                cells: [ada, eng]
+              - adabraka.DataRow:
+                cells: [grace, ops]
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Lists and drop"
+          - adabraka.SortableList:
+            items: [alpha, beta, gamma]
+          - adabraka.InfiniteScroll:
+            children:
+              - adabraka.InfiniteScroll#loading:
+                children:
+                  - Text: "loading more"
+              - Text: "row one"
+              - Text: "row two"
+          - adabraka.DropZone:
+            min_height: 60
+            children:
+              - Text: "drop here"
+          - adabraka.CropArea:
+            aspect_ratio: 1.5
+            children:
+              - Text: "crop me"
+          - adabraka.Editor:
+            value: "fn main() {{ }}"
+            language: rs
+            min_lines: 5
+

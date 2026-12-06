@@ -11,44 +11,99 @@ meta:
   title: iced showcase
 
 root:
-  VStack:
-  style: {padding: 16px, gap: 12px}
+  Scrollable:
   children:
-      - Text: "iced showcase — every iced widget"
-        size: 24
-      - Container:
-        children:
-          - Text: "a Container wraps and sizes its child"
-      - Scrollable:
-        children:
-          - VStack:
-            style: {gap: 12px}
+    - VStack:
+      style: {padding: 16px, gap: 12px}
+      children:
+          # ── generated coverage — every remaining catalog element ──
+          - Canvas:
             children:
-              - Text: "Scrollable — everything below scrolls"
-              - HStack:
+                  - Text: "in a Canvas"
+          - ComboBox:
+            children:
+                  - Text: "in a ComboBox"
+          - Image:
+            children:
+                  - Text: "in a Image"
+          - KeyedColumn:
+            children:
+                  - Text: "in a KeyedColumn"
+          - Markdown:
+            children:
+                  - Text: "in a Markdown"
+          - PaneGrid:
+            children:
+                  - Text: "in a PaneGrid"
+          - PickList:
+            children:
+                  - Text: "in a PickList"
+          - Radio:
+            children:
+                  - Text: "in a Radio"
+          - Rule:
+            children:
+                  - Text: "in a Rule"
+          - Space:
+            children:
+                  - Text: "in a Space"
+          - Stack:
+            children:
+                  - Text: "in a Stack"
+          - Svg:
+            children:
+                  - Text: "in a Svg"
+          - Table:
+            children:
+                  - Text: "in a Table"
+          - TextEditor:
+            children:
+                  - Text: "in a TextEditor"
+          - VerticalSlider:
+            children:
+                  - Text: "in a VerticalSlider"
+          - MouseArea:
+            children:
+                  - Text: "in a MouseArea"
+          - Tooltip:
+            children:
+                  - Text: "in a Tooltip"
+          - Text: "iced showcase — every iced widget"
+            size: 24
+          - Container:
+            children:
+              - Text: "a Container wraps and sizes its child"
+          - Scrollable:
+            children:
+              - VStack:
+                style: {gap: 12px}
                 children:
-                  - Button:
-                    label: "a Button"
-                  - Button:
-                    label: "disabled"
-                    disabled: true
-              - Input:
-                placeholder: "an Input…"
-                value: $q
-              - HStack:
-                children:
-                  - Checkbox:
-                    label: "a checkbox"
-                    checked: $check
-                  - Switch:
-                    label: "a switch"
-                    checked: $sw
-              - Slider:
-                min: 0
-                max: 100
-                value: $slider
-              - Progress:
-                min: 0
-                max: 100
-                value: $slider
-              - Text: "slider → progress: {$slider}"
+                  - Text: "Scrollable — everything below scrolls"
+                  - HStack:
+                    children:
+                      - Button:
+                        label: "a Button"
+                      - Button:
+                        label: "disabled"
+                        disabled: true
+                  - Input:
+                    placeholder: "an Input…"
+                    value: $q
+                  - HStack:
+                    children:
+                      - Checkbox:
+                        label: "a checkbox"
+                        checked: $check
+                      - Switch:
+                        label: "a switch"
+                        checked: $sw
+                  - Slider:
+                    min: 0
+                    max: 100
+                    value: $slider
+                  - Progress:
+                    min: 0
+                    max: 100
+                    value: $slider
+                  - Text: "slider → progress: {$slider}"
+

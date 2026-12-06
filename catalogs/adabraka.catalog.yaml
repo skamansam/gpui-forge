@@ -222,12 +222,39 @@ elements:
     summary: "AlertDialog — adabraka-ui, via AlertDialog."
     component: adabraka_ui::overlays::alert_dialog::AlertDialog
     canvas: AlertDialog
+    props:
+      open: bool
+      title: string
+      description: string
+      cancel: string
+      action: string
+      destructive: bool
+    events:
+      cancel: null
+      action: null
   AreaChart:
     icon: chart-area
     group: Components
     summary: "AreaChart — adabraka-ui, via LineChart."
     component: adabraka_ui::charts::area_chart::AreaChart
     canvas: LineChart
+    children: [Series]
+    props:
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      width: number
+      height: number
+      mode:
+        type: enum
+        values: [Overlaid, Stacked]
+      show_grid: bool
+      show_x_axis: bool
+      show_y_axis: bool
+      show_legend: bool
+      fill_opacity: number
+      y_label_count: number
+      x_labels: list<string>
   AvatarGroup:
     icon: users
     group: Components
@@ -237,12 +264,36 @@ elements:
     props:
       limit: number
     children: [Avatar]
+  Bar:
+    icon: chart-bar
+    group: Components
+    summary: One bar of a `BarChart`.
+    component: adabraka_ui::charts::bar_chart::BarChartData
+    content: label
+    props:
+      label: string
+      value: number
+      color: color
+
   BarChart:
     icon: chart-bar
     group: Components
     summary: "BarChart — adabraka-ui, via BarChart."
     component: adabraka_ui::charts::bar_chart::BarChart
     canvas: BarChart
+    children: [Bar]
+    props:
+      labels: list<string>
+      values: list<number>
+      orientation:
+        type: enum
+        values: [Vertical, Horizontal]
+      mode:
+        type: enum
+        values: [Single, Grouped, Stacked]
+      show_values: bool
+      show_grid: bool
+      show_legend: bool
   BottomSheet:
     icon: panel-bottom
     group: Components
@@ -250,6 +301,15 @@ elements:
     component: adabraka_ui::overlays::bottom_sheet::BottomSheet
     canvas: Sheet
     children: any
+    props:
+      open: bool
+      title: string
+      size:
+        type: enum
+        values: [Sm, Md, Lg, Xl]
+      close_on_backdrop: bool
+    events:
+      close: null
   Breadcrumbs:
     icon: chevrons-right
     group: Components
@@ -276,12 +336,24 @@ elements:
     summary: "Calendar — adabraka-ui, via Calendar."
     component: adabraka_ui::components::calendar::Calendar
     canvas: Calendar
+    props:
+      value: string
+      month: string
+    events:
+      change: null
   ColorPicker:
     icon: pipette
     group: Components
     summary: "ColorPicker — adabraka-ui, via ColorPicker."
     component: adabraka_ui::components::color_picker::ColorPicker
     canvas: ColorPicker
+    props:
+      value: string
+      alpha: bool
+      colors: list<color>
+      disabled: bool
+    events:
+      change: null
   Combobox:
     icon: chevrons-up-down
     group: Components
@@ -304,14 +376,54 @@ elements:
     summary: "CommandPalette — adabraka-ui, via Command."
     component: adabraka_ui::overlays::command_palette::CommandPalette
     canvas: Command
-    children: any
+    children: [CommandItem]
+    props:
+      open: bool
+    events:
+      close: null
+  CommandItem:
+    icon: terminal
+    group: Components
+    summary: "One command in a `CommandPalette`."
+    component: adabraka_ui::overlays::command_palette::Command
+    content: label
+    props:
+      label: string
+      id: string
+      description: string
+      icon: icon
+      category: string
+      shortcut: string
+    events:
+      select:
   ContextMenu:
     icon: mouse-pointer-click
     group: Components
     summary: "ContextMenu — adabraka-ui, via ContextMenu."
     component: adabraka_ui::overlays::context_menu::ContextMenu
     canvas: ContextMenu
-    children: any
+    children: [ContextMenuItem]
+    props:
+      open: bool
+      x: number
+      y: number
+    events:
+      close: null
+  ContextMenuItem:
+    icon: menu
+    group: Components
+    summary: "One entry in a `ContextMenu` — `separator: true` makes a divider."
+    component: adabraka_ui::overlays::context_menu::ContextMenuItem
+    content: label
+    props:
+      label: string
+      id: string
+      icon: icon
+      disabled: bool
+      separator: bool
+      divider: bool
+    events:
+      click:
   CopyButton:
     icon: clipboard
     group: Components
@@ -320,25 +432,73 @@ elements:
     canvas: Clipboard
     props:
       text: string
+  DataColumn:
+    icon: table-column
+    group: Components
+    summary: One column of a `DataTable`; binds to the row cell at its index.
+    component: adabraka_ui::display::data_table::ColumnDef
+    content: label
+    props:
+      label: string
+      id: string
+      width: number
+      sortable: bool
+      resizable: bool
+
+  DataRow:
+    icon: table-row
+    group: Components
+    summary: One row of a `DataTable`.
+    component: adabraka_ui::display::data_table::DataTable
+    props:
+      cells: list<string>
+
   DataTable:
     icon: table
     group: Components
     summary: "DataTable — adabraka-ui, via DataTable."
     component: adabraka_ui::display::data_table::DataTable
     canvas: DataTable
-    children: any
+    children: [DataColumn, DataRow]
   DatePicker:
     icon: calendar-days
     group: Components
     summary: "DatePicker — adabraka-ui, via DatePicker."
     component: adabraka_ui::components::date_picker::DatePicker
     canvas: DatePicker
+    props:
+      value: string
+      placeholder: string
+      format:
+        type: enum
+        values: [IsoDate, UsDate, EuDate, LongDate]
+      min: string
+      max: string
+      mode:
+        type: enum
+        values: [Single, Range]
+      disabled: bool
+      clearable: bool
+      today: bool
+    events:
+      change: null
   DonutChart:
     icon: chart-pie
     group: Components
     summary: "DonutChart — adabraka-ui, via PieChart."
     component: adabraka_ui::charts::donut_chart::DonutChart
     canvas: PieChart
+    children: [Segment]
+    props:
+      inner_radius: number
+      center_label: string
+      center_value: string
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      size_px: number
+      show_legend: bool
+      show_percentages: bool
   Drawer:
     icon: panel-left
     group: Components
@@ -346,6 +506,16 @@ elements:
     component: adabraka_ui::components::drawer_navigation::DrawerNavigation
     canvas: Sheet
     children: any
+    props:
+      open: bool
+      side:
+        type: enum
+        values: [Left, Right]
+      width: number
+      show_backdrop: bool
+      duration: number
+    events:
+      close: null
   Dropdown:
     icon: chevron-down
     group: Components
@@ -378,9 +548,16 @@ elements:
   Editor:
     icon: code
     group: Components
-    summary: "Editor — adabraka-ui, via Editor."
+    summary: "Editor — adabraka-ui, via Editor. Plain text on wasm (no highlighting)."
     component: adabraka_ui::components::editor::Editor
     canvas: Editor
+    props:
+      value: string
+      language: string
+      line_numbers: bool
+      min_lines: number
+      max_lines: number
+      show_border: bool
   ExpandableCard:
     icon: chevrons-down-up
     group: Components
@@ -415,13 +592,37 @@ elements:
     events:
       click:
 
+  FileNode:
+    icon: file
+    group: Components
+    summary: One node in a `FileTree`; nested children make a directory tree.
+    component: adabraka_ui::navigation::file_tree::FileNode
+    content: label
+    children: [FileNode]
+    props:
+      path: string
+      label: string
+      directory: bool
+      size: number
+      hidden: bool
+      lazy: bool
+
   FileTree:
     icon: folder-tree
     group: Components
     summary: "FileTree — adabraka-ui, via Tree."
     component: adabraka_ui::navigation::file_tree::FileTree
     canvas: Tree
-    children: any
+    children: [FileNode]
+    props:
+      selected: string
+      expanded: list<string>
+      show_hidden: bool
+      show_sizes: bool
+    events:
+      select: null
+      open: null
+      toggle: null
   Form:
     icon: clipboard-list
     group: Components
@@ -429,6 +630,8 @@ elements:
     component: adabraka_ui::components::form::Form
     canvas: Form
     children: any
+    events:
+      submit: null
   Gauge:
     icon: gauge
     group: Components
@@ -449,6 +652,15 @@ elements:
     component: adabraka_ui::overlays::hover_card::HoverCard
     canvas: HoverCard
     children: any
+    props:
+      position:
+        type: enum
+        values: [Top, Bottom, Left, Right]
+      align:
+        type: enum
+        values: [Start, Center, End]
+      open_delay: number
+      close_delay: number
   InfiniteScroll:
     icon: infinity
     group: Components
@@ -456,6 +668,10 @@ elements:
     component: adabraka_ui::components::infinite_scroll::InfiniteScroll
     canvas: List
     children: any
+    props:
+      threshold: number
+    events:
+      load:
   InlineEdit:
     icon: pencil
     group: Components
@@ -507,6 +723,14 @@ elements:
     component: adabraka_ui::overlays::popover::Popover
     canvas: Popover
     children: any
+    props:
+      label: string
+      anchor:
+        type: enum
+        values: [TopLeft, TopCenter, TopRight, BottomLeft, BottomCenter, BottomRight]
+      mouse_button:
+        type: enum
+        values: [left, right]
   RadioGroup:
     icon: circle-dot
     group: Components
@@ -546,13 +770,55 @@ elements:
     component: adabraka_ui::overlays::sheet::Sheet
     canvas: Sheet
     children: any
+    props:
+      open: bool
+      title: string
+      side:
+        type: enum
+        values: [Left, Right, Top, Bottom]
+      size:
+        type: enum
+        values: [Sm, Md, Lg, Xl]
+      close_on_backdrop: bool
+      hide_close: bool
+    events:
+      close: null
   Sidebar:
     icon: panel-left
     group: Components
     summary: "Sidebar — adabraka-ui, via Sidebar."
     component: adabraka_ui::navigation::sidebar::Sidebar
     canvas: Sidebar
-    children: any
+    children: [SidebarItem]
+    props:
+      selected: string
+      variant:
+        type: enum
+        values: [Fixed, Collapsible, Overlay]
+      position:
+        type: enum
+        values: [Left, Right]
+      expanded_width: number
+      collapsed_width: number
+      expanded: bool
+      show_toggle: bool
+    events:
+      select: null
+      toggle: null
+
+  SidebarItem:
+    icon: circle-dot
+    group: Components
+    summary: One item in a `Sidebar`.
+    component: adabraka_ui::navigation::sidebar::SidebarItem
+    content: label
+    props:
+      label: string
+      value: string
+      icon: string
+      badge: string
+      disabled: bool
+      separator: bool
   Skeleton:
     icon: loader
     group: Components
@@ -620,7 +886,36 @@ elements:
     summary: "Table — adabraka-ui, via Table."
     component: adabraka_ui::display::table::Table
     canvas: Table
-    children: any
+    children: [TableColumn, TableRow]
+
+  TableColumn:
+    icon: table-column
+    group: Components
+    summary: One column header of a `Table`.
+    component: adabraka_ui::display::table::TableColumn
+    content: label
+    props:
+      label: string
+      width: number
+
+  TableRow:
+    icon: table-row
+    group: Components
+    summary: One row of a `Table`; `cells` or `TableCell` children carry data.
+    component: adabraka_ui::display::table::TableRow
+    children: [TableCell]
+    props:
+      cells: list<string>
+      selected: bool
+
+  TableCell:
+    icon: grid-2x2
+    group: Components
+    summary: One cell of a `TableRow`.
+    component: adabraka_ui::display::table::TableRow
+    content: label
+    props:
+      label: string
   Tabs:
     icon: folder
     group: Components
@@ -673,9 +968,30 @@ elements:
   Toast:
     icon: bell
     group: Components
-    summary: "Toast — adabraka-ui, via Notification."
-    component: adabraka_ui::overlays::toast::ToastItem
+    summary: "Toast — adabraka-ui toast queue manager + ToastItem children."
+    component: adabraka_ui::overlays::toast::ToastManager
     canvas: Notification
+    children: [ToastItem]
+    props:
+      position:
+        type: enum
+        values: [TopLeft, TopCenter, TopRight, BottomLeft, BottomCenter, BottomRight]
+      max: number
+  ToastItem:
+    icon: bell
+    group: Components
+    summary: "One toast queued on a `Toast` manager — fires once when it appears."
+    component: adabraka_ui::overlays::toast::ToastItem
+    content: title
+    props:
+      title: string
+      id: string
+      description: string
+      variant:
+        type: enum
+        values: [Default, Success, Warning, Error]
+      duration: number
+      persistent: bool
   Toggle:
     icon: toggle-left
     group: Components
@@ -751,6 +1067,19 @@ elements:
     events:
       change:
       search:
+  Series:
+    icon: chart-line
+    group: Charts
+    summary: One data series of a `LineChartAda`, `AreaChart` or `RadarChartAda`.
+    component: adabraka_ui::charts::line_chart::LineChartSeries
+    content: label
+    props:
+      label: string
+      values: list<number>
+      color: color
+      show_points: bool
+      fill_area: bool
+
   Separator:
     icon: minus
     group: Layout
@@ -787,7 +1116,30 @@ elements:
     summary: App status bar with items.
     component: adabraka_ui::navigation::status_bar::StatusBar
     canvas: StatusBar
-    children: any
+    children: [StatusItem]
+    props:
+      height: number
+
+  StatusItem:
+    icon: info
+    group: Navigation
+    summary: One item in a `StatusBarWidget`; `slot` picks a region.
+    component: adabraka_ui::navigation::status_bar::StatusItem
+    content: label
+    props:
+      label: string
+      icon: string
+      badge: string
+      tooltip: string
+      slot:
+        type: enum
+        values: [Left, Center, Right]
+      variant:
+        type: enum
+        values: [Default, Secondary, Destructive, Outline, Warning]
+      disabled: bool
+    events:
+      click: null
 
   Dock:
     icon: layout-grid
@@ -796,6 +1148,10 @@ elements:
     component: adabraka_ui::components::dock::Dock
     canvas: Toolbar
     children: any
+    props:
+      max_scale: number
+      item_size: number
+      gap: number
 
   Marquee:
     icon: gallery-horizontal
@@ -804,6 +1160,14 @@ elements:
     component: adabraka_ui::components::marquee::Marquee
     canvas: Scrollable
     children: any
+    props:
+      speed: number
+      direction:
+        type: enum
+        values: [Left, Right]
+      pause_on_hover: bool
+      gap: number
+      content_width: number
 
   Confetti:
     icon: party-popper
@@ -811,6 +1175,11 @@ elements:
     summary: Confetti particle burst overlay.
     component: adabraka_ui::components::confetti::Confetti
     canvas: Box
+    props:
+      auto: bool
+      count: number
+      colors: list<string>
+      gravity: number
 
   Meteors:
     icon: cloud-rain
@@ -818,6 +1187,13 @@ elements:
     summary: Meteor-shower background effect.
     component: adabraka_ui::components::meteors::Meteors
     canvas: Box
+    children: any
+    props:
+      count: number
+      speed: number
+      angle: number
+      color: color
+      trail_length: number
 
   TiltCard:
     icon: rotate-3d
@@ -826,6 +1202,9 @@ elements:
     component: adabraka_ui::components::tilt_card::TiltCard
     canvas: Card
     children: any
+    props:
+      intensity: number
+      shadow_color: color
 
   TypeWriter:
     icon: type
@@ -836,7 +1215,11 @@ elements:
     content: text
     props:
       text: string
-      speed: { type: number, default: 50 }
+      speed: number
+      cursor: bool
+      cursor_char: string
+    events:
+      complete: null
 
   AnimatedCounter:
     icon: timer
@@ -845,8 +1228,11 @@ elements:
     component: adabraka_ui::components::animated_counter::AnimatedCounter
     canvas: Text
     props:
-      value: { type: number }
-      duration: { type: number, default: 1000 }
+      value: number
+      decimal_places: number
+      prefix: string
+      suffix: string
+      duration: number
 
   AnimatedText:
     icon: sparkles
@@ -857,6 +1243,14 @@ elements:
     content: text
     props:
       text: string
+      animation:
+        type: enum
+        values: [FadeUp, FadeDown, SlideUp, SlideDown, Scale, Wave]
+      stagger: number
+      duration: number
+      text_size: number
+      weight: string
+      color: color
 
   TextReveal:
     icon: eye
@@ -867,6 +1261,14 @@ elements:
     content: text
     props:
       text: string
+      mode:
+        type: enum
+        values: [ByWord, ByLine, ByCharacter]
+      stagger: number
+      duration: number
+      text_size: number
+      weight: string
+      color: color
 
   AnimatedList:
     icon: list
@@ -875,6 +1277,9 @@ elements:
     component: adabraka_ui::components::animated_list::AnimatedList
     canvas: List
     children: any
+    props:
+      enter_duration: number
+      exit_duration: number
 
   AnimatedPresence:
     icon: ghost
@@ -883,17 +1288,22 @@ elements:
     component: adabraka_ui::components::animated_presence::AnimatedPresence
     canvas: Box
     children: any
+    props:
+      visible: bool
+      enter_duration: number
+      exit_duration: number
 
   Spotlight:
     icon: flashlight
     group: Overlays
-    summary: Spotlight-style search overlay.
+    summary: Pointer-tracking spotlight gradient.
     component: adabraka_ui::components::spotlight::Spotlight
-    canvas: Command
+    canvas: Card
+    children: any
     props:
-      placeholder: string
-    events:
-      change:
+      color: color
+      size: number
+      intensity: number
 
   SortableList:
     icon: arrow-up-down
@@ -901,9 +1311,27 @@ elements:
     summary: Drag-to-reorder list.
     component: adabraka_ui::components::sortable_list::SortableList
     canvas: List
-    children: any
+    props:
+      items: list<string>
+      direction:
+        type: enum
+        values: [Vertical, Horizontal]
+      gap: number
     events:
-      change:
+      reorder:
+
+  TreeNode:
+    icon: git-branch
+    group: Data
+    summary: One node in a `TreeList`; nested children build the tree.
+    component: adabraka_ui::navigation::tree::TreeNode
+    content: label
+    children: [TreeNode]
+    props:
+      label: string
+      value: string
+      icon: string
+      disabled: bool
 
   TreeList:
     icon: network
@@ -911,7 +1339,17 @@ elements:
     summary: Expandable tree view.
     component: adabraka_ui::navigation::tree::TreeList
     canvas: Tree
-    children: any
+    children: [TreeNode]
+    props:
+      selected: string
+      expanded: list<string>
+      filter: string
+      auto_expand: bool
+      highlight: bool
+    events:
+      select: null
+      toggle: null
+      right_click: null
 
   DrawerNavigation:
     icon: panel-left
@@ -920,6 +1358,27 @@ elements:
     component: adabraka_ui::components::drawer_navigation::DrawerNavigation
     canvas: Sidebar
     children: any
+    props:
+      open: bool
+      side:
+        type: enum
+        values: [Left, Right]
+      width: number
+      show_backdrop: bool
+      duration: number
+    events:
+      close: null
+
+  Segment:
+    icon: chart-pie
+    group: Components
+    summary: One segment of a `DonutChart`.
+    component: adabraka_ui::charts::pie_chart::PieChartSegment
+    content: label
+    props:
+      label: string
+      value: number
+      color: color
 
   SegmentedItem:
     icon: square-menu
@@ -952,7 +1411,29 @@ elements:
     summary: Horizontal nav with dropdown items.
     component: adabraka_ui::components::navigation_menu::NavigationMenu
     canvas: Toolbar
-    children: any
+    children: [NavigationMenuItem]
+    props:
+      selected: string
+      expanded: list<string>
+      orientation:
+        type: enum
+        values: [Horizontal, Vertical]
+    events:
+      select: null
+      toggle: null
+
+  NavigationMenuItem:
+    icon: menu
+    group: Navigation
+    summary: One entry in a `NavigationMenuWidget`. Nested items make a dropdown.
+    component: adabraka_ui::components::navigation_menu::NavigationMenuItem
+    content: label
+    children: [NavigationMenuItem]
+    props:
+      label: string
+      value: string
+      icon: string
+      disabled: bool
 
   PopoverMenu:
     icon: square-menu
@@ -960,7 +1441,26 @@ elements:
     summary: Popover-hosted menu.
     component: adabraka_ui::overlays::popover_menu::PopoverMenu
     canvas: Popover
-    children: any
+    children: [PopoverMenuItem]
+    props:
+      open: bool
+      x: number
+      y: number
+    events:
+      close: null
+  PopoverMenuItem:
+    icon: square-menu
+    group: Overlays
+    summary: "One entry in a `PopoverMenu`."
+    component: adabraka_ui::overlays::popover_menu::PopoverMenuItem
+    content: label
+    props:
+      label: string
+      id: string
+      icon: icon
+      disabled: bool
+    events:
+      click:
 
   DropZone:
     icon: square-dashed
@@ -969,8 +1469,14 @@ elements:
     component: adabraka_ui::components::drag_drop::DropZone
     canvas: GroupBox
     children: any
+    props:
+      variant:
+        type: enum
+        values: [Dashed, Solid, Filled]
+      active: bool
+      min_height: number
     events:
-      change:
+      drop:
 
   HotkeyInput:
     icon: keyboard
@@ -1003,8 +1509,16 @@ elements:
     summary: Multi-series line chart.
     component: adabraka_ui::charts::line_chart::LineChart
     canvas: LineChart
+    children: [Series]
     props:
-      data: list<number>
+      show_grid: bool
+      show_x_axis: bool
+      show_y_axis: bool
+      smooth: bool
+      show_legend: bool
+      y_min: number
+      y_max: number
+      x_labels: list<string>
 
   RadarChartAda:
     icon: radar
@@ -1012,8 +1526,16 @@ elements:
     summary: Radar/spider chart.
     component: adabraka_ui::charts::radar_chart::RadarChart
     canvas: RadarChart
+    children: [Series]
     props:
-      data: list<number>
+      axes: list<string>
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      show_grid: bool
+      show_legend: bool
+      grid_levels: number
+      fill_opacity: number
 
   GlassMorphism:
     icon: droplets
@@ -1022,6 +1544,14 @@ elements:
     component: adabraka_ui::components::glass_morphism::GlassMorphism
     canvas: Card
     children: any
+    props:
+      opacity: number
+      tint: color
+      border: bool
+      intensity:
+        type: enum
+        values: [Light, Medium, Heavy]
+      noise: bool
 
   MagneticButton:
     icon: magnet
@@ -1029,11 +1559,10 @@ elements:
     summary: Cursor-attracting button.
     component: adabraka_ui::components::magnetic_button::MagneticButton
     canvas: Button
-    content: label
+    children: any
     props:
-      label: string
-    events:
-      click:
+      strength: number
+      range: number
 
   ViewRouter:
     icon: route
@@ -1041,7 +1570,21 @@ elements:
     summary: Declarative view switcher.
     component: adabraka_ui::components::view_router::ViewRouter
     canvas: Tabs
+    children: [Route]
+    props:
+      route: string
+      transition:
+        type: enum
+        values: [SlideLeft, SlideRight, SlideUp, SlideDown, Fade, None]
+
+  Route:
+    icon: route
+    group: Navigation
+    summary: One named view inside a `ViewRouter`; `#id` or `id` names it.
+    component: adabraka_ui::components::view_router::ViewRouter
     children: any
+    props:
+      id: string
 
   ResizablePanelGroup:
     icon: columns-3
@@ -1049,7 +1592,11 @@ elements:
     summary: Group of drag-resizable panels.
     component: adabraka_ui::components::resizable::ResizablePanelGroup
     canvas: Resizable
-    children: any
+    children: [ResizablePanel]
+    props:
+      axis:
+        type: enum
+        values: [Horizontal, Vertical]
 
   ResizablePanel:
     icon: panel-right
@@ -1059,7 +1606,10 @@ elements:
     canvas: ResizablePanel
     children: any
     props:
-      default-size: { type: number }
+      size: number
+      min_size: number
+      max_size: number
+      visible: bool
 
   CropArea:
     icon: crop
@@ -1068,4 +1618,7 @@ elements:
     component: adabraka_ui::components::crop_area::CropArea
     canvas: GroupBox
     children: any
+    props:
+      aspect_ratio: number
+      min_size: number
 

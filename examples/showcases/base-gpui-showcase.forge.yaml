@@ -18,6 +18,17 @@ root:
     gap: 16px
     overflow: scroll
   children:
+    # ── generated coverage — every remaining catalog element ──
+    - base.MenuLinkItem: "a MenuLinkItem"
+    - base.MenuGroup:
+      children:
+        - base.MenuItem: "a MenuItem"
+        - base.MenuLinkItem: "a MenuLinkItem"
+        - base.MenuCheckboxItem:
+          label: "a MenuCheckboxItem"
+          checked: true
+        - base.MenuGroupLabel: "a MenuGroupLabel"
+        - base.MenuSeparator:
     - Label: base-gpui showcase
       secondary: "every base.* element — headless Base UI parts with adapter default chrome"
       style:
@@ -475,3 +486,4 @@ root:
                 - Text: Preview card body.
                   style:
                     size: sm
+

@@ -1,5 +1,5 @@
 # Iconset demo — `meta.iconset` switches the document's icons off the bundled
-# lucide set. `heroicons` is bundled with Forge Studio. A project can supply
+# lucide set. Forge Studio bundles `heroicons`. A project can supply
 # its own set at `<assets>/icons/<set>/` + `[icons] set` in forge.toml.
 $schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
 forge: "1.0"
@@ -15,6 +15,7 @@ root:
   style:
     padding: 24px
     gap: 16px
+    overflow: scroll
   children:
     - Text: "Heroicons — meta.iconset: heroicons"
       style: {size: lg, weight: semibold}

@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 43 elements** (+ 3 name aliases, + 7 item child elements)
-- **Declared, not implemented: 49**
+- **Implemented: 92 elements** (+ 3 name aliases, + 25 item child elements)
+- **Declared, not implemented: 0**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -67,6 +67,53 @@ push into the state on each render when they differ.
 | Combobox | `components::combobox::Combobox` | widget `Entity` cached for focus, `value` binding, `options` list |
 | SearchInput | `components::search_input::SearchInput` | widget `Entity` cached for focus, `value` written on `on search:` |
 | HotkeyInput | `components::hotkey_input::HotkeyInput` | `Entity<HotkeyInputState>`, `hotkey` string binding (`ctrl+shift+k`) |
+| Calendar | `components::calendar::Calendar` | `RenderOnce`, `value` writes ISO `yyyy-mm-dd`, `month` prop |
+| DatePicker | `components::date_picker::DatePicker` | `Entity<DatePickerState>`, `value` ISO binding, `format`/`min`/`max`/`mode` |
+| ColorPicker | `components::color_picker::ColorPicker` | `Entity<ColorPickerState>`, `value` writes `#rrggbb` hex, `colors` swatches |
+| AlertDialog | `overlays::alert_dialog::AlertDialog` | `Entity`, `open` gates mount, `cancel`/`action` dismiss writes `open:false` + calls |
+| Sheet | `overlays::sheet::Sheet` | `Entity`, `open` gates mount, `side`/`size`, `#footer` slot, `on_close` dismiss |
+| BottomSheet | `overlays::bottom_sheet::BottomSheet` | `RenderOnce`, `open` gates mount, `size`, `#actions` slot, `on_close` dismiss |
+| HoverCard | `overlays::hover_card::HoverCard` | `RenderOnce`, `#trigger` + content children, `position`/`align`/`open_delay`/`close_delay` (ms) |
+| Popover | `overlays::popover::Popover` | `RenderOnce`, `#trigger` or `label`, content children via proxy views, `anchor`, `mouse_button` |
+| ContextMenu | `overlays::context_menu::ContextMenu` | `RenderOnce`, `open` + `x`/`y` mount, `ContextMenuItem` children, `on close:` |
+| PopoverMenu | `overlays::popover_menu::PopoverMenu` | `RenderOnce`, `open` + `x`/`y` mount, `PopoverMenuItem` children, `on close:` |
+| CommandPalette | `overlays::command_palette::CommandPalette` | `Entity` (window ctor), `open` gate, `CommandItem` children, `on select:`/`on close:` |
+| Toast | `overlays::toast::ToastManager` | `Entity` queue manager, `ToastItem` children reconcile once-only, `position`/`max` |
+| Table | `display::table::Table` | `TableColumn`/`TableRow`(`TableCell`) children, `selected` rows |
+| StatusBarWidget | `navigation::status_bar::StatusBar` | `Entity`, `StatusItem` children split by `slot`, `height` |
+| Form | `components::form::Form` | `Entity<FormState>`, children via proxies, `on submit:` |
+| Drawer, DrawerNavigation | `components::drawer_navigation::DrawerNavigation` | `Entity<DrawerState>`, `open` binding sync, `side`/`width`/`show_backdrop`, `on close:` |
+| Sidebar | `navigation::sidebar::Sidebar` | `SidebarItem` children, `selected`/`expanded` bindings, `variant`/`position`/widths |
+| LineChartAda | `charts::line_chart::LineChart` | `Series` children (`values` indexed), `smooth`, `y_min`/`y_max`, axis/legend toggles |
+| AreaChart | `charts::area_chart::AreaChart` | `Series` children, `size`, `mode`, `width`/`height` custom, `fill_opacity` |
+| BarChart | `charts::bar_chart::BarChart` | `Bar` children or `labels`+`values` lists, `orientation`, `mode` |
+| DonutChart | `charts::donut_chart::DonutChart` | `Segment` children, `inner_radius`, `center_label`/`center_value`, `size`/`size_px` |
+| RadarChartAda | `charts::radar_chart::RadarChart` | `axes` list + `Series` children, `grid_levels`, `fill_opacity` |
+| Marquee | `components::marquee::Marquee` | `render_content` closure over child proxies, `speed`/`direction`/`gap` |
+| AnimatedCounter | `components::animated_counter::AnimatedCounter` | `Entity`, `value` binding, `duration`/`decimal_places`/`prefix`/`suffix` |
+| GlassMorphism | `components::glass_morphism::GlassMorphism` | `RenderOnce`, children, `opacity`/`tint`/`intensity`/`noise` |
+| TiltCard | `components::tilt_card::TiltCard` | `Entity`, children, `intensity`/`shadow_color` |
+| MagneticButton | `components::magnetic_button::MagneticButton` | `Entity`, children, `strength`/`range` |
+| TypeWriter | `components::type_writer::TypeWriter` | `Entity`, `text`/`speed` in sig, `cursor`, `on complete:` |
+| TextReveal | `components::text_reveal::TextReveal` | `RenderOnce`, `mode`, `stagger`/`duration`, `text_size`, `weight`, `color` |
+| AnimatedText | `components::animated_text::AnimatedText` | `RenderOnce`, `animation` enum, `stagger`/`duration`/`text_size`/`color` |
+| Spotlight | `components::spotlight::Spotlight` | `Entity`, children, `color`/`size`/`intensity` |
+| Meteors | `components::meteors::Meteors` | `Entity`, children, `count`/`speed`/`angle`/`color`/`trail_length` |
+| Confetti | `components::confetti::Confetti` | `Entity`, `auto` bursts once at init, `count`/`colors`/`gravity` in sig |
+| AnimatedList | `components::animated_list::AnimatedList` | `Entity`, keyed child proxies, `enter_duration`/`exit_duration` in sig |
+| AnimatedPresence | `components::animated_presence::AnimatedPresence` | `Entity`, `visible` gate, `enter_duration`/`exit_duration` |
+| ResizablePanelGroup, ResizablePanel | `components::resizable` | `Entity<ResizableState>` via `entity_new`, `h_`/`v_resizable` ctors, panel `size`/`min_size`/`max_size`/`visible` |
+| Dock | `components::dock::Dock` | `Entity<DockState>`, children are the items, `max_scale`/`item_size`/`gap` |
+| ViewRouter | `components::view_router::ViewRouter` | `Entity<ViewRouterState>`, `Route` children, `route` prop drives `replace`, `transition` |
+| NavigationMenuWidget | `components::navigation_menu::NavigationMenu` | recursive `NavigationMenuItem` children, `selected`/`expanded`/`orientation`, `on select:`/`on toggle:` |
+| FileTree | `navigation::file_tree::FileTree` | recursive `FileNode` children, `selected`/`expanded` paths, `on select:`/`on open:`/`on toggle:` |
+| TreeList | `navigation::tree::TreeList` | recursive `TreeNode` children, `selected`/`expanded`/`filter`, `on select:`/`on toggle:`/`on right_click:` |
+| DataTable | `display::data_table::DataTable` | `Entity`, `DataColumn`/`DataRow` children — row cells index-match columns |
+| SortableList | `components::sortable_list::SortableList` | `Entity`, `items` list renders rows, `direction`, `gap`, `on reorder:` writes `items` back |
+| InfiniteScroll | `components::infinite_scroll::InfiniteScroll` | `Entity`, `threshold`, `on load:`, `#loading`/`#end` slot children |
+| CropArea | `components::crop_area::CropArea` | `Entity`, `aspect_ratio`, `min_size`, content children |
+| DropZone | `components::drag_drop::DropZone` | `variant` Dashed/Solid/Filled, `active`, `min_height`, `on drop:` gets data + label |
+| Editor | `components::editor::Editor` | `Entity<EditorState>`, `value`, `language` (file ext), `line_numbers`, `min_lines`/`max_lines`, `show_border`. Plain text on wasm: the tree-sitter stub parses nothing, so no highlighting or folds |
 
 ### Item child elements
 
@@ -82,6 +129,24 @@ feed the parent widget. Rendered alone, they stack their children.
 | FABAction | FloatingActionButton | `label`, `icon`, `on click:` + `#id` |
 | SegmentedItem | SegmentedNav | `label`, `id` |
 | DropdownItem | Dropdown | `label`, `icon`, `disabled`, `destructive`, `separator`, `on click:` |
+| ContextMenuItem | ContextMenu | `label`, `id`, `icon`, `disabled`, `separator`, `divider`, `on click:` |
+| PopoverMenuItem | PopoverMenu | `label`, `id`, `icon`, `disabled`, `on click:` |
+| CommandItem | CommandPalette | `label`, `id`, `description`, `icon`, `category`, `shortcut`, `on select:` |
+| ToastItem | Toast | `title`, `id`, `description`, `variant`, `duration`, `persistent` |
+| TableColumn | Table | `label`, `width` |
+| TableRow | Table | `cells` list or `TableCell` children, `selected` |
+| TableCell | TableRow | `label` |
+| StatusItem | StatusBarWidget | `label`, `icon`, `badge`, `tooltip`, `slot` (Left/Center/Right), `variant`, `on click:` |
+| SidebarItem | Sidebar | `label`, `value`, `icon`, `badge`, `disabled`, `separator` |
+| Series | LineChartAda, AreaChart, RadarChartAda | `label`, `values` list, `color`, `show_points`, `fill_area` |
+| Bar | BarChart | `label`, `value`, `color` |
+| Segment | DonutChart | `label`, `value`, `color` |
+| NavigationMenuItem | NavigationMenuWidget | `label`, `value`, `icon`, `disabled`, nested children |
+| Route | ViewRouter | `id` or `#id`, children are the view |
+| FileNode | FileTree | `path`, `label`, `directory`, `size`, `hidden`, `lazy` + nested children |
+| TreeNode | TreeList | `label`, `value`, `icon`, `disabled` + nested children |
+| DataColumn | DataTable | `label`, `id`, `width`, `sortable`, `resizable` |
+| DataRow | DataTable | `cells` list |
 
 ### Icon loading
 
@@ -91,36 +156,14 @@ named icons hit the staged `icons/*.svg` set on both targets.
 
 ## Declared, not implemented
 
-Grouped by what the port needs. "Stateful" means the widget keeps a
-`Entity<…State>` — the `Input`/`Select` pattern in `lib.rs` — plus event
-subscriptions for `on *:` hooks and binding write-back.
+Grouped by what the port needs.
 
-### Stateful — Entity cache + subscriptions
+### Overlays — done
 
-Each needs the cached-entity pattern and hook plumbing.
-
-| Element | Blocker |
-|---|---|
-| Calendar | `Entity` + date bindings |
-| ColorPicker | `Entity` + color write-back |
-| DatePicker | `Entity` + date bindings |
-
-### Overlays — focus + dismissal plumbing
-
-The Dialog arm is the pattern. These add positioning, focus traps or
-imperative open/close.
-
-| Element | Blocker |
-|---|---|
-| AlertDialog | Dialog variant — close on confirm/cancel |
-| BottomSheet | edge-anchored overlay |
-| CommandPalette | overlay + filter input + item list |
-| ContextMenu | positioned overlay |
-| HoverCard | hover-triggered overlay |
-| Popover | anchored overlay |
-| PopoverMenu | anchored menu overlay |
-| Sheet | side overlay |
-| Toast | notification queue — needs a view-level store |
+All nine overlay arms landed. Their `inset_0` layers span the parent
+container — put overlay elements at doc root so they cover the window.
+`ContextMenu`/`PopoverMenu` mount declaratively (`open` + `x`/`y`) —
+right-click position wiring stays upstream-side for now.
 
 ### Navigation and composite containers
 
@@ -128,31 +171,13 @@ Larger widgets. Port them per part when a demo needs them.
 
 | Element | Blocker |
 |---|---|
-| DataTable | rows/columns data + sort state — large |
-| Dock | child slots + item magnification — medium |
-| Drawer, DrawerNavigation | slide-in container — medium |
-| FileTree | tree data + expand state — large |
-| Form | field wiring across children — medium |
-| NavigationMenuWidget | menu model — medium |
-| ResizablePanel, ResizablePanelGroup | drag-to-resize layout — medium |
-| Sidebar | nav item model — medium |
-| StatusBarWidget | segments — small |
-| Table | column/row props — medium |
-| TreeList | tree data — medium |
-| ViewRouter | route state + view switching — medium |
 
-### Charts
+### Charts — done
 
-The vendored `charts/` module compiles on both targets. Each chart needs
-prop mapping (series, labels, colors) and a demo.
+All five chart arms landed. `Series` item children feed `LineChartAda`,
+`AreaChart` and `RadarChartAda`. `Bar` and `Segment` items feed `BarChart`
+and `DonutChart`. `BarChart` also accepts `labels` + `values` lists.
 
-| Element | Blocker |
-|---|---|
-| AreaChart | data-series props |
-| BarChart | data-series props |
-| DonutChart | data-series props |
-| LineChartAda | data-series props |
-| RadarChartAda | data-series props |
 
 ### Animation and effect primitives
 
@@ -161,29 +186,7 @@ These drive their own update loops. They need a canvas-frame tick or an
 
 | Element | Blocker |
 |---|---|
-| AnimatedCounter | tick driver |
-| AnimatedList | tick driver |
-| AnimatedPresence | mount/unmount animation |
-| AnimatedText | tick driver |
 | Confetti | particle driver |
-| GlassMorphism | backdrop effect — confirm wasm blending |
-| MagneticButton | pointer-tracking transform |
-| Marquee | scroll tick |
-| Meteors | particle driver |
-| Spotlight | pointer-tracking gradient |
-| TextReveal | staged text animation |
-| TiltCard | pointer-tracking transform |
-| TypeWriter | timed text reveal |
-
-### Special cases
-
-| Element | Blocker |
-|---|---|
-| Editor | the wasm tree-sitter stub means no highlighting. Decide whether a highlighting-free Editor is useful before wiring |
-| DropZone | file drag into a wasm page — needs DOM drop plumbing, not just a widget arm |
-| InfiniteScroll | needs scroll-event plumbing to a hook |
-| CropArea | image crop UI — needs an image surface |
-| SortableList | drag reorder + list binding |
 
 ## Vendored but not cataloged
 
