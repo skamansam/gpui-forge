@@ -697,7 +697,9 @@ impl ForgeLibrary for Adabraka {
                 let cancel = prop_str(node, "cancel");
                 let action = prop_str(node, "action");
                 let destructive = prop_bool(node, "destructive");
-                let sig = format!("{title}|{description}|{cancel}|{action}|{destructive}");
+                let sig = format!(
+                    "{title}\u{1}{description}\u{1}{cancel}\u{1}{action}\u{1}{destructive}"
+                );
                 let on_cancel = dismiss(view, node, "cancel", cx);
                 let on_action = dismiss(view, node, "action", cx);
                 let state = self.entity(&format!("{key}/alert"), &sig, cx, move |cx| {
@@ -754,9 +756,10 @@ impl ForgeLibrary for Adabraka {
                     .iter()
                     .map(|c| c.element.name.as_str())
                     .collect::<Vec<_>>()
-                    .join("|");
-                let sig =
-                    format!("{title}|{side}|{size}|{backdrop}|{show_close}|{has_footer}|{kids}");
+                    .join("\u{1}");
+                let sig = format!(
+                    "{title}\u{1}{side}\u{1}{size}\u{1}{backdrop}\u{1}{show_close}\u{1}{has_footer}\u{1}{kids}"
+                );
                 let on_close = dismiss(view, node, "close", cx);
                 let state = self.entity(&format!("{key}/sheet"), &sig, cx, move |cx| {
                     let mut s = Sheet::new(cx)
@@ -1057,7 +1060,7 @@ impl ForgeLibrary for Adabraka {
                     .iter()
                     .map(|c| c.id.to_string())
                     .collect::<Vec<_>>()
-                    .join("|");
+                    .join("\u{1}");
                 let on_close = dismiss(view, node, "close", cx);
                 let state = self.entity_win(
                     &format!("{key}/palette"),
@@ -1127,7 +1130,7 @@ impl ForgeLibrary for Adabraka {
                     if prop_bool(c, "persistent") {
                         t = t.persistent();
                     }
-                    mgr.update(cx, |m, cx| m.add_toast_no_dismiss(t, cx));
+                    mgr.update(cx, |m, cx| m.add_toast(t, window, cx));
                     entry.push((dedupe, tid));
                 }
                 let gone: Vec<u64> = entry
@@ -1183,7 +1186,7 @@ impl ForgeLibrary for Adabraka {
                                     })
                                     .collect(),
                             };
-                        TableRow::new(cells).selected(prop_bool(c, "selected"))
+                        TableRow::new(cells).selected(resolve_bool(view, c, "selected"))
                     })
                     .collect();
                 Some(Table::new().columns(columns).rows(rows).into_any_element())
@@ -1245,7 +1248,7 @@ impl ForgeLibrary for Adabraka {
                         .iter()
                         .filter_map(|i| i.text.as_ref().map(SharedString::as_ref))
                         .collect::<Vec<_>>()
-                        .join("|"),
+                        .join("\u{1}"),
                     items.1.len(),
                     items.2.len(),
                     height
@@ -1982,7 +1985,7 @@ impl ForgeLibrary for Adabraka {
                         p = p.max_size(px(v as f32));
                     }
                     if prop(c, "visible").is_some() {
-                        p = p.visible(prop_bool(c, "visible"));
+                        p = p.visible(resolve_bool(view, c, "visible"));
                     }
                     let v = self.child_view(c, &format!("{key}/p{i}"), cx);
                     p = p.child(v);
@@ -2327,6 +2330,7 @@ impl ForgeLibrary for Adabraka {
             "DataTable" => {
                 // Rows are `DataRow` children (cells list). Columns are
                 // `DataColumn` children whose accessor indexes the row vec.
+                let mut col_ids: Vec<String> = Vec::new();
                 let columns: Vec<ColumnDef<Vec<SharedString>>> = node
                     .children
                     .iter()
@@ -2341,6 +2345,7 @@ impl ForgeLibrary for Adabraka {
                             .or_else(|| c.id.clone())
                             .filter(|s| !s.is_empty())
                             .unwrap_or_else(|| header.clone());
+                        col_ids.push(format!("{id}\u{1}{header}"));
                         let mut col = ColumnDef::new(id, header, move |row: &Vec<SharedString>| {
                             row.get(i).cloned().unwrap_or_default()
                         });
@@ -2371,7 +2376,19 @@ impl ForgeLibrary for Adabraka {
                             .collect(),
                     })
                     .collect();
-                let sig = format!("{}\u{1}{}", columns.len(), rows.len());
+                let sig = format!(
+                    "{}\u{2}{}",
+                    col_ids.join("\u{1}"),
+                    rows.iter()
+                        .map(|r| {
+                            r.iter()
+                                .map(SharedString::as_ref)
+                                .collect::<Vec<_>>()
+                                .join("\u{1}")
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\u{2}")
+                );
                 let table = self.entity(key, &sig, cx, move |cx| DataTable::new(rows, columns, cx));
                 let any: AnyView = table.into();
                 Some(any.into_any_element())
@@ -2379,7 +2396,7 @@ impl ForgeLibrary for Adabraka {
             "SortableList" => {
                 // `items` strings are the drag payload. Reorder writes back.
                 let items = str_list(view, node, "items");
-                let sig = items.join(" ");
+                let sig = items.join("\u{1}");
                 let state = self.entity(key, &sig, cx, move |_| SortableListState::new(items));
                 let mut l = SortableList::new(state, move |label: &String, _i, dragging| {
                     let mut d = div()
@@ -2432,7 +2449,7 @@ impl ForgeLibrary for Adabraka {
                 if let Some(v) = prop_num(node, "threshold") {
                     l = l.threshold(v as f32);
                 }
-                for c in node.children.iter() {
+                for (i, c) in node.children.iter().enumerate() {
                     match c.id.as_deref() {
                         Some("loading") => {
                             l = l.loading_indicator(self.child_view(
@@ -2444,22 +2461,10 @@ impl ForgeLibrary for Adabraka {
                         Some("end") => {
                             l = l.end_indicator(self.child_view(c, &format!("{key}/end"), cx));
                         }
-                        _ => {}
+                        _ => {
+                            l = l.child(self.child_view(c, &format!("{key}/{i}"), cx));
+                        }
                     }
-                }
-                for v in self
-                    .child_views(node, key, cx)
-                    .into_iter()
-                    .enumerate()
-                    .filter(|(i, _)| {
-                        !matches!(
-                            node.children[*i].id.as_deref(),
-                            Some("loading") | Some("end")
-                        )
-                    })
-                    .map(|(_, v)| v)
-                {
-                    l = l.child(v);
                 }
                 let calls = calls_for(view, node, "load");
                 if !calls.is_empty() {
@@ -2496,7 +2501,7 @@ impl ForgeLibrary for Adabraka {
                     _ => DropZoneStyle::Dashed,
                 });
                 if prop(node, "active").is_some() {
-                    z = z.active(prop_bool(node, "active"));
+                    z = z.active(resolve_bool(view, node, "active"));
                 }
                 if let Some(v) = prop_num(node, "min_height") {
                     z = z.min_h(px(v as f32));
@@ -2526,7 +2531,7 @@ impl ForgeLibrary for Adabraka {
                 let language = prop_str_opt(node, "language");
                 let line_numbers =
                     prop(node, "line_numbers").map(|_| prop_bool(node, "line_numbers"));
-                let sig = format!("{content}|{language:?}|{line_numbers:?}");
+                let sig = format!("{content}\u{1}{language:?}\u{1}{line_numbers:?}");
                 let state = self.entity_new(key, &sig, cx, move |cx| {
                     let state = cx.new(EditorState::new);
                     state.update(cx, |st, cx| {
