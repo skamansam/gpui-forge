@@ -121,6 +121,35 @@ root:
       children:
         - adabraka.SidebarItem:
           label: home
+    - adabraka.LineChartAda:
+      children:
+        - adabraka.Series:
+          label: a
+          values: [1, 4, 2]
+    - adabraka.AreaChart:
+      size: Sm
+      children:
+        - adabraka.Series:
+          label: load
+          values: [3, 5, 4]
+    - adabraka.BarChart:
+      children:
+        - adabraka.Bar:
+          label: q1
+          value: 4
+    - adabraka.DonutChart:
+      size: Sm
+      children:
+        - adabraka.Segment:
+          label: rust
+          value: 60
+    - adabraka.RadarChartAda:
+      size: Sm
+      axes: [speed, power]
+      children:
+        - adabraka.Series:
+          label: unit
+          values: [4, 6]
 "##;
 
 const INPUT_ECHO: &str = r#"forge: "1.0"

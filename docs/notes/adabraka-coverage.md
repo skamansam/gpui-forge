@@ -13,8 +13,8 @@ Update this file when an arm lands or a widget's blocker changes.
 
 ## Status
 
-- **Implemented: 61 elements** (+ 3 name aliases, + 16 item child elements)
-- **Declared, not implemented: 31**
+- **Implemented: 66 elements** (+ 3 name aliases, + 19 item child elements)
+- **Declared, not implemented: 26**
 - **Vendored but not yet cataloged: ~50 modules** — see the last section.
 
 ## Implemented
@@ -84,6 +84,11 @@ push into the state on each render when they differ.
 | Form | `components::form::Form` | `Entity<FormState>`, children via proxies, `on submit:` |
 | Drawer, DrawerNavigation | `components::drawer_navigation::DrawerNavigation` | `Entity<DrawerState>`, `open` binding sync, `side`/`width`/`show_backdrop`, `on close:` |
 | Sidebar | `navigation::sidebar::Sidebar` | `SidebarItem` children, `selected`/`expanded` bindings, `variant`/`position`/widths |
+| LineChartAda | `charts::line_chart::LineChart` | `Series` children (`values` indexed), `smooth`, `y_min`/`y_max`, axis/legend toggles |
+| AreaChart | `charts::area_chart::AreaChart` | `Series` children, `size`, `mode`, `width`/`height` custom, `fill_opacity` |
+| BarChart | `charts::bar_chart::BarChart` | `Bar` children or `labels`+`values` lists, `orientation`, `mode` |
+| DonutChart | `charts::donut_chart::DonutChart` | `Segment` children, `inner_radius`, `center_label`/`center_value`, `size`/`size_px` |
+| RadarChartAda | `charts::radar_chart::RadarChart` | `axes` list + `Series` children, `grid_levels`, `fill_opacity` |
 
 ### Item child elements
 
@@ -108,6 +113,9 @@ feed the parent widget. Rendered alone, they stack their children.
 | TableCell | TableRow | `label` |
 | StatusItem | StatusBarWidget | `label`, `icon`, `badge`, `tooltip`, `slot` (Left/Center/Right), `variant`, `on click:` |
 | SidebarItem | Sidebar | `label`, `value`, `icon`, `badge`, `disabled`, `separator` |
+| Series | LineChartAda, AreaChart, RadarChartAda | `label`, `values` list, `color`, `show_points`, `fill_area` |
+| Bar | BarChart | `label`, `value`, `color` |
+| Segment | DonutChart | `label`, `value`, `color` |
 
 ### Icon loading
 
@@ -140,18 +148,12 @@ Larger widgets. Port them per part when a demo needs them.
 | TreeList | tree data — medium |
 | ViewRouter | route state + view switching — medium |
 
-### Charts
+### Charts — done
 
-The vendored `charts/` module compiles on both targets. Each chart needs
-prop mapping (series, labels, colors) and a demo.
+All five chart arms landed. `Series` item children feed `LineChartAda`,
+`AreaChart` and `RadarChartAda`. `Bar` and `Segment` items feed `BarChart`
+and `DonutChart`. `BarChart` also accepts `labels` + `values` lists.
 
-| Element | Blocker |
-|---|---|
-| AreaChart | data-series props |
-| BarChart | data-series props |
-| DonutChart | data-series props |
-| LineChartAda | data-series props |
-| RadarChartAda | data-series props |
 
 ### Animation and effect primitives
 

@@ -238,6 +238,23 @@ elements:
     summary: "AreaChart — adabraka-ui, via LineChart."
     component: adabraka_ui::charts::area_chart::AreaChart
     canvas: LineChart
+    children: [Series]
+    props:
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      width: number
+      height: number
+      mode:
+        type: enum
+        values: [Overlaid, Stacked]
+      show_grid: bool
+      show_x_axis: bool
+      show_y_axis: bool
+      show_legend: bool
+      fill_opacity: number
+      y_label_count: number
+      x_labels: list<string>
   AvatarGroup:
     icon: users
     group: Components
@@ -247,12 +264,36 @@ elements:
     props:
       limit: number
     children: [Avatar]
+  Bar:
+    icon: chart-bar
+    group: Components
+    summary: One bar of a `BarChart`.
+    component: adabraka_ui::charts::bar_chart::BarChartData
+    content: label
+    props:
+      label: string
+      value: number
+      color: color
+
   BarChart:
     icon: chart-bar
     group: Components
     summary: "BarChart — adabraka-ui, via BarChart."
     component: adabraka_ui::charts::bar_chart::BarChart
     canvas: BarChart
+    children: [Bar]
+    props:
+      labels: list<string>
+      values: list<number>
+      orientation:
+        type: enum
+        values: [Vertical, Horizontal]
+      mode:
+        type: enum
+        values: [Single, Grouped, Stacked]
+      show_values: bool
+      show_grid: bool
+      show_legend: bool
   BottomSheet:
     icon: panel-bottom
     group: Components
@@ -426,6 +467,17 @@ elements:
     summary: "DonutChart — adabraka-ui, via PieChart."
     component: adabraka_ui::charts::donut_chart::DonutChart
     canvas: PieChart
+    children: [Segment]
+    props:
+      inner_radius: number
+      center_label: string
+      center_value: string
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      size_px: number
+      show_legend: bool
+      show_percentages: bool
   Drawer:
     icon: panel-left
     group: Components
@@ -959,6 +1011,19 @@ elements:
     events:
       change:
       search:
+  Series:
+    icon: chart-line
+    group: Charts
+    summary: One data series of a `LineChartAda`, `AreaChart` or `RadarChartAda`.
+    component: adabraka_ui::charts::line_chart::LineChartSeries
+    content: label
+    props:
+      label: string
+      values: list<number>
+      color: color
+      show_points: bool
+      fill_area: bool
+
   Separator:
     icon: minus
     group: Layout
@@ -1162,6 +1227,17 @@ elements:
     events:
       close: null
 
+  Segment:
+    icon: chart-pie
+    group: Components
+    summary: One segment of a `DonutChart`.
+    component: adabraka_ui::charts::pie_chart::PieChartSegment
+    content: label
+    props:
+      label: string
+      value: number
+      color: color
+
   SegmentedItem:
     icon: square-menu
     group: Navigation
@@ -1263,8 +1339,16 @@ elements:
     summary: Multi-series line chart.
     component: adabraka_ui::charts::line_chart::LineChart
     canvas: LineChart
+    children: [Series]
     props:
-      data: list<number>
+      show_grid: bool
+      show_x_axis: bool
+      show_y_axis: bool
+      smooth: bool
+      show_legend: bool
+      y_min: number
+      y_max: number
+      x_labels: list<string>
 
   RadarChartAda:
     icon: radar
@@ -1272,8 +1356,16 @@ elements:
     summary: Radar/spider chart.
     component: adabraka_ui::charts::radar_chart::RadarChart
     canvas: RadarChart
+    children: [Series]
     props:
-      data: list<number>
+      axes: list<string>
+      size:
+        type: enum
+        values: [Sm, Md, Lg]
+      show_grid: bool
+      show_legend: bool
+      grid_levels: number
+      fill_opacity: number
 
   GlassMorphism:
     icon: droplets

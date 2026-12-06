@@ -10,7 +10,13 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
+use adabraka_ui::charts::area_chart::{AreaChart, AreaChartMode, AreaChartSeries, AreaChartSize};
+use adabraka_ui::charts::bar_chart::{BarChart, BarChartData, BarChartMode, BarChartOrientation};
+use adabraka_ui::charts::donut_chart::{DonutChart, DonutChartSize};
 use adabraka_ui::charts::gauge::{Gauge, GaugeSize};
+use adabraka_ui::charts::line_chart::{LineChart, LineChartPoint, LineChartSeries};
+use adabraka_ui::charts::pie_chart::PieChartSegment;
+use adabraka_ui::charts::radar_chart::{RadarChart, RadarChartSize, RadarDataset};
 use adabraka_ui::components::alert::{Alert, AlertVariant};
 use adabraka_ui::components::avatar::Avatar;
 use adabraka_ui::components::avatar_group::{AvatarGroup, AvatarItem};
@@ -1381,6 +1387,243 @@ impl ForgeLibrary for Adabraka {
                     });
                 }
                 Some(sb.into_any_element())
+            }
+            "LineChartAda" => {
+                let series: Vec<LineChartSeries> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "Series")
+                    .map(|c| {
+                        let name = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let points: Vec<LineChartPoint> = num_list(view, c, "values")
+                            .iter()
+                            .enumerate()
+                            .map(|(i, y)| LineChartPoint::new(i as f64, *y))
+                            .collect();
+                        let mut s = LineChartSeries::new(name, points);
+                        if let Some(col) = prop_str_opt(c, "color").and_then(|h| parse_color(&h)) {
+                            s = s.color(col);
+                        }
+                        if prop(c, "show_points").is_some() {
+                            s = s.show_points(prop_bool(c, "show_points"));
+                        }
+                        if prop(c, "fill_area").is_some() {
+                            s = s.fill_area(prop_bool(c, "fill_area"));
+                        }
+                        s
+                    })
+                    .collect();
+                let mut ch = LineChart::new(series);
+                if prop(node, "show_grid").is_some() {
+                    ch = ch.show_grid(prop_bool(node, "show_grid"));
+                }
+                if prop(node, "show_x_axis").is_some() {
+                    ch = ch.show_x_axis(prop_bool(node, "show_x_axis"));
+                }
+                if prop(node, "show_y_axis").is_some() {
+                    ch = ch.show_y_axis(prop_bool(node, "show_y_axis"));
+                }
+                if prop(node, "smooth").is_some() {
+                    ch = ch.smooth(prop_bool(node, "smooth"));
+                }
+                if prop(node, "show_legend").is_some() {
+                    ch = ch.show_legend(prop_bool(node, "show_legend"));
+                }
+                if let (Some(lo), Some(hi)) = (prop_num(node, "y_min"), prop_num(node, "y_max")) {
+                    ch = ch.y_range(lo, hi);
+                }
+                let xl = str_list(view, node, "x_labels");
+                if !xl.is_empty() {
+                    ch = ch.x_labels(xl);
+                }
+                Some(ch.into_any_element())
+            }
+            "AreaChart" => {
+                let mut ch = AreaChart::new();
+                for c in node.children.iter().filter(|c| c.element.name == "Series") {
+                    let label = {
+                        let t = prop_str(c, "label");
+                        if t.is_empty() { node_text(c) } else { t }
+                    };
+                    let pts: Vec<(f64, f64)> = num_list(view, c, "values")
+                        .iter()
+                        .enumerate()
+                        .map(|(i, y)| (i as f64, *y))
+                        .collect();
+                    let mut s = AreaChartSeries::new(label, pts);
+                    if let Some(col) = prop_str_opt(c, "color").and_then(|h| parse_color(&h)) {
+                        s = s.color(col);
+                    }
+                    ch = ch.series(s);
+                }
+                ch = ch.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") => AreaChartSize::Sm,
+                    Some("Lg") => AreaChartSize::Lg,
+                    _ => AreaChartSize::Md,
+                });
+                if let (Some(w), Some(h)) = (prop_num(node, "width"), prop_num(node, "height")) {
+                    ch = ch.size(AreaChartSize::Custom(w as u32, h as u32));
+                }
+                ch = ch.mode(match prop_str_opt(node, "mode").as_deref() {
+                    Some("Stacked") | Some("stacked") => AreaChartMode::Stacked,
+                    _ => AreaChartMode::Overlaid,
+                });
+                if prop(node, "show_grid").is_some() {
+                    ch = ch.show_grid(prop_bool(node, "show_grid"));
+                }
+                if prop(node, "show_x_axis").is_some() {
+                    ch = ch.show_x_axis(prop_bool(node, "show_x_axis"));
+                }
+                if prop(node, "show_y_axis").is_some() {
+                    ch = ch.show_y_axis(prop_bool(node, "show_y_axis"));
+                }
+                if prop(node, "show_legend").is_some() {
+                    ch = ch.show_legend(prop_bool(node, "show_legend"));
+                }
+                if let Some(o) = prop_num(node, "fill_opacity") {
+                    ch = ch.fill_opacity(o as f32);
+                }
+                if let Some(n) = prop_num(node, "y_label_count") {
+                    ch = ch.y_label_count(n as usize);
+                }
+                let xl = str_list(view, node, "x_labels");
+                if !xl.is_empty() {
+                    ch = ch.x_labels(xl);
+                }
+                Some(ch.into_any_element())
+            }
+            "BarChart" => {
+                let mut data: Vec<BarChartData> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "Bar")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let mut d = BarChartData::new(label, prop_num(c, "value").unwrap_or(0.0));
+                        if let Some(col) = prop_str_opt(c, "color").and_then(|h| parse_color(&h)) {
+                            d = d.color(col);
+                        }
+                        d
+                    })
+                    .collect();
+                if data.is_empty() {
+                    let labels = str_list(view, node, "labels");
+                    data = num_list(view, node, "values")
+                        .iter()
+                        .enumerate()
+                        .map(|(i, v)| {
+                            BarChartData::new(labels.get(i).cloned().unwrap_or_default(), *v)
+                        })
+                        .collect();
+                }
+                let mut ch = BarChart::new(data);
+                ch = ch.orientation(match prop_str_opt(node, "orientation").as_deref() {
+                    Some("Horizontal") | Some("horizontal") => BarChartOrientation::Horizontal,
+                    _ => BarChartOrientation::Vertical,
+                });
+                ch = ch.mode(match prop_str_opt(node, "mode").as_deref() {
+                    Some("Grouped") | Some("grouped") => BarChartMode::Grouped,
+                    Some("Stacked") | Some("stacked") => BarChartMode::Stacked,
+                    _ => BarChartMode::Single,
+                });
+                if prop(node, "show_values").is_some() {
+                    ch = ch.show_values(prop_bool(node, "show_values"));
+                }
+                if prop(node, "show_grid").is_some() {
+                    ch = ch.show_grid(prop_bool(node, "show_grid"));
+                }
+                if prop(node, "show_legend").is_some() {
+                    ch = ch.show_legend(prop_bool(node, "show_legend"));
+                }
+                Some(ch.into_any_element())
+            }
+            "DonutChart" => {
+                let segs: Vec<PieChartSegment> = node
+                    .children
+                    .iter()
+                    .filter(|c| c.element.name == "Segment")
+                    .map(|c| {
+                        let label = {
+                            let t = prop_str(c, "label");
+                            if t.is_empty() { node_text(c) } else { t }
+                        };
+                        let mut s =
+                            PieChartSegment::new(label, prop_num(c, "value").unwrap_or(0.0));
+                        if let Some(col) = prop_str_opt(c, "color").and_then(|h| parse_color(&h)) {
+                            s = s.color(col);
+                        }
+                        s
+                    })
+                    .collect();
+                let mut ch = DonutChart::new().segments(segs);
+                if let Some(r) = prop_num(node, "inner_radius") {
+                    ch = ch.inner_radius(r as f32);
+                }
+                let cl = prop_str(node, "center_label");
+                if !cl.is_empty() {
+                    ch = ch.center_label(cl);
+                }
+                let cv = prop_str(node, "center_value");
+                if !cv.is_empty() {
+                    ch = ch.center_value(cv);
+                }
+                ch = ch.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") => DonutChartSize::Sm,
+                    Some("Lg") => DonutChartSize::Lg,
+                    _ => DonutChartSize::Md,
+                });
+                if let Some(s) = prop_num(node, "size_px") {
+                    ch = ch.size_px(s as u32);
+                }
+                if prop(node, "show_legend").is_some() {
+                    ch = ch.show_legend(prop_bool(node, "show_legend"));
+                }
+                if prop(node, "show_percentages").is_some() {
+                    ch = ch.show_percentages(prop_bool(node, "show_percentages"));
+                }
+                Some(ch.into_any_element())
+            }
+            "RadarChartAda" => {
+                let mut ch = RadarChart::new();
+                let axes = str_list(view, node, "axes");
+                if !axes.is_empty() {
+                    ch = ch.axes(axes);
+                }
+                for c in node.children.iter().filter(|c| c.element.name == "Series") {
+                    let label = {
+                        let t = prop_str(c, "label");
+                        if t.is_empty() { node_text(c) } else { t }
+                    };
+                    let mut d = RadarDataset::new(label, num_list(view, c, "values"));
+                    if let Some(col) = prop_str_opt(c, "color").and_then(|h| parse_color(&h)) {
+                        d = d.color(col);
+                    }
+                    ch = ch.dataset(d);
+                }
+                ch = ch.size(match prop_str_opt(node, "size").as_deref() {
+                    Some("Sm") => RadarChartSize::Sm,
+                    Some("Lg") => RadarChartSize::Lg,
+                    _ => RadarChartSize::Md,
+                });
+                if prop(node, "show_grid").is_some() {
+                    ch = ch.show_grid(prop_bool(node, "show_grid"));
+                }
+                if prop(node, "show_legend").is_some() {
+                    ch = ch.show_legend(prop_bool(node, "show_legend"));
+                }
+                if let Some(n) = prop_num(node, "grid_levels") {
+                    ch = ch.grid_levels(n as usize);
+                }
+                if let Some(o) = prop_num(node, "fill_opacity") {
+                    ch = ch.fill_opacity(o as f32);
+                }
+                Some(ch.into_any_element())
             }
             "Separator" => {
                 let mut s = Separator::new().orientation(
@@ -2792,6 +3035,25 @@ fn node_text(node: &Node) -> String {
         return text;
     }
     prop_str(node, "label")
+}
+
+/// Resolved `list<number>` prop → `Vec<f64>`.
+fn num_list(view: &ForgeView, node: &Node, name: &str) -> Vec<f64> {
+    match prop(node, name).map(|v| view.resolve(v)) {
+        Some(Json::Array(a)) => a.iter().filter_map(|v| v.as_f64()).collect(),
+        _ => vec![],
+    }
+}
+
+/// Resolved `list<string>` prop → `Vec<String>`.
+fn str_list(view: &ForgeView, node: &Node, name: &str) -> Vec<String> {
+    match prop(node, name).map(|v| view.resolve(v)) {
+        Some(Json::Array(a)) => a
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect(),
+        _ => vec![],
+    }
 }
 
 /// A bool prop resolved through the view — plain `true` or a `{{binding}}`

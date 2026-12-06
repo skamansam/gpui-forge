@@ -464,3 +464,51 @@ root:
             side: Left
             children:
               - Text: "drawer content"
+      - VStack:
+        style: {gap: 8px}
+        children:
+          - Text: "Charts"
+          - adabraka.LineChartAda:
+            show_legend: true
+            children:
+              - adabraka.Series:
+                label: "alpha"
+                values: [1, 4, 2, 6, 3]
+              - adabraka.Series:
+                label: "beta"
+                values: [2, 3, 5, 4, 7]
+          - adabraka.AreaChart:
+            size: Sm
+            children:
+              - adabraka.Series:
+                label: "load"
+                values: [3, 5, 4, 8, 6]
+          - adabraka.BarChart:
+            show_values: true
+            children:
+              - adabraka.Bar:
+                label: "q1"
+                value: 4
+              - adabraka.Bar:
+                label: "q2"
+                value: 7
+              - adabraka.Bar:
+                label: "q3"
+                value: 5
+          - adabraka.DonutChart:
+            size: Sm
+            show_legend: true
+            children:
+              - adabraka.Segment:
+                label: "rust"
+                value: 60
+              - adabraka.Segment:
+                label: "other"
+                value: 40
+          - adabraka.RadarChartAda:
+            size: Sm
+            axes: [speed, power, range]
+            children:
+              - adabraka.Series:
+                label: "unit"
+                values: [4, 6, 3]

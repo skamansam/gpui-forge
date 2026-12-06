@@ -10,7 +10,7 @@ use:
 ```
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
-adapter implements 61 of them plus sixteen item child elements. The rest
+adapter implements 66 of them plus nineteen item child elements. The rest
 render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
 records what lands next. The generated [components.md](components.md)
 page lists the full declared surface.
@@ -63,6 +63,9 @@ Item elements act as typed children with their own props:
 | `TableCell` | `TableRow` | `label` |
 | `StatusItem` | `StatusBarWidget` | `label`, `icon`, `badge`, `tooltip`, `slot` (Left/Center/Right), `variant`, `on click:` |
 | `SidebarItem` | `Sidebar` | `label`, `value`, `icon`, `badge`, `disabled`, `separator` |
+| `Series` | `LineChartAda`, `AreaChart`, `RadarChartAda` | `label`, `values`, `color`, `show_points`, `fill_area` |
+| `Bar` | `BarChart` | `label`, `value`, `color` |
+| `Segment` | `DonutChart` | `label`, `value`, `color` |
 
 Named slots (`#name`) carry content the parent places itself. A child
 element named `#trigger` becomes the `Dropdown` trigger instead of the
@@ -140,6 +143,16 @@ layout helpers the catalog does not name.
 | --- | --- |
 | `DrawerNavigation` | `open`, `side`, `width`, `show_backdrop`, `duration` + children, `on close:` |
 | `StatusBarWidget` | `height` + `StatusItem` children |
+
+## Charts
+
+| Element | Key props |
+| --- | --- |
+| `LineChartAda` | `smooth`, `show_grid`, `show_x_axis`, `show_y_axis`, `show_legend`, `y_min`, `y_max`, `x_labels` + `Series` children |
+| `AreaChart` | `size`, `width`, `height`, `mode`, `fill_opacity`, `y_label_count` + `Series` children |
+| `BarChart` | `orientation`, `mode`, `show_values`, `show_grid`, `show_legend` + `Bar` children or `labels` + `values` lists |
+| `DonutChart` | `inner_radius`, `center_label`, `center_value`, `size`, `size_px`, `show_legend`, `show_percentages` + `Segment` children |
+| `RadarChartAda` | `axes` list, `size`, `show_grid`, `show_legend`, `grid_levels`, `fill_opacity` + `Series` children |
 
 ## Feedback and windows
 
