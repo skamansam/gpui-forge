@@ -50,6 +50,10 @@ root:
             - base.ToolbarLink: "a ToolbarLink"
             - base.ToolbarInput:
             - base.ToolbarGroup:
+              children:
+                - base.ToolbarButton: "a ToolbarButton"
+                - base.ToolbarLink: "a ToolbarLink"
+                - base.ToolbarInput:
             - base.ToolbarSeparator:
         - base.AlertDialog:
           label: "a AlertDialog"
@@ -68,8 +72,20 @@ root:
             - base.OptionSeparator:
         - base.Combobox:
           children:
+            - base.Option: "a Option"
             - base.OptionGroup:
+              children:
+                - base.Option: "a Option"
+                - base.OptionSeparator:
+            - base.OptionSeparator:
         - base.Autocomplete:
+          children:
+            - base.Option: "a Option"
+            - base.OptionGroup:
+              children:
+                - base.Option: "a Option"
+                - base.OptionSeparator:
+            - base.OptionSeparator:
         - base.Menubar:
           children:
             - base.Menu:
@@ -85,12 +101,134 @@ root:
                     - base.MenuGroupLabel: "a MenuGroupLabel"
                     - base.MenuSeparator:
                 - base.MenuGroup:
+                  children:
+                    - base.MenuItem: "a MenuItem"
+                    - base.MenuLinkItem: "a MenuLinkItem"
+                    - base.MenuCheckboxItem:
+                      label: "a MenuCheckboxItem"
+                      checked: true
+                    - base.MenuGroupLabel: "a MenuGroupLabel"
+                    - base.MenuSeparator:
+                - base.MenuGroupLabel: "a MenuGroupLabel"
+                - base.MenuSeparator:
                 - base.Submenu:
+                  children:
+                    - base.MenuItem: "a MenuItem"
+                    - base.MenuLinkItem: "a MenuLinkItem"
+                    - base.MenuCheckboxItem:
+                      label: "a MenuCheckboxItem"
+                      checked: true
+                    - base.MenuRadioGroup:
+                      children:
+                        - base.MenuRadioItem: "a MenuRadioItem"
+                        - base.MenuGroupLabel: "a MenuGroupLabel"
+                        - base.MenuSeparator:
+                    - base.MenuGroup:
+                      children:
+                        - base.MenuItem: "a MenuItem"
+                        - base.MenuLinkItem: "a MenuLinkItem"
+                        - base.MenuCheckboxItem:
+                          label: "a MenuCheckboxItem"
+                          checked: true
+                        - base.MenuGroupLabel: "a MenuGroupLabel"
+                        - base.MenuSeparator:
+                    - base.MenuGroupLabel: "a MenuGroupLabel"
+                    - base.MenuSeparator:
+                    - base.Submenu:
+                      children:
+                        - base.MenuItem: "a MenuItem"
+                        - base.MenuLinkItem: "a MenuLinkItem"
+                        - base.MenuCheckboxItem:
+                          label: "a MenuCheckboxItem"
+                          checked: true
+                        - base.MenuRadioGroup:
+                          children:
+                            - base.MenuRadioItem: "a MenuRadioItem"
+                            - base.MenuGroupLabel: "a MenuGroupLabel"
+                            - base.MenuSeparator:
+                        - base.MenuGroup:
+                          children:
+                            - base.MenuItem: "a MenuItem"
+                            - base.MenuLinkItem: "a MenuLinkItem"
+                            - base.MenuCheckboxItem:
+                              label: "a MenuCheckboxItem"
+                              checked: true
+                            - base.MenuGroupLabel: "a MenuGroupLabel"
+                            - base.MenuSeparator:
+                        - base.MenuGroupLabel: "a MenuGroupLabel"
+                        - base.MenuSeparator:
         - base.ContextMenu:
           children:
             - base.ContextMenuArea:
               children:
                     - Text: "in a ContextMenuArea"
+            - base.MenuItem: "a MenuItem"
+            - base.MenuLinkItem: "a MenuLinkItem"
+            - base.MenuCheckboxItem:
+              label: "a MenuCheckboxItem"
+              checked: true
+            - base.MenuRadioGroup:
+              children:
+                - base.MenuRadioItem: "a MenuRadioItem"
+                - base.MenuGroupLabel: "a MenuGroupLabel"
+                - base.MenuSeparator:
+            - base.MenuGroup:
+              children:
+                - base.MenuItem: "a MenuItem"
+                - base.MenuLinkItem: "a MenuLinkItem"
+                - base.MenuCheckboxItem:
+                  label: "a MenuCheckboxItem"
+                  checked: true
+                - base.MenuGroupLabel: "a MenuGroupLabel"
+                - base.MenuSeparator:
+            - base.MenuGroupLabel: "a MenuGroupLabel"
+            - base.MenuSeparator:
+            - base.Submenu:
+              children:
+                - base.MenuItem: "a MenuItem"
+                - base.MenuLinkItem: "a MenuLinkItem"
+                - base.MenuCheckboxItem:
+                  label: "a MenuCheckboxItem"
+                  checked: true
+                - base.MenuRadioGroup:
+                  children:
+                    - base.MenuRadioItem: "a MenuRadioItem"
+                    - base.MenuGroupLabel: "a MenuGroupLabel"
+                    - base.MenuSeparator:
+                - base.MenuGroup:
+                  children:
+                    - base.MenuItem: "a MenuItem"
+                    - base.MenuLinkItem: "a MenuLinkItem"
+                    - base.MenuCheckboxItem:
+                      label: "a MenuCheckboxItem"
+                      checked: true
+                    - base.MenuGroupLabel: "a MenuGroupLabel"
+                    - base.MenuSeparator:
+                - base.MenuGroupLabel: "a MenuGroupLabel"
+                - base.MenuSeparator:
+                - base.Submenu:
+                  children:
+                    - base.MenuItem: "a MenuItem"
+                    - base.MenuLinkItem: "a MenuLinkItem"
+                    - base.MenuCheckboxItem:
+                      label: "a MenuCheckboxItem"
+                      checked: true
+                    - base.MenuRadioGroup:
+                      children:
+                        - base.MenuRadioItem: "a MenuRadioItem"
+                        - base.MenuGroupLabel: "a MenuGroupLabel"
+                        - base.MenuSeparator:
+                    - base.MenuGroup:
+                      children:
+                        - base.MenuItem: "a MenuItem"
+                        - base.MenuLinkItem: "a MenuLinkItem"
+                        - base.MenuCheckboxItem:
+                          label: "a MenuCheckboxItem"
+                          checked: true
+                        - base.MenuGroupLabel: "a MenuGroupLabel"
+                        - base.MenuSeparator:
+                    - base.MenuGroupLabel: "a MenuGroupLabel"
+                    - base.MenuSeparator:
         - base.NavigationMenu:
           children:
             - base.NavigationMenuItem:
