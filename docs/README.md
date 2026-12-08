@@ -2,8 +2,9 @@
 
 The documentation follows the [Diataxis](https://diataxis.fr/) framework.
 Each directory is one quadrant. The directory name is the sidebar category
-on the docs site. The file name is the page slug, unique across the tree,
-so URLs stay `/docs/<slug>` when a page moves between quadrants.
+on the docs site. The file name is the page slug, unique across the tree.
+URLs stay `/docs/<slug>` when a page moves between quadrants — no broken
+links, no redirect juggling.
 
 - **Tutorials** (`tutorials/`) — learning-oriented. A newcomer builds a
   working example step by step.

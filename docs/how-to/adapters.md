@@ -1,8 +1,9 @@
 # Writing a Forge adapter
 
-An **adapter** (`forge-lib-*` crate) lets a Forge document use a third-party
-GPUI component library by namespace. A document `use:`-imports the library
-and renders `alias.Element` elements that the adapter maps onto real widgets.
+Have a third-party GPUI component library you want in Forge documents?
+An **adapter** (`forge-lib-*` crate) is how it gets in. A document
+`use:`-imports the library and renders `alias.Element` elements that the
+adapter maps onto real widgets.
 
 ```
 use:
@@ -90,7 +91,8 @@ constructs the upstream widget:
 ## Checklist for a new adapter
 
 1. `cargo add` the upstream crate — it must link the same `gpui-pre` version
-   as the base (the gpui-kit base pins `0.3.10`). Mismatches won't compile.
+   as the base (the gpui-kit base pins `0.3.10`). Mismatches won't compile,
+   full stop.
 2. Write `catalogs/<lib>.catalog.yaml` per the manifest schema
    ([catalog manifest](../reference/catalog-manifest.md)).
 3. Create `crates/forge-lib-<name>` implementing `ForgeLibrary`
@@ -129,4 +131,5 @@ constructs the upstream widget:
 - `crates/forge-lib-hig` — Apple HIG (`use: hig: gpui-apple-hig`), vendored port
 - `crates/forge-lib-base` — Base GPUI headless components (`use: base: base-gpui`)
 - `crates/forge-lib-flow` — gpui-flow node editor (`use: gflow: gpui-flow`)
-- `docs/design/multi-base.md` — the adapter RFC and multi-base design
+- `docs/design/multi-base.md` — the adapter RFC and multi-base design, if
+  you want the full story

@@ -13,7 +13,7 @@ backing crate there.
 
 ## Style keys
 
-All elements read these `style:` entries. Unknown keys are ignored.
+All elements read these `style:` entries. Forge ignores unknown keys.
 
 | Key | Effect |
 | --- | --- |
@@ -114,7 +114,7 @@ Layout and text helpers the core set lacks.
 | --- | --- | --- |
 | `Popup` | [tui-popup](https://crates.io/crates/tui-popup) | Children float centered in a bordered surface. `width`/`height` size the body |
 | `Toast` | [ratatui-toaster](https://crates.io/crates/ratatui-toaster) | Bordered card. `type` tints (info/success/warning/error) |
-| `Dialog` | [tui_confirm_dialog](https://crates.io/crates/tui_confirm_dialog) | `open` shows the centered box. `choice` binds the answer. `yes-label`/`no-label` take `"(Y)es"` markup |
+| `Dialog` | [`tui_confirm_dialog`](https://crates.io/crates/tui_confirm_dialog) | `open` shows the centered box. `choice` binds the answer. `yes-label`/`no-label` take `"(Y)es"` markup |
 | `Slider` | [tui-slider](https://crates.io/crates/tui-slider) | Native-only. Bound `value`. `min`/`max`/`step`. `orientation`, `label`, `show-value` |
 | `ScrollView` | [tui-scrollview](https://crates.io/crates/tui-scrollview) | Children render into a virtual `width`x`height` buffer. Bound `offset` scrolls. `scrollbars` |
 | `Fx` | [tachyonfx](https://crates.io/crates/tachyonfx) | Post-processes children cells. `kind` picks the effect. `progress` 0..1 scrubs `duration` ms |

@@ -6,8 +6,9 @@ disk, and the [CLI toolchain](../reference/forge-cli.md).
 
 ## Built on itself
 
-Studio runs on its own document end-to-end: its entire UI is a Forge
-document, `crates/forge-studio/studio.forge.yaml`. `include_str!` bundles
+Here's the fun part: Studio runs on its own document end-to-end. Its
+entire UI is a Forge document, `crates/forge-studio/studio.forge.yaml`.
+`include_str!` bundles
 the ~850 lines into the binary, and the same `ForgeView` that renders
 your documents renders them at startup. The shell
 declares `use: forge: forge` and passes the spec suite's validation tests,
@@ -15,20 +16,20 @@ so every panel in the window doubles as a living example of the format:
 
 - the canvas is `forge.Preview` — a live document render nested inside
   another document.
-- the palette, outline, inspector, project sidebar and state tab are
+- the palette, outline, inspector, project sidebar, and state tab are
   `forge.Palette`, `forge.Outline`, `forge.Inspector`, `forge.Files` and
   `forge.Vars` — the same catalog elements any document can use.
 - the showcase tabs nest more `forge.Preview` elements, so other bases'
   demos render inside the shell doc.
 - menu items are `on click: name()` calls dispatched to Rust hooks
   registered in `main.rs`.
-- Preferences, New Project and Rename are `Dialog#` blocks declared in the
+- Preferences, New Project, and Rename are `Dialog#` blocks declared in the
   shell's `dialogs:` — `open_dialog("rename")`/`close_dialog()` are hooks,
   not windowing code.
 
-You can open `studio.forge.yaml` in Studio itself and watch the editor edit
-its own shell. When the format can't express what Studio needs, we extend
-the format rather than work around it.
+Want a trip? Open `studio.forge.yaml` in Studio itself and watch the
+editor edit its own shell. When the format can't express what Studio
+needs, we extend the format rather than work around it.
 
 ## Starting
 

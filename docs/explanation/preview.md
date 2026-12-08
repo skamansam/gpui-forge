@@ -1,10 +1,10 @@
 # The web canvas
 
-The site renders Forge documents with the real renderers — `gpui-forge-runtime`
-compiled to WebAssembly (`crates/forge-web-canvas`), one bundle per
-WASM-capable base. This is the same render twin Studio embeds. What you see
-in the browser is what the document looks like natively — within the limits
-below.
+No screenshots, no mocks. The site renders Forge documents with the real
+renderers — `gpui-forge-runtime` compiled to WebAssembly
+(`crates/forge-web-canvas`), one bundle per WASM-capable base. It's the
+same render twin Studio embeds, so what you see in the browser is what
+the document looks like natively — within the limits below.
 
 ## Canvas per base
 
@@ -34,9 +34,10 @@ The editor swaps the canvas based on the document's `base:`:
 - `$path` reads from the view state (seeded from the doc's `state:` decls,
   editable as JSON in the view-state editor). `bind $path` writes back, and
   the editor shows the live state as it changes.
-- `on <event>: name()` calls are *logged* above the canvas rather than run —
-  hooks are Rust-side, and the browser has no Rust glue. [Studio](studio-preview.md)
-  or [`forge build`](../reference/forge-cli.md) gives them a home.
+- `on <event>: name()` calls *log* above the canvas rather than run —
+  hooks are Rust-side, and the browser has no Rust glue for them.
+  [Studio](studio-preview.md) or
+  [`forge build`](../reference/forge-cli.md) gives them a home.
 
 ## Styles
 

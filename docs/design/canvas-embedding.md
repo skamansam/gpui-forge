@@ -31,8 +31,8 @@ the host window's pixels inside Studio's canvas area.
 **Phase 1: position tracking.** A new `frame_rect` protocol command —
 Studio sends `{type:"frame_rect", x,y,w,h}` in screen coordinates on
 layout/scroll/resize. Each windowed host translates its window's bounds
-to match. Gpui-family hosts call `window.set_bounds`/`WindowOptions`, iced
-uses `winit`, and ratatui is unaffected — its canvas is Studio's terminal tab. Studio keeps
+to match. GPUI-family hosts call `window.set_bounds`/`WindowOptions`, iced
+uses `winit`, and ratatui stays unaffected — its canvas is Studio's terminal tab. Studio keeps
 drawing the frame card's chrome (title/statusbar) so raise/focus still
 works. The card just gets a `mode: embedded` where the host window
 floats exactly over the card's content area.
@@ -40,9 +40,9 @@ floats exactly over the card's content area.
 **Phase 2: real pixels (per-base, where the toolkit allows).** A
 `framebuffer` protocol event carrying an offscreen render — gpui-family
 hosts render-to-texture + stream. Iced via `winit`'s surface. Ratatui's
-`TestBackend` already gives text cells. The protocol gains a binary side
-channel (shared memory or a second fd — JSON-lines can't carry
-megabytes/frame efficiently).
+`TestBackend` already gives text cells — lucky us. The protocol gains a
+binary side channel (shared memory or a second fd) because JSON-lines
+can't carry megabytes per frame efficiently.
 
 ## What Phase 1 needs
 

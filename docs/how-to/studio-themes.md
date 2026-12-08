@@ -1,8 +1,8 @@
 # Themes and preferences
 
 Studio ships 21 vendored theme JSONs (`themes/`) plus the built-in
-light/dark pair. Its own UI is a Forge document, so every theme applies
-to the workbench *and* the document you're previewing.
+light/dark pair. Its own UI is a Forge document — so pick a theme once
+and it applies to the workbench *and* the document you're previewing.
 
 ## Picking a theme
 
@@ -28,8 +28,8 @@ A live theme workbench:
 
 ## Theme fidelity per base
 
-Not every base can honor a full theme — the showcase says so under each
-foreign card instead of silently degrading:
+Not every base can honor a full theme. Rather than silently degrade, the
+showcase says so under each foreign card:
 
 - **native** — gpui-kit and the same-process libraries paint the theme
   directly.

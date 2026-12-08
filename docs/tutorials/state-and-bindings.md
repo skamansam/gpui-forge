@@ -1,11 +1,11 @@
 # Drive the app with several state variables
 
 The Inkpad document from the [previous tutorial](markdown-app.md) has two
-state variables. Now you will give it a real state model: a draft name, a
-view mode, and a preferences group. Widgets will own those variables
-through bindings.
+state variables. Two isn't a state model though — so let's give it a real
+one: a draft name, a view mode, and a preferences group. Widgets will own
+those variables through bindings.
 
-By the end you will know every `state:` type, the difference between `$`
+By the end you'll know every `state:` type, the difference between `$`
 and `bind $`, and how bindings reach `style:` entries.
 
 ![Inkpad with bound controls — draft name, font size, autosave and view tabs](../assets/tutorials/state-and-bindings.png)
@@ -86,7 +86,7 @@ Add a font-size picker and an autosave switch to the title bar:
 ```
 
 `Select` shows the enum variants. `Switch` binds the bool. Neither needs
-a hook. The widgets own the variables.
+a hook — the widgets just own the variables.
 
 ## Step 4: Bind a style entry
 
@@ -105,7 +105,7 @@ Read `prefs.font_size` in the editor's `style:`:
 
 `size: $prefs.font_size` is a one-way binding inside `style:`. Pick `lg`
 in the `Select` and the editor's text grows. Two-way `bind` is forbidden
-in `style:` — styles never write back.
+in `style:` — styles never write back, and that's deliberate.
 
 ## Step 5: Add the view-mode variable
 
@@ -123,7 +123,7 @@ pane's mode:
 ```
 
 `selected: bind $view` stores the tab index in `$view`. Clicking the tabs
-already works — the variable flips between 0, 1 and 2. The panes do not
+already works — the variable flips between 0, 1, and 2. The panes don't
 react yet. Showing and hiding them is the job of `if:`/`match:`, covered
 in the [conditionals tutorial](conditionals.md).
 

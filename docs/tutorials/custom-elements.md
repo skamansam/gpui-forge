@@ -2,11 +2,11 @@
 
 Inkpad already uses one `forge.*` element: `forge.Files`. Those elements
 are the runtime's built-in **custom widgets** — pieces that do what the
-document language cannot, and publish the rest as bound props. Now you
-will drive `forge.Icons` the way Forge Studio does: bare grid, bound
-outputs, and your own `children:` cell template.
+document language can't, and publish the rest as bound props. Now you'll
+drive `forge.Icons` the way Forge Studio does: bare grid, bound outputs,
+and your own `children:` cell template.
 
-By the end you will know the custom-widget contract and where real
+By the end you'll know the custom-widget contract and where real
 custom elements come from.
 
 ![The icon drawer — a search box, a `forge.Icons` grid and a selected-icon readout](../assets/tutorials/custom-elements.png)
@@ -27,10 +27,10 @@ A `forge.*` element talks to a document three ways:
 - **`children:` template** — the element renders it once per item it
   owns, with the item pushed as `$item`.
 
-The rule the built-ins follow: **bind, don't build**. The widget keeps
-only the parts documents cannot express — virtualization, file scanning,
-icon probing. Your document owns the chrome around it and the template
-inside it.
+**Rule #1 for the built-ins: bind, don't build.** The widget keeps only
+the parts documents can't express — virtualization, file scanning, icon
+probing. Your document owns the chrome around it and the template inside
+it.
 
 ## Step 2: Add an icon picker panel
 
@@ -61,8 +61,8 @@ Then add the drawer as a fourth area inside the sidebar `VStack`:
                   style: {height: 220px}
 ```
 
-`bare: true` drops the built-in chrome. The bound in-props own the
-pickers. The out-props publish what the grid discovers.
+`bare: true` drops the built-in chrome — your bound in-props own the
+pickers now, and the out-props publish whatever the grid discovers.
 
 ## Step 3: Build your own chrome
 
@@ -128,8 +128,8 @@ more exist for documents that host a `forge.Preview`:
   builds its inspector UI from `items`/`styles` out-props plus `for:`.
 - `forge.Outline` — the node tree of a previewed document.
 
-They need `of: <preview-id>` pointing at a `forge.Preview` element. They
-belong in editor-style documents, not in Inkpad.
+They need `of: <preview-id>` pointing at a `forge.Preview` element, so
+they belong in editor-style documents — not in Inkpad.
 
 ## Step 6: Check and preview
 

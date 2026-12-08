@@ -10,13 +10,13 @@ applications, not of files.
 1. **The document is definitive.** A `.forge.yaml` file is the source of
    truth for its own build. What it declares, stands.
 2. **A project is a convenience.** It exists to make managing multiple
-   files, assets and applications easier. Where the document does not
+   files, assets and applications easier. Where the document doesn't
    specify, the project fills the gap. A project can never contradict a
    document.
 3. **Defaults cover the rest.** When neither the document nor the project
-   declares a value, a sane built-in default applies — a missing field is
+   declares a value, a sane built-in default applies. A missing field is
    never an error on its own. Defaults may produce surprising results for an
-   underspecified file, but they are predictable and documented.
+   underspecified file, but they're predictable and documented.
 4. **A project is explicit.** Tools open a project only when the user names
    one: a `forge.toml` path on the command line, or **Open Project…** in
    Studio. There is no walk-up. `forge build app.forge.yaml` builds
@@ -25,7 +25,7 @@ applications, not of files.
 5. **A project groups applications, not files.** An application is one entry
    document plus the documents that belong to it. One project can hold
    several applications, and the applications can target different bases.
-6. **Membership is declared in the document.** A file says which application
+6. **The document declares membership.** A file says which application
    it belongs to. The manifest may list applications for convenience, but a
    file dropped next to the project still works without a manifest edit.
 
@@ -115,7 +115,7 @@ app/
     docs/…
 ```
 
-Per application the emit is unchanged: the base window's `base:` selects the
+Per application the emit stays unchanged: the base window's `base:` selects the
 `base-*` feature and the matching `main.rs` template, the doc set becomes
 `docs::DOCS`, `use:` wires adapter crates. The doc set now comes from
 `meta.include` + `meta.window` membership + `[[apps]]` — not from

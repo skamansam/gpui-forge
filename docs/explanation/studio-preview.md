@@ -40,7 +40,7 @@ name — `guise.Badge` still renders as `Tag`, not the kit `Badge` (a
 numeric count badge).
 
 The **State** tab (`forge.Vars`) lists every `{$path}` variable bound in the
-document. Edit a scalar and watch the app react — it is the same state the
+document. Edit a scalar and watch the app react — it's the same state the
 `state:` declaration seeds and `bind $path` writes. The **View state** group
 in the inspector shows the raw JSON.
 
@@ -56,8 +56,8 @@ document's base. Studio talks to it over a JSON channel on stdin/stdout:
   `ready`, diagnostics, fired hooks, and view-state writes back to Studio.
 
 This is how bases without an in-process twin preview from Studio.
-`iced`/`guise`/`adabraka`/`bezel` open real native windows, and `gpui-kit`
-itself can run in-host when you want the genuine platform event loop.
+`iced`/`guise`/`adabraka`/`bezel` open real native windows. Even
+`gpui-kit` can run in-host when you want the genuine platform event loop.
 
 `ratatui` no longer needs the host for Studio's canvas. The
 `ratatui-embed` feature compiles `render::ratatui` into Studio. A
@@ -109,9 +109,9 @@ Studio's own Theme tab uses the same mechanism — `studio.forge.yaml`'s
 `previewSelector` binds a `Select` to `$studio.theme_preview` and each
 `case` picks one of three presentations:
 
-- **inline** — same-generation `gpui-kit` documents (gpui-kit itself and
-  the ely/hig/gc/gflow/math/pdf/gpui-base demos) render in a nested
-  `forge.Preview` inside the preview area, no host process at all.
+- **inline** — `forge.Preview` nests inside the preview area for
+  same-generation documents: gpui-kit itself and its sibling demos. No host
+  process runs at all.
 - **message card** — foreign-base windowed hosts (guise, bezel,
   adabraka, iced) get a plain `remote:` pane. The card says the preview
   lives in a separate window — a different GPUI generation can't
@@ -151,7 +151,7 @@ theme API accepts:
 - **bezel** and **adabraka** toggle dark/light only — their theme APIs
   accept no custom colors.
 - **ratatui** ignores the command — its base renderer hardcodes ANSI
-  colors per widget. That is honest: a real terminal shows the TUI's
+  colors per widget. That's honest: a real terminal shows the TUI's
   own palette, and the emulated stream shows exactly that.
 
 A pane can pin its own appearance instead of following Studio. The
@@ -177,7 +177,7 @@ maps a window the same way. Three seconds after spawn, Studio probes
 X11 for a top-level window carrying the child's `_NET_WM_PID`. When
 none exists, it kills the zombie with an "opened no window" status.
 (Old-gpui's event loop keeps running even when window creation fails,
-so an alive process alone does not prove a window opened.)
+so an alive process alone doesn't prove a window opened. Fun.)
 
 ## `base_dir`
 
