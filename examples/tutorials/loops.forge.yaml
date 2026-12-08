@@ -1,0 +1,130 @@
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+use:
+  forge: forge
+  ely: ely-core ^0.2
+  math: ratex-gpui
+
+meta:
+  title: Inkpad
+
+state:
+  file: string          # path of the selected note
+  doc: multiline        # markdown source of the note
+  draft: string         # file name for a new note
+  view: number          # 0 write, 1 preview, 2 split
+  prefs.font_size: enum(sm | base | lg)
+  prefs.autosave: bool
+  formula: string       # LaTeX source for the scratchpad
+  app.recent: list      # paths of recently opened notes
+  app.recent_sel: number
+
+root:
+  VStack#app:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {gap: 8px, align: center, padding: 6px}
+          children:
+            - Icon: notebook-pen
+            - Label: Inkpad
+              style: {weight: semibold}
+            - ely.Badge: notes
+            - Input#draft-name:
+              value: bind $draft
+              placeholder: untitled.md
+              style: {width: 180px}
+            - Select#font-size:
+              options: [sm, base, lg]
+              value: bind $prefs.font_size
+            - Switch#autosave:
+              checked: bind $prefs.autosave
+              tooltip: autosave
+            - Tabs#view-mode:
+              variant: Segmented
+              selected: bind $view
+              children:
+                - Tab: Write
+                - Tab: Preview
+                - Tab: Split
+            - Tag: "{$t}"
+              for: [draft, review, done]
+              each: t
+              outline: true
+    - Resizable:
+      layout: Horizontal
+      style: {grow: true, min-height: 0}
+      children:
+        - ResizablePanel:
+          size: 240
+          min-size: 160
+          children:
+            - VStack:
+              style: {grow: true, min-height: 0, padding: 8px, gap: 8px}
+              children:
+                - forge.Files#notes:
+                  root: .
+                  filter: ["*.md"]
+                  search: true
+                  selected: bind $file
+                  style: {grow: true, min-height: 0}
+                - Separator:
+                - Label: Recent
+                  style: {size: sm, color: $theme.muted_foreground}
+                - List#recent-list:
+                  selected: bind $app.recent_sel
+                  style: {grow: true, min-height: 0}
+                  children:
+                    - for: $app.recent
+                      each: f
+                      key: f
+                      children:
+                        - Text: "{$f}"
+                      else:
+                        - Text: "No recent files yet"
+        - ResizablePanel:
+          min-size: 280
+          children:
+            - VStack:
+              style: {grow: true, min-height: 0}
+              children:
+                - ely.Callout: "Pick a note on the left, or start a new draft."
+                  severity: Info
+                - Editor#editor:
+                  language: markdown
+                  value: bind $doc
+                  placeholder: "# title\n\nwrite markdown…"
+                  style:
+                    grow: true
+                    min-height: 0
+                    size: $prefs.font_size
+        - ResizablePanel:
+          min-size: 280
+          children:
+            - VStack:
+              style: {grow: true, min-height: 0, padding: 16px, gap: 12px}
+              children:
+                - Scrollable:
+                  style: {grow: true, min-height: 0}
+                  children:
+                    - TextView#preview:
+                      text: "{$doc}"
+                      format: markdown
+                - Separator:
+                - Label: Formula scratchpad
+                  style: {size: sm, color: $theme.muted_foreground}
+                - Input#formula:
+                  value: bind $formula
+                  placeholder: "x^2 + y^2 = z^2"
+                - math.Tex:
+                  src: $formula
+                  size: 20
+                  color: "#d8dee9"
+    - StatusBar:
+      children:
+        - Text: "{$draft} — {$file}"

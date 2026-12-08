@@ -18,7 +18,8 @@
 		base = 'gpui-kit',
 		ondiagnostics = undefined,
 		onhook = undefined,
-		onstate = undefined
+		onstate = undefined,
+		onready = undefined
 	}: {
 		yaml: string;
 		bindings?: unknown;
@@ -27,6 +28,7 @@
 		ondiagnostics?: (d: Diagnostic[]) => void;
 		onhook?: (call: string) => void;
 		onstate?: (state: unknown) => void;
+		onready?: () => void;
 	} = $props();
 
 	let frame: HTMLIFrameElement;
@@ -54,7 +56,10 @@
 	onMount(() => {
 		const listen = ({ source, data }: MessageEvent) => {
 			if (source !== frame?.contentWindow) return;
-			if (data.type === 'forge:ready') ready = true;
+			if (data.type === 'forge:ready') {
+				ready = true;
+				onready?.();
+			}
 			else if (data.type === 'forge:diagnostics') ondiagnostics?.(data.diagnostics);
 			else if (data.type === 'forge:hook') onhook?.(data.call);
 			else if (data.type === 'forge:state') onstate?.(data.state);
