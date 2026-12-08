@@ -1,0 +1,61 @@
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+use:
+  forge: forge
+
+meta:
+  title: Inkpad
+
+state:
+  file: string     # path of the selected note
+  doc: multiline   # markdown source of the note
+
+root:
+  VStack#app:
+  style:
+    width: full
+    height: full
+  children:
+    - TitleBar:
+      children:
+        - HStack:
+          style: {gap: 8px, align: center, padding: 6px}
+          children:
+            - Icon: notebook-pen
+            - Label: Inkpad
+              style: {weight: semibold}
+    - Resizable:
+      layout: Horizontal
+      style: {grow: true, min-height: 0}
+      children:
+        - ResizablePanel:
+          size: 240
+          min-size: 160
+          children:
+            - forge.Files#notes:
+              root: .
+              filter: ["*.md"]
+              search: true
+              selected: bind $file
+              style: {grow: true, min-height: 0}
+        - ResizablePanel:
+          min-size: 280
+          children:
+            - Editor#editor:
+              language: markdown
+              value: bind $doc
+              placeholder: "# title\n\nwrite markdown…"
+              style: {grow: true, min-height: 0}
+        - ResizablePanel:
+          min-size: 280
+          children:
+            - Scrollable:
+              style: {grow: true, min-height: 0, padding: 16px}
+              children:
+                - TextView#preview:
+                  text: "{$doc}"
+                  format: markdown
+    - StatusBar:
+      children:
+        - Text: "{$file}"

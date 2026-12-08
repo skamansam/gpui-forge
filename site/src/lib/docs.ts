@@ -114,6 +114,12 @@ export const docs: Doc[] = Object.entries(files)
 			// `../assets/…` images sync into static/docs-assets/ at dev/build.
 			/src="(?:\.\.?\/)*assets\/([^"]+)"/g,
 			(_, p) => `src="/docs-assets/${p}"`
+		).replace(
+			// Tutorial screenshots upgrade to live canvas embeds — the img
+			// stays inside the placeholder as the loading and no-JS fallback.
+			/<p><img src="\/docs-assets\/tutorials\/([a-z-]+)\.png"([^>]*)><\/p>/g,
+			(_, slug, rest) =>
+				`<div class="live-demo" data-demo="${slug}"><img src="/docs-assets/tutorials/${slug}.png"${rest}></div>`
 		);
 		const blurb =
 			md
