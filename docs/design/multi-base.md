@@ -7,7 +7,8 @@ bases (#99).
 
 ## Goal
 
-A Forge document renders against a **base component system** — gpui-kit
+A Forge document renders against a **base component system** — pick your
+widget stack, keep your document. The shipped bases are gpui-kit
 (default), guise (vanilla GPUI 0.2.2), Bezel (Zed f16f96), adabraka-ui,
 ratatui (TUI), and iced (Elm-style). Third-party **libraries** (gpui-video-player, zorite widgets, Ely components…)
 bolt onto a base through adapter crates with their own element namespaces.
@@ -23,11 +24,12 @@ bolt onto a base through adapter crates with their own element namespaces.
   canvases use the same `ForgeView` contract through a `cdylib` per base.
 - **Per-base preview hosts** (`forge-preview-<base>`): Studio spawns the host
   that matches the doc's `base:` and drives it over a shared JSON-lines
-  protocol — the same `HostMsg`/`emit`/`spawn_reader` code serves every base.
+  protocol. The same `HostMsg`/`emit`/`spawn_reader` code serves every base.
 - **Nested workspaces** contain `links` conflicts. `hosts/adabraka/` has its
   own `Cargo.lock` because adabraka-gpui 0.5 is a separate gpui fork — its
   types can't mix with gpui-pre in one binary. A `[patch]` + vendored crate
-  fixes the upstream bug locally without touching the root graph. Separately,
+  fixes the upstream bug locally without touching the root graph. Yes, it's
+  as fun as it sounds. Separately,
   `vendor/adabraka-ui` retargets the widget crate at gpui-pre, so
   `use: adabraka` renders inside the gpui-kit base.
 - **WASM canvas bundles** (#99): `forge-web-canvas` builds
@@ -58,7 +60,7 @@ bolt onto a base through adapter crates with their own element namespaces.
    - a **render shim** mapping `(element, props, style, children)` to L's
      native components, built against B's component API.
    - optional **theme-token mappings** bridging L's styling to B's theme.
-   `forge-spec` validates elements/props from the manifest. The shim only runs
+   `forge-spec` verifies elements/props from the manifest. The shim only runs
    when Forge compiles the matching base feature.
 3. **Library pinning.** `use:` entries carry semver reqs. `forge.toml`
    `[libraries]` passes them to the generated app's Cargo.toml as real deps.
@@ -69,7 +71,7 @@ bolt onto a base through adapter crates with their own element namespaces.
    (#80) builds from catalog data, not hand-maintained.
 5. **Migration is mechanical.** `forge migrate --base <b>` (#101) rewrites
    `base:`, prunes/re-maps props the target base doesn't support, and emits a
-   diagnostics report for elements with no equivalent — it does not guess.
+   diagnostics report for elements with no equivalent — it doesn't guess.
 
 ## Open
 

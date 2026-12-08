@@ -1,0 +1,32 @@
+extends: existence
+message: "'%s' reads like LLM output. Cut it or say the plain thing."
+level: error
+ignorecase: true
+nonword: true
+scope: text
+tokens:
+  - '\bdelv(?:e|es|ed|ing)\b'
+  - '\btapestry\b'
+  - '\bplethora\b'
+  - '\bmyriad\b'
+  - '\bembark(?:s|ed|ing)?\b'
+  - '\bsupercharg(?:e|es|ed|ing)\b'
+  - '\bharness(?:es|ed|ing)?\s+(?:the|its|their|your|our|a|an)\b'
+  - '\bunleash(?:es|ed|ing)?\b'
+  - '\btransformative\b'
+  - '\bit is important to note\b'
+  - "\bit's important to note\b"
+  - '\bin conclusion\b'
+  - '\bfurthermore\b'
+  - '\bmoreover\b'
+  - '\bneedless to say\b'
+  - '\bit goes without saying\b'
+  - '\bever-evolving\b'
+  - '\bdeep[- ]dive\b'
+  - '\bcomprehensive guide\b'
+  - '\bin the world of\b'
+  - '\bnavigate the (?:complexities|landscape|nuances)\b'
+  - '\bat its core\b'
+  - "\blet's explore\b"
+  - '\blet us explore\b'
+  - "\bin today's\b"

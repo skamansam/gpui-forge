@@ -2,7 +2,7 @@
 
 > Raw material goes in. Something made comes out.
 
-This document defines the design philosophy, brand identity, and visual language of **GPUI Forge**. It is the reference for anyone building UI, marketing, or documentation for the app.
+This document defines the design philosophy, brand identity, and visual language of **GPUI Forge**. It's the reference for anyone building UI, marketing, or documentation for the app.
 
 ---
 
@@ -12,7 +12,7 @@ This document defines the design philosophy, brand identity, and visual language
 
 Hephaestus is the Greek god of the forge, craftsmanship, and metalworking. He is the maker of the gods: he built Achilles' shield, Hermes' winged sandals, and the thrones of Olympus. Unlike the other gods, *work*, not glory, defines him. His power is skill applied patiently to difficult material.
 
-GPUI Forge takes that spirit. The app is a workshop where developers shape GPU-accelerated interfaces. It is not a showroom.
+GPUI Forge takes that spirit. The app is a workshop where developers shape GPU-accelerated interfaces. Not a showroom — a workshop.
 
 ### 1.2 Core principles
 
@@ -26,7 +26,7 @@ Warm color (ember orange, forge gold) is a signal, never wallpaper. It marks wha
 Surfaces feel like metal, stone, and cooled iron: flat, weighty, and dependable. No glassy blur, no floaty gradients. Depth comes from layering and contrast.
 
 **4. Speed is the fire.**
-GPUI renders on the GPU, and the app should feel like it. Interactions are immediate. Motion is quick, decisive, and purposeful, like a hammer strike rather than a slow fade.
+GPUI renders on the GPU, and the app should feel like it. Interactions are immediate. Motion is quick, decisive, and purposeful — a hammer strike, not a slow fade.
 
 **5. The tools stay in reach.**
 A good smith keeps hammer and tongs within arm's length. Common actions should be one step away, keyboard-first, and never hidden behind unnecessary chrome.
@@ -175,7 +175,7 @@ These values are suggestions derived from the brand colors for building a full i
 
 ## 4. Typography
 
-Suggested direction (confirm against what GPUI and your target platforms support):
+Suggested direction (verify against what GPUI and your target platforms support):
 
 - **Interface text:** a clean, neutral humanist or grotesque sans-serif. Readability and compactness matter more than personality here.
 - **Code and technical content:** a high-quality monospace with clear distinction between similar characters (`0`/`O`, `1`/`l`/`I`).

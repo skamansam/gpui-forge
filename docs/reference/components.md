@@ -4,7 +4,7 @@
 
 Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with `base:` and pulls adapter libraries in through `use:` imports — see [adapters](../how-to/adapters.md).
 
-**1007 supported elements** across 21 sets. 314 upstream exports were reviewed and deliberately not exposed. Each carries a reason below — value types, traits, engine handles, or runtime requirements a declarative document cannot express.
+**1007 supported elements** across 21 sets. A deliberate review left 314 upstream exports unexposed. Each carries a reason below — value types, traits, engine handles, or runtime requirements a declarative document cannot express.
 
 | Set | Enable | Supported | Reviewed — not widgets |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## GPUI-KIT Components
 
-[docs](https://gpui-kit.com/) · [github](https://github.com/longbridge/gpui-kit)
+[docs](https://gpui-kit.com/) · [GitHub](https://github.com/longbridge/gpui-kit)
 
 > Remaining exports of `gpui_kit::component` (the upstream `gpui-component` crate re-exported through gpui-kit — same surface, not a separate set) reviewed and deliberately not cataloged:
 
@@ -131,7 +131,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 | `DiffConflict` | merge-conflict value type for the diff viewer |
 | `DiffConflictResolution` | enum — which side resolves a conflict |
 | `DiffFile` | diff document value type behind DiffView |
-| `DiffFileStatus` | enum — added/modified/deleted for DiffFile |
+| `DiffFileStatus` | enum — `added`/`modified`/`deleted` for DiffFile |
 | `DiffSide` | enum — old/new side of a diff hunk |
 | `Disableable` | trait — `.disabled(bool)` support |
 | `History` | undo/redo entity behind inputs |
@@ -163,7 +163,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## GPUI-KIT sub-elements (catalog)
 
-[docs](https://gpui-kit.com/) · [github](https://github.com/longbridge/gpui-kit)
+[docs](https://gpui-kit.com/) · [GitHub](https://github.com/longbridge/gpui-kit)
 
 > Child elements — render inside their parent arms.
 
@@ -234,7 +234,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## ely Components
 
-[docs](https://elygpui.com/) · [github](https://github.com/ELY-Open-Source/Ely-GPUI-Components)
+[docs](https://elygpui.com/) · [GitHub](https://github.com/ELY-Open-Source/Ely-GPUI-Components)
 
 > The ely site advertises 1279 items (widgets + ~900 icons). Below is every exported widget type in `ely-core` 0.2 plus the `ely-terminal` 0.1.1 crate — the `[x]` entries render natively via `forge-lib-ely` (`use: ely: ely-core`). The rest have no Forge adapter support yet. `ely-terminal.Terminal` is native-only (pty). On wasm the `Terminal` element is absent by `cfg`.
 
@@ -651,9 +651,9 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## guise Components
 
-[docs](https://docs.rs/guise) · [github](https://github.com/wess/guise)
+[docs](https://docs.rs/guise) · [GitHub](https://github.com/wess/guise)
 
-> Vanilla-gpui flavor base — `base: guise` on crates.io `gpui 0.2.2`. Below is every exported widget type in `guise-ui` 1.10 — `[x]` entries are mapped by `catalogs/guise.catalog.yaml` (`Stack`/`Group` surface as Forge `VStack`/`HStack`). Each unchecked entry carries a one-line reason it stays unmapped.
+> Vanilla-gpui flavor base — `base: guise` on crates.io `gpui 0.2.2`. Below is every exported widget type in `guise-ui` 1.10 — `[x]` entries map through `catalogs/guise.catalog.yaml` (`Stack`/`Group` surface as Forge `VStack`/`HStack`). Each unchecked entry carries a one-line reason it stays unmapped.
 
 <details><summary><strong>125 supported elements</strong></summary>
 
@@ -826,7 +826,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## gpui-flow Components
 
-[docs](https://github.com/pacifio/gpui-flow) · [github](https://github.com/pacifio/gpui-flow)
+[docs](https://github.com/pacifio/gpui-flow) · [GitHub](https://github.com/pacifio/gpui-flow)
 
 > `use: gflow: gpui-flow` — node-graph canvas, rendered by `forge-lib-flow`.
 
@@ -839,7 +839,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## ferrum-flow Components
 
-[docs](https://crates.io/crates/ferrum-flow) · [github](https://crates.io/crates/ferrum-flow)
+[docs](https://crates.io/crates/ferrum-flow) · [GitHub](https://crates.io/crates/ferrum-flow)
 
 > `use: flow: ferrum-flow` (guise feature-gated adapter).
 
@@ -872,9 +872,9 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## base-gpui Components
 
-[docs](https://luketandjung.github.io/base-gpui/overview/quick-start.html) · [github](https://github.com/LukeTandjung/base-gpui)
+[docs](https://luketandjung.github.io/base-gpui/overview/quick-start.html) · [GitHub](https://github.com/LukeTandjung/base-gpui)
 
-> Headless Base UI port (vendored at `vendor/base-gpui`, pinned to a Zed gpui rev) — `use: base: base-gpui`, rendered by `forge-lib-base`. Components ship unstyled as compound parts (`XxxRoot` + named parts — per-part inventory under "base-gpui parts" below). The adapter composes them into the `[x]` Forge elements with default chrome via `style_with_state`. Support types (`*Props`, `*Runtime`, `*Context`, `*StyleState`, `*Child`, `*ChildWiring`, `*Metadata`, `*Details`, `*Outcome`, `*Handler`, action/key-context consts, option enums like `AutocompleteMode`/`MenubarOrientation`, and helper fns like `input`/`scrollbar`/`modal_backdrop`/`point_in_*`/`normalize_otp_value`) are omitted for readability, as are the `Autocomplete*`/`ContextMenu*` aliases re-exporting Combobox/Menu parts. Event wiring: `on change:`/`on open:`/`on submit:`/`on activate:`/`on input:`/`on complete:` fire Forge handlers and write `bind $path`/`$path`-bound props back to state — `base.Input`/`base.ToolbarInput`/`FieldControl` value callbacks take `Fn(SharedString)` with no `&mut App`, so text-input `change` is not wireable upstream.
+> Headless Base UI port (vendored at `vendor/base-gpui`, pinned to a Zed gpui rev) — `use: base: base-gpui`, rendered by `forge-lib-base`. Components ship unstyled as compound parts (`XxxRoot` + named parts — per-part inventory under "base-gpui parts" below). The adapter composes them into the `[x]` Forge elements with default chrome via `style_with_state`. Support types (`*Props`, `*Runtime`, `*Context`, `*StyleState`, `*Child`, `*ChildWiring`, `*Metadata`, `*Details`, `*Outcome`, `*Handler`, action/key-context consts, option enums like `AutocompleteMode`/`MenubarOrientation`, and helper fns like `input`/`scrollbar`/`modal_backdrop`/`point_in_*`/`normalize_otp_value`) stay unlisted for readability. The `Autocomplete*`/`ContextMenu*` aliases re-exporting Combobox/Menu parts do too. Event wiring: `on change:`/`on open:`/`on submit:`/`on activate:`/`on input:`/`on complete:` fire Forge handlers and write `bind $path`/`$path`-bound props back to state — `base.Input`/`base.ToolbarInput`/`FieldControl` value callbacks take `Fn(SharedString)` with no `&mut App`, so text-input `change` is not wireable upstream.
 
 <details><summary><strong>36 supported elements</strong></summary>
 
@@ -927,7 +927,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## base-gpui parts (compound)
 
-[docs](https://luketandjung.github.io/base-gpui/overview/quick-start.html) · [github](https://github.com/LukeTandjung/base-gpui)
+[docs](https://luketandjung.github.io/base-gpui/overview/quick-start.html) · [GitHub](https://github.com/LukeTandjung/base-gpui)
 
 > Compound child parts — each renders inside its component's arm (`*Root` is the anchor the adapter builds. `*Portal`/`Positioner`/`Backdrop`/`Arrow`/`Viewport`/`Provider` are overlay plumbing it owns). `[x]` = already composed by a `base.*` element.
 
@@ -1173,7 +1173,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## video Components
 
-[docs](https://github.com/cijiugechu/gpui-video-player) · [github](https://github.com/cijiugechu/gpui-video-player)
+[docs](https://github.com/cijiugechu/gpui-video-player) · [GitHub](https://github.com/cijiugechu/gpui-video-player)
 
 > `use: video: gpui-video-player` — GStreamer 1.14+ required.
 
@@ -1194,7 +1194,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## apple-hig Components
 
-[docs](https://crates.io/crates/gpui-apple-hig) · [github](https://crates.io/crates/gpui-apple-hig)
+[docs](https://crates.io/crates/gpui-apple-hig) · [GitHub](https://crates.io/crates/gpui-apple-hig)
 
 > `use: hig: gpui-apple-hig` — rendered by `forge-lib-hig`. `[x]` = reachable as `hig.<note>` (forge element name).
 
@@ -1260,7 +1260,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## pdf Components
 
-[docs](https://packetthrower.github.io/zorite/reference/crates/gpui-pdf/) · [github](https://github.com/packetThrower/zorite)
+[docs](https://packetthrower.github.io/zorite/reference/crates/gpui-pdf/) · [GitHub](https://github.com/packetThrower/zorite)
 
 > `use: pdf: gpui-pdf` — opt-in zorite adapter (`forge-lib-zorite` `pdf` feature).
 
@@ -1285,7 +1285,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## whiteboard Components
 
-[docs](https://packetthrower.github.io/zorite/) · [github](https://github.com/packetThrower/zorite)
+[docs](https://packetthrower.github.io/zorite/) · [GitHub](https://github.com/packetThrower/zorite)
 
 > `use: wb: gpui-whiteboard` — opt-in zorite adapter.
 
@@ -1298,7 +1298,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## ratex Components
 
-[docs](https://packetthrower.github.io/zorite/) · [github](https://github.com/packetThrower/zorite)
+[docs](https://packetthrower.github.io/zorite/) · [GitHub](https://github.com/packetThrower/zorite)
 
 > `use: math: ratex-gpui` — TeX math rendering, opt-in zorite adapter.
 
@@ -1320,7 +1320,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## rhythm Components
 
-[docs](https://crates.io/crates/rhythm-gpui) · [github](https://crates.io/crates/rhythm-gpui)
+[docs](https://crates.io/crates/rhythm-gpui) · [GitHub](https://crates.io/crates/rhythm-gpui)
 
 > `use: rhythm: rhythm-gpui` (guise feature-gated adapter).
 
@@ -1342,7 +1342,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## gpui-symbols Components
 
-[docs](https://gpui.dev) · [github](https://github.com/AprilNEA/gpui-symbols)
+[docs](https://gpui.dev) · [GitHub](https://github.com/AprilNEA/gpui-symbols)
 
 > `use: symbols: gpui-symbols` (guise feature-gated adapter).
 
@@ -1364,7 +1364,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## ratatui Components
 
-[docs](https://ratatui.rs/) · [github](https://github.com/ratatui/ratatui)
+[docs](https://ratatui.rs/) · [GitHub](https://github.com/ratatui/ratatui)
 
 > ratatui-flavor base — the catalog mixes core `ratatui::widgets` arms,
 
@@ -1459,7 +1459,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## iced Components
 
-[docs](https://iced.rs/) · [github](https://github.com/iced-rs/iced)
+[docs](https://iced.rs/) · [GitHub](https://github.com/iced-rs/iced)
 
 > iced-flavor base — `[x]` widgets render via `canvas:` mappings (`Input`↔`TextInput`, `Switch`↔`Toggler`, `Progress`↔`ProgressBar`, `VStack`/`HStack`↔`Column`/`Row`).
 
@@ -1512,7 +1512,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## bezel Components
 
-[docs](https://crates.io/crates/bezel) · [github](https://crates.io/crates/bezel)
+[docs](https://crates.io/crates/bezel) · [GitHub](https://crates.io/crates/bezel)
 
 > The `bezel` base catalog renders via `canvas:` mappings. The `bezel-*` crates are scaffolds with no Forge adapter yet.
 
@@ -1530,7 +1530,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## adabraka Components
 
-[docs](https://augani.github.io/adabraka-ui/) · [github](https://crates.io/crates/adabraka-ui)
+[docs](https://augani.github.io/adabraka-ui/) · [GitHub](https://crates.io/crates/adabraka-ui)
 
 > adabraka-ui (shadcn flavor). `use: adabraka: adabraka` renders the core widgets via `forge-lib-adabraka` — vendored on gpui-pre, native and wasm. `base: adabraka` still drives the adabraka-gpui host. The `[x]` marks catalog coverage. Most cataloged elements have no render arm yet.
 
@@ -1671,7 +1671,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## forge built-ins
 
-[docs](https://gpui-forge.rudeboy.dev) · [github](https://github.com/)
+[docs](https://gpui-forge.rudeboy.dev) · [GitHub](https://github.com/)
 
 > `forge.*` — Forge tooling elements rendered by the runtime itself.
 
@@ -1692,7 +1692,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 ## template-lib Components
 
-[docs](https://crates.io/crates/template-lib) · [github](https://crates.io/crates/template-lib)
+[docs](https://crates.io/crates/template-lib) · [GitHub](https://crates.io/crates/template-lib)
 
 > Template adapter scaffold (`forge-lib-template`).
 

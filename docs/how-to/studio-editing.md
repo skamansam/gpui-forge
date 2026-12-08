@@ -23,8 +23,8 @@ The node tree of the document. Selecting a row makes it the target for
 palette inserts and loads it into the inspector.
 
 - **Move** — the arrow buttons nudge the selected node among its siblings.
-- **Reparent** — drag a row onto another node to move it there (cycles are
-  refused).
+- **Reparent** — drag a row onto another node to move it there (the tree
+  refuses cycles).
 - **Delete** — the trash button (or the outline's own affordances) deletes the
   selected node.
 
@@ -51,7 +51,7 @@ with line, column, and a hint.
 ## Pick mode
 
 The crosshair button in the Inspector arm turns on pick mode: the next element
-you click in the preview becomes the outline selection. In a host preview the
+you click in the preview becomes the outline selection. In a host preview,
 Studio forwards the same mode to the host process.
 
 ## Undo/redo

@@ -1,0 +1,8 @@
+extends: existence
+message: "Compound tense in '%s'. Use simple past or present. Keep it when current relevance is the point or a modal (may have) precedes it."
+level: suggestion
+ignorecase: true
+nonword: true
+scope: text
+tokens:
+  - '\b(?:has|have|had)\s+(?:been\s+)?(?:\w+(?:ed|en)|given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|put|cut|hit|let|shut|split|spread|begun|become|come|gone|got|gotten|lost|met|paid|said|sold|told|thought|brought|bought|caught|taught|won|worn|torn|born|drawn|grown|thrown|flown|driven|risen|chosen|broken|spoken|frozen|hidden|ridden|forgotten|fallen|eaten|beaten|understood|stood|struck|stuck|swung|hung|led|fed|bled|fled|sped|bound|wound|dug|spun|slid|bit|lit|quit)\b'

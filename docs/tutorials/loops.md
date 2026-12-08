@@ -1,10 +1,11 @@
 # Loop over lists with `for:`
 
 Inkpad's sidebar shows files, but the app has no memory of what you
-opened. Now you will add a **Recent** section. It repeats one row per
-item in a state list. A tag strip loops over a literal list.
+opened. Let's fix that. You'll add a **Recent** section that repeats one
+row per item in a state list, plus a tag strip that loops over a literal
+list.
 
-By the end you will know `for:` in both its forms — a control block and
+By the end you'll know `for:` in both its forms — a control block and
 an element modifier — and its sub-keys `each:`, `index:`, `key:` and
 `else:`.
 
@@ -87,9 +88,9 @@ repeats. Add a tag strip to the title bar:
               outline: true
 ```
 
-`for:` also accepts a literal list. This renders three `Tag`s without
-any state variable. The modifier form is shorter when the template is a
-single element.
+`for:` also accepts a literal list — this renders three `Tag`s without
+any state variable. Reach for the modifier form when the template is a
+single element — it's the shorter spelling.
 
 ## Step 4: Virtualize long lists
 
@@ -123,10 +124,10 @@ forge preview app.forge.yaml
 ```
 
 The Recent section shows its `else:` branch, the tag strip shows three
-tags. To see rows, open the document in
-[Studio](../explanation/studio.md) or the web editor. Edit `app.recent`
-in the state inspector. The capstone appends each opened file through a
-hook.
+tags. Nothing writes `app.recent` yet, so to see real rows open the
+document in [Studio](../explanation/studio.md) or the web editor and edit
+`app.recent` in the state inspector. The capstone appends each opened
+file through a hook.
 
 ## What you built
 
@@ -134,7 +135,7 @@ hook.
   modifier.
 - `each:`/`index:` name the scoped variables. `key:` stabilizes rows.
   `else:` covers the empty list.
-- Scope vars (`$f`, `$i`) shadow state paths inside their block and are
+- Scope vars (`$f`, `$i`) shadow state paths inside their block and stay
   read-only. `bind $f` cannot write back to the list.
 - `List` + `for:` virtualizes. One control key per node — nest blocks for
   `for` inside `if`.

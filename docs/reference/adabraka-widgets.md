@@ -11,9 +11,10 @@ use:
 
 The catalog (`catalogs/adabraka.catalog.yaml`) declares 92 elements. The
 adapter implements 87 of them plus twenty-five item child elements. The rest
-render a placeholder. The [coverage tracker](../notes/adabraka-coverage.md)
-records what lands next. The generated [components.md](components.md)
-page lists the full declared surface.
+render a placeholder — honest, not silently broken. The
+[coverage tracker](../notes/adabraka-coverage.md) records what lands next.
+The generated [components.md](components.md) page lists the full declared
+surface.
 
 The native `base: adabraka` host renders the same widgets out of process
 through the Studio host bridge.
@@ -124,7 +125,7 @@ layout helpers the catalog does not name.
 | --- | --- |
 | `Accordion` | `multiple`, `bordered`, `disabled` + `AccordionItem` children |
 | `Breadcrumbs` | `BreadcrumbItem` children |
-| `Calendar` | `value` ISO date, `month` for the shown month |
+| `Calendar` | `value` ISO date, `month` selects the visible month |
 | `ColorPicker` | `value` hex, `alpha`, `colors` swatch list, `disabled` |
 | `Combobox` | `options`, `value`, `placeholder`, `multiple`, `clearable`, `disabled` |
 | `DatePicker` | `value` ISO date, `placeholder`, `format`, `min`, `max`, `mode`, `disabled`, `clearable`, `today` |

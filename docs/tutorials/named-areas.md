@@ -1,14 +1,14 @@
 # Split the document into named areas
 
-Inkpad's `root:` tree is getting long. Now you will split it into named
-areas: a `titlebar` block, a `sidebar` block, an `editor` block and a
-`statusbar` block. Each block lives once at the top level. `root:` composes
-them by name. You will also add a `Dialog#` block, the other kind of
-named area.
+Inkpad's `root:` tree is getting long — time to tidy up. You'll split it
+into named areas: a `titlebar` block, a `sidebar` block, an `editor` block
+and a `statusbar` block. Each block lives once at the top level, and
+`root:` composes them by name. You'll also add a `Dialog#` block, the
+other kind of named area.
 
-By the end you will know YAML anchors and merge keys in Forge. You will
-also know how `Document.refs` keeps shared blocks in sync, and when to
-use a `Dialog#` instead.
+By the end you'll know YAML anchors and merge keys in Forge. You'll also
+know how `Document.refs` keeps shared blocks in sync, and when to reach
+for a `Dialog#` instead.
 
 ![The About dialog — declared as a `Dialog#about` named area](../assets/tutorials/named-areas.png)
 
@@ -96,7 +96,7 @@ merged keys, so a site can still override an entry.
 
 ## Step 4: Extract the other areas
 
-Do the same for the sidebar, the pane stack and the status bar:
+Do the same for the sidebar, the pane stack, and the status bar:
 
 ```yaml
 sidebar: &sidebar
@@ -146,7 +146,7 @@ The `Resizable` children then read:
           # …preview panel (if: $view not: 0)…
 ```
 
-Each panel's `if:`/`not:` stays on the node. The ref only carries the
+Each panel's `if:`/`not:` stays on the node — the ref only carries the
 shared body. A team can now own `sidebar`, `titlebar` and `statusbar` as
 separate, named units inside one document.
 
@@ -200,8 +200,8 @@ forge check app.forge.yaml
 forge preview app.forge.yaml
 ```
 
-The app renders exactly as before. The document is now organized: four
-named areas, one dialog, and a `root:` that composes them.
+The app renders exactly as before — same window, better organized
+document: four named areas, one dialog, and a `root:` that composes them.
 
 ## What you built
 

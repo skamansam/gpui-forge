@@ -7,7 +7,7 @@ The document model is the canonical, format-independent AST. [Forge YAML](forge-
 `YAML -> model -> JSON -> model -> YAML` without loss. We considered XML and
 dropped it — JSON covers the machine-interchange need. The format matrix stays
 at one authoring format (YAML) plus one machine format (JSON). The model is pure data: it knows nothing about GPUI or any base component system.
-Whether an element, prop or event *exists* is one validation decides later against the catalog
+Whether an element, prop or event *exists* is a question validation answers later, against the catalog
 manifests of the document's base and imported libraries.
 
 ## Types
@@ -146,5 +146,4 @@ Document {
   depend on the state model.
 - **Reusable components / includes.** Referencing another `.forge` file as an element (`use` of a
   local file) is out of scope for 1.0.
-- **Expressions.** Bindings are plain paths in 1.0 (no `!`, `==`, arithmetic). Derived values are
-  computed by hooks.
+- **Expressions.** Bindings are plain paths in 1.0 (no `!`, `==`, arithmetic). Hooks compute derived values.

@@ -91,8 +91,8 @@ What each type accepts from a document (see [Forge YAML values](forge-yaml.md#va
 | `list<T>` | a YAML list whose items are all `T` |
 | `map` | a YAML mapping. Nested keys are the elements own contract |
 
-Every type accepts one-way bindings (`$path`) and validates them at runtime. Theme tokens are
-accepted by `color`, `length` and `number`.
+Every type accepts one-way bindings (`$path`) and validates them at runtime. `color`, `length` and `number` accept
+theme tokens.
 
 ## Bases
 
@@ -104,7 +104,7 @@ purpose. The loader records version requirements but does not evaluate them yet.
 
 1. Add the element under `elements:` in the library's manifest, with its props, events and
    allowed children. Use the library's own names, including its Rust enum variant names for enum
-   values (`Primary` for `ButtonVariant::Primary`, `Small` for `Size::Small`), so a document maps
+   values (`Primary` for `ButtonVariant::Primary`, `Small` for `Size::Small`). A document then maps
    one-to-one onto the Rust API.
 2. Map the element to the library's component in the library's runtime adapter.
 3. Run `cargo test -p forge-spec`. The catalog tests load every manifest under `catalogs/`.

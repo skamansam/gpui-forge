@@ -1,10 +1,10 @@
 # `forge.*` elements — runtime tooling widgets
 
-`forge.*` elements are rendered by the Forge runtime itself, not by a
-component set. They always resolve. No `use:` import, no `base:`
-requirement. And they exist so tooling UIs (icon browsers, inspectors,
+The Forge runtime itself renders `forge.*` elements, not a
+component set. They always resolve — no `use:` import, no `base:`
+requirement. They exist so tooling UIs (icon browsers, inspectors,
 file trees, palettes) can be built **in Forge** instead of embedding
-native chrome into the runtime.
+native chrome into the runtime. Dogfooding, basically.
 
 Three usage styles:
 
@@ -13,7 +13,7 @@ Three usage styles:
 - **Data mode** — bind the element's *out-props* and it publishes its
   derived state instead of (or in addition to) rendering chrome. The doc
   lays the UI out itself with `for:`/`if:` and ordinary elements. This is
-  how Forge Studio's own sidebars work — the generated UI is kept minimal
+  how Forge Studio's own sidebars work — the generated UI stays minimal
   and variables drive everything.
 - **Scoped children** — an element that takes `children:` renders the
   template itself, once per item it owns, with the item pushed as `$item`
@@ -75,7 +75,7 @@ built-in chrome renders. With `bare: true` the chrome isn't built at all.
 
 ### Events
 
-- `select(name)` — an icon cell was clicked. Studio's copy-to-`assets/icons` is one line: `on select: icon_copy`.
+- `select(name)` — the user clicks an icon cell. Studio's copy-to-`assets/icons` is one line: `on select: icon_copy`.
 
 ### Scoped children — the cell template
 

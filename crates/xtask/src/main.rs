@@ -84,6 +84,7 @@ fn prose_excluded(path: &str) -> bool {
         || name.starts_with("COPYING")
         || name.starts_with("NOTICE")
         || path == "scripts/ste-lint.py"
+        || path.starts_with("styles/config/vocabularies/")
         || path.starts_with("vendor/")
         || path.starts_with("target/")
         || path.contains("/vendor/")

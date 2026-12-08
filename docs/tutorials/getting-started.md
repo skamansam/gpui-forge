@@ -1,9 +1,10 @@
 # Getting started
 
-GPUI Forge is a declarative layer over [GPUI](https://www.gpui.rs/). You write
-(or draw) one `.forge.yaml` document. Every tool in the ecosystem can read
-it — the web editor, Forge Studio, and the preview hosts. The compiler
-turns it into a native Rust app.
+Ever wanted to write your app's UI once and run it everywhere? That's the
+idea behind GPUI Forge — a declarative layer over [GPUI](https://www.gpui.rs/).
+You write (or draw) one `.forge.yaml` document. Every tool in the ecosystem
+can read it — the web editor, Forge Studio, and the preview hosts. The
+compiler turns it into a native Rust app.
 
 ## The tools
 
@@ -14,8 +15,8 @@ turns it into a native Rust app.
 | `forge` CLI | Scaffold, validate, format, build and package apps from documents |
 | `forge-preview-<base>` | Out-of-process preview hosts Studio drives over IPC |
 
-All four share the same document format and the same catalogs. A doc that
-validates in one place renders the same everywhere its base runs.
+One document format, one set of catalogs. A doc that validates in one place
+renders the same everywhere its base runs — that's the whole point.
 
 ## Requirements
 
@@ -26,7 +27,8 @@ validates in one place renders the same everywhere its base runs.
 
 ## Try it in the browser
 
-Open [the editor](https://gpui-forge.rudeboy.dev/editor): click components in
+Don't want to install anything yet? Fair. Open
+[the editor](https://gpui-forge.rudeboy.dev/editor): click components in
 from the palette, edit props in the inspector, and watch the real gpui-kit
 renderer paint them. The [examples page](https://gpui-forge.rudeboy.dev/examples)
 renders every shipped demo — including ratatui docs drawn as terminal frames.
@@ -56,7 +58,7 @@ lands through `apt upgrade`. The `.rpm` registers the dnf repo for you —
 `dnf upgrade` handles it from there. The GPG key lives at
 `site/static/repo/gpui-forge.asc` and travels inside the `.deb`.
 
-Raw `.tar.gz` and `.zip` archives ship too if you prefer a portable dir.
+Prefer a portable dir? Raw `.tar.gz` and `.zip` archives ship too.
 
 ## Try it locally
 
@@ -69,8 +71,9 @@ cargo xtask studio                    # Forge Studio (needs a display)
 cargo run -p forge-cli -- check examples/showcases/gpui-kit-showcase.forge.yaml
 ```
 
-`cargo run -p forge-cli --` runs the `forge` binary from source. Add an alias
-or `cargo install --path crates/forge-cli` if you want `forge` on your PATH.
+`cargo run -p forge-cli --` runs the `forge` binary from source. It's a
+mouthful, so add an alias or `cargo install --path crates/forge-cli` if you
+want `forge` on your PATH.
 
 ## Your first project
 
@@ -83,7 +86,7 @@ forge build              # compiles a native app binary (dev profile)
 ```
 
 Or in Studio: **File → New Project…** gives you a scaffolded document with no
-folder prompt — the path is only asked for when you save.
+folder prompt — it only asks for a path when you save.
 
 ## Where next
 

@@ -1,7 +1,8 @@
 # The Bridge — hook system design (#53)
 
-Forge documents declare behavior, not code: `on click: hook('arg')` on an
-element. The bridge resolves each hook name to a Rust closure at runtime.
+Forge documents declare behavior, not code — `on click: hook('arg')` on
+an element is the whole contract. The bridge resolves each hook name to
+a Rust closure at runtime.
 
 ## Document syntax
 
@@ -30,8 +31,8 @@ When a node fires an event, `ForgeView::fire` looks up the handler:
    `"name(arg, arg)"` string goes to the host-provided sink. Studio uses this
    as the fallback dispatcher for its bespoke hooks.
 
-`fire` is panic-safe: handler panics are caught and surfaced as view errors
-(`forge.Preview` shows them), never kill the window.
+`fire` is panic-safe: handler panics get caught and surface as view
+errors (`forge.Preview` shows them) — they never kill the window.
 
 ## Authoring a hook
 

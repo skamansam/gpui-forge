@@ -60,7 +60,7 @@ lists `file:line` match rows across the project instead of the tree.
 Clearing the box puts the tree back. The tree's own filter box narrows by
 name.
 
-Right-clicking a row offers file actions: **New document here** creates the
+Right-clicking a row offers file actions. **New document here** creates the
 first free `untitled{,-N}.forge.yaml` in that folder, seeded with the open
 document's base, and opens it. **Reveal in file manager** opens the OS file
 browser at the row's folder. **Rename…** prompts for a new name —
@@ -92,10 +92,10 @@ untouched sections survive, and an emptied field removes its key.
 
 ## Watching for external changes
 
-Watching is declared, not automatic. `meta: {watch: "true"}` on a document
+Watching is opt-in, not automatic. `meta: {watch: "true"}` on a document
 (or `[forge] watch = true` in the project manifest, which also watches
-`forge.toml` itself) tells Studio to poll the file: a change re-checks and
-re-renders it. No manual refresh — and a broken edit keeps the last-good
+`forge.toml` itself) tells Studio to poll the file. A change re-checks and
+re-renders it. No manual refresh. A broken edit keeps the last-good
 copy while the parse error lands in the status bar and diagnostics markers.
 Studio's own shell (`studio.forge.yaml`) opts in the same way.
 
@@ -109,6 +109,8 @@ dialog can open it from a menu or button.
 ## From document to app
 
 When a document is ready to ship, the CLI takes over:
-[`forge build`](../reference/forge-cli.md) scaffolds a native app crate around it and
-[`forge package`](../reference/forge-cli.md) produces an OS bundle. See the
-[forge.toml reference](../reference/forge-toml.md) for what a project manifest adds.
+[`forge build`](../reference/forge-cli.md) scaffolds a native app crate around
+it and [`forge package`](../reference/forge-cli.md) produces an OS bundle.
+That's the whole pipeline — document to installer. The
+[forge.toml reference](../reference/forge-toml.md) covers what a project
+manifest adds.

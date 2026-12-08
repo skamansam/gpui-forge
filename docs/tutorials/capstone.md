@@ -1,10 +1,11 @@
 # Capstone: the complete Inkpad app
 
-This final tutorial combines every feature from the series in one app:
-several `state:` variables, two imported libraries, and all four
-control-flow heads. `&name` ref areas, a `Dialog#` and a `forge.*` custom
-element round out the document. Then you will scaffold a real Rust app
-around it and wire the hooks, so file open and save actually work.
+Here's the payoff. This final tutorial pulls every feature from the
+series into one app: several `state:` variables, two imported libraries,
+and all four control-flow heads. `&name` ref areas, a `Dialog#` and a
+`forge.*` custom element round out the document. Then you'll scaffold a
+real Rust app around it and wire the hooks, so file open and save
+actually work.
 
 ![The finished Inkpad — every feature from the series in one document](../assets/tutorials/capstone.png)
 
@@ -17,7 +18,7 @@ around it and wire the hooks, so file open and save actually work.
 ## Step 1: The full document
 
 Replace `app.forge.yaml` with the complete document. Every piece comes
-from an earlier tutorial — the structure is what is new.
+from an earlier tutorial — the structure is what's new.
 
 ```yaml
 $schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
@@ -247,7 +248,7 @@ root:
 
 Two details to note. `<<:` merges cleanly with `if:`/`not:` — modifiers
 stay on the node, the ref carries the body. And `forge.Files` now calls
-`open_doc($file)` on select, one of the hooks you will wire next.
+`open_doc($file)` on select — one of the hooks you'll wire next.
 
 ```sh
 forge check app.forge.yaml

@@ -1,0 +1,7 @@
+extends: existence
+message: "STE bans the semicolon. Split into separate sentences."
+level: error
+nonword: true
+scope: text
+tokens:
+  - ';'

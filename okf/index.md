@@ -8,6 +8,7 @@ description: Conventions, gates and architecture facts for the gpui-forge repo. 
 # Start here
 
 * [The prose gate](guides/prose-gate.md) - Every touched `.md` file must pass the STE lint.
+* [The owner's voice](guides/voice.md) - Match the owner's blog voice when you write prose.
 * [Verification commands](guides/verification.md) - The gates a change must pass before push.
 * [The catalog contract](preferences/catalog-contract.md) - The schema allows only declared props, and `component:` must resolve upstream.
 

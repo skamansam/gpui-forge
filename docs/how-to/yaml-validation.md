@@ -37,13 +37,13 @@ no `end_col` underlines to end-of-line):
 ```
 
 `gpui_forge_runtime::check::diagnostics_json` produces this shape from a
-`check` result — it is also what the preview hosts and the web canvas use.
+`check` result — it's also what the preview hosts and the web canvas use.
 
 ## In other editors — the JSON Schemas
 
-Forge ships a JSON Schema **per base**, generated from the catalog manifests —
-element names, per-element props, events, content types, `use:` libraries and
-`style:` keys are all validated. They're published with the docs site under
+Forge ships a JSON Schema **per base**, generated from the catalog manifests.
+It validates element names, per-element props, events, content types, `use:`
+libraries and `style:` keys. They're published with the docs site under
 `schema/1.0/`:
 
 ```text
@@ -80,7 +80,7 @@ forge: "1.0"
 ...
 ```
 
-### VS Code (redhat.vscode-yaml) — workspace glob
+### VS Code (`redhat.vscode-yaml`) — workspace glob
 
 In `settings.json`:
 
@@ -116,7 +116,7 @@ document *model* (the `.forge.json` form).
 - **`style:`** — all `style::KEYS` entries with their value shapes.
 - **Hover docs** — catalog `summary` fields surface as property descriptions.
 
-`forge-spec` validation stays authoritative. At runtime, `forge-spec`
-validates unique ids, binding rules (`bind` on non-bindable props,
-two-way inside lists), required-prop satisfaction via positional content,
-and base compatibility. The schema only approximates them.
+`forge-spec` validation stays authoritative. At runtime it validates
+unique ids, binding rules (`bind` on non-bindable props, two-way inside
+lists), and required props via positional content. Base compatibility
+too. The schema only approximates all of it.

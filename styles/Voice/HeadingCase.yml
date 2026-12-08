@@ -1,0 +1,33 @@
+extends: capitalization
+message: "'%s' should be in sentence case."
+level: suggestion
+scope: heading
+match: $sentence
+indicators:
+  - ':'
+exceptions:
+  - GPUI
+  - OKF
+  - STE
+  - RDD
+  - CLI
+  - API
+  - IDE
+  - IDEs
+  - LLM
+  - LLMs
+  - AI
+  - JSON
+  - HTML
+  - CSS
+  - SVG
+  - CI
+  - CD
+  - PR
+  - PRs
+  - TDD
+  - URL
+  - URLs
+  - UI
+  - UX
+  - WSL

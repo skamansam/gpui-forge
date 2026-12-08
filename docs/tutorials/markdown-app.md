@@ -1,10 +1,11 @@
 # Build a markdown app with a file browser
 
-You will build **Inkpad**, a markdown notes app. A file browser lists the
-notes in a folder. An editor edits the current note. A preview pane renders
-the markdown. The whole app is one `.forge.yaml` document.
+Time to build something real. You'll write **Inkpad**, a markdown notes
+app. A file browser lists the notes, an editor edits the current note,
+and a preview pane renders the markdown — all in one `.forge.yaml`
+document. No Rust in sight.
 
-By the end you will know the document's structure and how bindings connect
+By the end you'll know the document's structure and how bindings connect
 elements to state.
 
 ![Inkpad — a file browser, a markdown editor and a live preview](../assets/tutorials/markdown-app.png)
@@ -28,8 +29,8 @@ forge check app.forge.yaml
 
 `forge new` writes two files. `forge.toml` names the app and points at the
 entry document. `app.forge.yaml` is the document itself. `forge check`
-parses the document and checks it against the base catalog. It prints
-nothing when the document is clean.
+parses the document and checks it against the base catalog — it prints
+nothing when the document is clean. Silence is success.
 
 ## Step 2: Preview the scaffold
 
@@ -37,8 +38,9 @@ nothing when the document is clean.
 forge preview app.forge.yaml
 ```
 
-A window opens and renders the scaffold document. This is the loop for the
-whole series: edit the YAML, run `forge check`, run `forge preview`.
+A window opens and renders the scaffold document. That loop is the whole
+series: edit the YAML, run `forge check`, run `forge preview`. Get used
+to it — you'll be doing it a lot.
 
 ## Step 3: Declare the state
 
@@ -69,7 +71,7 @@ its zero value when the document loads. `$file` starts as `""`, `$doc` too.
 
 ## Step 4: Lay out the window
 
-Replace the `root:` block with a title bar, a split pane and a status bar:
+Replace the `root:` block with a title bar, a split pane, and a status bar:
 
 ```yaml
 root:
@@ -135,8 +137,9 @@ Replace the first panel's `Text` placeholder:
 binding. A click on a file row writes its path into `$file`, and the
 status bar shows it through `{$file}`.
 
-The `grow` + `min-height: 0` style pair matters. The tree virtualizes, so
-it needs a bounded slot. Give every scrollable element the same pair.
+That `grow` + `min-height: 0` style pair matters — the tree virtualizes,
+so it needs a bounded slot. Give every scrollable element the same pair
+and save yourself a debugging session later.
 
 ## Step 6: Add the editor and the preview
 
@@ -162,10 +165,10 @@ Replace the second and third panels:
                   format: markdown
 ```
 
-`Editor` is a code editor. `value: bind $doc` two-way binds the buffer.
-`TextView` renders `{$doc}` as markdown. Type in the editor and the
-preview follows on every keystroke. `bind` on the editor writes to the
-same `$doc` the preview reads.
+`Editor` is a code editor, and `value: bind $doc` two-way binds the
+buffer. `TextView` renders `{$doc}` as markdown. Type in the editor and
+the preview follows on every keystroke — `bind` on the editor writes to
+the same `$doc` the preview reads.
 
 ## Step 7: Check and preview
 
@@ -188,9 +191,9 @@ A working markdown app in one document:
 - `Resizable`, `Editor`, `TextView`, `StatusBar` come from the `gpui-kit`
   base catalog.
 
-Two limits remain. Clicking a file only selects it. Reading its contents
+Two limits remain. Clicking a file only selects it — reading its contents
 into `$doc` needs a Rust hook, which the [capstone](capstone.md) wires.
-The middle pane always shows the editor. The
+And the middle pane always shows the editor. The
 [conditionals tutorial](conditionals.md) adds view modes.
 
 Next: [state and bindings](state-and-bindings.md) — give the app more

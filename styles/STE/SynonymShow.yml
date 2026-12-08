@@ -1,0 +1,10 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'show|display' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  show: '\bshow(?:s|ed|ing|n)?\b'
+  display: '\bdisplay(?:s|ed|ing)?\b'

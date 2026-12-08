@@ -1,11 +1,11 @@
 # Switch the UI with `if:`, `else:`, `match:` and `with:`
 
 The [state tutorial](state-and-bindings.md) added a `$view` variable and
-three tabs. The tabs flip the variable but nothing reacts. Now you will
-wire the panes to it, add an empty state, and scope one value with
-`with:`.
+three tabs. The tabs flip the variable but nothing reacts — a switch that
+doesn't switch anything. Now you'll wire the panes to it, add an empty
+state, and scope one value with `with:`.
 
-By the end you will know every conditional form: `if:`/`is:`/`not:`/
+By the end you'll know every conditional form: `if:`/`is:`/`not:`/
 `else:` chains, `match:`/`case` switching, and `with:` aliasing.
 
 ![Inkpad's empty state — the `if:`/`else:` branch shows when no note is open](../assets/tutorials/conditionals.png)
@@ -55,7 +55,7 @@ whole subtree conditionally, with an `else:` branch:
 
 ## Step 2: Chain `else → if` for more cases
 
-`else:` may hold another `if:` block. That is the `elsif` shape:
+`else:` may hold another `if:` block. That's the `elsif` shape:
 
 ```yaml
     - if: $prefs.autosave
@@ -74,9 +74,9 @@ Only one control key fits a node. Nest blocks to combine conditions.
 
 ## Step 3: Switch with `match:`/`case:`
 
-`if:` chains get long for one value with several cases. `match:` switches
-on a binding with `case <value>:` arms. Replace the status bar's mode
-tag:
+`if:` chains get ugly fast when one value has several cases. `match:`
+switches on a binding with `case <value>:` arms. Replace the status bar's
+mode tag:
 
 ```yaml
     - StatusBar:
@@ -97,7 +97,7 @@ tag:
 `match:` takes `case:`/`else:` arms, not `children:`. Case operands are
 value literals — `case 0:`, `case gpui:`, `case 'a b':` — compared for
 value equality against the resolved source. `else:` covers no-match.
-Unlike `if:`/`for:`, `match:` cannot modify an element. It is always a
+Unlike `if:`/`for:`, `match:` can't modify an element. It's always a
 block.
 
 ## Step 4: Scope one value with `with:`
@@ -115,8 +115,8 @@ recent note without repeating the path:
                       if: $last
 ```
 
-`$last` is a scope var. It behaves like the `each:` variable in `for:` —
-it shadows state paths and stays read-only. `[0]` indexes into the list.
+`$last` is a scope var — it behaves like the `each:` variable in `for:`.
+It shadows state paths and stays read-only. `[0]` indexes into the list.
 
 ## Step 5: Add an empty state for the editor
 

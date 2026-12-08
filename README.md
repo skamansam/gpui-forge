@@ -69,11 +69,12 @@
 <!-- About the Project -->
 ## :star2: About the Project
 
-Traditional GPUI development requires writing imperative Rust code for every
-layout and element. **GPUI Forge** introduces a declarative workflow: design
-your interface visually in a desktop or web editor. Or author it directly as
-YAML — wire logic through named hooks, and compile the result into a
-high-performance native binary.
+Building a GPUI app today means writing imperative Rust for every layout
+and element — every button, every stack, by hand. **GPUI Forge** is the
+other way: a declarative workflow where you design your interface visually
+in a desktop or web editor. Or author it directly as YAML — wire logic
+through named hooks, and compile the result into a high-performance
+native binary.
 
 Six core pillars drive the project:
 
@@ -85,7 +86,7 @@ Six core pillars drive the project:
     `ForgeView`: ~60 catalog elements on gpui-kit, state/binding (`{{ path }}`,
     `bind $path`), `on <event>` hook dispatch, dialogs, themes, drag &amp; drop,
     element picking. Built per-base via mutually exclusive `base-*` features.
-*   **Forge CLI (`forge`)** — check, fmt, new, skeleton, build, preview,
+*   **Forge CLI (`forge`)** — `check`, `fmt`, `new`, `skeleton`, `build`, `preview`,
     package, migrate, convert, schema, hooks, license, bases.
 *   **Forge Studio (`forge-studio`)** — a self-hosted visual builder. Its own
     UI is a Forge document. Project sidebar, palette, outline, inspector,
@@ -175,8 +176,8 @@ Six core pillars drive the project:
 
 > **Forge Studio's entire UI is a Forge document.**
 > [`crates/forge-studio/studio.forge.yaml`](crates/forge-studio/studio.forge.yaml)
-> — ~850 lines of declarative YAML — is bundled into the binary and rendered
-> at startup by the same `ForgeView` Studio hands to your documents.
+> — ~850 lines of declarative YAML — ships inside the binary and renders
+> at startup through the same `ForgeView` Studio hands to your documents.
 
 Every panel you interact with is a runtime element doing its day job:
 
@@ -201,9 +202,10 @@ fixed.
 ### :jigsaw: Base Component Systems
 
 A Rust app links exactly one `gpui`, so components built on different GPUI
-versions or forks can't mix in one window. You pick a **base** (`base:` in the
-document/`forge.toml`) which fixes the GPUI build. Forge only offers libraries
-compatible with it. Within a base you can mix and match libraries freely.
+versions or forks can't mix in one window. That's why you pick a **base**
+(`base:` in the document/`forge.toml`) — it fixes the GPUI build, and Forge
+only offers libraries compatible with it. Within a base, mix and match
+libraries freely.
 
 | Base | GPUI build | Base library | Web/WASM |
 |---|---|---|---|
@@ -212,8 +214,8 @@ compatible with it. Within a base you can mix and match libraries freely.
 | **Bezel** | `bezel-gpui 0.3.x` (fork) | [Bezel](https://github.com/crabtalk/bezel) | yes |
 | **adabraka-ui** | `adabraka-gpui` (fork) | [adabraka-ui](https://github.com/Augani/adabraka-ui) | no (nightly Rust) |
 
-Non-GPUI bases share the same documents, loader, catalogs and validation —
-each brings its own runtime adapter, style profile and preview host
+Non-GPUI bases share the same documents, loader, catalogs and validation.
+Each brings its own runtime adapter, style profile and preview host
 (`forge-preview-<base>`, one shared JSON protocol):
 
 | Base | Kind | Event model | Tracking |
@@ -361,8 +363,8 @@ view.set_state(store::seed(), cx);
 view.set_hook("app.increment", |args, view, cx| { /* your logic */ });
 ```
 
-The full command surface is documented in
-[docs/reference/forge-cli.md](docs/reference/forge-cli.md) — highlights:
+[docs/reference/forge-cli.md](docs/reference/forge-cli.md) documents the full
+command surface — highlights:
 
 | Command | Purpose |
 |---|---|
@@ -393,7 +395,7 @@ The full command surface is documented in
 - [ ] **Compiler polish** — packaging Studio itself and finalizing the
   standalone-app pipeline ([#61](https://github.com/skamansam/gpui-forge/issues/61))
 - [ ] **Store sync** — two-way flow between a skeleton app's store and live
-  `ForgeView` state (the stub is generated. The loop is app code today)
+  `ForgeView` state (Forge generates the stub. The loop is app code today)
 
 See the [issue tracker](https://github.com/skamansam/gpui-forge/issues) for
 the full queue.
@@ -406,9 +408,10 @@ the full queue.
 </a>
 
 Contributions are welcome — this is an experimental project at the
-intersection of systems programming and creative tooling. Especially wanted:
-specification design, adapter crates for new component libraries, and hook
-system ergonomics. Open an issue or PR on the
+intersection of systems programming and creative tooling, and there's
+plenty of room. Especially wanted: specification design, adapter crates
+for new component libraries, and hook system ergonomics. Open an issue
+or PR on the
 [issue tracker](https://github.com/skamansam/gpui-forge/issues).
 
 <!-- FAQ -->
@@ -446,7 +449,7 @@ system ergonomics. Open an issue or PR on the
 <!-- License -->
 ## :warning: License
 
-No license file is distributed yet — treat the code as all-rights-reserved
+No license file ships yet — treat the code as all-rights-reserved
 until one lands. Adapter-linked libraries keep their own licenses
 (`forge license <doc>` reports them. Zorite-based widgets are GPL-3.0).
 

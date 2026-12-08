@@ -4,7 +4,7 @@ Every exported element/widget in each upstream library. `[x]` = implemented for 
 documents (a runtime render arm, a `ForgeLibrary` adapter, or a `canvas:` mapping),
 `[ ]` = upstream component with no Forge support yet. `→ X` marks the canvas analogue.
 Upstream support/variant/helper types (`*State`, `*Event`, `*Variant`, `*Size`…)
-are omitted for readability.
+stay unlisted for readability.
 
 
 ## GPUI-KIT Components
@@ -100,7 +100,7 @@ github: https://github.com/longbridge/gpui-kit
 - [ ] DiffConflict — merge-conflict value type for the diff viewer
 - [ ] DiffConflictResolution — enum — which side resolves a conflict
 - [ ] DiffFile — diff document value type behind DiffView
-- [ ] DiffFileStatus — enum — added/modified/deleted for DiffFile
+- [ ] DiffFileStatus — enum — `added`/`modified`/`deleted` for DiffFile
 - [ ] DiffSide — enum — old/new side of a diff hunk
 - [ ] Disableable — trait — `.disabled(bool)` support
 - [ ] History — undo/redo entity behind inputs
@@ -621,7 +621,7 @@ github: https://github.com/ELY-Open-Source/Ely-GPUI-Components
 docs: https://docs.rs/guise  
 github: https://github.com/wess/guise
 
-> Vanilla-gpui flavor base — `base: guise` on crates.io `gpui 0.2.2`. Below is every exported widget type in `guise-ui` 1.10 — `[x]` entries are mapped by `catalogs/guise.catalog.yaml` (`Stack`/`Group` surface as Forge `VStack`/`HStack`). Each unchecked entry carries a one-line reason it stays unmapped.
+> Vanilla-gpui flavor base — `base: guise` on crates.io `gpui 0.2.2`. Below is every exported widget type in `guise-ui` 1.10 — `[x]` entries map through `catalogs/guise.catalog.yaml` (`Stack`/`Group` surface as Forge `VStack`/`HStack`). Each unchecked entry carries a one-line reason it stays unmapped.
 
 - [x] About
 - [x] Accordion
@@ -818,7 +818,7 @@ github: https://crates.io/crates/ferrum-flow
 docs: https://luketandjung.github.io/base-gpui/overview/quick-start.html  
 github: https://github.com/LukeTandjung/base-gpui
 
-> Headless Base UI port (vendored at `vendor/base-gpui`, pinned to a Zed gpui rev) — `use: base: base-gpui`, rendered by `forge-lib-base`. Components ship unstyled as compound parts (`XxxRoot` + named parts — per-part inventory under "base-gpui parts" below). The adapter composes them into the `[x]` Forge elements with default chrome via `style_with_state`. Support types (`*Props`, `*Runtime`, `*Context`, `*StyleState`, `*Child`, `*ChildWiring`, `*Metadata`, `*Details`, `*Outcome`, `*Handler`, action/key-context consts, option enums like `AutocompleteMode`/`MenubarOrientation`, and helper fns like `input`/`scrollbar`/`modal_backdrop`/`point_in_*`/`normalize_otp_value`) are omitted for readability, as are the `Autocomplete*`/`ContextMenu*` aliases re-exporting Combobox/Menu parts. Event wiring: `on change:`/`on open:`/`on submit:`/`on activate:`/`on input:`/`on complete:` fire Forge handlers and write `bind $path`/`$path`-bound props back to state — `base.Input`/`base.ToolbarInput`/`FieldControl` value callbacks take `Fn(SharedString)` with no `&mut App`, so text-input `change` is not wireable upstream.
+> Headless Base UI port (vendored at `vendor/base-gpui`, pinned to a Zed gpui rev) — `use: base: base-gpui`, rendered by `forge-lib-base`. Components ship unstyled as compound parts (`XxxRoot` + named parts — per-part inventory under "base-gpui parts" below). The adapter composes them into the `[x]` Forge elements with default chrome via `style_with_state`. Support types (`*Props`, `*Runtime`, `*Context`, `*StyleState`, `*Child`, `*ChildWiring`, `*Metadata`, `*Details`, `*Outcome`, `*Handler`, action/key-context consts, option enums like `AutocompleteMode`/`MenubarOrientation`, and helper fns like `input`/`scrollbar`/`modal_backdrop`/`point_in_*`/`normalize_otp_value`) stay unlisted for readability. The `Autocomplete*`/`ContextMenu*` aliases re-exporting Combobox/Menu parts do too. Event wiring: `on change:`/`on open:`/`on submit:`/`on activate:`/`on input:`/`on complete:` fire Forge handlers and write `bind $path`/`$path`-bound props back to state — `base.Input`/`base.ToolbarInput`/`FieldControl` value callbacks take `Fn(SharedString)` with no `&mut App`, so text-input `change` is not wireable upstream.
 
 - [x] Accordion — AccordionRoot + Item/Header/Trigger/Panel parts
 - [x] AlertDialog — AlertDialogRoot + Trigger/Popup parts (Action/Cancel unmapped)

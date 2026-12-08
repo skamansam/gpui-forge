@@ -1,0 +1,12 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'start|launch|begin|initiate' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  start: '\bstart(?:s|ed|ing)?\b'
+  launch: '\blaunch(?:es|ed|ing)?\b'
+  begin: '\bbegin(?:s|ning)?\b|\bbegan\b|\bbegun\b'
+  initiate: '\binitiat(?:e|es|ed|ing)\b'

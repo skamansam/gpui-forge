@@ -1,0 +1,21 @@
+extends: existence
+message: "'%s' weakens the sentence. Cut it or name the thing."
+level: warning
+ignorecase: true
+nonword: true
+scope: text
+tokens:
+  - '\bleverag(?:e|es|ed|ing)\b'
+  - '\butiliz(?:e|es|ed|ing)\b|\butilis(?:e|es|ed|ing)\b'
+  - '\bendeavor(?:s|ed|ing)?\b'
+  - '\bfoster(?:s|ed|ing)?\b'
+  - '\brealm(?:s)?\b'
+  - '\bintricate\b'
+  - '\bnuance(?:d|s)?\b'
+  - '\bcrucial\b'
+  - '\belevat(?:e|es|ed|ing)\b'
+  - '\bempower(?:s|ed|ing)?\b'
+  - '\bjourney(?:s)?\b'
+  - '\brevolutionary\b'
+  - '\bboasts?\b'
+  - '\bvibrant\b'

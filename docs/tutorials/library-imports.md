@@ -1,11 +1,11 @@
 # Import elements from component libraries
 
-The Inkpad document uses `gpui-kit` elements and the `forge.*` built-ins.
-Now you will import two adapter libraries: `ely` for feedback widgets and
+So far Inkpad only knows `gpui-kit` elements and the `forge.*` built-ins.
+Now you'll import two adapter libraries: `ely` for feedback widgets and
 `math` for rendered LaTeX. The notes app gains a welcome callout and a
 formula scratchpad.
 
-By the end you will know how `use:` imports work, what an alias does, and
+By the end you'll know how `use:` imports work, what an alias does, and
 how Forge checks library compatibility.
 
 ![Inkpad with an ely callout, an ely badge and a rendered LaTeX formula](../assets/tutorials/library-imports.png)
@@ -71,9 +71,9 @@ panel's children:
                     size: $prefs.font_size
 ```
 
-`ely.Callout` is a `severity`-styled banner. The element key's `ely.`
-prefix routes the node through the import alias. Without the `use:` line
-the checker would flag `ely.Callout` as an unknown element.
+`ely.Callout` is a `severity`-styled banner. The `ely.` prefix on the
+element key routes the node through the import alias — drop the `use:`
+line and the checker flags `ely.Callout` as an unknown element.
 
 Add a small badge to the title bar too, after the `Label`:
 
@@ -83,8 +83,9 @@ Add a small badge to the title bar too, after the `Label`:
 
 ## Step 4: Add the formula scratchpad
 
-Markdown notes often hold math. `math.Tex` renders LaTeX source to an
-image. Declare a variable for it:
+Markdown notes often hold math — formulae, homework, whatever you're
+working through. `math.Tex` renders LaTeX source to an image. Declare a
+variable for it:
 
 ```yaml
 state:

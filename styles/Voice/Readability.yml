@@ -1,0 +1,6 @@
+extends: metric
+message: "Dense prose: grade %s. Split sentences or pick plainer words."
+level: suggestion
+scope: sentence
+formula: round(automated_readability)
+condition: ">= 14 && words >= 20"

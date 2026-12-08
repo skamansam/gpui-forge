@@ -51,7 +51,7 @@ document = "app.forge.yaml"
 | `base` | Default [base](forge-yaml.md#base-and-library-prerequisites) for documents that don't declare their own `base:`. A document's `base:` always wins. |
 | `document` | Entry document, relative to the manifest — what bare `forge build`/`check`/`preview` resolve. |
 | `documents` | Extra documents for `forge skeleton`, relative to the manifest — the single-app form of `[[apps]]`-era grouping. Documents with no `meta.window` land on the entry document's application. |
-| `watch` | `true` opts the project into hot reload in Studio. Documents opened under it re-render on save (even without their own `meta.watch`), and the manifest itself is polled: edits to `document`/`icons`/`assets`/`themes` re-apply live. |
+| `watch` | `true` opts the project into hot reload in Studio. Documents opened under it re-render on save (even without their own `meta.watch`), and Studio polls the manifest itself: edits to `document`/`icons`/`assets`/`themes` re-apply live. |
 
 ## `[[apps]]` — multiple applications
 

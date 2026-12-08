@@ -1,0 +1,15 @@
+extends: substitution
+message: "Use '%s' instead of '%s'."
+level: warning
+nonword: true
+scope: text
+swap:
+  '[Gg]ithub': GitHub
+  '[Gg]itlab': GitLab
+  '[Jj]avascript': JavaScript
+  '[Tt]ypescript': TypeScript
+  '[Nn]odejs': Node.js
+  'vscode': VS Code
+  '[Yy]outube': YouTube
+  '[Ss]tackoverflow': Stack Overflow
+  'macos|Macos|MacOS': macOS

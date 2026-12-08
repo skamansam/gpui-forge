@@ -1,0 +1,26 @@
+extends: substitution
+message: "Use the contraction '%s'. Your prose is conversational."
+level: suggestion
+matchcase: true
+nonword: true
+scope: text
+swap:
+  are not: aren't
+  cannot: can't
+  could not: couldn't
+  did not: didn't
+  do not: don't
+  does not: doesn't
+  had not: hadn't
+  has not: hasn't
+  have not: haven't
+  is not: isn't
+  it is: it's
+  should not: shouldn't
+  that is: that's
+  there is: there's
+  was not: wasn't
+  were not: weren't
+  will not: won't
+  would not: wouldn't
+  you are: you're

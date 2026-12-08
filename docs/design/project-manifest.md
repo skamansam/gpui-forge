@@ -1,8 +1,8 @@
 # Do we need `forge.toml`?
 
 A document's `meta:` block now carries app identity — title, app id, icon
-(doc wins, manifest is the fallback). So what is the project manifest still
-*for*? This is the honest inventory and the trade-off.
+(doc wins, manifest is the fallback). So what's the project manifest still
+*for*? Here's the honest inventory and the trade-off.
 
 See [multi-app-projects.md](multi-app-projects.md) for the follow-on: explicit
 project context, per-document project data, and multi-application builds.
@@ -41,7 +41,8 @@ the app, and builds identically from anywhere.
 
 **Two sources of truth.** With meta-in-doc, title/id/icon can be set in two
 places with a precedence rule users have to learn ("doc wins, manifest
-fallback"). Every duplicated key is a support question waiting to happen.
+fallback"). Every duplicated key is a support question waiting to happen —
+the "which one wins?" kind.
 
 **Redundancy is already real.** `forge.base` duplicates `base:`.
 `libraries` duplicates `use:` versions. `document` duplicates just passing the
@@ -58,11 +59,11 @@ together.
 
 **Multi-doc apps need a home for project policy.** `forge skeleton` builds an
 explicit `documents` list and needs to know which one is the entry and which
-base is expected. That could move to CLI flags, but a manifest is the
+base to use. That could move to CLI flags, but a manifest is the
 conventional place for it (Cargo.toml, package.json).
 
 **Packaging metadata.** `forge package` builds AppImages, `.app` bundles, NSIS
-installers. `version`, icon. Binary naming are real inputs there, and a
+installers. `version`, icon. Binary naming is a real input there. A
 manifest is the natural place for OS-packaging data users wouldn't think to put
 in a UI doc.
 
@@ -74,7 +75,7 @@ Cargo.toml/package.json mental model — "here's my project file."
 The question isn't really *manifest vs no manifest* — it's **optional vs
 mandatory**, and that's already decided: the manifest is *always* optional.
 Every field has a doc-meta or file-stem fallback. `ForgeToml::default()` kicks
-in whenever no `forge.toml` is found.
+in whenever no `forge.toml` exists.
 
 So the practical breakdown is:
 

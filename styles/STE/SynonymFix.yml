@@ -1,0 +1,11 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'fix|repair|correct' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  fix: '\bfix(?:es|ed|ing)?\b'
+  repair: '\brepair(?:s|ed|ing)?\b'
+  correct: '\bcorrect(?:s|ed|ing)?\b'

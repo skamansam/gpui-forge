@@ -1,0 +1,10 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'send|transmit' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  send: '\bsend(?:s|ing)?\b|\bsent\b'
+  transmit: '\btransmit(?:s|ted|ting)?\b'

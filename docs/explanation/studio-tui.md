@@ -1,11 +1,11 @@
 # Editing TUIs in Studio
 
-Studio is a visual builder for terminal UIs. A document with
-`base: ratatui` gets a live cell canvas you can click, drag onto, and
-inspect. The same editing loop the GPUI bases get now applies to a
-terminal grid. TUI frameworks ship widgets and a render loop. None of
-them ships a graphical editor. Studio lets you assemble a TUI app by
-dragging widgets onto a live terminal.
+TUI frameworks ship widgets and a render loop. None of them ships a
+graphical editor — until now. Studio is a visual builder for terminal
+UIs: a document with `base: ratatui` gets a live cell canvas you can
+click, drag onto, and inspect. The same editing loop the GPUI bases get
+now applies to a terminal grid. You assemble a TUI app by dragging
+widgets onto a live terminal.
 
 ## The canvas is the real renderer
 
@@ -63,8 +63,8 @@ paint a placeholder.
 
 ## The remote host still exists
 
-`forge-preview-ratatui` remains for cases that need a real terminal —
-it draws through `CrosstermBackend` and streams ANSI frames back over
-the preview protocol. A document opts in by declaring a
-`forge.Preview` pane with `mode: stream`. Studio's canvas no longer
-needs it.
+`forge-preview-ratatui` isn't going anywhere — you still want it for
+cases that need a real terminal. It draws through `CrosstermBackend` and
+streams ANSI frames back over the preview protocol. A document opts in by
+declaring a `forge.Preview` pane with `mode: stream`. Studio's canvas no
+longer needs it.

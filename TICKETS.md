@@ -38,13 +38,13 @@ or shipping a raw MCP server directly (extra dep tree, auth surface).
 
 **Open questions**
 
-- Element addressing: node `id`/`key` stability across renders — inspector
-  paths may be enough, or expose a stable "automation id".
-- Synthetic input path: does gpui-pre let us inject window events, or do we
-  drive at the Forge event layer (`fire`) + leave pixel-level clicking to
+- Element addressing: node `id`/`key` stability across renders. Inspector
+  paths may be enough — or expose a stable "automation id".
+- Synthetic input path: does gpui-pre let us inject window events? Or do we
+  drive at the Forge event layer (`fire`) and leave pixel-level clicking to
   coordinate queries?
-- Security: bind localhost-only, opt-in flag (`--drive` / env), read-only
+- Security: bind localhost-only, opt-in flag (`--drive` or environment variable), read-only
   mode vs. full input.
 - Scope: drive Forge documents (uniform for ALL forge apps) vs. studio
-  chrome specifically — the doc-level layer generalizes to every app built
+  chrome specifically. The doc-level layer generalizes to every app built
   on gpui-forge-runtime.

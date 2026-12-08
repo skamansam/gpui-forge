@@ -2,7 +2,7 @@
 
 Status: **draft** (spec version `1.0`).
 
-Forge documents are **plain YAML 1.2** with a JSON Schema, so any YAML parser, YAML↔JSON converter,
+Forge documents are **plain YAML 1.2** with a JSON Schema. Any YAML parser, YAML↔JSON converter,
 linter or schema-aware editor works on them. The same tree encoded as JSON is the Forge JSON format.
 Both encode the
 [document model](document-model.md).
@@ -76,7 +76,7 @@ Forge primitives, and the extension crates each widget wraps.
 Forge supports standard YAML anchors, aliases and merge keys, so documents can share
 repeated structure through top-level fragment slots. Any unknown top-level key with
 a mapping or sequence value acts as a fragment slot. Forge neither renders nor
-validates it as part of the document. Scalar fragments go inside a container:
+validates it as part of the document. A scalar fragment goes inside a container:
 
 ```yaml
 forge: "1.0"
@@ -107,7 +107,7 @@ root:
   before `root:` and dialogs.
 - Anchored top-level maps become **named refs** (`Document.refs`): a `name: &name`
   block parses as a head-less node body — an entry-bag of props, `style:`, events
-  and `children:` — and every `<<: *name` node records `refname`. Ref names must be
+  and `children:`. Every `<<: *name` node records `refname`. Ref names must be
   unique. A second `&name` is a `duplicate ref` diagnostic (YAML permits shadowing,
   but a name addresses each ref).
 - **Edits land in the ref, not the site.** When a merge-derived facet changes
@@ -232,7 +232,7 @@ root:
   `for:` a list binding (also a plain `[a, b]` list), `with:`/`match:` a binding. Use one-way
   `$path` bindings — `bind` is a write target and has no meaning here.
 - `each`/`index`/`as` names create **scope vars**: `$item`, `$tab`, `$i` bind the scoped
-  value anywhere inside the block (innermost scope wins. They shadow state paths and are
+  value anywhere inside the block (innermost scope wins. They shadow state paths and stay
   read-only — `bind $item` cannot write back to the list).
 - `case` operands are value literals — `case gpui:`, `case 2:`, `case 'a b':` — compared by
   value equality against the resolved `match` source. A binding also works (`case $mode:`).
