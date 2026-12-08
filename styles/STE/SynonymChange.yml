@@ -1,0 +1,11 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'change|modify|alter' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  change: '\bchang(?:e|es|ed|ing)\b'
+  modify: '\bmodif(?:y|ies|ied|ying)\b'
+  alter: '\balter(?:s|ed|ing)?\b'

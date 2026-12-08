@@ -1,0 +1,12 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'check|verify|confirm|validate' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  check: '\bcheck(?:s|ed|ing)?\b'
+  verify: '\bverif(?:y|ies|ied|ying)\b'
+  confirm: '\bconfirm(?:s|ed|ing)?\b'
+  validate: '\bvalidat(?:e|es|ed|ing)\b'

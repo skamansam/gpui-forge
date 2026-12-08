@@ -1,0 +1,14 @@
+extends: existence
+message: "Marketing adjective '%s'. Delete, or replace with the measurement that earns the claim."
+level: error
+ignorecase: true
+scope: text
+tokens:
+  - 'seamless(?:ly)?'
+  - 'robust(?:ly)?'
+  - 'cutting-edge'
+  - 'effortless(?:ly)?'
+  - 'blazing[- ]fast'
+  - 'world-class'
+  - 'state-of-the-art'
+  - 'game-chang(?:ing|er)'

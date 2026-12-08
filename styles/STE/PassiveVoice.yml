@@ -1,0 +1,8 @@
+extends: existence
+message: "Possible passive voice in '%s'. Name the actor and use an active verb, unless the actor is unknown or irrelevant."
+level: warning
+ignorecase: true
+nonword: true
+scope: text
+tokens:
+  - '\b(?:is|are|was|were|been|being)\s+(?:\w+ed|given|taken|made|done|found|seen|known|shown|written|built|sent|set|run|read|kept|held|left|put)\b'

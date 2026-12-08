@@ -1,0 +1,11 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'stop|halt|terminate' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  stop: '\bstop(?:s|ped|ping)?\b'
+  halt: '\bhalt(?:s|ed|ing)?\b'
+  terminate: '\bterminat(?:e|es|ed|ing)\b'

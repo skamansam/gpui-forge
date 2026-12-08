@@ -1,0 +1,11 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'use|utilize|employ' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  use: '\buse(?:s|d|r|rs|ing)?\b'
+  utilize: '\butiliz(?:e|es|ed|ing)\b|\butilis(?:e|es|ed|ing)\b'
+  employ: '\bemploy(?:s|ed|ing)?\b'

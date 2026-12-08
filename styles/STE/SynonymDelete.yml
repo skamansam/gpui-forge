@@ -1,0 +1,11 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'delete|remove|erase' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  delete: '\bdelet(?:e|es|ed|ing)\b'
+  remove: '\bremov(?:e|es|ed|ing)\b'
+  erase: '\beras(?:e|es|ed|ing)\b'

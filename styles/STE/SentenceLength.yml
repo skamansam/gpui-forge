@@ -1,0 +1,6 @@
+extends: metric
+message: "Sentence runs %s words. The cap is 25. Split it."
+level: error
+scope: sentence
+formula: words
+condition: "> 25.0"

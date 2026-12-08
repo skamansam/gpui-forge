@@ -1,0 +1,8 @@
+extends: existence
+message: "Action frozen into a noun in '%s'. Use the verb (analyze, not perform an analysis of)."
+level: error
+ignorecase: true
+nonword: true
+scope: text
+tokens:
+  - '\b(?:perform|performs|performed|conduct|conducts|conducted|carry out|carries out|carried out)\s+(?:a|an|the)\s+\w+(?:tion|sion|ment|ance|ence|ysis)\b'

@@ -20,6 +20,8 @@ and docs.
   source did not make.
 - Apply this rule when you touch text. Do not rewrite existing prose only to
   apply this rule.
+- Match the owner's voice per `okf/guides/voice.md`. The gate wins every
+  conflict between the two.
 
 ## The prose gate
 
@@ -35,6 +37,10 @@ is `scripts/ste-lint.py` and needs `python3` on PATH.
   you touch it, then it must come out clean.
 - Code comments and catalog `summary:` fields follow the same rule but the
   gate does not lint them mechanically. They stay advisory.
+- `.vale.ini` mirrors the gate for editor integration. It enables the
+  `Vale`, `STE` and `Voice` styles on `.md` and `.mdx` files. `STE`
+  matches this linter. `Voice` carries the owner's style. Run
+  `vale FILE` on one file. The gate above stays authoritative.
 
 ## Releasing
 

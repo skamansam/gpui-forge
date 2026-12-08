@@ -1,0 +1,14 @@
+extends: existence
+message: "Soft phrasal verb in '%s'. Use the single plain verb (start, contact, read, begin)."
+level: error
+ignorecase: true
+scope: text
+tokens:
+  - 'spinn?ing up|spins up|spin up'
+  - 'spun up'
+  - 'reach(?:ing|es|ed)? out'
+  - 'div(?:e|es|ing|ed) into'
+  - 'dove into'
+  - 'kick(?:ing|s|ed)? off'
+  - 'circl(?:e|es|ing|ed) back'
+  - 'touch(?:ing|es|ed)? base'

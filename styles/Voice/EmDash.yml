@@ -1,0 +1,8 @@
+extends: substitution
+message: "Use a closed em-dash (—) instead of '%s'."
+level: suggestion
+nonword: true
+scope: text
+swap:
+  '\s+–\s+': '—'
+  '\s+--\s+': '—'

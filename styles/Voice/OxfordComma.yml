@@ -1,0 +1,7 @@
+extends: existence
+message: "Use the Oxford comma before '%s'."
+level: suggestion
+nonword: true
+scope: sentence
+tokens:
+  - '(?:\w+,\s+)+\w+(?:\s+\w+){0,3}\s+(?:and|or)\s+\w+'

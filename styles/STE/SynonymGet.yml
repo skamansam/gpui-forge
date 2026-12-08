@@ -1,0 +1,12 @@
+extends: consistency
+message: "One word, one meaning. Pick one of 'get|retrieve|fetch|obtain' per file and use it."
+level: error
+scope: text
+ignorecase: true
+nonword: true
+first: true
+options:
+  get: '\bget(?:s|ting)?\b|\bgot(?:ten)?\b'
+  retrieve: '\bretriev(?:e|es|ed|ing)\b'
+  fetch: '\bfetch(?:es|ed|ing)?\b'
+  obtain: '\bobtain(?:s|ed|ing)?\b'
