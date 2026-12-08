@@ -1,8 +1,8 @@
 // Live demos embedded in tutorial pages. The slug keys match the image
-// basenames under docs/assets/tutorials/ — docs.ts wraps each of those
-// images in a `data-demo` placeholder and the doc page mounts a Canvas
-// over it. `state` seeds bindings so each demo opens at the stage its
-// lesson reaches: doc and recent lists populated, view tabs mid-switch.
+// basenames under docs/assets/tutorials/. docs.ts wraps each image in a
+// `data-demo` placeholder and the doc page mounts a Canvas over it.
+// `state` seeds bindings so each demo opens at the stage its lesson
+// reaches: doc and recent lists populated, view tabs mid-switch.
 import gpuiKitShowcase from '../../../examples/showcases/gpui-kit-showcase.forge.yaml?raw';
 import markdownApp from '../../../examples/tutorials/markdown-app.forge.yaml?raw';
 import stateAndBindings from '../../../examples/tutorials/state-and-bindings.forge.yaml?raw';
