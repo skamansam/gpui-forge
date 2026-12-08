@@ -15,7 +15,9 @@ cd "$(git rev-parse --show-toplevel)"
 # ste-lint.py is vendored — upstream prose, not ours to rewrite.
 # docs/reference/components.md is generated from ALL-COMPONENTS.md, which the
 # lint already covers. Its <details> inventories are markup, not prose.
-EXCLUDE='^(vendor/|hosts/.*/vendor/|target/|node_modules/|site/node_modules/|scripts/ste-lint\.py$|docs/reference/components\.md$|.*(LICENSE|OFL|COPYING|NOTICE)[^/]*$)'
+# styles/config/vocabularies/ holds Vale word lists, which are data, not
+# prose.
+EXCLUDE='^(vendor/|hosts/.*/vendor/|target/|node_modules/|site/node_modules/|scripts/ste-lint\.py$|docs/reference/components\.md$|styles/config/vocabularies/|.*(LICENSE|OFL|COPYING|NOTICE)[^/]*$)'
 
 if [ "${1:-}" = "--files" ]; then
     shift
