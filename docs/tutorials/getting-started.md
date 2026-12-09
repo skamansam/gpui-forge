@@ -85,8 +85,8 @@ forge build              # compiles a native app binary (dev profile)
 ./hello
 ```
 
-Or in Studio: **File → New Project…** gives you a scaffolded document with no
-folder prompt — it only asks for a path when you save.
+Or in Studio: **File → New Project…** opens a four-step wizard — pick the
+base, name the project, choose a folder, and it runs `forge new` for you.
 
 ## Where next
 

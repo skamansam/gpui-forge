@@ -127,7 +127,7 @@ root:
                         - SidebarMenuItem: "2026"
                           icon: folder
                     - SidebarMenuItem: Trash
-                      icon: trash-2
+                      icon: trash
                 - SidebarFooter:
                   children:
                     - HStack:

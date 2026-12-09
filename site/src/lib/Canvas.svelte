@@ -19,7 +19,8 @@
 		ondiagnostics = undefined,
 		onhook = undefined,
 		onstate = undefined,
-		onready = undefined
+		onready = undefined,
+		onfailed = undefined
 	}: {
 		yaml: string;
 		bindings?: unknown;
@@ -29,15 +30,18 @@
 		onhook?: (call: string) => void;
 		onstate?: (state: unknown) => void;
 		onready?: () => void;
+		onfailed?: () => void;
 	} = $props();
 
 	let frame: HTMLIFrameElement;
 	let ready = $state(false);
+	let gaveUp = $state(false);
 
 	// A base switch swaps the iframe's bundle — wait for the new `ready`.
 	$effect(() => {
 		base;
 		ready = false;
+		gaveUp = false;
 	});
 
 	const post = (message: object) => frame?.contentWindow?.postMessage(message, '*');
@@ -66,8 +70,18 @@
 		};
 		addEventListener('message', listen);
 		// A prerendered iframe can finish loading before this component hydrates and miss its
-		// `ready`, so ask until it answers.
-		const hello = setInterval(() => (ready ? clearInterval(hello) : post({ type: 'forge:hello' })), 300);
+		// `ready`, so ask until it answers. Give up after two minutes — a canvas that
+		// cannot start (no WebGPU/WebGL2) never answers, and polling forever is waste.
+		let attempts = 0;
+		const hello = setInterval(() => {
+			if (ready || ++attempts > 400) {
+				if (!ready) {
+					gaveUp = true;
+					onfailed?.();
+				}
+				clearInterval(hello);
+			} else post({ type: 'forge:hello' });
+		}, 300);
 		return () => {
 			clearInterval(hello);
 			removeEventListener('message', listen);
@@ -77,7 +91,7 @@
 
 <div class="canvas" style:height>
 	<iframe bind:this={frame} src={asset('canvas/index.html') + `?base=${base}`} title="{base} canvas"></iframe>
-	{#if !ready}<div class="loading">Loading the {base} canvas…</div>{/if}
+	{#if !ready}<div class="loading">{gaveUp ? 'The live preview could not start — your browser could not initialise its canvas.' : `Loading the ${base} canvas…`}</div>{/if}
 </div>
 
 <style>

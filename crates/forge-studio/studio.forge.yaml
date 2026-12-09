@@ -150,10 +150,6 @@ appMenu: &appMenu
     - MenuItem: Preferences...
       icon: settings
       on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 editMenu: &editMenu
   icon: pencil
@@ -175,10 +171,6 @@ editMenu: &editMenu
     - MenuItem: Preferences...
       icon: settings
       on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 projectMenu: &projectMenu
   icon: package
@@ -214,13 +206,9 @@ projectMenu: &projectMenu
     - MenuItem: Preferences...
       icon: settings
       on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 helpMenu: &helpMenu
-  icon: circle-help
+  icon: circle-question-mark
   label: Help
   size: Small
   variant: Ghost
@@ -1118,7 +1106,7 @@ inspector: &inspector
               tooltip: Pick element in preview
               on click: pick()
             - Button:
-              icon: trash-2
+              icon: trash
               variant: Ghost
               size: Small
               tooltip: Delete selected element

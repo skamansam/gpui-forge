@@ -682,7 +682,6 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "refname_changed",
         "start_from",
         "widget_set_changed",
-        "test_error",
         "open_dialog",
         "close_dialog",
         "files_new",
@@ -1718,10 +1717,6 @@ fn dispatch(
                 let _ = host.child.wait();
             }
             cx.quit();
-        }
-        "test_error" => {
-            view.report("test toast — simulated error".to_owned());
-            cx.notify();
         }
         other => status(view, &format!("unhandled hook `{other}`"), cx),
     }

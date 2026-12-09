@@ -622,8 +622,11 @@ fn main() {
 fn usage() {
     eprintln!("usage:");
     eprintln!("  forge studio                          launch Forge Studio");
-    eprintln!("  forge new <name>                      scaffold a project (forge.toml + doc)");
-    eprintln!("  forge check <doc.forge.yaml>            parse + validate");
+    eprintln!("  forge run                             alias for `forge studio`");
+    eprintln!("  forge new <name> [--base <id>]        scaffold a project (forge.toml + doc)");
+    eprintln!("  forge bases                           registered widget-set bases (JSON)");
+    eprintln!("  forge check|validate <doc.forge.yaml>   parse + validate");
+    eprintln!("  forge migrate --base <id> <doc>       re-target a document to another base");
     eprintln!("  forge build <doc.forge.yaml> [opts]     compile a native app");
     eprintln!("      -o <path>       output binary path (default: ./<name>)");
     eprintln!("      --release       release profile (default: dev)");

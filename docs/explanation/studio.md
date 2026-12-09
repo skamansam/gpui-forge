@@ -45,7 +45,8 @@ widget set like `ely`) or a `.forge.yaml` path to open.
 ## The window
 
 ```
-┌─ menu bar ─ File: New · New Project… · Open… · Open Project… · Preview in Host… · Format · Undo · Redo · Save · Preferences…
+┌─ menu bar ─ File: New · New Project… · Open… · Open Project… · Preview in Host… · Format · Save · Preferences…
+│             Edit: Undo · Redo · Project: Build Skeleton · Demo App · Help: logs · updates · about
 │
 │ project      Tabs: Start | Document | Canvas | State | Theme          inspector
 │ (resizable)  ┌─────────────────────────────────────────────────────┐   (280px)
