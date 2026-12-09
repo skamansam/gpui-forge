@@ -150,10 +150,6 @@ appMenu: &appMenu
     - MenuItem: Preferences...
       icon: settings
       on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 editMenu: &editMenu
   icon: pencil
@@ -175,10 +171,6 @@ editMenu: &editMenu
     - MenuItem: Preferences...
       icon: settings
       on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 projectMenu: &projectMenu
   icon: package
@@ -214,10 +206,6 @@ projectMenu: &projectMenu
     - MenuItem: Preferences...
       icon: settings
       on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 helpMenu: &helpMenu
   icon: circle-help
