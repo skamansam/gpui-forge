@@ -208,7 +208,7 @@ projectMenu: &projectMenu
       on click: open_dialog("preferences")
 
 helpMenu: &helpMenu
-  icon: circle-help
+  icon: circle-question-mark
   label: Help
   size: Small
   variant: Ghost
@@ -1106,7 +1106,7 @@ inspector: &inspector
               tooltip: Pick element in preview
               on click: pick()
             - Button:
-              icon: trash-2
+              icon: trash
               variant: Ghost
               size: Small
               tooltip: Delete selected element

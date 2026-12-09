@@ -58,7 +58,7 @@ root:
                   icon: package
                   on click: nav_products()
                 - SidebarMenuItem: Reports
-                  icon: file-bar-chart
+                  icon: file-chart-line
                   on click: nav_reports()
             - SidebarMenu:
               children:
@@ -66,7 +66,7 @@ root:
                   icon: settings
                   on click: nav_settings()
                 - SidebarMenuItem: Help
-                  icon: circle-help
+                  icon: circle-question-mark
                   on click: nav_help()
             - SidebarFooter:
               children:

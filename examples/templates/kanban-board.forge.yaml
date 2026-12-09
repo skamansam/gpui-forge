@@ -43,7 +43,7 @@ root:
             - Text: BOARDS
               style: {size: xs, color: $theme.muted_foreground, weight: semibold}
             - Button: Sprint 14
-              icon: layout-kanban
+              icon: kanban
               variant: Ghost
               style: {width: full, justify: start}
               on click: board_select(0)

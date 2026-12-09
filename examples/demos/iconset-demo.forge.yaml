@@ -43,7 +43,7 @@ root:
       style: {gap: 8px}
       children:
         - Button: New file
-          icon: document
+          icon: file-text
           variant: Primary
         - Button: Edit
           icon: pencil

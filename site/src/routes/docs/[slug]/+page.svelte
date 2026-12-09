@@ -25,7 +25,8 @@
 						yaml: demo.yaml,
 						bindings: demo.state,
 						height: '100%',
-						onready: () => slot.classList.add('ready')
+						onready: () => slot.classList.add('ready'),
+						onfailed: () => slot.classList.add('failed')
 					}
 				})
 			);
@@ -57,5 +58,6 @@
 	article :global(.live-demo) { position: relative; margin: 16px 0; }
 	article :global(.live-demo.live img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: opacity 300ms; }
 	article :global(.live-demo.live.ready img) { opacity: 0; }
+	article :global(.live-demo.live.failed .canvas) { display: none; }
 	.note { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; line-height: 1.6; font-style: italic; }
 </style>
