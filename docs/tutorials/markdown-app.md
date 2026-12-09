@@ -29,8 +29,8 @@ forge check app.forge.yaml
 
 `forge new` writes two files. `forge.toml` names the app and points at the
 entry document. `app.forge.yaml` is the document itself. `forge check`
-parses the document and checks it against the base catalog — it prints
-nothing when the document is clean. Silence is success.
+parses the document and checks it against the base catalog — a clean
+document prints `<file>: ok` and nothing more.
 
 ## Step 2: Preview the scaffold
 
