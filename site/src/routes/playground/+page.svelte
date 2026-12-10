@@ -10,7 +10,7 @@
 	import * as F from '#lib/forge-doc.ts';
 
 	type Prop = { type?: string; values?: string[]; default?: unknown; summary?: string } | string;
-	type Element = { summary?: string; content?: string; props?: Record<string, Prop>; children?: unknown };
+	type Element = { summary?: string; content?: string; icon?: string; group?: string; props?: Record<string, Prop>; children?: unknown };
 	type Base = { id: string; name?: string; catalog?: string; wasm?: boolean; libraries?: Record<string, unknown> };
 
 	// The shipped registry — every `bases/*.base.yaml` manifest and every
@@ -278,11 +278,18 @@
 				{#each lib.groups as [group, els] (lib.id + group)}
 					<details open>
 						<summary>{group}</summary>
-						{#each els as [name, el] (lib.tag + name)}
-							<button class="item" disabled={!canHaveChildren} title={el.summary} draggable="true"
-								ondragstart={(e) => e.dataTransfer?.setData('forge-element', lib.tag + name)}
-								onclick={() => edit((d) => F.addChild(d, selected, lib.tag + name))}>{lib.tag}{name}</button>
-						{/each}
+						<div class="icon-grid">
+							{#each els as [name, el] (lib.tag + name)}
+								{@const icon = el.icon && iconNames.includes(el.icon) ? el.icon : 'component'}
+								<button class="item" class:icon={iconNames.length > 0}
+									disabled={!canHaveChildren} draggable="true" aria-label="{lib.tag}{name}"
+									title="{lib.tag}{name}{el.summary ? ` — ${el.summary}` : ''}"
+									ondragstart={(e) => e.dataTransfer?.setData('forge-element', lib.tag + name)}
+									onclick={() => edit((d) => F.addChild(d, selected, lib.tag + name))}>
+									{#if iconNames.length}<img src={canvasAsset(`icons/${icon}.svg`)} alt="" />{:else}{lib.tag}{name}{/if}
+								</button>
+							{/each}
+						</div>
 					</details>
 				{/each}
 			{/each}
@@ -396,6 +403,10 @@
 	.item { text-align: left; background: none; border: 0; color: var(--fg); padding: 5px 12px; font: 13px var(--mono); cursor: pointer; }
 	.item:hover:not(:disabled) { background: var(--panel-2); color: var(--accent-2); }
 	.item:disabled { color: #52525b; cursor: default; }
+	.icon-grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 6px; }
+	.item.icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 6px; }
+	.item.icon img { width: 16px; height: 16px; filter: invert(1); pointer-events: none; }
+	.item.icon:disabled img { opacity: 0.35; }
 	.tools button { background: var(--panel-2); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; font-size: 12px; cursor: pointer; }
 	.tools button:disabled { opacity: 0.4; }
 	ul { list-style: none; margin: 0; padding-left: 14px; }
