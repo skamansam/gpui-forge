@@ -39,7 +39,7 @@
   </h4>
 </div>
 
-> *I have developed software since the 1990s, but I lack the time to build my ideas myself. So I enlisted the help of [Devin](https://devin.ai) and vibecoded this app into existence. If you notice a bug, please report it on the [gpui-forge issue tracker](https://github.com/skamansam/gpui-forge/issues). I will attend to it as soon as I can. Thank you — I hope this app helps you in some small way.*
+> *I started developing software in the 1990s, but I lack the time to build my ideas myself. So I enlisted the help of [Devin](https://devin.ai) and vibecoded this app into existence. If you notice a bug, please report it on the [gpui-forge issue tracker](https://github.com/skamansam/gpui-forge/issues). I will attend to it as soon as I can. Thank you — I hope this app helps you in some small way.*
 
 <br />
 
@@ -72,7 +72,7 @@
 Building a GPUI app today means writing imperative Rust for every layout
 and element — every button, every stack, by hand. **GPUI Forge** is the
 other way: a declarative workflow where you design your interface visually
-in a desktop or web editor. Or author it directly as YAML — wire logic
+in Forge Studio or the browser playground. Or author it directly as YAML — wire logic
 through named hooks, and compile the result into a high-performance
 native binary.
 

@@ -8,7 +8,7 @@ the document looks like natively — within the limits below.
 
 ## Canvas per base
 
-The editor swaps the canvas based on the document's `base:`:
+The playground swaps the canvas based on the document's `base:`:
 
 | Base | Canvas |
 |---|---|
@@ -33,7 +33,7 @@ The editor swaps the canvas based on the document's `base:`:
 
 - `$path` reads from the view state (seeded from the doc's `state:` decls,
   editable as JSON in the view-state editor). `bind $path` writes back, and
-  the editor shows the live state as it changes.
+  the playground shows the live state as it changes.
 - `on <event>: name()` calls *log* above the canvas rather than run —
   hooks are Rust-side, and the browser has no Rust glue for them.
   [Studio](studio-preview.md) or

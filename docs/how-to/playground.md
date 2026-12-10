@@ -1,9 +1,10 @@
-# Web editor
+# Playground
 
-The editor at [/editor](https://gpui-forge.rudeboy.dev/editor) builds `.forge.yaml`
-documents visually: click elements in, tune props, watch the real renderer paint
-them. Everything is client-side — the renderers are the same Rust twins Studio
-uses, compiled to WASM.
+The playground at [/playground](https://gpui-forge.rudeboy.dev/playground) builds
+`.forge.yaml` documents visually: click elements in, tune props, watch the real
+renderer paint them. Everything is client-side — the renderers are the same Rust
+twins Studio uses, compiled to WASM. Old `/editor` links redirect here, share
+hashes included.
 
 ## Layout
 
@@ -14,7 +15,8 @@ uses, compiled to WASM.
 - **Tree** — the document outline. Select a node to edit it, reorder with
   ↑/↓, delete with the Delete button, undo/redo with ↩/↪ (or Ctrl+Z / Ctrl+Y).
 - **Inspector** — props and `style:` entries for the selected node, typed from
-  the catalog (enums are dropdowns, colors checked, unknown props flagged).
+  the catalog. Enums are dropdowns, `type: icon` props get a searchable picker
+  over the shipped icon set, unknown props get flagged.
 - **Canvas** — the live render. The WASM canvas behind it depends on `base:`:
 
   | Base | Canvas |
@@ -33,10 +35,11 @@ uses, compiled to WASM.
 ## Sharing and files
 
 - **Share** copies a link with the whole document + state in the URL hash —
-  the editor stores nothing anywhere.
+  the playground stores nothing anywhere.
 - **Open** imports a `.forge.yaml` file or a `.json` document model from disk.
-- **Save** (Ctrl+S) downloads the `.forge.yaml`. **JSON** downloads the parsed
-  document model — `forge check`/`forge build` can consume either.
+- **Save** (Ctrl+S) downloads the `.forge.yaml`, named after `meta.title`.
+  **JSON** downloads the parsed document model — `forge check`/`forge build`
+  can consume either.
 - The **Examples…** picker loads any shipped `examples/*/*.forge.yaml` — curated
   examples plus every widget-set demo.
 

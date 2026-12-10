@@ -125,7 +125,7 @@ forge preview app.forge.yaml
 
 The Recent section shows its `else:` branch, the tag strip shows three
 tags. Nothing writes `app.recent` yet, so to see real rows open the
-document in [Studio](../explanation/studio.md) or the web editor and edit
+document in [Studio](../explanation/studio.md) or the playground and edit
 `app.recent` in the state inspector. The capstone appends each opened
 file through a hook.
 

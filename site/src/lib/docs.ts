@@ -42,7 +42,7 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'studio-editing',
 		'studio-projects',
 		'studio-themes',
-		'editor'
+		'playground'
 	],
 	reference: [
 		'forge-yaml',

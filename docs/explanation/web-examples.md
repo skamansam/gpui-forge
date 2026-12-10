@@ -28,8 +28,8 @@ The page picks a canvas per example, matching what the
   also render on the gpui-kit canvas via `use: adabraka`. Open them in
   [Studio](studio.md) to run them for real.
 
-## Loading one into the editor
+## Loading one into the playground
 
-The editor's **Examples…** picker loads any of these documents — curated
+The playground's **Examples…** picker loads any of these documents — curated
 examples and showcases share one list. You can remix them, then
-[share the result](../how-to/editor.md#sharing-and-files) as a link.
+[share the result](../how-to/playground.md#sharing-and-files) as a link.

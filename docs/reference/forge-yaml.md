@@ -318,7 +318,7 @@ YAML gotchas the validator reports with a fix hint:
   `generic.json`).
 - `forge convert` turns a `.forge.yaml` document into the JSON form (and back),
   and `site/static/schema/forge-doc.schema.json` ships the generated model schema
-  alongside generated TypeScript declarations for the web editor.
+  alongside generated TypeScript declarations for the playground.
 - Editor association: the `$schema` key, the `yaml-language-server` comment, or a
   `*.forge.yaml` file-name mapping — see the [validation guide](../how-to/yaml-validation.md).
 - Schema validation is a convenience. `forge-spec` validation is authoritative (unique ids,

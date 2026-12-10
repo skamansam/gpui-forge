@@ -40,6 +40,9 @@ stage_icons() {
   rm -rf "$OUT/assets/icons"
   mkdir -p "$OUT/assets"
   cp -r "$assets/assets/icons" "$OUT/assets/icons"
+  # The playground's icon picker reads this manifest — the same names the
+  # canvas fetches as icons/<name>.svg.
+  (cd "$OUT/assets/icons" && ls -- *.svg | sed 's/\.svg$//' | sort) > "$OUT/assets/icons.txt"
 }
 
 if [ $# -gt 0 ]; then

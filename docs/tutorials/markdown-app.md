@@ -17,7 +17,7 @@ elements to state.
   `cargo install --path crates/forge-cli`.
 - A folder that holds a few `.md` files. Your home directory works.
 - A way to render the document: `forge preview` for a native window, or the
-  [web editor](https://gpui-forge.rudeboy.dev/editor).
+  [playground](https://gpui-forge.rudeboy.dev/playground).
 
 ## Step 1: Scaffold the project
 

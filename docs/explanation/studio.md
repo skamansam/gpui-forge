@@ -1,7 +1,7 @@
 # Forge Studio
 
 Forge Studio is the native workbench. It uses the same document model as the
-[web editor](../how-to/editor.md), plus real windows, host previews, themes, files on
+[web playground](../how-to/playground.md), plus real windows, host previews, themes, files on
 disk, and the [CLI toolchain](../reference/forge-cli.md).
 
 ## Built on itself

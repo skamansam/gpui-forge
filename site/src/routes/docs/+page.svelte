@@ -37,7 +37,7 @@
 		<h1>Documentation</h1>
 		<p class="lede">
 			GPUI Forge is a declarative layer over GPUI: one <code>.forge.yaml</code> document drives the
-			web editor, Forge Studio, the preview hosts, and the compiler.
+			web playground, Forge Studio, the preview hosts, and the compiler.
 		</p>
 		<p class="sub">
 			New here? Start with

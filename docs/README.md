@@ -42,7 +42,7 @@ material for maintainers). `notes/` collects trackers.
 | [studio-editing.md](how-to/studio-editing.md) | Edit documents with the palette, outline and inspector |
 | [studio-projects.md](how-to/studio-projects.md) | Work with files, projects and recent documents in Studio |
 | [studio-themes.md](how-to/studio-themes.md) | Pick, edit and persist Studio themes |
-| [editor.md](how-to/editor.md) | Build documents in the browser editor |
+| [playground.md](how-to/playground.md) | Build documents in the browser playground |
 
 ## Reference
 
