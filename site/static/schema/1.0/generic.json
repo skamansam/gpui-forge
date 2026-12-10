@@ -20702,8 +20702,6 @@
               "color": {
                 "type": [
                   "string",
-                  "number",
-                  "boolean",
                   "null"
                 ]
               },
@@ -20773,8 +20771,6 @@
               "color": {
                 "type": [
                   "string",
-                  "number",
-                  "boolean",
                   "null"
                 ]
               },

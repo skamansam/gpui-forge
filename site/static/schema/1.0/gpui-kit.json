@@ -16662,8 +16662,6 @@
               "color": {
                 "type": [
                   "string",
-                  "number",
-                  "boolean",
                   "null"
                 ]
               },

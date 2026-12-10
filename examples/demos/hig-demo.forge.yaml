@@ -23,68 +23,129 @@ root:
         # ── generated coverage — every remaining catalog element ──
         - hig.Kbd: "a Kbd"
         - hig.Gauge:
+          value: 0.62
+          label: "62%"
         - hig.Chart:
+          type: Bar
+          title: "Commits"
+          points: ["mon:4", "tue:7", "wed:3", "thu:9", "fri:5"]
         - hig.ActivityRings:
+          rings: ["move:0.8:red", "exercise:0.6:green", "stand:0.4:blue"]
         - hig.Stepper:
         - hig.RatingIndicator:
+          rating: 4
         - hig.PageControl:
+          pages: 5
+          page: 2
         - hig.DigitEntry:
+          digits: 6
         - hig.ColorWell:
+          color: "#0a84ff"
+        - Image:
+          src: ../forge-icon.svg
+          size: 96px
+          object-fit: Contain
         - hig.ImageView:
+          caption: "a framed image"
+          width: 200
+          height: 120
         - hig.ImageWell:
+          caption: "drop an image"
         - hig.MaterialSurface:
+          thickness: Regular
           children:
                 - Text: "in a MaterialSurface"
         - hig.Panel:
+          title: "a Panel"
           children:
                 - Text: "in a Panel"
         - hig.Disclosure:
+          title: "a Disclosure"
           children:
                 - Text: "in a Disclosure"
         - hig.StatusBar:
           children:
                 - Text: "in a StatusBar"
         - hig.Window:
+          title: "a Window"
+          subtitle: "inline"
           children:
                 - Text: "in a Window"
         - hig.Dialog:
+          title: "a Dialog"
+          message: "are you sure?"
+          primary: "OK"
+          secondary: "Cancel"
           children:
                 - Text: "in a Dialog"
         - hig.Popover:
+          title: "a Popover"
           children:
                 - Text: "in a Popover"
         - hig.TextView:
+          text: "editable text"
+          placeholder: "type here"
+          height: 80
         - hig.Radio:
+          label: "a Radio"
+          selected: true
         - hig.ComboBox:
+          placeholder: "pick one"
+          options: ["one", "two", "three"]
         - hig.DatePicker:
         - hig.ColumnView:
+          columns: ["name", "role", "team"]
         - hig.Toolbar:
+          title: "a Toolbar"
           children:
                 - Text: "in a Toolbar"
         - hig.TabBar:
+          items: ["one", "two"]
+          selected: 0
           children:
                 - Text: "in a TabBar"
         - hig.SegmentedControl:
+          items: ["day", "week", "month"]
+          selected: 1
         - hig.Sidebar:
+          items: ["home", "files", "trash"]
           children:
                 - Text: "in a Sidebar"
         - hig.TableView:
+          columns: ["name|200", "role|120"]
+          rows: ["ada|eng", "grace|ops"]
         - hig.OutlineView:
+          items: ["src|0|folder|open", "main.rs|1|file", "README|0|file"]
         - hig.SplitView:
+          leading_width: 160
           children:
                 - Text: "in a SplitView"
         - hig.PathControl:
+          items: ["home|house", "docs|folder", "main.rs|file"]
         - hig.PopupButton:
+          items: ["small|", "medium|", "large|"]
+          selected: 1
         - hig.PullDownButton:
+          title: "Actions"
+          items: ["build|hammer", "run|play", "stop|stop"]
         - hig.ContextMenu:
+          items: ["cut|scissors", "copy|copy", "paste|clipboard"]
         - hig.MenuBar:
+          app: "Forge"
+          menus: ["File", "Edit", "View"]
         - hig.SettingsGroup:
+          title: "a SettingsGroup"
           children:
                 - Text: "in a SettingsGroup"
         - hig.TextField:
+          placeholder: "name"
         - hig.SecureField:
+          placeholder: "password"
         - hig.SearchField:
+          value: "search"
         - hig.TokenField:
+          tokens: ["forge|blue", "gpui|gray"]
+          placeholder: "tags"
         - Text: gpui-apple-hig
           style:
             size: xl

@@ -16,6 +16,7 @@
 		bindings = undefined,
 		height = '360px',
 		base = 'gpui-kit',
+		dark = true,
 		ondiagnostics = undefined,
 		onhook = undefined,
 		onstate = undefined,
@@ -26,6 +27,7 @@
 		bindings?: unknown;
 		height?: string;
 		base?: string;
+		dark?: boolean;
 		ondiagnostics?: (d: Diagnostic[]) => void;
 		onhook?: (call: string) => void;
 		onstate?: (state: unknown) => void;
@@ -37,6 +39,10 @@
 	let ready = $state(false);
 	let gaveUp = $state(false);
 
+	// The iframe URL keeps the theme the page opened with — live toggles go
+	// through `forge:theme` so a flip never reloads the WASM bundle.
+	const initialDark = untrack(() => dark);
+
 	// A base switch swaps the iframe's bundle — wait for the new `ready`.
 	$effect(() => {
 		base;
@@ -46,8 +52,8 @@
 
 	const post = (message: object) => frame?.contentWindow?.postMessage(message, '*');
 
-	// State replaces the canvas's bindings (and resets its inputs), so it is only sent when it
-	// changes. YAML edits re-render against the current state. The `yaml` read is untracked —
+	// State replaces the canvas's bindings (and resets its inputs), so it only goes out when it
+	// changes. YAML edits re-render against the current state. The `yaml` read skips tracking —
 	// otherwise a YAML edit would fire this effect too and reset state on every keystroke.
 	$effect(() => {
 		const s = $state.snapshot(bindings);
@@ -56,11 +62,23 @@
 	$effect(() => {
 		if (ready) post({ type: 'forge:render', yaml });
 	});
+	// A theme toggle reaches a live canvas — the iframe also reads `?theme=`
+	// on (re)load so the first frame starts in the right mode.
+	$effect(() => {
+		if (ready) post({ type: 'forge:theme', dark });
+	});
 
 	onMount(() => {
 		const listen = ({ source, data }: MessageEvent) => {
 			if (source !== frame?.contentWindow) return;
 			if (data.type === 'forge:ready') {
+				// `ready` still true means the iframe self-reloaded after a crash —
+				// the effects below do not refire, so push the doc again by hand.
+				if (ready)
+					untrack(() => {
+						post({ type: 'forge:theme', dark });
+						post({ type: 'forge:render', yaml, state: $state.snapshot(bindings) ?? {} });
+					});
 				ready = true;
 				onready?.();
 			}
@@ -90,7 +108,7 @@
 </script>
 
 <div class="canvas" style:height>
-	<iframe bind:this={frame} src={asset('canvas/index.html') + `?base=${base}`} title="{base} canvas"></iframe>
+	<iframe bind:this={frame} src={asset('canvas/index.html') + `?base=${base}&theme=${initialDark ? 'dark' : 'light'}`} title="{base} canvas"></iframe>
 	{#if !ready}<div class="loading">{gaveUp ? 'The live preview could not start — your browser could not initialise its canvas.' : `Loading the ${base} canvas…`}</div>{/if}
 </div>
 

@@ -43,7 +43,7 @@ root:
   children:
       # ── generated coverage — every remaining catalog element ──
       - adabraka.Drawer:
-        open: true
+        open: $dr
         children:
               - Text: "in a Drawer"
       - adabraka.Toggle:
@@ -420,10 +420,18 @@ root:
         style: {gap: 8px}
         children:
           - Text: "Composite"
-          - adabraka.Switch:
-            checked: $dr
-          - adabraka.Switch:
-            checked: $wide
+          - HStack:
+            style: {gap: 8px}
+            children:
+              - adabraka.Switch:
+                checked: $dr
+              - Text: "open the drawer"
+          - HStack:
+            style: {gap: 8px}
+            children:
+              - adabraka.Switch:
+                checked: $wide
+              - Text: "expand the sidebar"
           - adabraka.Table:
             children:
               - adabraka.TableColumn:
