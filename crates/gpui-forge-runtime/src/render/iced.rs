@@ -10,8 +10,9 @@ use crate::render::{doc_meta, lookup_path, set_path, style_edit_value};
 use forge_spec::catalog::Catalog;
 use forge_spec::{Document, Node, Path, Segment, Unit, Value};
 use iced::widget::{
-    button, checkbox, column, container, mouse_area, progress_bar, row, scrollable, slider, text,
-    text_input, toggler, tooltip,
+    Stack as IcedStack, button, checkbox, column, container, mouse_area, pick_list, progress_bar,
+    radio, row, rule, scrollable, slider, space, text, text_input, toggler, tooltip,
+    vertical_slider,
 };
 use iced::{Element, Length};
 use serde_json::Value as Json;
@@ -36,7 +37,7 @@ pub enum Message {
     Noop,
 }
 
-/// Called with `hook(args)` when an event fires and no hook is registered.
+/// Called with `hook(args)` when an event fires without a registered hook.
 pub type HookSink = Rc<dyn Fn(&str, &mut ForgeView)>;
 /// Called with the whole view state after a two-way binding writes to it.
 pub type StateSink = Rc<dyn Fn(&Json, &mut ForgeView)>;
@@ -491,6 +492,87 @@ impl ForgeView {
             "Progress" => {
                 let value = self.num(node, "value", 0.0) as f32;
                 progress_bar(0.0..=100.0, value).into()
+            }
+            "KeyedColumn" => {
+                let children = node.children.iter().map(|c| self.render_node(c));
+                column(children).spacing(8).padding(10).into()
+            }
+            "Stack" => {
+                let children = node
+                    .children
+                    .iter()
+                    .map(|c| self.render_node(c))
+                    .collect::<Vec<_>>();
+                IcedStack::from_vec(children).into()
+            }
+            "Space" => space::vertical().height(12.0).into(),
+            "Rule" => rule::horizontal(1).into(),
+            "VerticalSlider" => {
+                let value = self.num(node, "value", 0.0) as f32;
+                let binding = Self::binding_of(node, "value");
+                vertical_slider(0.0..=100.0, value, move |v| {
+                    Message::Slide(binding.as_ref().map(path_to_string).unwrap_or_default(), v)
+                })
+                .into()
+            }
+            "Radio" => {
+                let items = node
+                    .children
+                    .iter()
+                    .map(|c| self.node_text(c))
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>();
+                let items = if items.is_empty() {
+                    vec![self.node_text(node)]
+                } else {
+                    items
+                };
+                column(
+                    items
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, label)| {
+                            radio(label, i, Some(0), move |_| Message::Hooks(Vec::new())).into()
+                        })
+                        .collect::<Vec<Element<'_, Message>>>(),
+                )
+                .spacing(4)
+                .into()
+            }
+            "PickList" => {
+                let options = node
+                    .children
+                    .iter()
+                    .map(|c| self.node_text(c))
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>();
+                let options = if options.is_empty() {
+                    vec![self.node_text(node)]
+                } else {
+                    options
+                };
+                pick_list(options, None::<String>, |v| {
+                    Message::Input("pick".to_string(), v)
+                })
+                .into()
+            }
+            "Table" => {
+                // Each child renders as a row of its own children — the iced
+                // widget set has no table, so compose one out of rows.
+                let rows = node
+                    .children
+                    .iter()
+                    .map(|r| {
+                        if r.children.is_empty() {
+                            row![self.render_node(r)].spacing(12).into()
+                        } else {
+                            row(r.children.iter().map(|c| self.render_node(c)))
+                                .spacing(12)
+                                .into()
+                        }
+                    })
+                    .collect::<Vec<Element<'_, Message>>>();
+                column(rows).spacing(6).into()
             }
             "MouseArea" => {
                 let calls = self.events_for(node, "click");

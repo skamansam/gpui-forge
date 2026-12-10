@@ -167,7 +167,7 @@ export const showcases: Showcase[] = [
 	{
 		slug: 'adabraka-showcase',
 		base: 'native',
-		title: 'adabraka-ui',
+		title: 'adabraka showcase',
 		summary: '`base: adabraka` — the adabraka GPUI port; native only.',
 		yaml: adabrakaShowcase
 	}
@@ -189,6 +189,7 @@ root:
     gap: 12px
     padding: 24px
     max-width: 380px
+    overflow: scroll
   children:
     - Text: "Welcome back, {$user.name}"
       style:
@@ -239,12 +240,14 @@ impl Render for Login {
 		summary: 'Switches, a radio group and a select, all bound to state.',
 		state: { prefs: { notifications: true, theme: 1, language: 'English' } },
 		yaml: `forge: "1.0"
+base: gpui-kit
 root:
   VStack:
   style:
     gap: 14px
     padding: 24px
     max-width: 420px
+    overflow: scroll
   children:
     - Text: Settings
       style:
@@ -297,11 +300,13 @@ v_flex()
 		summary: 'Containers with children, enum variants and theme tokens.',
 		state: { inbox: { unread: 4 } },
 		yaml: `forge: "1.0"
+base: gpui-kit
 root:
   VStack:
   style:
     gap: 12px
     padding: 24px
+    overflow: scroll
   children:
     - Tabs:
       variant: Underline

@@ -4,7 +4,7 @@
 //! Render-only arms like the Ely adapter — event payloads are follow-up work.
 //!
 //! State lives inside each component (`window.use_keyed_state` entities keyed
-//! by element id), so this adapter stays stateless: controlled props are fed
+//! by element id), so this adapter stays stateless: controlled props arrive
 //! via `default_*` props and interactions update the component's own runtime.
 
 use base_gpui::accordion::{
@@ -114,7 +114,7 @@ const WHITE: u32 = 0xffffff;
 /// `base.*` adapter — register with `view.register_library(Base::new())`.
 ///
 /// Calls `base_gpui::init` on first render: the component actions/key
-/// bindings (Space toggles, slider arrows) are registered globally on the
+/// bindings (Space toggles, slider arrows) register globally on the
 /// `App`, once.
 pub struct Base {
     inited: Cell<bool>,
@@ -2161,6 +2161,16 @@ impl ForgeLibrary for Base {
                 }
                 Some(root.into_any_element())
             }
+            // Menu parts also render standalone so a showcase can show each
+            // one outside a `base.Menu` popup.
+            "MenuItem" => Some(menu_item(view, node, key, cx).into_any_element()),
+            "MenuLinkItem" => Some(menu_link_item(view, node, key, cx).into_any_element()),
+            "MenuCheckboxItem" => Some(menu_checkbox_item(view, node, key, cx).into_any_element()),
+            "MenuRadioItem" | "RadioItem" => Some(menu_radio_item(node, key).into_any_element()),
+            "MenuGroupLabel" => Some(menu_group_label(node, key).into_any_element()),
+            "MenuSeparator" => Some(MenuSeparator::new().into_any_element()),
+            "MenuGroup" => Some(self.menu_group(view, node, key, cx).into_any_element()),
+            "Submenu" => Some(self.submenu(view, node, key, cx).into_any_element()),
             _ => None,
         }
     }

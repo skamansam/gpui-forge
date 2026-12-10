@@ -170,7 +170,7 @@ elements:
     component: gpui_apple_hig::color_well::MacColorWell
     children: none
     props:
-      color: string
+      color: color
       disabled: bool
     events: {click:}
 

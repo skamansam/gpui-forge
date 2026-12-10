@@ -57,6 +57,18 @@
 		localStorage.setItem(STORE, yaml);
 	});
 
+	// Preview theme — persists across pages that embed a canvas, and reaches
+	// the iframe as `?theme=` on load plus a `forge:theme` post on toggle.
+	const STORE_THEME = 'forge-canvas-theme';
+	let dark = $state(
+		typeof localStorage !== 'undefined'
+			? (localStorage.getItem(STORE_THEME) ?? 'dark') === 'dark'
+			: true,
+	);
+	$effect(() => {
+		localStorage.setItem(STORE_THEME, dark ? 'dark' : 'light');
+	});
+
 	const doc = $derived(F.parse(yaml));
 	const root = $derived(doc ? F.tree(doc) : null);
 	const node = $derived(doc ? F.nodeAt(doc, selected) : null);
@@ -66,10 +78,13 @@
 	// palette: its catalog plus every `use:`-imported library the base marks
 	// compatible. `forge.*` intrinsics stay out of the palette.
 	const docBase = $derived(String(doc?.get('base') ?? ''));
-	// No `base:` in the doc → fall back to a wasm base (list order is
-	// alphabetical, so `bases[0]` may be a native-only base).
+	// No `base:` in the doc → fall back to gpui-kit (the canonical set), then
+	// any wasm-capable base — never an alphabetical native-only base.
 	const baseId = $derived(
-		bases.some((b) => b.id === docBase) ? docBase : (bases.find((b) => b.wasm)?.id ?? 'gpui-kit')
+		bases.some((b) => b.id === docBase)
+			? docBase
+			: (bases.find((b) => b.id === 'gpui-kit' && b.wasm) ?? bases.find((b) => b.wasm))?.id ??
+					'gpui-kit'
 	);
 	const baseDef = $derived(bases.find((b) => b.id === baseId));
 	const catalog = $derived(catalogs[baseDef?.catalog ?? 'gpui-kit'] ?? {});
@@ -184,15 +199,50 @@
 	let copied = $state(false);
 	const encode = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 	const decode = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
-	// Examples and the widget-set demos share one picker (#130).
-	const entries = [
-		...examples.map((e) => ({ title: e.title, yaml: e.yaml, state: e.state })),
-		...showcases.map((s) => ({ title: s.alias ? `${s.title} (${s.alias})` : s.title, yaml: s.yaml, state: undefined as unknown })),
+	// Examples and the widget-set demos share one picker (#130). Entries group
+	// by the document's `base:` — a `use:` demo still previews on its base's
+	// canvas — and sort by title inside each group.
+	type Entry = { title: string; yaml: string; state: unknown; group: string };
+	const docBaseOf = (y: string) => y.match(/^base:\s*(\S+)/m)?.[1] ?? 'gpui-kit';
+	const entries: Entry[] = [
+		...examples.map((e) => ({ title: e.title, yaml: e.yaml, state: e.state, group: docBaseOf(e.yaml) })),
+		...showcases.map((s) => ({
+			title: s.alias ? `${s.title} (${s.alias})` : s.title,
+			yaml: s.yaml,
+			state: undefined as unknown,
+			group: docBaseOf(s.yaml),
+		})),
 	];
+	const baseName = (id: string) => bases.find((b) => b.id === id)?.name ?? id;
+	const entryGroups = [...new Set(entries.map((e) => e.group))]
+		.sort((a, b) => (a === 'gpui-kit' ? -1 : b === 'gpui-kit' ? 1 : a.localeCompare(b)))
+		.map((g) => ({
+			label: baseName(g),
+			items: entries
+				.map((e, i) => ({ e, i }))
+				.filter(({ e }) => e.group === g)
+				.sort((x, y) => x.e.title.localeCompare(y.e.title)),
+		}));
+
+	// The doc text survives a refresh via STORE — remember which example it
+	// came from so the picker can show the same selection (#…).
+	const STORE_EX = 'forge-editor-example';
+	let exIndex = $state(
+		typeof localStorage !== 'undefined' ? +(localStorage.getItem(STORE_EX) ?? -1) : -1,
+	);
 	function loadExample(i: number) {
 		if (i < 0 || !entries[i]) return;
+		exIndex = i;
+		localStorage.setItem(STORE_EX, String(i));
 		yaml = entries[i].yaml;
 		seedFromDoc(entries[i].state);
+	}
+	function reset() {
+		undoStack = [];
+		redoStack = [];
+		selected = [];
+		hooks = [];
+		loadExample(0);
 	}
 	async function share() {
 		history.replaceState(null, '', `#${encode(JSON.stringify({ yaml, state: liveState }))}`);
@@ -221,6 +271,8 @@
 	async function openFile(e: Event) {
 		const file = (e.target as HTMLInputElement).files?.[0];
 		if (!file) return;
+		exIndex = -1;
+		localStorage.removeItem(STORE_EX);
 		const text = await file.text();
 		if (file.name.endsWith('.json')) {
 			const d = F.fromJson(text);
@@ -350,10 +402,13 @@
 		{#if baseId === 'ratatui'}
 			<TuiCanvas {yaml} {bindings} height="calc(100vh - 430px)" ondiagnostics={(d) => (diagnostics = d)} />
 		{:else if baseDef?.wasm}
-			<Canvas {yaml} base={baseId} {bindings} height="calc(100vh - 430px)" ondiagnostics={(d) => (diagnostics = d)}
+			<Canvas {yaml} base={baseId} {bindings} {dark} height="calc(100vh - 430px)" ondiagnostics={(d) => (diagnostics = d)}
 				onhook={(c) => (hooks = [...hooks.slice(-4), c])} onstate={(s) => (liveState = s)} />
 		{:else}
-			<div class="desktop-only">Desktop preview only — the {baseDef?.name ?? baseId} base has no WASM canvas.</div>
+			<div class="desktop-only">
+				<p>Desktop preview only — the {baseDef?.name ?? baseId} base has no WASM canvas.</p>
+				<p class="muted">Run it natively: <code>forge preview path/to/doc.forge.yaml</code></p>
+			</div>
 		{/if}
 		<Diagnostics {diagnostics} />
 		<div class="hooks">
@@ -366,10 +421,16 @@
 	<div class="panel col">
 		<div class="panel-title"><span>doc.forge.yaml</span>
 			<span class="tools">
-				<select title="load an example" onchange={(e) => loadExample(+e.currentTarget.value)}>
+				<select title="load an example" value={exIndex} onchange={(e) => loadExample(+e.currentTarget.value)}>
 					<option value="-1">Examples…</option>
-					{#each entries as ex, i (i)}<option value={i}>{ex.title}</option>{/each}
+					{#each entryGroups as g (g.label)}
+						<optgroup label={g.label}>
+							{#each g.items as { e, i } (i)}<option value={i}>{e.title}</option>{/each}
+						</optgroup>
+					{/each}
 				</select>
+				<button onclick={reset} title="Reset to the default document">Reset</button>
+				<button onclick={() => (dark = !dark)} title="Preview theme">{dark ? 'Dark' : 'Light'}</button>
 				<button onclick={() => fileInput.click()} title="Open .forge.yaml or .json">Open</button>
 				<button onclick={download} title="Download .forge.yaml (Ctrl+S)">Save</button>
 				<button onclick={exportJson} title="Download JSON model">JSON</button>
