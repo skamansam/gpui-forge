@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { parse as parseYaml, isMap } from 'yaml';
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import Canvas, { type Diagnostic } from '#lib/Canvas.svelte';
 	import TuiCanvas from '#lib/TuiCanvas.svelte';
@@ -243,6 +244,12 @@
 {/snippet}
 
 <div class="editor">
+	<p class="parity-note">
+		This is the <strong>web editor</strong> — it composes and previews documents. File IO,
+		native menus, host previews, real dialog windows, themes and project manifests live in
+		<strong>Forge Studio</strong>, the desktop app.
+		<a href={resolve('/releases')}>Download Forge Studio</a>
+	</p>
 	<div class="panel col palette">
 		<div class="panel-title"><span>Components</span>
 			<select value={baseId} title="base component system"
@@ -350,6 +357,9 @@
 
 <style>
 	.editor { display: grid; grid-template-columns: 170px 280px 1fr 1fr; gap: 10px; padding: 12px; }
+	.parity-note { grid-column: 1 / -1; margin: 0 0 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); font-size: 13px; line-height: 1.5; }
+	.parity-note strong { color: var(--fg); }
+	.parity-note a { color: var(--accent-2); margin-left: 6px; white-space: nowrap; }
 	.col { display: flex; flex-direction: column; min-width: 0; }
 	.hint { color: var(--muted); font-size: 12px; margin: 8px 12px; }
 	.desktop-only { flex: 1; display: grid; place-items: center; color: var(--muted); font-size: 13px; padding: 24px; text-align: center; }

@@ -15,7 +15,7 @@
 			name: 'Web editor',
 			href: '/editor',
 			doc: 'editor',
-			blurb: 'Compose documents in the browser — palette, tree, inspector, live WASM canvas, share links. No install.'
+			blurb: 'A browser companion — palette, tree, inspector, live WASM canvas, share links. A subset of Studio: no files, hosts or real dialogs.'
 		},
 		{
 			name: 'Forge Studio',
@@ -48,13 +48,16 @@
 	<p>
 		GPUI Forge keeps interfaces in plain, line-oriented YAML that any editor and diff tool
 		understands, and renders them with real components — natively, or in the browser through
-		WebAssembly. Everything below is the actual renderer, running now.
+		WebAssembly. Forge Studio is the main app — a downloadable desktop workbench. The browser
+		pieces on this site are companions that run the same renderer.
 	</p>
 	<div class="cta">
-		<a class="btn primary" href={resolve('/editor')}>Open the editor</a>
+		<a class="btn primary" href={resolve('/releases')}>Download Forge Studio</a>
+		<a class="btn" href={resolve('/editor')}>Open the web editor</a>
 		<a class="btn" href={resolve('/docs')}>Read the docs</a>
 		<a class="btn" href="https://github.com/skamansam/gpui-forge">GitHub</a>
 	</div>
+	<p class="dl-note">Free and open source — installers for Linux, macOS and Windows.</p>
 </section>
 
 <section class="live">
@@ -184,6 +187,7 @@
 	h1 span { color: var(--accent); }
 	.hero p { color: var(--muted); font-size: 17px; max-width: 720px; margin: 0 auto 24px; }
 	.cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+	.dl-note { color: var(--muted); font-size: 13px; margin: 12px auto 0; }
 	.live { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1200px; margin: 24px auto; padding: 0 24px; }
 	.tui { display: grid; grid-template-columns: 340px 1fr; gap: 32px; align-items: center; max-width: 1200px; margin: 48px auto; padding: 0 24px; }
 	.tui-copy h2 { margin: 0 0 10px; }
