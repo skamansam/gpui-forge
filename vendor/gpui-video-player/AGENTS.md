@@ -18,7 +18,7 @@
 
 GPUI is a UI framework which also provides primitives for state and concurrency management.
 
-GPUI's source code located at [gpui](https://github.com/zed-industries/zed/tree/main/crates/gpui).
+GPUI's source code located at [gpui](https://github.com/zed-industries/gpui/tree/main/crates/gpui).
 
 ## Context
 

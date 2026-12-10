@@ -22,7 +22,7 @@ The public API follows Base UI where its concepts map cleanly to native applicat
 ```toml
 [dependencies]
 base-gpui = { git = "https://github.com/LukeTandjung/base-gpui" }
-gpui = { git = "https://github.com/zed-industries/zed", rev = "1d029c5ff5654fb1b1e8caf4462993c8ee13a133" }
+gpui = { package = "gpui-pre", version = "0.3" }
 ```
 
 ## Usage
