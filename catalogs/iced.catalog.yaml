@@ -142,6 +142,10 @@ elements:
     summary: "Canvas — iced, via Box."
     canvas: Box
     children: any
+    content: label
+    props:
+      label: string
+      height: number
 
   ComboBox:
     icon: circle-dot
@@ -149,6 +153,14 @@ elements:
     summary: "ComboBox — iced, via Combobox."
     canvas: Combobox
     children: any
+    props:
+      options:
+        type: list<string>
+        required: true
+      placeholder: string
+      value:
+        type: string
+        bindable: true
 
   Image:
     icon: circle-dot
@@ -156,6 +168,9 @@ elements:
     summary: "Image — iced, via Image."
     canvas: Image
     children: any
+    props:
+      src: string
+      fit: string
 
   KeyedColumn:
     icon: circle-dot
@@ -170,6 +185,9 @@ elements:
     summary: "Markdown — iced, via TextView."
     canvas: TextView
     children: any
+    content: text
+    props:
+      text: string
 
   PaneGrid:
     icon: circle-dot
@@ -219,6 +237,8 @@ elements:
     summary: "Svg — iced, via Image."
     canvas: Image
     children: any
+    props:
+      src: string
 
   Table:
     icon: circle-dot
@@ -233,6 +253,11 @@ elements:
     summary: "TextEditor — iced, via Editor."
     canvas: Editor
     children: any
+    props:
+      value:
+        type: string
+        bindable: true
+      height: number
 
   VerticalSlider:
     icon: circle-dot

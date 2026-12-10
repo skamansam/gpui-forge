@@ -11,7 +11,7 @@
 
 	type Prop = { type?: string; values?: string[]; default?: unknown; summary?: string } | string;
 	type Element = { summary?: string; content?: string; icon?: string; group?: string; props?: Record<string, Prop>; children?: unknown };
-	type Base = { id: string; name?: string; catalog?: string; wasm?: boolean; libraries?: Record<string, unknown> };
+	type Base = { id: string; name?: string; catalog?: string; wasm?: boolean; wasm_note?: string; libraries?: Record<string, unknown> };
 
 	// The shipped registry — every `bases/*.base.yaml` manifest and every
 	// `catalogs/*.catalog.yaml`, keyed by library id (#98 base picker).
@@ -407,6 +407,7 @@
 		{:else}
 			<div class="desktop-only">
 				<p>Desktop preview only — the {baseDef?.name ?? baseId} base has no WASM canvas.</p>
+				{#if baseDef?.wasm_note}<p class="muted">{baseDef.wasm_note}</p>{/if}
 				<p class="muted">Run it natively: <code>forge preview path/to/doc.forge.yaml</code></p>
 			</div>
 		{/if}

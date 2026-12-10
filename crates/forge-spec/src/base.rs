@@ -18,6 +18,8 @@ pub struct Base {
     pub toolchain: String,
     pub platforms: Vec<String>,
     pub wasm: bool,
+    /// Why there is no wasm canvas — shown in web previews.
+    pub wasm_note: Option<String>,
     /// Theme system + base catalog ids.
     pub theme: String,
     pub catalog: String,
@@ -83,6 +85,10 @@ impl Base {
             toolchain: Self::text(&root, "toolchain"),
             platforms,
             wasm: root["wasm"].as_bool().unwrap_or(false),
+            wasm_note: root
+                .as_mapping()
+                .and_then(|m| m.iter().find(|(k, _)| k.as_str() == Some("wasm_note")))
+                .and_then(|(_, v)| v.as_str().map(str::to_owned)),
             theme: Self::text(&root, "theme"),
             catalog: Self::text(&root, "catalog"),
             license: Self::text(&root, "license").into(),

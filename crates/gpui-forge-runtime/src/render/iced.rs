@@ -10,11 +10,11 @@ use crate::render::{doc_meta, lookup_path, set_path, style_edit_value};
 use forge_spec::catalog::Catalog;
 use forge_spec::{Document, Node, Path, Segment, Unit, Value};
 use iced::widget::{
-    Stack as IcedStack, button, checkbox, column, container, mouse_area, pick_list, progress_bar,
-    radio, row, rule, scrollable, slider, space, text, text_input, toggler, tooltip,
-    vertical_slider,
+    Stack as IcedStack, button, canvas, checkbox, column, combo_box, container, image, markdown,
+    mouse_area, pane_grid, pick_list, progress_bar, radio, row, rule, scrollable, slider, space,
+    svg, text, text_editor, text_input, toggler, tooltip, vertical_slider,
 };
-use iced::{Element, Length};
+use iced::{Element, Length, Pixels, Point, Renderer, Theme};
 use serde_json::Value as Json;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -33,8 +33,45 @@ pub enum Message {
     /// `forge.Preview` — routes a nested view's messages to the right
     /// preview host by id.
     Preview { id: String, msg: Box<Message> },
+    /// `combo_box` — an option was picked: `(node key, value, bound path)`.
+    Combo(String, String, Option<String>),
+    /// `text_editor` — an edit action: `(node key, action, bound path)`.
+    Edit(String, text_editor::Action, Option<String>),
+    /// `pane_grid` — a pane was dropped on a target.
+    PaneDrop(String, pane_grid::Pane, pane_grid::Target),
+    /// `pane_grid` — a split was dragged to a ratio.
+    PaneResize(String, pane_grid::Split, f32),
     /// A placeholder for events a scaffold arm can't express yet.
     Noop,
+}
+
+/// Live widget state that iced keeps outside the view tree. Seeded from the
+/// document in `set_document`, keyed by node path, mutated through `update`.
+enum IcedWidget {
+    Combo {
+        state: combo_box::State<String>,
+        selection: Option<String>,
+    },
+    Editor(text_editor::Content),
+    Panes(pane_grid::State<usize>),
+    /// Parsed once per document — `markdown::view` borrows the items.
+    Markdown(Vec<markdown::Item>),
+}
+
+/// What `seed_widgets` will build — plain data read off the node.
+enum Seed {
+    Combo {
+        options: Vec<String>,
+        selection: Option<String>,
+    },
+    Editor(String),
+    Panes(usize),
+    Markdown(String),
+}
+
+/// Empty string → `None`.
+fn optional(s: String) -> Option<String> {
+    if s.is_empty() { None } else { Some(s) }
 }
 
 /// Called with `hook(args)` when an event fires without a registered hook.
@@ -75,6 +112,9 @@ pub struct ForgeView {
     /// has no `Entity`. The map holds views directly and `update` routes
     /// `Message::Preview` to them).
     previews: HashMap<String, ForgeView>,
+    /// Stateful widgets (combo_box, text_editor, pane_grid, markdown) —
+    /// iced borrows their state in `view`, so it lives here, not in the tree.
+    widgets: HashMap<String, IcedWidget>,
     empty_text: Option<String>,
 }
 
@@ -91,6 +131,7 @@ impl ForgeView {
             on_hook: None,
             on_state: None,
             errors: Vec::new(),
+            widgets: HashMap::new(),
             base_dir: None,
             pick: false,
             placing: false,
@@ -102,6 +143,71 @@ impl ForgeView {
     pub fn set_document(&mut self, doc: Document) {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
+        self.seed_widgets();
+    }
+
+    /// Recurses the tree recording which nodes need live widget state.
+    fn collect_widget_seeds(&self, node: &Node, path: &str, out: &mut Vec<(String, Seed)>) {
+        let seed = match node.element.name.as_str() {
+            "ComboBox" => Some(Seed::Combo {
+                options: self.prop_list(node, "options"),
+                selection: optional(self.prop_text(node, "value")),
+            }),
+            "TextEditor" => Some(Seed::Editor(self.node_text(node))),
+            "PaneGrid" => Some(Seed::Panes(node.children.len().max(1))),
+            "Markdown" => Some(Seed::Markdown(self.node_text(node))),
+            _ => None,
+        };
+        if let Some(seed) = seed {
+            out.push((path.to_owned(), seed));
+        }
+        for (i, child) in node.children.iter().enumerate() {
+            self.collect_widget_seeds(child, &format!("{path}.{i}"), out);
+        }
+    }
+
+    /// A list prop (`options: [a, b]`) → strings.
+    fn prop_list(&self, node: &Node, name: &str) -> Vec<String> {
+        match node.props.iter().find(|(k, _)| k == name).map(|(_, v)| v) {
+            Some(Value::List(items)) => items.iter().map(|v| self.text_of(v)).collect(),
+            Some(v) => {
+                let one = self.text_of(v);
+                if one.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![one]
+                }
+            }
+            None => Vec::new(),
+        }
+    }
+
+    /// Walks the document once and creates the widget state `view` will
+    /// borrow — combo boxes, editors, pane grids, parsed markdown.
+    fn seed_widgets(&mut self) {
+        let mut seeds = Vec::new();
+        if let Some(doc) = &self.doc {
+            self.collect_widget_seeds(&doc.root, "0", &mut seeds);
+        }
+        self.widgets.clear();
+        for (key, seed) in seeds {
+            let widget = match seed {
+                Seed::Combo { options, selection } => IcedWidget::Combo {
+                    state: combo_box::State::with_selection(options, selection.as_ref()),
+                    selection,
+                },
+                Seed::Editor(text) => IcedWidget::Editor(text_editor::Content::with_text(&text)),
+                Seed::Panes(count) => {
+                    let (mut state, first) = pane_grid::State::new(0_usize);
+                    for i in 1..count {
+                        let _ = state.split(pane_grid::Axis::Horizontal, first, i);
+                    }
+                    IcedWidget::Panes(state)
+                }
+                Seed::Markdown(src) => IcedWidget::Markdown(markdown::parse(&src).collect()),
+            };
+            self.widgets.insert(key, widget);
+        }
     }
 
     pub fn set_state(&mut self, state: Json) {
@@ -360,14 +466,47 @@ impl ForgeView {
                     self.write(&path, Json::from(value));
                 }
             }
+            Message::Combo(key, value, bound) => {
+                if let Some(IcedWidget::Combo { selection, .. }) = self.widgets.get_mut(&key) {
+                    *selection = Some(value.clone());
+                }
+                if let Some(bound) = bound {
+                    if let Ok(path) = forge_spec::value::parse_path(&bound) {
+                        self.write(&path, Json::String(value));
+                    }
+                }
+            }
+            Message::Edit(key, action, bound) => {
+                let edited = if let Some(IcedWidget::Editor(content)) = self.widgets.get_mut(&key) {
+                    content.perform(action);
+                    Some(content.text())
+                } else {
+                    None
+                };
+                if let (Some(text), Some(bound)) = (edited, bound) {
+                    if let Ok(path) = forge_spec::value::parse_path(&bound) {
+                        self.write(&path, Json::String(text));
+                    }
+                }
+            }
+            Message::PaneDrop(key, pane, target) => {
+                if let Some(IcedWidget::Panes(state)) = self.widgets.get_mut(&key) {
+                    state.drop(pane, target);
+                }
+            }
+            Message::PaneResize(key, split, ratio) => {
+                if let Some(IcedWidget::Panes(state)) = self.widgets.get_mut(&key) {
+                    state.resize(split, ratio);
+                }
+            }
             Message::Noop => {}
         }
     }
 
     /// iced `view` — the document as an `Element<Message>` tree.
-    pub fn view(&self) -> Element<'static, Message> {
+    pub fn view(&self) -> Element<'_, Message> {
         if let Some(doc) = &self.doc {
-            self.render_node(&doc.root)
+            self.render_node(&doc.root, "0")
         } else if let Some(label) = &self.empty_text {
             container(text(label.clone()))
                 .width(Length::Fill)
@@ -380,7 +519,7 @@ impl ForgeView {
         }
     }
 
-    fn render_node(&self, node: &Node) -> Element<'static, Message> {
+    fn render_node<'a>(&'a self, node: &'a Node, path: &str) -> Element<'a, Message> {
         if node.element.namespace.as_deref() == Some("forge") {
             if node.element.name == "Preview" {
                 let id = self.prop_text(node, "id");
@@ -391,7 +530,7 @@ impl ForgeView {
                 };
                 if let Some(view) = self.previews.get(&id) {
                     if let Some(doc) = view.doc.as_ref() {
-                        let nested = view.render_node(&doc.root);
+                        let nested = view.render_node(&doc.root, "0");
                         return nested.map(move |m| Message::Preview {
                             id: id.clone(),
                             msg: Box::new(m),
@@ -418,19 +557,35 @@ impl ForgeView {
         }
         match node.element.name.as_str() {
             "VStack" => {
-                let children = node.children.iter().map(|c| self.render_node(c));
+                let children = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")));
                 column(children).spacing(8).padding(10).into()
             }
             "HStack" => {
-                let children = node.children.iter().map(|c| self.render_node(c));
+                let children = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")));
                 row(children).spacing(8).padding(10).into()
             }
             "Container" => {
-                let children = node.children.iter().map(|c| self.render_node(c));
+                let children = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")));
                 container(column(children).spacing(8)).padding(10).into()
             }
             "Scrollable" => {
-                let children = node.children.iter().map(|c| self.render_node(c));
+                let children = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")));
                 scrollable(column(children).spacing(8)).into()
             }
             "Text" | "Title" => {
@@ -494,14 +649,19 @@ impl ForgeView {
                 progress_bar(0.0..=100.0, value).into()
             }
             "KeyedColumn" => {
-                let children = node.children.iter().map(|c| self.render_node(c));
+                let children = node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")));
                 column(children).spacing(8).padding(10).into()
             }
             "Stack" => {
                 let children = node
                     .children
                     .iter()
-                    .map(|c| self.render_node(c))
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")))
                     .collect::<Vec<_>>();
                 IcedStack::from_vec(children).into()
             }
@@ -559,19 +719,24 @@ impl ForgeView {
             "Table" => {
                 // Each child renders as a row of its own children — the iced
                 // widget set has no table, so compose one out of rows.
-                let rows = node
-                    .children
-                    .iter()
-                    .map(|r| {
-                        if r.children.is_empty() {
-                            row![self.render_node(r)].spacing(12).into()
-                        } else {
-                            row(r.children.iter().map(|c| self.render_node(c)))
+                let rows =
+                    node.children
+                        .iter()
+                        .enumerate()
+                        .map(|(ri, r)| {
+                            if r.children.is_empty() {
+                                row![self.render_node(r, &format!("{path}.{ri}"))]
+                                    .spacing(12)
+                                    .into()
+                            } else {
+                                row(r.children.iter().enumerate().map(|(ci, c)| {
+                                    self.render_node(c, &format!("{path}.{ri}.{ci}"))
+                                }))
                                 .spacing(12)
                                 .into()
-                        }
-                    })
-                    .collect::<Vec<Element<'_, Message>>>();
+                            }
+                        })
+                        .collect::<Vec<Element<'_, Message>>>();
                 column(rows).spacing(6).into()
             }
             "MouseArea" => {
@@ -579,7 +744,8 @@ impl ForgeView {
                 let content = node
                     .children
                     .iter()
-                    .map(|c| self.render_node(c))
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")))
                     .collect::<Vec<_>>()
                     .pop()
                     .unwrap_or_else(|| text("").into());
@@ -600,17 +766,156 @@ impl ForgeView {
                 let content = node
                     .children
                     .iter()
-                    .map(|c| self.render_node(c))
+                    .enumerate()
+                    .map(|(i, c)| self.render_node(c, &format!("{path}.{i}")))
                     .collect::<Vec<_>>()
                     .pop()
                     .unwrap_or_else(|| text("").into());
                 tooltip(content, text(tip), position).into()
+            }
+            "ComboBox" => {
+                let Some(IcedWidget::Combo { state, selection }) = self.widgets.get(path) else {
+                    return text(format!("ComboBox — missing widget state at {path}")).into();
+                };
+                let key = path.to_owned();
+                let bind = Self::binding_of(node, "value").map(|p| path_to_string(&p));
+                combo_box(
+                    state,
+                    &self.prop_text(node, "placeholder"),
+                    selection.as_ref(),
+                    move |v| Message::Combo(key.clone(), v, bind.clone()),
+                )
+                .into()
+            }
+            "TextEditor" => {
+                let Some(IcedWidget::Editor(content)) = self.widgets.get(path) else {
+                    return text(format!("TextEditor — missing widget state at {path}")).into();
+                };
+                let key = path.to_owned();
+                let bind = Self::binding_of(node, "value").map(|p| path_to_string(&p));
+                let mut editor = text_editor(content)
+                    .on_action(move |a| Message::Edit(key.clone(), a, bind.clone()));
+                editor = editor.min_height(60.0);
+                let h = self.num(node, "height", 0.0);
+                if h > 0.0 {
+                    editor = editor.height(Length::Fixed(h as f32));
+                }
+                editor.into()
+            }
+            "PaneGrid" => {
+                let Some(IcedWidget::Panes(state)) = self.widgets.get(path) else {
+                    return text(format!("PaneGrid — missing widget state at {path}")).into();
+                };
+                let key = path.to_owned();
+                let view_key = key.clone();
+                let drag_key = key.clone();
+                let resize_key = key;
+                let grid = pane_grid::PaneGrid::new(state, move |_pane, &i, _max| {
+                    let content = node
+                        .children
+                        .get(i)
+                        .map(|c| self.render_node(c, &format!("{view_key}.{i}")))
+                        .unwrap_or_else(|| text("").into());
+                    pane_grid::Content::new(content)
+                })
+                .spacing(6)
+                .on_drag(move |event| {
+                    if let pane_grid::DragEvent::Dropped { pane, target } = event {
+                        Message::PaneDrop(drag_key.clone(), pane, target)
+                    } else {
+                        Message::Noop
+                    }
+                })
+                .on_resize(4, move |event| {
+                    Message::PaneResize(resize_key.clone(), event.split, event.ratio)
+                });
+                container(grid)
+                    .padding(4)
+                    .height(Length::FillPortion(1))
+                    .into()
+            }
+            "Markdown" => {
+                let Some(IcedWidget::Markdown(items)) = self.widgets.get(path) else {
+                    return text(format!("Markdown — missing widget state at {path}")).into();
+                };
+                markdown::view(items.iter(), Theme::Dark)
+                    .map(|_uri| Message::Noop)
+                    .into()
+            }
+            "Canvas" => canvas(LabelCanvas {
+                label: self.node_text(node),
+            })
+            .width(Length::Fill)
+            .height(Length::Fixed(self.num(node, "height", 120.0) as f32))
+            .into(),
+            "Image" => {
+                let src = self.prop_text(node, "src");
+                match self.asset_bytes(&src) {
+                    Some(bytes) => iced::widget::image(image::Handle::from_bytes(bytes))
+                        .content_fit(match self.prop_text(node, "fit").as_str() {
+                            "cover" => iced::ContentFit::Cover,
+                            "fill" => iced::ContentFit::Fill,
+                            "none" => iced::ContentFit::None,
+                            "scale-down" => iced::ContentFit::ScaleDown,
+                            _ => iced::ContentFit::Contain,
+                        })
+                        .into(),
+                    None => self.asset_placeholder(node, "Image", &src),
+                }
+            }
+            "Svg" => {
+                let src = self.prop_text(node, "src");
+                match self.asset_bytes(&src) {
+                    Some(bytes) => svg(svg::Handle::from_memory(bytes)).into(),
+                    None => self.asset_placeholder(node, "Svg", &src),
+                }
             }
             _ => {
                 let msg = format!("{} — no iced renderer", node.element.name);
                 text(msg).into()
             }
         }
+    }
+
+    /// `src:` → bytes — `data:` URIs inline, or a file under `base_dir`
+    /// (native preview). Remote URLs are not fetched by this renderer.
+    fn asset_bytes(&self, src: &str) -> Option<Vec<u8>> {
+        if let Some(rest) = src.strip_prefix("data:") {
+            let (meta, data) = rest.split_once(',')?;
+            if meta.ends_with(";base64") {
+                return decode_base64(data);
+            }
+            return Some(data.as_bytes().to_vec());
+        }
+        if src.starts_with("http://") || src.starts_with("https://") {
+            return None;
+        }
+        let path = self.base_dir.as_ref()?.join(src);
+        std::fs::read(path).ok()
+    }
+
+    fn asset_placeholder<'a>(
+        &'a self,
+        node: &'a Node,
+        kind: &str,
+        src: &str,
+    ) -> Element<'a, Message> {
+        let why = if src.is_empty() {
+            format!("{kind} — set src: to a file or data: URI")
+        } else {
+            format!("{kind} — cannot load {src} (remote URLs need the GPUI canvas)")
+        };
+        let label = self.node_text(node);
+        container(column![
+            text(why),
+            if label.is_empty() {
+                text("")
+            } else {
+                text(label)
+            }
+        ])
+        .padding(10)
+        .into()
     }
 }
 
@@ -624,4 +929,141 @@ fn path_to_string(path: &Path) -> String {
         })
         .collect::<Vec<_>>()
         .join(".")
+}
+
+/// Decodes a `data:` URI payload. No dep — only this crate's `Image`/`Svg`
+/// arms call it.
+fn decode_base64(data: &str) -> Option<Vec<u8>> {
+    let table = |b: u8| -> u8 {
+        match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => 255,
+        }
+    };
+    let mut out = Vec::with_capacity(data.len() * 3 / 4);
+    let mut quad = [0u8; 4];
+    let mut qlen = 0;
+    for &b in data.as_bytes() {
+        if b == b'=' || b == b'\n' || b == b'\r' || b == b' ' {
+            continue;
+        }
+        let v = table(b);
+        if v == 255 {
+            return None;
+        }
+        quad[qlen] = v;
+        qlen += 1;
+        if qlen == 4 {
+            out.push((quad[0] << 2) | (quad[1] >> 4));
+            out.push((quad[1] << 4) | (quad[2] >> 2));
+            out.push((quad[2] << 6) | quad[3]);
+            qlen = 0;
+        }
+    }
+    match qlen {
+        3 => {
+            out.push((quad[0] << 2) | (quad[1] >> 4));
+            out.push((quad[1] << 4) | (quad[2] >> 2));
+        }
+        2 => out.push((quad[0] << 2) | (quad[1] >> 4)),
+        _ => {}
+    }
+    Some(out)
+}
+
+/// `Canvas` — draws the node's label inside a bordered region.
+struct LabelCanvas {
+    label: String,
+}
+
+impl canvas::Program<Message> for LabelCanvas {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &Renderer,
+        theme: &Theme,
+        bounds: iced::Rectangle,
+        _cursor: iced::mouse::Cursor,
+    ) -> Vec<canvas::Geometry<Renderer>> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        frame.stroke_rectangle(
+            Point::ORIGIN,
+            bounds.size(),
+            canvas::Stroke::default()
+                .with_color(theme.extended_palette().background.weak.color)
+                .with_width(1.0),
+        );
+        if !self.label.is_empty() {
+            frame.fill_text(canvas::Text {
+                content: self.label.clone(),
+                position: frame.center(),
+                color: theme.extended_palette().background.base.text,
+                size: Pixels(14.0),
+                align_x: iced::alignment::Horizontal::Center.into(),
+                align_y: iced::alignment::Vertical::Center,
+                ..Default::default()
+            });
+        }
+        vec![frame.into_geometry()]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view_of(yaml: &str) -> ForgeView {
+        let (doc, diags) = crate::check::check(yaml, "iced", &crate::check::catalogs());
+        assert!(doc.is_some(), "parse failed: {diags:?}");
+        let mut v = ForgeView::new(crate::check::catalogs());
+        v.set_document(doc.unwrap());
+        v
+    }
+
+    #[test]
+    fn minimal_text_renders() {
+        let v = view_of(
+            "forge: \"1.0\"\nbase: iced\nroot:\n  VStack:\n  children:\n    - Text: \"hello\"\n",
+        );
+        let _el = v.view();
+    }
+
+    #[test]
+    fn editor_svg_panes_render() {
+        let v = view_of(
+            r#"forge: "1.0"
+base: iced
+state:
+  notes: string
+root:
+  VStack:
+  children:
+    - TextEditor:
+      value: bind $notes
+      height: 80
+    - Svg:
+      src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='#0a84ff'/></svg>"
+    - PaneGrid:
+      children:
+        - Text: "left"
+        - Text: "right"
+    - Text: "tail"
+"#,
+        );
+        let _el = v.view();
+    }
+
+    #[test]
+    fn showcase_renders() {
+        let v = view_of(include_str!(
+            "../../../../examples/showcases/iced-showcase.forge.yaml"
+        ));
+        let _el = v.view();
+    }
 }

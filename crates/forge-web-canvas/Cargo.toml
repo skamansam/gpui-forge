@@ -38,7 +38,7 @@ forge-spec.workspace = true
 # Software compositor only on wasm: iced's wgpu path claims the canvas context
 # first. The tiny_skia fallback then panics when softbuffer cannot get a 2d
 # context on the same element.
-iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "web-colors", "crisp", "thread-pool"] }
+iced = { version = "0.14", optional = true, default-features = false, features = ["tiny-skia", "web-colors", "crisp", "thread-pool", "canvas", "image", "svg", "markdown"] }
 # ratatui base (#137): pure-Rust terminal twin — stable-clean on wasm32.
 # default-features=false drops the crossterm backend, which can't build on wasm32.
 ratatui = { version = "0.30", optional = true, default-features = false }

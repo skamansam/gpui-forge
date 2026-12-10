@@ -16,6 +16,8 @@ library:
 toolchain: stable
 platforms: [linux, macos, windows]
 wasm: false
+# Shown in web previews when a doc targets this base.
+wasm_note: gpui 0.2.2 links native windowing (X11, Metal, Direct3D) — it has no wasm32 target.
 theme: guise             # theme system this base consumes
 catalog: guise          # base catalog id (catalogs/guise.catalog.yaml)
 license: MIT
