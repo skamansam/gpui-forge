@@ -12,9 +12,9 @@
 
 	const tools = [
 		{
-			name: 'Web editor',
-			href: '/editor',
-			doc: 'editor',
+			name: 'Playground',
+			href: '/playground',
+			doc: 'playground',
 			blurb: 'A browser companion — palette, tree, inspector, live WASM canvas, share links. A subset of Studio: no files, hosts or real dialogs.'
 		},
 		{
@@ -53,7 +53,7 @@
 	</p>
 	<div class="cta">
 		<a class="btn primary" href={resolve('/releases')}>Download Forge Studio</a>
-		<a class="btn" href={resolve('/editor')}>Open the web editor</a>
+		<a class="btn" href={resolve('/playground')}>Open the playground</a>
 		<a class="btn" href={resolve('/docs')}>Read the docs</a>
 		<a class="btn" href="https://github.com/skamansam/gpui-forge">GitHub</a>
 	</div>

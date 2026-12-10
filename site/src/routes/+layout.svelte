@@ -7,7 +7,7 @@
 	const links = [
 		{ href: resolve('/docs'), label: 'Docs' },
 		{ href: resolve('/examples'), label: 'Examples' },
-		{ href: resolve('/editor'), label: 'Editor' },
+		{ href: resolve('/playground'), label: 'Playground' },
 		{ href: resolve('/releases'), label: 'Releases' }
 	];
 </script>

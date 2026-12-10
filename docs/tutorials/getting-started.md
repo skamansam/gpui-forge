@@ -3,14 +3,14 @@
 Ever wanted to write your app's UI once and run it everywhere? That's the
 idea behind GPUI Forge — a declarative layer over [GPUI](https://www.gpui.rs/).
 You write (or draw) one `.forge.yaml` document. Every tool in the ecosystem
-can read it — the web editor, Forge Studio, and the preview hosts. The
+can read it — the playground, Forge Studio, and the preview hosts. The
 compiler turns it into a native Rust app.
 
 ## The tools
 
 | Tool | What it does |
 |---|---|
-| Web app | Browser editor + example showcase at [gpui-forge.rudeboy.dev](https://gpui-forge.rudeboy.dev) — no install |
+| Web app | Browser playground + example showcase at [gpui-forge.rudeboy.dev](https://gpui-forge.rudeboy.dev) — no install |
 | Forge Studio | Native workbench: palette, outline, inspector, live preview, themes |
 | `forge` CLI | Scaffold, validate, format, build and package apps from documents |
 | `forge-preview-<base>` | Out-of-process preview hosts Studio drives over IPC |
@@ -21,14 +21,14 @@ renders the same everywhere its base runs — that's the whole point.
 ## Requirements
 
 - **Rust** via [rustup](https://rustup.rs) — the workspace builds on stable.
-- **Node.js 20+** — only for hacking on the site/web editor.
+- **Node.js 20+** — only for hacking on the site/playground.
 - **GStreamer** — only if you build `forge-lib-video` (see the
   [format reference](../reference/forge-yaml.md#base-and-library-prerequisites)).
 
 ## Try it in the browser
 
 Don't want to install anything yet? Fair. Open
-[the editor](https://gpui-forge.rudeboy.dev/editor): click components in
+[the playground](https://gpui-forge.rudeboy.dev/playground): click components in
 from the palette, edit props in the inspector, and watch the real gpui-kit
 renderer paint them. The [examples page](https://gpui-forge.rudeboy.dev/examples)
 renders every shipped demo — including ratatui docs drawn as terminal frames.
@@ -94,5 +94,5 @@ base, name the project, choose a folder, and it runs `forge new` for you.
   app-building series
 - [The .forge.yaml format](../reference/forge-yaml.md) — the syntax every tool reads
 - [Forge Studio](../explanation/studio.md) — the native workbench
-- [Web editor](../how-to/editor.md) — the browser app
+- [Playground](../how-to/playground.md) — the browser app
 - [forge CLI](../reference/forge-cli.md) — every command
