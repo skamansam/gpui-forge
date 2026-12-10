@@ -7,7 +7,7 @@ resolver = "3"
 [workspace.package]
 # Release builds stamp the tag's version over this line so `--version`
 # and the update check report the release's number, not the checkout's.
-version = "1.0.5"
+version = "1.0.6"
 edition = "2024"
 publish = false
 repository = "https://github.com/skamansam/gpui-forge"
