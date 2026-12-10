@@ -1,6 +1,6 @@
 // Vendored upstream code — patched locally where pinned, but not ours to lint.
 #![allow(clippy::all)]
-//! A video player library for [gpui](https://github.com/zed-industries/zed/tree/main/crates/gpui)
+//! A video player library for [gpui](https://github.com/zed-industries/gpui/tree/main/crates/gpui)
 //! applications, built on top of GStreamer.
 //!
 //! This library provides efficient video playback with hardware-accelerated rendering

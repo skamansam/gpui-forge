@@ -1,6 +1,6 @@
 # gpui-flow
 
-A node-based flow graph editor for [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), inspired by [React Flow / xyflow](https://reactflow.dev).
+A node-based flow graph editor for [GPUI](https://github.com/zed-industries/gpui/tree/main/crates/gpui), inspired by [React Flow / xyflow](https://reactflow.dev).
 
 Build interactive node graphs, mind maps, workflow editors, and data pipelines in Rust with the same GPU-accelerated framework that powers the [Zed editor](https://zed.dev).
 
