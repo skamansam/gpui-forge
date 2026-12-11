@@ -56,7 +56,7 @@ const PAGE_ORDER = {
 		'studio-projects',
 		'studio-themes',
 		'keys-menus-windows',
-		'editor'
+		'playground'
 	],
 	reference: [
 		'forge-yaml',
@@ -67,6 +67,7 @@ const PAGE_ORDER = {
 		'catalog-manifest',
 		'components',
 		'ratatui-widgets',
+		'adabraka-widgets',
 		'forge-cli',
 		'forge-toml'
 	],
