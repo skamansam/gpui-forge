@@ -13,7 +13,7 @@ use forge_spec::value::parse_path;
 use forge_spec::yaml;
 use forge_spec::{
     BindingMode, Color, Compare, Control, Document, ElementRef, Entries, EventBinding, HandlerRef,
-    Node, Path, PathSegment, Segment, Unit, Value,
+    MenuEntry, Node, Path, PathSegment, Segment, Unit, Value,
 };
 use gpui_base::dock::PanelEvent;
 use gpui_kit::component::Colorize;
@@ -115,6 +115,15 @@ use serde_json::Value as Json;
 pub type HookSink = Rc<dyn Fn(&str, &mut ForgeView, &mut Context<ForgeView>)>;
 
 gpui::actions!(gpui_forge_runtime, [CancelPick, SaveDocument]);
+
+/// A `menus:` item's accelerator or menu-bar activation (#186) — the index
+/// resolves the stored `(call, args)` on the view.
+#[derive(Clone, Debug, Default, PartialEq, gpui::Action)]
+#[action(namespace = gpui_forge_runtime, no_json)]
+pub struct MenuFire {
+    /// Index into `ForgeView::menu_calls`.
+    pub index: usize,
+}
 
 /// A drag payload: `Component` comes from palette items (`insert_component`
 /// handlers), `Node` from existing document nodes (reparent drags).
@@ -249,6 +258,43 @@ fn keymap_key_name(ks: &Keystroke) -> Option<String> {
         if shifted_named { "Shift-" } else { "" },
         base,
     ))
+}
+
+/// The `keymap:`/`menus:` key vocabulary → gpui's lowercase keystroke
+/// string (`"Ctrl-Shift-s"` → `"ctrl-shift-s"`). `None` for keys gpui's
+/// parser can't name.
+fn gpui_keystroke(key: &str) -> Option<String> {
+    let mut parts: Vec<&str> = key.split('-').collect();
+    let base = parts.pop()?;
+    let mut mods = String::new();
+    for m in parts {
+        match m {
+            "Ctrl" => mods.push_str("ctrl-"),
+            "Alt" => mods.push_str("alt-"),
+            "Shift" => mods.push_str("shift-"),
+            _ => return None,
+        }
+    }
+    let named = match base {
+        "Tab" => "tab",
+        "BackTab" => return Some(format!("{mods}shift-tab")),
+        "Enter" => "enter",
+        "Backspace" => "backspace",
+        "Delete" => "delete",
+        "Esc" => "escape",
+        " " => "space",
+        "Up" => "up",
+        "Down" => "down",
+        "Left" => "left",
+        "Right" => "right",
+        "Home" => "home",
+        "End" => "end",
+        "PageUp" => "pageup",
+        "PageDown" => "pagedown",
+        c if c.chars().count() == 1 => return Some(format!("{mods}{}", c.to_lowercase())),
+        _ => return None,
+    };
+    Some(format!("{mods}{named}"))
 }
 
 /// Maps a pointer position inside a stream/local card to its `(col, row)`
@@ -546,6 +592,9 @@ pub struct ForgeView {
     docks: HashMap<String, Entity<DockArea>>,
     /// `Dock` node key → panel id → mounted `ForgePanel` (#183).
     dock_panels: HashMap<String, HashMap<String, Entity<ForgePanel>>>,
+    /// Resolved `(call, args)` per `menus:` item — `MenuFire.index` looks
+    /// up here (#186).
+    menu_calls: Vec<(String, Vec<String>)>,
     /// The shared `ThemeSwitcher` select — one Light/Dark state per view.
     theme_select: Option<Entity<SelectState<Options>>>,
     comboboxes: HashMap<String, Entity<ComboboxState<Vec<SharedString>>>>,
@@ -795,6 +844,7 @@ impl ForgeView {
             resizables: HashMap::new(),
             docks: HashMap::new(),
             dock_panels: HashMap::new(),
+            menu_calls: Vec::new(),
             theme_select: None,
             comboboxes: HashMap::new(),
             carousels: HashMap::new(),
@@ -851,7 +901,78 @@ impl ForgeView {
             }
         }
         self.doc = Some(doc);
+        self.install_menus(cx);
         cx.notify();
+    }
+
+    /// `menus:` → the app menu bar (#186) — `MenuItem::action` carries a
+    /// `MenuFire` index into `menu_calls`, `key:` items also register a
+    /// global `KeyBinding` so accelerators fire from any focus. Called on
+    /// every `set_document` — a doc without `menus:` clears the bar.
+    fn install_menus(&mut self, cx: &mut Context<Self>) {
+        self.menu_calls.clear();
+        let mut bindings = Vec::new();
+        let mut menus = Vec::new();
+        let Some(decls) = self.doc.as_ref().map(|d| d.menus.clone()) else {
+            cx.set_menus(menus);
+            return;
+        };
+        for decl in &decls {
+            let mut items = Vec::new();
+            self.menu_entries(&decl.items, &mut items, &mut bindings);
+            menus.push(gpui_kit::Menu::new(SharedString::from(decl.label.clone())).items(items));
+        }
+        // `bind_keys` first — `set_menus` reads the keymap for the
+        // accelerators it displays.
+        cx.bind_keys(bindings);
+        cx.set_menus(menus);
+    }
+
+    /// Flattens `MenuEntry`s into `MenuItem`s, registering calls and
+    /// accelerators as it goes.
+    fn menu_entries(
+        &mut self,
+        entries: &[MenuEntry],
+        out: &mut Vec<gpui_kit::MenuItem>,
+        bindings: &mut Vec<gpui_kit::KeyBinding>,
+    ) {
+        for entry in entries {
+            match entry {
+                MenuEntry::Separator => out.push(gpui_kit::MenuItem::separator()),
+                MenuEntry::Submenu { label, items } => {
+                    let mut inner = Vec::new();
+                    self.menu_entries(items, &mut inner, bindings);
+                    out.push(gpui_kit::MenuItem::submenu({
+                        let mut m = gpui_kit::Menu::new(SharedString::from(label.clone()));
+                        m.items = inner;
+                        m
+                    }));
+                }
+                MenuEntry::Item {
+                    label,
+                    key,
+                    handler,
+                } => {
+                    let index = self.menu_calls.len();
+                    let args = handler.args.iter().map(|a| self.text(a)).collect();
+                    self.menu_calls.push((handler.name.clone(), args));
+                    if let Some(keystroke) = key.as_deref().and_then(gpui_keystroke) {
+                        // `KeyBinding::new` wants `&'static` — menu keys are
+                        // bounded per document, so leaking is fine.
+                        let keystroke: &'static str = Box::leak(keystroke.into_boxed_str());
+                        bindings.push(gpui_kit::KeyBinding::new(
+                            keystroke,
+                            MenuFire { index },
+                            None,
+                        ));
+                    }
+                    out.push(gpui_kit::MenuItem::action(
+                        SharedString::from(label.clone()),
+                        MenuFire { index },
+                    ));
+                }
+            }
+        }
     }
 
     pub fn set_state(&mut self, state: Json, cx: &mut Context<Self>) {
@@ -9396,6 +9517,7 @@ impl Render for ForgeView {
         let pick_weak = weak.clone();
         let save_weak = weak.clone();
         let keymap_weak = weak.clone();
+        let menu_weak = weak.clone();
         let root = div()
             .id("forge-canvas")
             .size_full()
@@ -9425,6 +9547,14 @@ impl Render for ForgeView {
             .on_action::<SaveDocument>(move |_, _, cx| {
                 try_update(&save_weak, cx, "save", |p, cx| {
                     p.fire_call("save_document", vec![], cx);
+                })
+                .ok();
+            })
+            .on_action::<MenuFire>(move |action, _, cx| {
+                try_update(&menu_weak, cx, "menu", |p, cx| {
+                    if let Some((name, args)) = p.menu_calls.get(action.index).cloned() {
+                        p.fire_call(&name, args, cx);
+                    }
                 })
                 .ok();
             })

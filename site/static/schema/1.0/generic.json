@@ -3,6 +3,50 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "definitions": {
+    "menuItem": {
+      "anyOf": [
+        {
+          "const": "-"
+        },
+        {
+          "properties": {
+            "call": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "call"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/definitions/menuItem"
+              },
+              "type": "array"
+            },
+            "menu": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "menu",
+            "items"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A menu entry — `-`, `{label, key?, call}` or `{menu, items}`."
+    },
     "node": {
       "allOf": [
         {
@@ -117472,6 +117516,16 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "menus": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/definitions/menuItem"
+        },
+        "type": "array"
+      },
+      "description": "Native menu bar (#186) — `MenuName: [items]`. An item is `-` (separator), `{label, key?, call}` or `{menu, items}` for a submenu. `key` also binds the key in every keymap mode.",
       "type": "object"
     },
     "meta": {

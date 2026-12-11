@@ -24,6 +24,10 @@ pub struct Document {
     /// documents without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keymap: Option<Keymap>,
+    /// Top-level `menus:` — the app's native menu bar (#186). `key` on an
+    /// item also binds the key in every keymap mode.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub menus: Vec<MenuDecl>,
     /// Ref blocks — `name: &name` fragments merged into nodes via `<<: *name`.
     /// The fragment is a node's entry-bag (`children:`, props, `style:`…) with
     /// no element head — `element.name` is `""` by convention.
@@ -748,6 +752,32 @@ pub struct KeyBinding {
     /// The logical key name — `j`, `Ctrl-s`, `Shift-Left`.
     pub key: String,
     pub handler: HandlerRef,
+}
+
+/// One top-level menu in `menus:` — a label and its items.
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct MenuDecl {
+    pub label: String,
+    pub items: Vec<MenuEntry>,
+}
+
+/// One entry inside a `menus:` menu.
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub enum MenuEntry {
+    /// A `-` separator.
+    Separator,
+    /// `{label, key?, call}` — `key` is the logical key vocabulary from
+    /// `keymap:` and binds in every mode.
+    Item {
+        label: String,
+        key: Option<String>,
+        handler: HandlerRef,
+    },
+    /// `{menu, items}` — a nested submenu.
+    Submenu {
+        label: String,
+        items: Vec<MenuEntry>,
+    },
 }
 
 #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]

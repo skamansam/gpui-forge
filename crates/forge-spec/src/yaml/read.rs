@@ -6,8 +6,8 @@ use super::tree::{self, Scalar, YNode};
 use crate::SPEC_VERSION;
 use crate::diagnostic::{Diagnostic, Diagnostics, Pos};
 use crate::model::{
-    Case, Compare, Control, Document, ElementRef, EventBinding, Import, KeyBinding, Keymap, Node,
-    Value,
+    Case, Compare, Control, Document, ElementRef, EventBinding, Import, KeyBinding, Keymap,
+    MenuDecl, MenuEntry, Node, Value,
 };
 use crate::source_map::{NodeSpans, SourceMap};
 use crate::value::Quoting;
@@ -195,7 +195,7 @@ impl Reader<'_> {
         let (mut imports, mut meta, mut state, mut dialogs) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut refs = Vec::new();
-        let mut keymap = None;
+        let (mut keymap, mut menus) = (None, Vec::new());
         let (mut saw_version, mut saw_root) = (false, false);
         for (key, val) in entries {
             match key.text.as_str() {
@@ -222,6 +222,7 @@ impl Reader<'_> {
                 "meta" => meta = self.meta(val),
                 "state" => state = self.meta(val),
                 "keymap" => keymap = self.keymap(val),
+                "menus" => menus = self.menus(val),
                 "root" => {
                     saw_root = true;
                     root = self.node(val);
@@ -285,6 +286,7 @@ impl Reader<'_> {
             state,
             dialogs,
             keymap,
+            menus,
             refs,
             root: root?,
             raw: None,
@@ -427,6 +429,94 @@ impl Reader<'_> {
             }
         }
         Some(Keymap { mode, bindings })
+    }
+
+    /// The top-level `menus:` block (#186) — `MenuName: [items]`. An item
+    /// is `-` (separator), `{label, key?, call}` or `{menu, items}` for a
+    /// submenu.
+    fn menus(&mut self, val: YNode) -> Vec<MenuDecl> {
+        let mut menus = Vec::new();
+        for (key, val) in self.mapping(val, "`menus`") {
+            menus.push(MenuDecl {
+                label: key.text,
+                items: self.menu_items(val),
+            });
+        }
+        menus
+    }
+
+    fn menu_items(&mut self, val: YNode) -> Vec<MenuEntry> {
+        match val {
+            YNode::Seq(items, _) => items
+                .iter()
+                .filter_map(|item| self.menu_item(item))
+                .collect(),
+            YNode::Scalar(s) if s.is_null() => Vec::new(),
+            other => {
+                self.hint(
+                    other.pos(),
+                    "`menus` entries must be lists",
+                    "start each item with `- `",
+                );
+                Vec::new()
+            }
+        }
+    }
+
+    fn menu_item(&mut self, val: &YNode) -> Option<MenuEntry> {
+        match val {
+            YNode::Scalar(s) if s.text.trim() == "-" => Some(MenuEntry::Separator),
+            YNode::Map(entries, _) => {
+                let (mut label, mut key, mut call, mut menu) = (None, None, None, None);
+                let mut items = Vec::new();
+                for (k, v) in entries {
+                    match k.text.as_str() {
+                        "label" => label = self.text(v.clone()),
+                        "key" => key = self.text(v.clone()),
+                        "call" => call = Some((k.pos, self.text(v.clone()))),
+                        "menu" => menu = self.text(v.clone()),
+                        "items" => items = self.menu_items(v.clone()),
+                        other => self.hint(
+                            k.pos,
+                            format!("unknown menu item key `{other}`"),
+                            "expected `label`, `key`, `call`, `menu` or `items`",
+                        ),
+                    }
+                }
+                if let Some(name) = menu {
+                    return Some(MenuEntry::Submenu { label: name, items });
+                }
+                match (label, call) {
+                    (Some(label), Some((pos, Some(text)))) => match parse_handler(&text) {
+                        Ok(handler) => Some(MenuEntry::Item {
+                            label,
+                            key,
+                            handler,
+                        }),
+                        Err(e) => {
+                            self.error(pos, e);
+                            None
+                        }
+                    },
+                    _ => {
+                        self.hint(
+                            val.pos(),
+                            "a menu item needs `label` and `call`",
+                            "write `{label: Save, call: save()}` or `{menu: …, items: […]}`",
+                        );
+                        None
+                    }
+                }
+            }
+            other => {
+                self.hint(
+                    other.pos(),
+                    "menu items are mappings or `-`",
+                    "write `- {label: …, call: …}` or a bare `-` separator",
+                );
+                None
+            }
+        }
     }
 
     /// The `&name` anchor at a node's position, if the value carries one.

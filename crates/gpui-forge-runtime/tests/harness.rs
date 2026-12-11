@@ -177,6 +177,51 @@ root:
         assert_eq!(log.borrow().len(), 2);
     }
 
+    /// #186 — `menus:` accelerators fire in every keymap mode and the
+    /// block round-trips through the YAML writer.
+    #[test]
+    fn menu_keys_fire_in_any_mode() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+state:
+  mode: string
+keymap:
+  mode: $mode
+  normal:
+    j: down()
+menus:
+  File:
+    - label: Save
+      key: Ctrl-s
+      call: save('buf')
+    - "-"
+    - menu: Recent
+      items:
+        - label: Reopen
+          key: Ctrl-r
+          call: reopen()
+root:
+  VStack:
+  children:
+    - Text:
+      text: "hi"
+"#,
+            40,
+            10,
+        )
+        .expect("doc parses");
+        h.set_state(json!({"mode": "normal"}));
+        let log = h.hook_log();
+        h.key("Ctrl-s");
+        h.key("Ctrl-r");
+        assert_eq!(log.borrow().as_slice(), ["save(buf)", "reopen()"]);
+        // And in insert mode too — menu keys ignore the active mode.
+        h.set_state(json!({"mode": "insert"}));
+        h.key("Ctrl-s");
+        assert_eq!(log.borrow().last().map(String::as_str), Some("save(buf)"));
+    }
+
     /// #178 — a bound `CodeEditor` edits through `Action`s: typed keys
     /// write the buffer back to `text` and fire `change`, arrows move the
     /// cursor and `Shift-<arrow>` extends the selection.

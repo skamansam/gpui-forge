@@ -516,6 +516,42 @@ impl ForgeView {
                 }
             }
         }
+        // Menu accelerators bind in every mode (#186) — they resolve after
+        // the keymap so a mode group can still shadow them.
+        if let Some(doc) = &self.doc {
+            for menu in &doc.menus {
+                if let Some(hit) = self.menu_key(&menu.items, key) {
+                    return Some(hit);
+                }
+            }
+        }
+        None
+    }
+
+    /// Finds `key` in a `menus:` item list, recursing into submenus.
+    fn menu_key(
+        &self,
+        items: &[forge_spec::model::MenuEntry],
+        key: &str,
+    ) -> Option<(String, Vec<String>)> {
+        for item in items {
+            match item {
+                forge_spec::model::MenuEntry::Item {
+                    key: Some(k),
+                    handler,
+                    ..
+                } if k == key => {
+                    let args = handler.args.iter().map(|a| self.text_of(a)).collect();
+                    return Some((handler.name.clone(), args));
+                }
+                forge_spec::model::MenuEntry::Submenu { items, .. } => {
+                    if let Some(hit) = self.menu_key(items, key) {
+                        return Some(hit);
+                    }
+                }
+                _ => {}
+            }
+        }
         None
     }
 
