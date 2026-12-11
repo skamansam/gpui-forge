@@ -240,9 +240,10 @@ impl<'a> Validator<'a> {
             let pos = spans.and_then(|s| s.props.get(name)).copied().unwrap_or(at);
             match def.prop(name) {
                 Some(prop) => self.value(element, prop, value, pos),
-                // `tooltip` and `token` are universal props — `token`
-                // echoes in every event the element emits (#180).
-                None if name == "tooltip" || name == "token" => {}
+                // `tooltip`, `token` and `panel` are universal props —
+                // `token` echoes in every event the element emits (#180),
+                // `panel` names the dock pane a `Dock` child fills (#183).
+                None if matches!(name.as_str(), "tooltip" | "token" | "panel") => {}
                 None => {
                     let known: Vec<&str> = def.props.iter().map(|p| p.name.as_str()).collect();
                     self.hint(

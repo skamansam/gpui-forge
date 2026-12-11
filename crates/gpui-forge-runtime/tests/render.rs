@@ -46,6 +46,25 @@ root:
         - {line: 1, kind: added}
 "#;
 
+/// #183 — a `Dock` declares its pane registry in `panels:` and children
+/// claim panes with `panel:` — both must parse without diagnostics.
+const DOCK_DOC: &str = r#"forge: "1.0"
+base: gpui-kit
+
+root:
+  Dock:
+  panels:
+    - "explorer|Explorer||left"
+    - "console|Console||bottom"
+  show: [explorer]
+  children:
+    - Text: center content
+    - VStack:
+      panel: explorer
+      children:
+        - Text: tree
+"#;
+
 /// A no-op adapter. Registered on the shell to prove nested previews share
 /// the parent's `libraries` (alias.Name elements render instead of the
 /// "not provided by this adapter" placeholder).
@@ -174,6 +193,15 @@ fn forge_view_integration() {
             b.borrow().last().map(String::as_str),
             Some("oops(etag-7, second)")
         );
+
+        // #183 — the Dock doc validates: `panels`/`show` are catalog props
+        // and `panel` on a child is a universal prop, so no hints.
+        let (_, dock_diags) = check::check(
+            DOCK_DOC,
+            gpui_forge_runtime::base::BASE_ID,
+            &check::catalogs(),
+        );
+        assert!(dock_diags.is_empty(), "{dock_diags:?}");
 
         std::process::exit(0);
     });

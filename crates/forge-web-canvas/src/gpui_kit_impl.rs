@@ -188,9 +188,7 @@ pub fn update_state_batch(json: &str) -> Result<(), JsValue> {
 /// the `token:`-matched node, else the root's (#180).
 #[wasm_bindgen]
 pub fn push_error(token: &str, message: &str) {
-    with_view(|view, cx| {
-        view.update(cx, |view, cx| view.push_error(token, message, cx))
-    });
+    with_view(|view, cx| view.update(cx, |view, cx| view.push_error(token, message, cx)));
 }
 
 /// Replaces the view state that bindings read from and write to.

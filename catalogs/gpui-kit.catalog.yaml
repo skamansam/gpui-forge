@@ -1185,6 +1185,21 @@ elements:
         values: [Left, Center, Right]
     children: any
 
+  Dock:
+    icon: layout-panel
+    group: Windows
+    summary: Docked pane layout; `panels` declares the pane registry and each child's `panel` names the pane it fills.
+    component: gpui_base::dock::DockArea
+    props:
+      panels:
+        type: list<string>
+        summary: Pane registry entries as `id|title|icon|side`; side is left, right, bottom or center.
+      show:
+        type: list<string>
+        bindable: true
+        summary: Pane ids to show; absent means every pane shows.
+    children: any
+
   Resizable:
     icon: expand
     group: Windows

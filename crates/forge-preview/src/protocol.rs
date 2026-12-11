@@ -25,7 +25,10 @@ pub enum HostMsg {
     /// bindings on the `token:`-matched node, else the root's (#180).
     /// `{"cmd":"error","token":"<etag>","message":"<what happened>"}`.
     #[allow(dead_code)] // not every host maps it yet
-    Error { token: String, message: String },
+    Error {
+        token: String,
+        message: String,
+    },
     Theme {
         /// `dead_code`: protocol.rs compiles into every host binary — each
         /// host reads the fields it can map.

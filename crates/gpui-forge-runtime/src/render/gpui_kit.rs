@@ -15,6 +15,7 @@ use forge_spec::{
     BindingMode, Color, Compare, Control, Document, ElementRef, Entries, EventBinding, HandlerRef,
     Node, Path, PathSegment, Segment, Unit, Value,
 };
+use gpui_base::dock::PanelEvent;
 use gpui_kit::component::Colorize;
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::WindowExt;
@@ -44,6 +45,9 @@ use gpui_kit::component::date_picker::{DatePicker, DatePickerState};
 use gpui_kit::component::description_list::{DescriptionItem, DescriptionList};
 use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffState};
+use gpui_kit::component::dock::{
+    DockArea, DockPlacement, DockSkin, PanelBuildContext, register_panel,
+};
 use gpui_kit::component::empty::{
     Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
 };
@@ -494,6 +498,11 @@ pub struct ForgeView {
     /// sibling or ancestor id toggling is enough. A fresh state lays panels
     /// out at their minimums. Owning the entity keeps user-dragged sizes alive.
     resizables: HashMap<String, Entity<ResizableState>>,
+    /// `Dock` node key → its `DockArea` — kept across renders so the user
+    /// layout (drags, resizes) survives state writes (#183).
+    docks: HashMap<String, Entity<DockArea>>,
+    /// `Dock` node key → panel id → mounted `ForgePanel` (#183).
+    dock_panels: HashMap<String, HashMap<String, Entity<ForgePanel>>>,
     /// The shared `ThemeSwitcher` select — one Light/Dark state per view.
     theme_select: Option<Entity<SelectState<Options>>>,
     comboboxes: HashMap<String, Entity<ComboboxState<Vec<SharedString>>>>,
@@ -741,6 +750,8 @@ impl ForgeView {
             project_iconset: None,
             selects: HashMap::new(),
             resizables: HashMap::new(),
+            docks: HashMap::new(),
+            dock_panels: HashMap::new(),
             theme_select: None,
             comboboxes: HashMap::new(),
             carousels: HashMap::new(),
@@ -4487,6 +4498,71 @@ impl ForgeView {
             .collect()
     }
 
+    /// Mounts pane `id` of the `key` dock if missing: builds its
+    /// `ForgePanel`, registers the name in `PanelRegistry` so
+    /// `DockArea::load` can rebuild it, and adds it at `placement` (#183).
+    fn ensure_dock_panel(
+        &mut self,
+        key: &str,
+        area: &Entity<DockArea>,
+        id: &str,
+        title: &str,
+        placement: DockPlacement,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let panels = self.dock_panels.entry(key.to_owned()).or_default();
+        if panels.contains_key(id) {
+            return;
+        }
+        let name: &'static str = Box::leak(format!("forge.{id}").into_boxed_str());
+        let owner = cx.weak_entity();
+        let panel: Entity<ForgePanel> = cx.new(|cx| ForgePanel {
+            name,
+            tab: SharedString::from(title.to_owned()),
+            visible: true,
+            node: Node::default(),
+            key: String::new(),
+            owner: owner.clone(),
+            focus_handle: cx.focus_handle(),
+        });
+        register_panel(cx, name, {
+            let dock_key = key.to_owned();
+            let pid = id.to_owned();
+            let tab = SharedString::from(title.to_owned());
+            move |_ctx: PanelBuildContext, _window, cx| {
+                // A registry rebuild borrows the mounted panel's node; the
+                // owner rewrites it on its next render pass either way.
+                let (node, key) = owner
+                    .upgrade()
+                    .and_then(|v| {
+                        v.read(cx)
+                            .dock_panels
+                            .get(&dock_key)
+                            .and_then(|m| m.get(&pid))
+                            .map(|p| {
+                                let p = p.read(cx);
+                                (p.node.clone(), p.key.clone())
+                            })
+                    })
+                    .unwrap_or_default();
+                std::sync::Arc::new(cx.new(|cx| ForgePanel {
+                    name,
+                    tab: tab.clone(),
+                    visible: true,
+                    node,
+                    key,
+                    owner: owner.clone(),
+                    focus_handle: cx.focus_handle(),
+                })) as std::sync::Arc<dyn gpui_base::dock::PanelView>
+            }
+        });
+        area.update(cx, |a, cx| {
+            a.add_panel(panel.clone(), placement, None, window, cx)
+        });
+        panels.insert(id.to_owned(), panel);
+    }
+
     /// The catalog a node's element defs come from — its namespace when set,
     /// else the document's base catalog, else the first (gpui-kit). Foreign-
     /// base nodes inside previews resolve props against their own library.
@@ -7694,6 +7770,83 @@ impl ForgeView {
             }
             "TableHead" => self.table_head(node).into_any_element(),
             "TableCell" => self.table_cell(node).into_any_element(),
+            "Dock" => {
+                // #183 — `panels:` declares the pane registry
+                // ("id|title|icon|side"), each child's `panel:` prop names the
+                // pane it fills (a child without `panel:` is the center), and
+                // `show:` — usually bound — selects which declared panes are
+                // visible. Panels keep their place when hidden; the DockArea
+                // entity persists across renders so user drags survive.
+                let area = match self.docks.get(key) {
+                    Some(area) => area.clone(),
+                    None => {
+                        let (area, _skin) = DockSkin::dock_area(
+                            SharedString::from(key.to_owned()),
+                            None,
+                            window,
+                            cx,
+                        );
+                        self.docks.insert(key.to_owned(), area.clone());
+                        area
+                    }
+                };
+                if let Some(value) = self.prop(node, "panels").cloned() {
+                    for entry in self.list(&value) {
+                        let mut parts = entry.splitn(4, '|');
+                        let Some(id) = parts.next().map(str::trim).filter(|s| !s.is_empty()) else {
+                            continue;
+                        };
+                        let title = parts.next().map(str::trim).unwrap_or(id).to_owned();
+                        let side = parts.nth(1).map(str::trim).unwrap_or("left");
+                        let placement = match side {
+                            "right" => DockPlacement::Right,
+                            "bottom" | "top" => DockPlacement::Bottom,
+                            "center" => DockPlacement::Center,
+                            _ => DockPlacement::Left,
+                        };
+                        self.ensure_dock_panel(key, &area, id, &title, placement, window, cx);
+                    }
+                }
+
+                // Point each pane at its child node; the pane's own render
+                // pass calls back into `render_node` with it.
+                for (i, child) in node.children.iter().enumerate() {
+                    let pid = self.prop_text(child, "panel").unwrap_or_else(|| {
+                        if i == 0 {
+                            "center".to_owned()
+                        } else {
+                            String::new()
+                        }
+                    });
+                    if pid.is_empty() {
+                        continue;
+                    }
+                    let placement = if pid == "center" {
+                        DockPlacement::Center
+                    } else {
+                        DockPlacement::Left
+                    };
+                    self.ensure_dock_panel(key, &area, &pid, &pid, placement, window, cx);
+                    let node_key = format!("{key}/{i}");
+                    self.dock_panels[key][&pid].update(cx, |p, _| {
+                        p.node = child.clone();
+                        p.key = node_key;
+                    });
+                }
+
+                // `show:` gates visibility; absent → every pane shows.
+                let show: Option<Vec<String>> = self.prop(node, "show").map(|v| self.list(v));
+                if let Some(panels_map) = self.dock_panels.get(key) {
+                    for (pid, panel) in panels_map.iter() {
+                        let visible = match &show {
+                            Some(ids) => pid == "center" || ids.iter().any(|i| i == pid),
+                            None => true,
+                        };
+                        panel.update(cx, |p, _| p.visible = visible);
+                    }
+                }
+                area.clone().into_any_element()
+            }
             "Resizable" => {
                 let panels: Vec<ResizablePanel> = node
                     .children
@@ -10185,6 +10338,59 @@ enum GutterMark {
     Added,
     Changed,
     Removed,
+}
+
+/// A `Dock` child mounted into the docking layout (#183). The panel
+/// renders on its own entity update — after the owner's `render` has
+/// returned — so delegating back into `render_node` doesn't re-borrow
+/// `ForgeView`. `node`/`key` are refreshed by the owner's render pass.
+struct ForgePanel {
+    /// `panel_name()` must be `&'static` — the name is leaked once.
+    name: &'static str,
+    tab: SharedString,
+    visible: bool,
+    node: Node,
+    key: String,
+    owner: WeakEntity<ForgeView>,
+    focus_handle: FocusHandle,
+}
+
+impl gpui_base::dock::Panel for ForgePanel {
+    fn panel_name(&self) -> &'static str {
+        self.name
+    }
+
+    fn visible(&self, _: &App) -> bool {
+        self.visible
+    }
+}
+
+impl gpui_kit::component::dock::Panel for ForgePanel {
+    fn tab_name(&self, _: &App) -> Option<SharedString> {
+        Some(self.tab.clone())
+    }
+
+    fn title(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.tab.clone()
+    }
+}
+
+impl EventEmitter<PanelEvent> for ForgePanel {}
+
+impl Focusable for ForgePanel {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Render for ForgePanel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.owner
+            .update(cx, |view, vcx| {
+                view.render_node(&self.node.clone(), &self.key.clone(), window, vcx)
+            })
+            .unwrap_or_else(|_| div().into_any_element())
+    }
 }
 
 fn size(name: &str) -> Size {
