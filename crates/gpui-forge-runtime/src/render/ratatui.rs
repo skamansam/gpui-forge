@@ -644,11 +644,7 @@ impl ForgeView {
                 if !token.is_empty() {
                     args.insert(0, token.clone());
                 }
-                (
-                    e.event.clone(),
-                    e.handler.name.clone(),
-                    args,
-                )
+                (e.event.clone(), e.handler.name.clone(), args)
             })
             .collect()
     }

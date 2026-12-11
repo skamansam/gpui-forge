@@ -109,7 +109,8 @@ pub mod iced {
                     log.borrow_mut().push(call.to_owned());
                 })
             };
-            self.view.set_sinks(sink, Rc::new(|_: &Json, _: &mut ForgeView| {}));
+            self.view
+                .set_sinks(sink, Rc::new(|_: &Json, _: &mut ForgeView| {}));
             log
         }
 
@@ -131,8 +132,8 @@ pub mod ratatui {
     use crate::check;
     use crate::render::ratatui::ForgeView;
     use forge_spec::diagnostic::Diagnostic;
-    use ratatui::backend::TestBackend;
     use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
     use serde_json::Value as Json;
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -198,7 +199,8 @@ pub mod ratatui {
                     log.borrow_mut().push(call.to_owned());
                 })
             };
-            self.view.set_sinks(sink, Rc::new(|_: &Json, _: &mut ForgeView| {}));
+            self.view
+                .set_sinks(sink, Rc::new(|_: &Json, _: &mut ForgeView| {}));
             log
         }
 
@@ -209,8 +211,8 @@ pub mod ratatui {
 
         /// The current frame as plain text, one line per row.
         pub fn text(&mut self) -> String {
-            let mut term = Terminal::new(TestBackend::new(self.size.0, self.size.1))
-                .expect("test backend");
+            let mut term =
+                Terminal::new(TestBackend::new(self.size.0, self.size.1)).expect("test backend");
             term.draw(|f| self.view.render(f)).expect("draw");
             let buf = term.backend().buffer();
             let mut out = String::new();
