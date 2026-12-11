@@ -54,4 +54,8 @@ gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 # expand_rows/expand_cols overflow fix only shipped in 1.0.x. The vendored
 # 0.18.1 backports the safe_add/safe_multiply guards from 1.0.1.
 grid = { path = "vendor/grid" }
+# tui-nodes 0.10.0 unwraps buf.cell_mut on edge cells — edge paths overshoot
+# the clip when the field sizes wider than the render area. The vendored
+# crate skips out-of-buffer cells.
+tui-nodes = { path = "vendor/tui-nodes" }
 xattr = { path = "vendor/xattr" }
