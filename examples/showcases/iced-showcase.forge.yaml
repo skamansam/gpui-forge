@@ -5,6 +5,8 @@ state:
   check: bool
   sw: bool
   slider: number
+  fruit: string
+  notes: string
 
 base: iced
 meta:
@@ -17,24 +19,28 @@ root:
       style: {padding: 16px, gap: 12px}
       children:
           # ── generated coverage — every remaining catalog element ──
-          - Canvas:
-            children:
-                  - Text: "in a Canvas"
+          - Canvas: "a Canvas — the program draws this label"
           - ComboBox:
-            children:
-                  - Text: "in a ComboBox"
+            options: [Apples, Oranges, Pears]
+            placeholder: "pick a fruit"
+            value: bind $fruit
           - Image:
-            children:
-                  - Text: "in a Image"
+            src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIElEQVR4nGPgavn/nxLMMGrAsDDA4GLEf0rwqAHDwgAA9IByH+yMl3cAAAAASUVORK5CYII="
+            fit: contain
           - KeyedColumn:
             children:
                   - Text: "in a KeyedColumn"
-          - Markdown:
-            children:
-                  - Text: "in a Markdown"
+          - Markdown: |
+              ## Rendered markdown
+
+              - a bullet
+              - another bullet
+
+              And a **bold** paragraph.
           - PaneGrid:
             children:
-                  - Text: "in a PaneGrid"
+                  - Text: "left pane"
+                  - Text: "right pane"
           - PickList:
             children:
                   - Text: "in a PickList"
@@ -51,14 +57,13 @@ root:
             children:
                   - Text: "in a Stack"
           - Svg:
-            children:
-                  - Text: "in a Svg"
+            src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='#0a84ff'/></svg>"
           - Table:
             children:
                   - Text: "in a Table"
           - TextEditor:
-            children:
-                  - Text: "in a TextEditor"
+            value: bind $notes
+            height: 80
           - VerticalSlider:
             children:
                   - Text: "in a VerticalSlider"

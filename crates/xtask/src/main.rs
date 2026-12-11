@@ -75,8 +75,9 @@ fn run(args: &[&str]) -> bool {
 }
 
 /// Prose files the STE gate never lints: vendored upstream trees and build
-/// output. The AGENTS.md rule applies when a file is touched, so each changed
-/// file is linted in full — docs whole, sources through their comments.
+/// output. The AGENTS.md rule applies when a change touches a file, so the
+/// gate lints each changed file in full — docs whole, sources through their
+/// comments.
 fn prose_excluded(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     name.starts_with("LICENSE")
@@ -214,6 +215,35 @@ fn schemas_cmd(args: &[String]) -> ! {
             std::fs::write(&path, &output.stdout).expect("write schema");
             println!("==> {}", path.display());
         }
+    }
+    // `site/static/themes.json` — the playground's theme editor reads the
+    // bundled gpui-kit theme files through the site, same regeneration
+    // contract as the schemas.
+    let themes_path = root().join("site/static/themes.json");
+    let mut files: Vec<serde_json::Value> = Vec::new();
+    let mut entries: Vec<_> = std::fs::read_dir(root().join("themes"))
+        .expect("themes dir")
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("json"))
+        .collect();
+    entries.sort();
+    for path in entries {
+        let content = std::fs::read_to_string(&path).expect("read theme");
+        let doc: serde_json::Value = serde_json::from_str(&content).expect("parse theme");
+        files.push(serde_json::json!({
+            "file": path.file_stem().unwrap().to_string_lossy(),
+            "doc": doc,
+        }));
+    }
+    let themes_json = serde_json::to_string(&files).expect("themes serialize");
+    if check {
+        if std::fs::read(&themes_path).unwrap_or_default() != themes_json.as_bytes() {
+            stale.push("themes.json".into());
+        }
+    } else {
+        std::fs::write(&themes_path, &themes_json).expect("write themes.json");
+        println!("==> {}", themes_path.display());
     }
     if check && !stale.is_empty() {
         eprintln!(

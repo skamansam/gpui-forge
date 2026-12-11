@@ -45,6 +45,7 @@ enum Feed {
     Document(forge_spec::Document),
     State(serde_json::Value),
     Fire(String, Vec<String>),
+    Theme(iced::Theme),
 }
 
 #[derive(Debug, Clone)]
@@ -56,6 +57,7 @@ enum Message {
 
 struct App {
     view: ForgeView,
+    theme: iced::Theme,
 }
 
 impl App {
@@ -68,6 +70,10 @@ impl App {
                 }
                 Feed::State(state) => self.view.set_state(state),
                 Feed::Fire(name, args) => self.view.fire_call(&name, args),
+                Feed::Theme(theme) => {
+                    self.theme = theme.clone();
+                    self.view.theme = theme;
+                }
             },
             Message::Tick => {}
         }
@@ -105,7 +111,10 @@ pub fn start(_dark: bool, _assets: String) {
                     .discard(),
             ]);
             (
-                App { view },
+                App {
+                    view,
+                    theme: iced::Theme::Dark,
+                },
                 Task::batch([fonts, Task::done(Message::Tick)]),
             )
         },
@@ -113,6 +122,7 @@ pub fn start(_dark: bool, _assets: String) {
         App::view,
     )
     .title("Forge Preview · iced")
+    .theme(|app: &App| app.theme.clone())
     .subscription(|_| {
         Subscription::run(|| {
             FEED_RX
@@ -151,9 +161,84 @@ pub fn set_state(json: &str) {
 #[wasm_bindgen]
 pub fn refresh() {}
 
-/// The page calls this on theme toggles — iced documents carry no theme.
+/// The page calls this on theme toggles.
 #[wasm_bindgen]
-pub fn set_theme(_dark: bool) {}
+pub fn set_theme(dark: bool) {
+    feed(Feed::Theme(if dark {
+        iced::Theme::Dark
+    } else {
+        iced::Theme::Light
+    }));
+}
+
+/// Maps a gpui-kit theme variant name onto iced's builtin themes. The
+/// playground's theme editor posts theme files. The iced canvas picks the
+/// closest builtin by name, or falls back to the variant's mode.
+fn builtin_theme(name: &str, dark: bool) -> iced::Theme {
+    let n = name.to_lowercase();
+    let find = |needle: &str| n.contains(needle);
+    if find("frapp") {
+        iced::Theme::CatppuccinFrappe
+    } else if find("macchiato") {
+        iced::Theme::CatppuccinMacchiato
+    } else if find("mocha") {
+        iced::Theme::CatppuccinMocha
+    } else if find("latte") {
+        iced::Theme::CatppuccinLatte
+    } else if find("nord") {
+        iced::Theme::Nord
+    } else if find("dracula") {
+        iced::Theme::Dracula
+    } else if find("solarized") {
+        if dark {
+            iced::Theme::SolarizedDark
+        } else {
+            iced::Theme::SolarizedLight
+        }
+    } else if find("gruvbox") {
+        if dark {
+            iced::Theme::GruvboxDark
+        } else {
+            iced::Theme::GruvboxLight
+        }
+    } else if find("tokyo") && find("storm") {
+        iced::Theme::TokyoNightStorm
+    } else if find("tokyo") {
+        if dark {
+            iced::Theme::TokyoNight
+        } else {
+            iced::Theme::TokyoNightLight
+        }
+    } else if find("oxocarbon") {
+        iced::Theme::Oxocarbon
+    } else if find("ferra") {
+        iced::Theme::Ferra
+    } else if find("moonfly") {
+        iced::Theme::Moonfly
+    } else if find("nightfly") {
+        iced::Theme::Nightfly
+    } else if dark {
+        iced::Theme::Dark
+    } else {
+        iced::Theme::Light
+    }
+}
+
+/// The theme editor posts a gpui-kit theme file or a single variant —
+/// iced picks the closest builtin theme by name and mode.
+#[wasm_bindgen]
+pub fn apply_theme_json(json: &str) -> Result<(), JsValue> {
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let variant = value["themes"]
+        .as_array()
+        .and_then(|ts| ts.first())
+        .unwrap_or(&value);
+    let name = variant["name"].as_str().unwrap_or("");
+    let dark = variant["mode"].as_str() == Some("dark");
+    feed(Feed::Theme(builtin_theme(name, dark)));
+    Ok(())
+}
 
 /// Fires a `on click:`/`on change:` call by name — the host's inspector.
 #[wasm_bindgen]
