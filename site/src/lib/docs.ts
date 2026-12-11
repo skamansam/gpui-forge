@@ -34,7 +34,11 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'conditionals',
 		'named-areas',
 		'custom-elements',
-		'capstone'
+		'loose-ends',
+		'programming',
+		'capstone',
+		'github',
+		'ai-agent'
 	],
 	'how-to': [
 		'yaml-validation',
@@ -42,6 +46,7 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'studio-editing',
 		'studio-projects',
 		'studio-themes',
+		'keys-menus-windows',
 		'playground'
 	],
 	reference: [
