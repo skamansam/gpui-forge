@@ -6,7 +6,8 @@ use super::tree::{self, Scalar, YNode};
 use crate::SPEC_VERSION;
 use crate::diagnostic::{Diagnostic, Diagnostics, Pos};
 use crate::model::{
-    Case, Compare, Control, Document, ElementRef, EventBinding, Import, Node, Value,
+    Case, Compare, Control, Document, ElementRef, EventBinding, Import, KeyBinding, Keymap, Node,
+    Value,
 };
 use crate::source_map::{NodeSpans, SourceMap};
 use crate::value::Quoting;
@@ -194,6 +195,7 @@ impl Reader<'_> {
         let (mut imports, mut meta, mut state, mut dialogs) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut refs = Vec::new();
+        let mut keymap = None;
         let (mut saw_version, mut saw_root) = (false, false);
         for (key, val) in entries {
             match key.text.as_str() {
@@ -219,6 +221,7 @@ impl Reader<'_> {
                 "use" => imports = self.imports(val),
                 "meta" => meta = self.meta(val),
                 "state" => state = self.meta(val),
+                "keymap" => keymap = self.keymap(val),
                 "root" => {
                     saw_root = true;
                     root = self.node(val);
@@ -281,6 +284,7 @@ impl Reader<'_> {
             meta,
             state,
             dialogs,
+            keymap,
             refs,
             root: root?,
             raw: None,
@@ -381,6 +385,48 @@ impl Reader<'_> {
             meta[i].1 = resolved;
         }
         meta
+    }
+
+    /// The top-level `keymap:` block (#177) — `mode: $var` picks the state
+    /// path the active mode reads from, and every other key is a mode group
+    /// mapping `key: call()`. `*` is the wildcard group.
+    fn keymap(&mut self, val: YNode) -> Option<Keymap> {
+        let mut mode = None;
+        let mut bindings = Vec::new();
+        for (key, val) in self.mapping(val, "`keymap`") {
+            if key.text == "mode" {
+                mode = match self.value(val.clone(), &key, false) {
+                    Some(Value::Binding { path, .. }) => Some(path),
+                    _ => {
+                        self.hint(
+                            key.pos,
+                            "`keymap.mode` must be a binding",
+                            "write `mode: $mode` to name the state var",
+                        );
+                        None
+                    }
+                };
+                continue;
+            }
+            let group = if key.text == "*" {
+                None
+            } else {
+                Some(key.text.clone())
+            };
+            for (k, v) in self.mapping(val, "`keymap` group") {
+                let text = self.text(v);
+                let Some(text) = text else { continue };
+                match parse_handler(&text) {
+                    Ok(handler) => bindings.push(KeyBinding {
+                        mode: group.clone(),
+                        key: k.text,
+                        handler,
+                    }),
+                    Err(e) => self.error(k.pos, e),
+                }
+            }
+        }
+        Some(Keymap { mode, bindings })
     }
 
     /// The `&name` anchor at a node's position, if the value carries one.

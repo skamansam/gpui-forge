@@ -20,6 +20,10 @@ pub struct Document {
     pub state: Vec<(String, String)>,
     /// Top-level `Dialog#name:` declarations, opened by `open_dialog(name)`.
     pub dialogs: Vec<Node>,
+    /// Top-level `keymap:` — modal key bindings (#177). `None` for
+    /// documents without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keymap: Option<Keymap>,
     /// Ref blocks — `name: &name` fragments merged into nodes via `<<: *name`.
     /// The fragment is a node's entry-bag (`children:`, props, `style:`…) with
     /// no element head — `element.name` is `""` by convention.
@@ -722,6 +726,28 @@ impl fmt::Display for ElementRef {
         }
         f.write_str(&self.name)
     }
+}
+
+/// A document's `keymap:` block — modal key bindings resolved before the
+/// focused element sees a key (#177).
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct Keymap {
+    /// The state path holding the active mode — `mode: $mode` in the
+    /// block. `None` reads the `mode` state var by convention.
+    pub mode: Option<Path>,
+    /// Bindings in declaration order — the runtime tries the group matching
+    /// the active mode first, then `*` entries.
+    pub bindings: Vec<KeyBinding>,
+}
+
+/// One `key:` binding inside a `keymap:` group.
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct KeyBinding {
+    /// The group name — `None` for the `*` wildcard group.
+    pub mode: Option<String>,
+    /// The logical key name — `j`, `Ctrl-s`, `Shift-Left`.
+    pub key: String,
+    pub handler: HandlerRef,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]

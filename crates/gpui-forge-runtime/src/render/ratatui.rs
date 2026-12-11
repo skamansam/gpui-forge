@@ -495,10 +495,41 @@ impl ForgeView {
         }
     }
 
+    /// Resolves a key against the document's `keymap:` (#177) — the group
+    /// matching the active mode first, then `*` entries. The mode reads
+    /// from `keymap.mode`'s binding, or the `mode` state var by
+    /// convention. `None` when no binding matches.
+    fn keymap_call(&self, key: &str) -> Option<(String, Vec<String>)> {
+        let keymap = self.doc.as_ref()?.keymap.as_ref()?;
+        let mode_path = keymap
+            .mode
+            .clone()
+            .or_else(|| forge_spec::value::parse_path("mode").ok());
+        let mode = mode_path
+            .and_then(|p| self.lookup(&p).and_then(Json::as_str).map(str::to_owned))
+            .unwrap_or_default();
+        for want in [Some(mode.as_str()), None] {
+            for b in &keymap.bindings {
+                if b.key == key && b.mode.as_deref() == want {
+                    let args = b.handler.args.iter().map(|a| self.text_of(a)).collect();
+                    return Some((b.handler.name.clone(), args));
+                }
+            }
+        }
+        None
+    }
+
     /// Terminal keys — the host reads the tty and forwards them (#112).
     /// `Tab`/`Shift-Tab` cycles focusable inputs. Printable keys write into
     /// the focused input's binding. `Enter`/`Space` fires toggle/select.
     pub fn on_key(&mut self, key: &str) {
+        // `keymap:` resolves before the focused widget (#177) — a mode
+        // group hit shadows the widget's own keys, which is what makes
+        // modal editing possible.
+        if let Some((name, args)) = self.keymap_call(key) {
+            self.fire_call(&name, args);
+            return;
+        }
         let kind = self.focusables.get(self.focused).map(|(_, k, _, _)| *k);
         match (kind, key) {
             (_, "Tab") | (_, "BackTab") => {}

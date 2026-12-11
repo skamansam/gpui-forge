@@ -129,6 +129,54 @@ root:
         assert_eq!(log.borrow().as_slice(), ["oops(etag-7, conflict)"]);
     }
 
+    /// #177 — `keymap:` mode groups gate the same key: `j` moves in
+    /// `normal` mode and inserts in `insert` mode. `*` bindings fire in
+    /// every mode, and unbound keys fall through to the focused widget.
+    #[test]
+    fn keymap_modes_gate_keys() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+state:
+  mode: string
+  src: text
+keymap:
+  mode: $mode
+  normal:
+    j: down()
+    q: quit()
+  insert:
+    Esc: normal()
+  "*":
+    "Ctrl-s": save()
+root:
+  VStack:
+  children:
+    - CodeEditor:
+      text: $src
+"#,
+            40,
+            10,
+        )
+        .expect("doc parses");
+        h.set_state(json!({"mode": "normal", "src": "x"}));
+        let _ = h.text();
+        h.key("Tab");
+        let log = h.hook_log();
+        // `j` hits the normal group — the focused editor never sees it.
+        h.key("j");
+        assert_eq!(log.borrow().as_slice(), ["down()"]);
+        assert_eq!(h.state()["src"], json!("x"));
+        // `*` fires regardless of mode.
+        h.key("Ctrl-s");
+        assert_eq!(log.borrow().as_slice(), ["down()", "save()"]);
+        // In insert mode `j` falls through to the editor and types.
+        h.set_state(json!({"mode": "insert", "src": "x"}));
+        h.key("j");
+        assert_eq!(h.state()["src"], json!("jx"));
+        assert_eq!(log.borrow().len(), 2);
+    }
+
     /// #178 — a bound `CodeEditor` edits through `Action`s: typed keys
     /// write the buffer back to `text` and fire `change`, arrows move the
     /// cursor and `Shift-<arrow>` extends the selection.

@@ -208,6 +208,49 @@ fn pane_key_name(ks: &Keystroke) -> Option<String> {
     Some(name.to_string())
 }
 
+/// GPUI keystroke → the `keymap:` vocabulary — `Ctrl-`/`Alt-`/`Shift-`
+/// prefixes on named keys, `key_char` for characters (Shift rides along in
+/// the glyph). Superset of `pane_key_name`, which drops chords.
+fn keymap_key_name(ks: &Keystroke) -> Option<String> {
+    let base = match ks.key.as_str() {
+        "tab" => Some(if ks.modifiers.shift {
+            "BackTab".to_owned()
+        } else {
+            "Tab".to_owned()
+        }),
+        "enter" => Some("Enter".to_owned()),
+        "backspace" => Some("Backspace".to_owned()),
+        "delete" => Some("Delete".to_owned()),
+        "escape" => Some("Esc".to_owned()),
+        "space" => Some(" ".to_owned()),
+        "up" => Some("Up".to_owned()),
+        "down" => Some("Down".to_owned()),
+        "left" => Some("Left".to_owned()),
+        "right" => Some("Right".to_owned()),
+        "home" => Some("Home".to_owned()),
+        "end" => Some("End".to_owned()),
+        "pageup" => Some("PageUp".to_owned()),
+        "pagedown" => Some("PageDown".to_owned()),
+        k if k.chars().count() == 1 => Some(ks.key_char.clone().unwrap_or_else(|| k.to_owned())),
+        _ => None,
+    }?;
+    // `key_char` already carries Shift for characters; named keys get the
+    // explicit prefix. Tab handled its shift above.
+    let shifted_named =
+        ks.modifiers.shift && ks.key.chars().count() != 1 && base != "BackTab" && base != "Tab";
+    Some(format!(
+        "{}{}{}{}",
+        if ks.modifiers.control || ks.modifiers.platform {
+            "Ctrl-"
+        } else {
+            ""
+        },
+        if ks.modifiers.alt { "Alt-" } else { "" },
+        if shifted_named { "Shift-" } else { "" },
+        base,
+    ))
+}
+
 /// Maps a pointer position inside a stream/local card to its `(col, row)`
 /// cell. The cell comes from the grid's tracked rect and the same monospace
 /// metrics it paints with, so clicks land on the drawn cell. `term_hover`
@@ -3969,6 +4012,30 @@ impl ForgeView {
     }
 
     /// Walks `json` down a spec `Path` — the read side of `set_path`.
+    /// Resolves a key against the document's `keymap:` (#177) — the group
+    /// matching the active mode first, then `*` entries. The mode reads
+    /// from `keymap.mode`'s binding, or the `mode` state var by
+    /// convention. `None` when no binding matches.
+    fn keymap_call(&self, key: &str) -> Option<(String, Vec<String>)> {
+        let keymap = self.doc.as_ref()?.keymap.as_ref()?;
+        let mode_path = keymap
+            .mode
+            .clone()
+            .or_else(|| forge_spec::value::parse_path("mode").ok());
+        let mode = mode_path
+            .and_then(|p| self.lookup(&p).and_then(Json::as_str).map(str::to_owned))
+            .unwrap_or_default();
+        for want in [Some(mode.as_str()), None] {
+            for b in &keymap.bindings {
+                if b.key == key && b.mode.as_deref() == want {
+                    let args = b.handler.args.iter().map(|a| self.text(a)).collect();
+                    return Some((b.handler.name.clone(), args));
+                }
+            }
+        }
+        None
+    }
+
     fn lookup(&self, path: &Path) -> Option<&Json> {
         let mut segments = path.0.iter();
         // `meta.*` reads the document's `meta:` map — a constant namespace.
@@ -9328,6 +9395,7 @@ impl Render for ForgeView {
         let weak = cx.entity().downgrade();
         let pick_weak = weak.clone();
         let save_weak = weak.clone();
+        let keymap_weak = weak.clone();
         let root = div()
             .id("forge-canvas")
             .size_full()
@@ -9357,6 +9425,22 @@ impl Render for ForgeView {
             .on_action::<SaveDocument>(move |_, _, cx| {
                 try_update(&save_weak, cx, "save", |p, cx| {
                     p.fire_call("save_document", vec![], cx);
+                })
+                .ok();
+            })
+            // Document `keymap:` (#177) — keys bubble here only when the
+            // focused widget didn't consume them, so on gpui the keymap is
+            // a fallback layer, not a shadow. Modal documents gate by
+            // moving focus; the ratatui path resolves keymap-first.
+            .on_key_down(move |ev: &KeyDownEvent, _window, cx| {
+                let Some(key) = keymap_key_name(&ev.keystroke) else {
+                    return;
+                };
+                try_update(&keymap_weak, cx, "key", |this, cx| {
+                    if let Some((name, args)) = this.keymap_call(&key) {
+                        this.fire_call(&name, args, cx);
+                        cx.stop_propagation();
+                    }
                 })
                 .ok();
             })

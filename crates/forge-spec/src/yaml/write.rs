@@ -69,6 +69,37 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
             line(&mut out, 2, &format!("{key}: {}", text_scalar(text)));
         }
     }
+    if let Some(keymap) = &doc.keymap
+        && !keymap.bindings.is_empty()
+    {
+        line(&mut out, 0, "keymap:");
+        if let Some(path) = &keymap.mode {
+            line(&mut out, 1, &format!("mode: ${path}"));
+        }
+        // `*` first keeps the declaration order readable — wildcard keys
+        // apply in every mode.
+        for want in [None, Some(())] {
+            for group in keymap
+                .bindings
+                .iter()
+                .map(|b| &b.mode)
+                .collect::<std::collections::BTreeSet<_>>()
+            {
+                if want.is_none() != group.is_none() {
+                    continue;
+                }
+                let name = group.as_deref().unwrap_or("*");
+                line(&mut out, 1, &format!("{}:", text_scalar(name)));
+                for b in keymap.bindings.iter().filter(|b| &b.mode == group) {
+                    line(
+                        &mut out,
+                        2,
+                        &format!("{}: {}", text_scalar(&b.key), handler(&b.handler)),
+                    );
+                }
+            }
+        }
+    }
     // Ref blocks precede every `<<: *name` use — anchors must be defined
     // before their aliases resolve (dialogs and root both live below).
     for (name, fragment) in &doc.refs {
