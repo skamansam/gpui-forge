@@ -117456,6 +117456,24 @@
       "const": "1.0",
       "description": "Forge spec version — quote it: `forge: \"1.0\"`."
     },
+    "keymap": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Mode group — `key: call()` entries.",
+        "type": "object"
+      },
+      "description": "Modal key bindings (#177). `mode: $var` names the state path holding the active mode (default: `mode`); every other key is a mode group — or `*` for all modes — mapping a logical key name to a `call()`.",
+      "properties": {
+        "mode": {
+          "description": "State path the active mode reads from — `mode: $mode`.",
+          "pattern": "^\\$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "meta": {
       "additionalProperties": {
         "type": [

@@ -250,6 +250,22 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
                 "additionalProperties": { "type": ["string", "number", "boolean", "null"] },
             },
             "root": { "$ref": "#/definitions/node" },
+            "keymap": {
+                "type": "object",
+                "description": "Modal key bindings (#177). `mode: $var` names the state path holding the active mode (default: `mode`); every other key is a mode group — or `*` for all modes — mapping a logical key name to a `call()`.",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "pattern": "^\\$",
+                        "description": "State path the active mode reads from — `mode: $mode`.",
+                    },
+                },
+                "additionalProperties": {
+                    "type": "object",
+                    "description": "Mode group — `key: call()` entries.",
+                    "additionalProperties": { "type": "string" },
+                },
+            },
         },
         // `Dialog#name:` declarations. Other unknown top-level keys are
         // fragment slots for `&anchor` declarations, so they stay allowed.
