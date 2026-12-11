@@ -4757,6 +4757,7 @@ impl ForgeView {
     /// Mounts pane `id` of the `key` dock if missing: builds its
     /// `ForgePanel`, registers the name in `PanelRegistry` so
     /// `DockArea::load` can rebuild it, and adds it at `placement` (#183).
+    #[allow(clippy::too_many_arguments)]
     fn ensure_dock_panel(
         &mut self,
         key: &str,
