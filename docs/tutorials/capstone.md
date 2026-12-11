@@ -12,7 +12,7 @@ actually work.
 
 ## What you'll need
 
-- The Inkpad project from [loose ends](loose-ends.md).
+- The Inkpad project from the [programming page](programming.md).
 - `forge` on your PATH, or `cargo run -p forge-cli --` in the checkout.
 - Rust, for the generated app crate.
 
@@ -291,10 +291,10 @@ forge check app.forge.yaml
 forge skeleton --dir app
 ```
 
-`forge skeleton` writes a kept Cargo crate: `app/src/main.rs` plus
-`docs.rs` (every `*.forge.yaml` embedded) and `store.rs` (every `state:`
-declaration merged and seeded). Open `main.rs`. It registers a fallback
-sink that prints unhandled calls:
+The [programming page](programming.md) covers what `forge skeleton`
+writes — a kept Cargo crate with `main.rs`, embedded `docs.rs` and a
+merged `store.rs`. Open `main.rs`. It registers a fallback sink that
+prints unhandled calls:
 
 ```rust
 view.set_sinks(
@@ -447,7 +447,6 @@ The finished Inkpad uses every feature in the series:
 - **Menus and keybindings** — a `menus:` block for the platform menu bar
   and a `keymap:` `*` group for the app shortcuts.
 
-Where next: [the Forge YAML reference](../reference/forge-yaml.md) for
-the full syntax, [the CLI](../reference/forge-cli.md) for `build`,
-`package` and `schema`, and [writing an adapter](../how-to/adapters.md)
-for your own `forge-lib-*` element libraries.
+Where next: [test and ship with GitHub](github.md) for CI and releases,
+or hand it all to [an AI agent](ai-agent.md). For the full syntax, see
+[the Forge YAML reference](../reference/forge-yaml.md).

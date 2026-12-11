@@ -144,7 +144,7 @@ The title-bar dropdown still works too — the two menus share the calls.
 
 ## Where next
 
-The [capstone](capstone.md) pulls every feature — including these —
-into the finished document. For modal keymaps, submenu details and
-per-window declarations, see
+The [programming page](programming.md) adds the Rust layer, then the
+[capstone](capstone.md) pulls every feature into the finished document.
+For modal keymaps, submenu details and per-window declarations, see
 [keys, menus and windows](../how-to/keys-menus-windows.md).
