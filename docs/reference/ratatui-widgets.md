@@ -90,7 +90,7 @@ Layout and text helpers the core set lacks.
 | `Markdown` | [ratatui-markdown](https://crates.io/crates/ratatui-markdown) | Native-only. Bound `offset` scrolls. `width` sets wrap |
 | `AnsiText` | [ansi-to-tui](https://crates.io/crates/ansi-to-tui) | ANSI escapes become styled spans |
 | `Terminal` | ansi-to-tui + `TestBackend` | Paints an ANSI screen as a bordered cell grid. Bound `offset` reads scrollback |
-| `CodeEditor` | [ratatui-code-editor](https://crates.io/crates/ratatui-code-editor) | Native-only. `language` picks the grammar. `original` shows a diff. `folding` and bound `offset` |
+| `CodeEditor` | [ratatui-code-editor](https://crates.io/crates/ratatui-code-editor) | Native-only. `language` picks the grammar. `original` shows a diff. `folding` and bound `offset`. A bound `text` makes it editable — cursor, `Shift-<arrow>` selection, `Ctrl-z`/`Ctrl-y` and `change` on every edit |
 | `BigText` | [tui-big-text](https://crates.io/crates/tui-big-text) | Native-only. 8x8 pixel font. `size` picks the pixel density. `align` |
 | `Image` | [image](https://crates.io/crates/image) | Decodes `src` (resolved on `base_dir`) into `▀` halfblock cells |
 | `QrCode` | [qrcode](https://crates.io/crates/qrcode) | Unicode halfblocks from `data` |

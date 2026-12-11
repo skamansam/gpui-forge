@@ -8,3 +8,9 @@
   gates, the `.forge.yaml` authoring rules, the catalog contract, the base
   architecture and the internal trackers. Published verbatim on the site at
   `/okf/` through `site/scripts/sync-okf.mjs`.
+
+## 2026-12-11
+
+* **Document blocks**: The spec grew `keymap:`, `menus:` and `windows:` top-level blocks plus the
+  universal `token:` and `panel:` props and the `on error:` event. The gpui-kit catalog gained
+  `Dock` and `Editor` `marks:`, and the ratatui `CodeEditor` edits through bound `text`.
