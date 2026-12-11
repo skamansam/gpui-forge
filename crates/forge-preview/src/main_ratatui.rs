@@ -143,6 +143,7 @@ fn main() {
                         .unwrap(),
                     serde_json::Value::String(path),
                 ),
+                HostMsg::Error { token, message } => view.push_error(&token, &message),
                 HostMsg::Theme { dark, colors, .. } => view.set_theme(dark, &colors),
                 HostMsg::Raise => {
                     // The host's terminal is already focused — nothing to raise.

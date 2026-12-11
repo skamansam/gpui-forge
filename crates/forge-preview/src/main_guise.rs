@@ -97,6 +97,9 @@ fn main() {
                                             serde_json::Value::String(path),
                                             cx,
                                         ),
+                                        HostMsg::Error { token, message } => {
+                                            view.push_error(&token, &message, cx);
+                                        }
                                         HostMsg::Theme { dark, colors, .. } => {
                                             // guise installs its Theme as a
                                             // global. Forge theme names don't

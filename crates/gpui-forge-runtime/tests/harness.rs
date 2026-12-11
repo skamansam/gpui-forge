@@ -48,6 +48,31 @@ root:
         let err = Harness::from_yaml("forge: \"1.0\"\nbase: iced\nroot: [unclosed\n");
         assert!(err.is_err());
     }
+
+    #[test]
+    fn error_channel_fires_on_error() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: iced
+root:
+  VStack:
+  on error: oops()
+  children:
+    - Text: "hi"
+"#,
+        )
+        .expect("doc parses");
+        let log = h.hook_log();
+        h.push_error("etag-7", "conflict");
+        assert_eq!(log.borrow().as_slice(), ["oops(etag-7, conflict)"]);
+    }
+
+    #[test]
+    fn unclaimed_error_reports() {
+        let mut h = Harness::from_yaml(DOC).expect("doc parses");
+        h.push_error("etag-7", "conflict");
+        assert_eq!(h.view.take_errors(), ["error[etag-7]: conflict"]);
+    }
 }
 
 #[cfg(feature = "base-ratatui")]
@@ -81,5 +106,26 @@ root:
         let mut h = Harness::from_yaml(DOC, 40, 10).expect("doc parses");
         h.set_state(json!({"tab": 1}));
         assert_eq!(h.state()["tab"], json!(1));
+    }
+
+    #[test]
+    fn error_channel_fires_on_error() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+root:
+  VStack:
+  on error: oops()
+  children:
+    - Text:
+      text: "hi"
+"#,
+            40,
+            10,
+        )
+        .expect("doc parses");
+        let log = h.hook_log();
+        h.push_error("etag-7", "conflict");
+        assert_eq!(log.borrow().as_slice(), ["oops(etag-7, conflict)"]);
     }
 }

@@ -342,6 +342,47 @@ impl ForgeView {
         }
     }
 
+    /// Host→doc error channel (#180) — fires `on error:` bindings on the
+    /// node whose `token:` matches, then the root node's, passing
+    /// `(token, message)` args. Unclaimed errors land in `take_errors`.
+    pub fn push_error(&mut self, token: &str, message: &str, cx: &mut Context<Self>) {
+        let Some(doc) = &self.doc else { return };
+        let mut targets = Vec::new();
+        let mut stack = vec![&doc.root];
+        while let Some(node) = stack.pop() {
+            if !token.is_empty() && self.prop_text(node, "token") == token {
+                targets.push(node);
+            }
+            stack.extend(node.children.iter());
+        }
+        if !targets.iter().any(|n| std::ptr::eq(*n, &doc.root)) {
+            targets.push(&doc.root);
+        }
+        let calls: Vec<(String, Vec<String>)> = targets
+            .into_iter()
+            .flat_map(|node| {
+                node.events
+                    .iter()
+                    .filter(|e| e.event == "error")
+                    .map(|e| {
+                        (
+                            e.handler.name.clone(),
+                            vec![token.to_owned(), message.to_owned()],
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        if calls.is_empty() {
+            self.report(format!("error[{token}]: {message}"));
+            cx.notify();
+            return;
+        }
+        for (name, args) in calls {
+            self.fire_call(&name, args, cx);
+        }
+    }
+
     /// Registers a namespaced-element library: its catalog is merged for
     /// validation/props and `alias.<name>` elements render through it.
     pub fn register_library(&mut self, lib: impl ForgeLibrary + 'static) {
@@ -718,16 +759,20 @@ impl ForgeView {
     }
 
     /// `on <event>` bindings for a node — `(handler, args)` per binding of
-    /// `event`.
+    /// `event`. A `token:` prop resolves now and leads the args so hosts
+    /// can correlate the event with the value they handed out (#180).
     fn events_for(&self, node: &Node, event: &str) -> Vec<(String, Vec<String>)> {
+        let token = self.prop_text(node, "token");
         node.events
             .iter()
             .filter(|e| e.event == event)
             .map(|e| {
-                (
-                    e.handler.name.clone(),
-                    e.handler.args.iter().map(|a| self.text_of(a)).collect(),
-                )
+                let mut args: Vec<String> =
+                    e.handler.args.iter().map(|a| self.text_of(a)).collect();
+                if !token.is_empty() {
+                    args.insert(0, token.clone());
+                }
+                (e.handler.name.clone(), args)
             })
             .collect()
     }

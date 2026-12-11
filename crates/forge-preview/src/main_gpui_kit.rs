@@ -168,6 +168,9 @@ fn main() {
                                                     .collect();
                                                 view.update_state_batch(&writes, cx);
                                             }
+                                            HostMsg::Error { token, message } => {
+                                                view.push_error(&token, &message, cx);
+                                            }
                                             HostMsg::Theme { name, dark, colors } => {
                                                 let config = name.as_deref().and_then(|n| {
                                                     ThemeRegistry::global(cx)

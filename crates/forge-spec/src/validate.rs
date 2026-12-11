@@ -240,7 +240,9 @@ impl<'a> Validator<'a> {
             let pos = spans.and_then(|s| s.props.get(name)).copied().unwrap_or(at);
             match def.prop(name) {
                 Some(prop) => self.value(element, prop, value, pos),
-                None if name == "tooltip" => {}
+                // `tooltip` and `token` are universal props — `token`
+                // echoes in every event the element emits (#180).
+                None if name == "tooltip" || name == "token" => {}
                 None => {
                     let known: Vec<&str> = def.props.iter().map(|p| p.name.as_str()).collect();
                     self.hint(
@@ -258,7 +260,9 @@ impl<'a> Validator<'a> {
             }
         }
         for event in &node.events {
-            if def.event(&event.event).is_none() {
+            // `error` is the universal host→doc channel — the host pushes
+            // errors and the binding fires with `(token, message)` (#180).
+            if event.event != "error" && def.event(&event.event).is_none() {
                 let pos = spans
                     .and_then(|s| s.events.get(&event.event))
                     .copied()

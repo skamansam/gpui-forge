@@ -41,6 +41,8 @@ pub mod iced {
     use crate::render::{ForgeView, Message};
     use forge_spec::diagnostic::Diagnostic;
     use serde_json::Value as Json;
+    use std::cell::RefCell;
+    use std::rc::Rc;
 
     /// An iced `ForgeView` driven headlessly — `send` delivers messages
     /// and `state`/`tree` read the view back.
@@ -91,6 +93,26 @@ pub mod iced {
                 .fire_call(name, args.iter().map(|s| s.to_string()).collect());
         }
 
+        /// Pushes a host error into the document — the `on error:`
+        /// bindings of the `token:`-matched node, else the root's (#180).
+        pub fn push_error(&mut self, token: &str, message: &str) {
+            self.view.push_error(token, message);
+        }
+
+        /// Wires a sink that records every unhandled hook call — the log
+        /// reads back `name(args)` strings.
+        pub fn hook_log(&mut self) -> Rc<RefCell<Vec<String>>> {
+            let log = Rc::new(RefCell::new(Vec::new()));
+            let sink = {
+                let log = log.clone();
+                Rc::new(move |call: &str, _view: &mut ForgeView| {
+                    log.borrow_mut().push(call.to_owned());
+                })
+            };
+            self.view.set_sinks(sink, Rc::new(|_: &Json, _: &mut ForgeView| {}));
+            log
+        }
+
         /// The state bindings read from and write to.
         pub fn state(&self) -> &Json {
             self.view.state()
@@ -112,6 +134,8 @@ pub mod ratatui {
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
     use serde_json::Value as Json;
+    use std::cell::RefCell;
+    use std::rc::Rc;
 
     /// A ratatui `ForgeView` driven headlessly — `key`/`mouse` feed
     /// events and `text` paints the frame into a test backend.
@@ -156,6 +180,26 @@ pub mod ratatui {
         pub fn fire(&mut self, name: &str, args: &[&str]) {
             self.view
                 .fire_call(name, args.iter().map(|s| s.to_string()).collect());
+        }
+
+        /// Pushes a host error into the document — the `on error:`
+        /// bindings of the `token:`-matched node, else the root's (#180).
+        pub fn push_error(&mut self, token: &str, message: &str) {
+            self.view.push_error(token, message);
+        }
+
+        /// Wires a sink that records every unhandled hook call — the log
+        /// reads back `name(args)` strings.
+        pub fn hook_log(&mut self) -> Rc<RefCell<Vec<String>>> {
+            let log = Rc::new(RefCell::new(Vec::new()));
+            let sink = {
+                let log = log.clone();
+                Rc::new(move |call: &str, _view: &mut ForgeView| {
+                    log.borrow_mut().push(call.to_owned());
+                })
+            };
+            self.view.set_sinks(sink, Rc::new(|_: &Json, _: &mut ForgeView| {}));
+            log
         }
 
         /// The state bindings read from and write to.

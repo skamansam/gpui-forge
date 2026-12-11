@@ -21,6 +21,11 @@ pub enum HostMsg {
     /// One sink call and one render for the whole batch.
     #[allow(dead_code)] // not every host maps it yet
     StateBatch(Vec<(String, serde_json::Value)>),
+    /// A host-side error pushed into the document — fires `on error:`
+    /// bindings on the `token:`-matched node, else the root's (#180).
+    /// `{"cmd":"error","token":"<etag>","message":"<what happened>"}`.
+    #[allow(dead_code)] // not every host maps it yet
+    Error { token: String, message: String },
     Theme {
         /// `dead_code`: protocol.rs compiles into every host binary — each
         /// host reads the fields it can map.
@@ -147,6 +152,12 @@ pub fn spawn_reader(tx: mpsc::Sender<HostMsg>) {
                                 .collect(),
                         ));
                     }
+                }
+                Some("error") => {
+                    let _ = tx.send(HostMsg::Error {
+                        token: v["token"].as_str().unwrap_or_default().to_owned(),
+                        message: v["message"].as_str().unwrap_or_default().to_owned(),
+                    });
                 }
                 Some("theme") => {
                     let _ = tx.send(HostMsg::Theme {

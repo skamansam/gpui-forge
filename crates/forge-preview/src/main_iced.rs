@@ -87,6 +87,9 @@ impl Host {
                                 .collect();
                             self.view.update_state_batch(&writes);
                         }
+                        HostMsg::Error { token, message } => {
+                            self.view.push_error(&token, &message);
+                        }
                         HostMsg::Theme { dark, colors, .. } => {
                             // Forge theme names don't resolve in iced — the
                             // wire palette does: build a custom Theme from

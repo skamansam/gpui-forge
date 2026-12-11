@@ -3888,7 +3888,12 @@ impl ForgeView {
         let Some(binding) = node.events.iter().find(|e| e.event == event) else {
             return;
         };
-        let args: Vec<String> = binding.handler.args.iter().map(|a| self.text(a)).collect();
+        let mut args: Vec<String> = binding.handler.args.iter().map(|a| self.text(a)).collect();
+        // `token:` resolves now and leads the args so hosts can correlate
+        // the event with the value they handed out (#180).
+        if let Some(token) = self.prop_text(node, "token").filter(|t| !t.is_empty()) {
+            args.insert(0, token);
+        }
         let name = binding.handler.name.clone();
         // Hook handlers may `entity.update` — possibly reentrantly — so a panic is
         // caught and reported to the host instead of killing the window.
@@ -4700,6 +4705,47 @@ impl ForgeView {
             handler(&args, self, cx);
         } else if let Some(sink) = self.on_hook.clone() {
             sink(&format!("{}({})", name, args.join(", ")), self, cx);
+        }
+    }
+
+    /// Host→doc error channel (#180) — fires `on error:` bindings on the
+    /// node whose `token:` matches, then the root node's, passing
+    /// `(token, message)` args. Unclaimed errors land in `take_errors`.
+    pub fn push_error(&mut self, token: &str, message: &str, cx: &mut Context<Self>) {
+        let Some(doc) = &self.doc else { return };
+        let mut targets = Vec::new();
+        let mut stack = vec![&doc.root];
+        while let Some(node) = stack.pop() {
+            if !token.is_empty() && self.prop_text(node, "token").as_deref() == Some(token) {
+                targets.push(node);
+            }
+            stack.extend(node.children.iter());
+        }
+        if !targets.iter().any(|n| std::ptr::eq(*n, &doc.root)) {
+            targets.push(&doc.root);
+        }
+        let calls: Vec<(String, Vec<String>)> = targets
+            .into_iter()
+            .flat_map(|node| {
+                node.events
+                    .iter()
+                    .filter(|e| e.event == "error")
+                    .map(|e| {
+                        (
+                            e.handler.name.clone(),
+                            vec![token.to_owned(), message.to_owned()],
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        if calls.is_empty() {
+            self.report(format!("error[{token}]: {message}"));
+            cx.notify();
+            return;
+        }
+        for (name, args) in calls {
+            self.fire_call(&name, args, cx);
         }
     }
 

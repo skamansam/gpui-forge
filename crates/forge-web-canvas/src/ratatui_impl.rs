@@ -114,6 +114,16 @@ pub fn term_update_state_batch(id: &str, json: &str) -> String {
     })
 }
 
+/// `term_push_error(id, token, message)` — fires `on error:` bindings on
+/// the `token:`-matched node, else the root's (#180), then returns `{ansi}`.
+#[wasm_bindgen]
+pub fn term_push_error(id: &str, token: &str, message: &str) -> String {
+    with_session(id, |view, w, h| {
+        view.push_error(token, message);
+        ansi(&draw(view, w, h))
+    })
+}
+
 /// `term_close(id)` — drops the session so a destroyed component stops
 /// holding its view.
 #[wasm_bindgen]
