@@ -17,6 +17,7 @@
 		height = '360px',
 		base = 'gpui-kit',
 		dark = true,
+		themeJson = undefined,
 		ondiagnostics = undefined,
 		onhook = undefined,
 		onstate = undefined,
@@ -28,6 +29,7 @@
 		height?: string;
 		base?: string;
 		dark?: boolean;
+		themeJson?: string | undefined;
 		ondiagnostics?: (d: Diagnostic[]) => void;
 		onhook?: (call: string) => void;
 		onstate?: (state: unknown) => void;
@@ -63,9 +65,10 @@
 		if (ready) post({ type: 'forge:render', yaml });
 	});
 	// A theme toggle reaches a live canvas — the iframe also reads `?theme=`
-	// on (re)load so the first frame starts in the right mode.
+	// on (re)load so the first frame starts in the right mode. `themeJson`
+	// carries a theme file the editor posts for bases that take one.
 	$effect(() => {
-		if (ready) post({ type: 'forge:theme', dark });
+		if (ready) post({ type: 'forge:theme', dark, json: themeJson });
 	});
 
 	onMount(() => {
@@ -76,7 +79,7 @@
 				// the effects below do not refire, so push the doc again by hand.
 				if (ready)
 					untrack(() => {
-						post({ type: 'forge:theme', dark });
+						post({ type: 'forge:theme', dark, json: themeJson });
 						post({ type: 'forge:render', yaml, state: $state.snapshot(bindings) ?? {} });
 					});
 				ready = true;

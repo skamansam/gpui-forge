@@ -33,13 +33,13 @@ pub enum Message {
     /// `forge.Preview` — routes a nested view's messages to the right
     /// preview host by id.
     Preview { id: String, msg: Box<Message> },
-    /// `combo_box` — an option was picked: `(node key, value, bound path)`.
+    /// `combo_box` — the user picked an option: `(node key, value, bound path)`.
     Combo(String, String, Option<String>),
     /// `text_editor` — an edit action: `(node key, action, bound path)`.
     Edit(String, text_editor::Action, Option<String>),
-    /// `pane_grid` — a pane was dropped on a target.
+    /// `pane_grid` — the user dropped a pane on a target.
     PaneDrop(String, pane_grid::Pane, pane_grid::Target),
-    /// `pane_grid` — a split was dragged to a ratio.
+    /// `pane_grid` — the user dragged a split to a ratio.
     PaneResize(String, pane_grid::Split, f32),
     /// A placeholder for events a scaffold arm can't express yet.
     Noop,
@@ -91,6 +91,8 @@ pub trait ForgeLibrary {
 
 pub struct ForgeView {
     doc: Option<Document>,
+    /// The canvas theme the host picked — markdown styles read it.
+    pub theme: Theme,
     /// The document's `meta:` map — `{$meta.k}` bindings resolve against it.
     meta: Json,
     pub catalogs: Vec<Catalog>,
@@ -123,6 +125,7 @@ impl ForgeView {
         Self {
             previews: HashMap::new(),
             doc: None,
+            theme: Theme::Dark,
             catalogs,
             meta: Json::Object(Default::default()),
             state: Json::Object(Default::default()),
@@ -838,7 +841,7 @@ impl ForgeView {
                 let Some(IcedWidget::Markdown(items)) = self.widgets.get(path) else {
                     return text(format!("Markdown — missing widget state at {path}")).into();
                 };
-                markdown::view(items.iter(), Theme::Dark)
+                markdown::view(items.iter(), self.theme.clone())
                     .map(|_uri| Message::Noop)
                     .into()
             }

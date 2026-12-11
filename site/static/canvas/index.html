@@ -124,7 +124,11 @@
           sweepVideos();
         } else if (data?.type === 'forge:theme') {
           document.documentElement.classList.toggle('dark', data.dark);
-          guard(() => set_theme(data.dark));
+          // A theme-file JSON (the editor's pick or a user's edit) goes to
+          // apply_theme_json where the base exports it — otherwise the
+          // plain light/dark toggle still works.
+          if (data.json && glue.apply_theme_json) guard(() => glue.apply_theme_json(data.json));
+          else guard(() => set_theme(data.dark));
         }
       });
     </script>

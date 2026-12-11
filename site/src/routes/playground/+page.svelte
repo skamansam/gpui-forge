@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { parse as parseYaml, isMap } from 'yaml';
-	import { resolve } from '$app/paths';
+	import { resolve, asset } from '$app/paths';
 	import { onMount } from 'svelte';
 	import Canvas, { type Diagnostic } from '#lib/Canvas.svelte';
 	import TuiCanvas from '#lib/TuiCanvas.svelte';
@@ -68,6 +68,71 @@
 	$effect(() => {
 		localStorage.setItem(STORE_THEME, dark ? 'dark' : 'light');
 	});
+
+	// Theme editor — pick a bundled theme variant (`cargo xtask schemas` emits
+	// by `cargo xtask schemas`) or post a custom edit. Both persist.
+	const STORE_TPICK = 'forge-canvas-theme-pick';
+	const STORE_TJSON = 'forge-canvas-theme-json';
+	type ThemeVariant = { name: string; mode: string; colors?: Record<string, string> };
+	let themeFiles: { file: string; doc: { name?: string; themes?: ThemeVariant[] } }[] = $state([]);
+	let themePick = $state(
+		typeof localStorage !== 'undefined' ? (localStorage.getItem(STORE_TPICK) ?? '') : '',
+	);
+	let themeJsonCustom = $state(
+		typeof localStorage !== 'undefined' ? (localStorage.getItem(STORE_TJSON) ?? '') : '',
+	);
+	let showThemeEditor = $state(false);
+	let themeDraft = $state('');
+	let themeError = $state('');
+
+	const themeVariants = $derived(
+		themeFiles.flatMap((f, fi) =>
+			(f.doc.themes ?? []).map((v, vi) => ({ fi, vi, label: `${f.doc.name ?? f.file} — ${v.name}`, mode: v.mode })),
+		),
+	);
+	const themeJson = $derived.by(() => {
+		if (themePick === 'custom') return themeJsonCustom || undefined;
+		const [fi, vi] = themePick.split(':').map(Number);
+		const v = themeFiles[fi]?.doc?.themes?.[vi];
+		return v ? JSON.stringify({ name: themeFiles[fi].doc.name, themes: [v] }) : undefined;
+	});
+
+	function pickTheme(value: string) {
+		themePick = value;
+		localStorage.setItem(STORE_TPICK, value);
+		if (value !== 'custom' && value !== '') {
+			const [fi, vi] = value.split(':').map(Number);
+			dark = themeFiles[fi]?.doc?.themes?.[vi]?.mode === 'dark';
+		}
+	}
+
+	function openThemeEditor() {
+		const [fi, vi] = themePick.split(':').map(Number);
+		const v = themeFiles[fi]?.doc?.themes?.[vi];
+		themeDraft =
+			themePick === 'custom' && themeJsonCustom
+				? themeJsonCustom
+				: v
+					? JSON.stringify(v, null, 2)
+					: JSON.stringify({ name: 'My theme', mode: dark ? 'dark' : 'light', colors: {} }, null, 2);
+		themeError = '';
+		showThemeEditor = !showThemeEditor;
+	}
+
+	function applyThemeDraft() {
+		try {
+			const parsed = JSON.parse(themeDraft);
+			themeJsonCustom = JSON.stringify(parsed);
+			localStorage.setItem(STORE_TJSON, themeJsonCustom);
+			themePick = 'custom';
+			localStorage.setItem(STORE_TPICK, 'custom');
+			if (parsed.mode) dark = parsed.mode === 'dark';
+			else if (parsed.themes?.[0]?.mode) dark = parsed.themes[0].mode === 'dark';
+			themeError = '';
+		} catch (e) {
+			themeError = String(e);
+		}
+	}
 
 	const doc = $derived(F.parse(yaml));
 	const root = $derived(doc ? F.tree(doc) : null);
@@ -250,6 +315,14 @@
 		copied = true;
 		setTimeout(() => (copied = false), 1500);
 	}
+	onMount(async () => {
+		try {
+			themeFiles = await (await fetch(asset('themes.json'))).json();
+		} catch {
+			themeFiles = [];
+		}
+	});
+
 	onMount(() => {
 		fetch(canvasAsset('icons.txt'))
 			.then((r) => (r.ok ? r.text() : ''))
@@ -402,7 +475,7 @@
 		{#if baseId === 'ratatui'}
 			<TuiCanvas {yaml} {bindings} height="calc(100vh - 430px)" ondiagnostics={(d) => (diagnostics = d)} />
 		{:else if baseDef?.wasm}
-			<Canvas {yaml} base={baseId} {bindings} {dark} height="calc(100vh - 430px)" ondiagnostics={(d) => (diagnostics = d)}
+			<Canvas {yaml} base={baseId} {bindings} {dark} {themeJson} height="calc(100vh - 430px)" ondiagnostics={(d) => (diagnostics = d)}
 				onhook={(c) => (hooks = [...hooks.slice(-4), c])} onstate={(s) => (liveState = s)} />
 		{:else}
 			<div class="desktop-only">
@@ -410,6 +483,11 @@
 				{#if baseDef?.wasm_note}<p class="muted">{baseDef.wasm_note}</p>{/if}
 				<p class="muted">Run it natively: <code>forge preview path/to/doc.forge.yaml</code></p>
 			</div>
+		{/if}
+		{#if showThemeEditor}
+			<div class="panel-title"><span>theme editor</span><button class="btn small" onclick={applyThemeDraft}>Apply</button></div>
+			<textarea class="state theme" bind:value={themeDraft} spellcheck="false"></textarea>
+			{#if themeError}<div class="err">{themeError}</div>{/if}
 		{/if}
 		<Diagnostics {diagnostics} />
 		<div class="hooks">
@@ -432,6 +510,12 @@
 				</select>
 				<button onclick={reset} title="Reset to the default document">Reset</button>
 				<button onclick={() => (dark = !dark)} title="Preview theme">{dark ? 'Dark' : 'Light'}</button>
+				<select title="canvas theme" value={themePick} onchange={(e) => pickTheme(e.currentTarget.value)}>
+					<option value="">Default theme</option>
+					{#each themeVariants as t (t.fi + ':' + t.vi)}<option value={t.fi + ':' + t.vi}>{t.label}</option>{/each}
+					{#if themeJsonCustom || themePick === 'custom'}<option value="custom">Custom theme</option>{/if}
+				</select>
+				<button onclick={openThemeEditor} title="Edit the canvas theme">Theme…</button>
 				<button onclick={() => fileInput.click()} title="Open .forge.yaml or .json">Open</button>
 				<button onclick={download} title="Download .forge.yaml (Ctrl+S)">Save</button>
 				<button onclick={exportJson} title="Download JSON model">JSON</button>

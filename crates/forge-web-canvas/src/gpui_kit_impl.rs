@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use forge_spec::catalog::Catalog;
 use gpui_forge_runtime::render::ForgeView;
-use gpui_kit::component::theme::{Theme, ThemeMode};
+use gpui_kit::component::theme::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::{prelude::*, *};
 use wasm_bindgen::prelude::*;
 
@@ -194,6 +194,63 @@ pub fn set_theme(dark: bool) {
         apply_theme(dark, cx);
         view.update(cx, |_, cx| cx.notify());
     });
+}
+
+/// Applies a theme the playground's editor posts — either a whole theme
+/// file (`{"name":…, "themes":[…]}`) or a single variant (`{"name":…,
+/// "mode":…, "colors":…}`). Sets registers the file so later posts can
+/// resolve any variant it declares.
+#[wasm_bindgen]
+pub fn apply_theme_json(json: &str) -> Result<(), JsValue> {
+    use gpui_kit::component::theme::ThemeConfig;
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let mut err = None;
+    with_view(|view, cx| {
+        if value.get("themes").is_some() {
+            // A theme file — register it, then apply the variant that
+            // matches the current mode (or the first one).
+            let dark = Theme::global(cx).mode.is_dark();
+            if let Err(e) = ThemeRegistry::global_mut(cx).load_themes_from_str(json) {
+                err = Some(e.to_string());
+                return;
+            }
+            let themes = value["themes"].as_array().cloned().unwrap_or_default();
+            let pick = themes
+                .iter()
+                .filter_map(|t| {
+                    let cfg = ThemeRegistry::global(cx)
+                        .themes()
+                        .get(t["name"].as_str()?)?;
+                    (cfg.mode.is_dark() == dark).then(|| cfg.clone())
+                })
+                .next()
+                .or_else(|| {
+                    themes.iter().find_map(|t| {
+                        ThemeRegistry::global(cx)
+                            .themes()
+                            .get(t["name"].as_str()?)
+                            .cloned()
+                    })
+                });
+            if let Some(config) = pick {
+                Theme::update(cx, |t| t.apply_config(&config));
+            }
+        } else {
+            // A single variant — apply it without touching the registry.
+            match serde_json::from_value::<ThemeConfig>(value.clone()) {
+                Ok(config) => {
+                    Theme::update(cx, |t| t.apply_config(&std::rc::Rc::new(config)));
+                }
+                Err(e) => err = Some(e.to_string()),
+            }
+        }
+        view.update(cx, |_, cx| cx.notify());
+    });
+    match err {
+        Some(e) => Err(JsValue::from_str(&e)),
+        None => Ok(()),
+    }
 }
 
 /// The bundled catalog, for palettes and inspectors on the page.
