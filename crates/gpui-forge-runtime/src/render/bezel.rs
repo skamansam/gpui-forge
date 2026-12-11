@@ -188,6 +188,22 @@ impl ForgeView {
         self.write(path, value, cx);
     }
 
+    /// Applies every write, then fires the sink and notifies once — a
+    /// streaming host pays one render per batch instead of one per write.
+    pub fn update_state_batch(&mut self, writes: &[(Path, Json)], cx: &mut Context<Self>) {
+        if writes.is_empty() {
+            return;
+        }
+        for (path, value) in writes {
+            set_path(&mut self.state, path, value.clone());
+        }
+        if let Some(sink) = self.on_state.clone() {
+            let state = self.state.clone();
+            sink(&state, self, cx);
+        }
+        cx.notify();
+    }
+
     /// Text displayed while the view has no document (used by `forge.Preview`).
     pub fn set_empty_text(&mut self, text: Option<String>) {
         self.empty_text = text;

@@ -97,6 +97,23 @@ pub fn term_resize(id: &str, width: u16, height: u16) -> String {
     })
 }
 
+/// `term_update_state_batch(id, json)` — applies several state writes in
+/// one batch (`{"path.to.key": value}`), then returns `{ansi}`.
+#[wasm_bindgen]
+pub fn term_update_state_batch(id: &str, json: &str) -> String {
+    use forge_spec::value::parse_path;
+    with_session(id, |view, w, h| {
+        if let Ok(obj) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json) {
+            let writes: Vec<(forge_spec::Path, serde_json::Value)> = obj
+                .into_iter()
+                .filter_map(|(k, v)| parse_path(&k).ok().map(|p| (p, v)))
+                .collect();
+            view.update_state_batch(&writes);
+        }
+        ansi(&draw(view, w, h))
+    })
+}
+
 /// `term_close(id)` — drops the session so a destroyed component stops
 /// holding its view.
 #[wasm_bindgen]

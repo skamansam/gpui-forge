@@ -209,6 +209,21 @@ impl ForgeView {
         self.write(path, value);
     }
 
+    /// Applies every write, then fires the state sink once — a streaming
+    /// host pays one sink call per batch instead of one per write.
+    pub fn update_state_batch(&mut self, writes: &[(Path, Json)]) {
+        if writes.is_empty() {
+            return;
+        }
+        for (path, value) in writes {
+            set_path(&mut self.state, path, value.clone());
+        }
+        if let Some(sink) = self.on_state.clone() {
+            let state = self.state.clone();
+            sink(&state, self);
+        }
+    }
+
     pub fn set_empty_text(&mut self, text: Option<String>) {
         self.empty_text = text;
     }

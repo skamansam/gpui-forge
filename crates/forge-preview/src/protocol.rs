@@ -17,6 +17,10 @@ pub enum HostMsg {
     Place(bool),
     Dnd(bool),
     Select(String),
+    /// Batched state writes — `{"cmd":"state-batch","writes":{"a.b":1}}`.
+    /// One sink call and one render for the whole batch.
+    #[allow(dead_code)] // not every host maps it yet
+    StateBatch(Vec<(String, serde_json::Value)>),
     Theme {
         /// `dead_code`: protocol.rs compiles into every host binary — each
         /// host reads the fields it can map.
@@ -132,6 +136,16 @@ pub fn spawn_reader(tx: mpsc::Sender<HostMsg>) {
                 Some("select") => {
                     if let Some(path) = v["path"].as_str() {
                         let _ = tx.send(HostMsg::Select(path.to_string()));
+                    }
+                }
+                Some("state-batch") => {
+                    if let Some(writes) = v["writes"].as_object() {
+                        let _ = tx.send(HostMsg::StateBatch(
+                            writes
+                                .iter()
+                                .map(|(k, val)| (k.clone(), val.clone()))
+                                .collect(),
+                        ));
                     }
                 }
                 Some("theme") => {

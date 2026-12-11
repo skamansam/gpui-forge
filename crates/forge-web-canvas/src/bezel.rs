@@ -163,6 +163,20 @@ pub fn set_state(json: &str) -> Result<(), JsValue> {
     Ok(())
 }
 
+/// Applies several state writes in one batch — `{"path.to.key": value}`.
+#[wasm_bindgen]
+pub fn update_state_batch(json: &str) -> Result<(), JsValue> {
+    use forge_spec::value::parse_path;
+    let obj: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let writes: Vec<(forge_spec::Path, serde_json::Value)> = obj
+        .into_iter()
+        .filter_map(|(k, v)| parse_path(&k).ok().map(|p| (p, v)))
+        .collect();
+    with_view(|view, cx| view.update(cx, |view, cx| view.update_state_batch(&writes, cx)));
+    Ok(())
+}
+
 /// Redraws the canvas — the page calls this after a render.
 #[wasm_bindgen]
 pub fn refresh() {

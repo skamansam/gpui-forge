@@ -853,6 +853,18 @@ impl ForgeView {
         self.write(path, value, cx);
     }
 
+    /// Applies every write, then fires the sink and notifies once. A
+    /// streaming host pays one render per batch instead of one per write.
+    pub fn update_state_batch(&mut self, writes: &[(Path, Json)], cx: &mut Context<Self>) {
+        if writes.is_empty() {
+            return;
+        }
+        for (path, value) in writes {
+            self.write_inner(path, value.clone(), cx);
+        }
+        self.state_changed(cx);
+    }
+
     /// Text displayed while the view has no document (used by `forge.Preview`).
     pub fn set_empty_text(&mut self, text: Option<String>) {
         self.empty_text = text;
@@ -3900,7 +3912,29 @@ impl ForgeView {
     }
 
     fn write(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
+        self.write_inner(path, value, cx);
+        self.state_changed(cx);
+    }
+
+    /// The write half of `write` — no sink, no notify. `update_state_batch`
+    /// runs it per pair and flushes once.
+    fn write_inner(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
         set_path(&mut self.state, path, value.clone());
+        // The linked dialog mirrors `studio.*` writes. The equality guard
+        // keeps the dialog's `on_state` merge from echoing the value back.
+        if matches!(path.0.first(), Some(PathSegment::Field(n)) if n == "studio")
+            && let Some(linked) = self.linked.as_ref().and_then(|l| l.upgrade())
+        {
+            linked.update(cx, |view, cx| {
+                if get_path(view.state(), path) != Some(&value) {
+                    view.update_state(path, value, cx);
+                }
+            });
+        }
+    }
+
+    /// The flush half of `write` — one sink call and one notify.
+    fn state_changed(&mut self, cx: &mut Context<Self>) {
         if let Some(sink) = self.on_state.clone() {
             let state = self.state.clone();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -3914,17 +3948,6 @@ impl ForgeView {
                     .unwrap_or_else(|| "unknown panic".to_owned());
                 self.report(format!("state sink failed: {detail}"));
             }
-        }
-        // The linked dialog mirrors `studio.*` writes. The equality guard
-        // keeps the dialog's `on_state` merge from echoing the value back.
-        if matches!(path.0.first(), Some(PathSegment::Field(n)) if n == "studio")
-            && let Some(linked) = self.linked.as_ref().and_then(|l| l.upgrade())
-        {
-            linked.update(cx, |view, cx| {
-                if get_path(view.state(), path) != Some(&value) {
-                    view.update_state(path, value, cx);
-                }
-            });
         }
         cx.notify();
     }
