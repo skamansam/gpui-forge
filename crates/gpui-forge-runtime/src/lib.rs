@@ -35,6 +35,11 @@ compile_error!(
 ))]
 pub mod render;
 
+/// Headless document testing (#185) — the GPUI-free bases expose a
+/// `Harness` that feeds events and reads state without a window.
+#[cfg(any(feature = "base-ratatui", feature = "base-iced"))]
+pub mod harness;
+
 /// Iconify catalog browsing + vendoring — gpui-kit only (needs `http_client`).
 #[cfg(feature = "base-gpui-kit")]
 pub mod iconify;

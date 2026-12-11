@@ -1,0 +1,85 @@
+//! Harness coverage (#185) — the headless `Harness` feeds events, then
+//! reads state and the element tree, on each GPUI-free base.
+//!
+//! Run: `cargo test -p gpui-forge-runtime --no-default-features
+//! --features base-iced --test harness` (or `base-ratatui`). Under a
+//! GPUI base the file compiles empty — the bases are mutually exclusive.
+
+#[cfg(feature = "base-iced")]
+mod iced {
+    use gpui_forge_runtime::harness::iced::Harness;
+    use serde_json::json;
+
+    const DOC: &str = r#"forge: "1.0"
+base: iced
+state:
+  name: string
+  on: bool
+  level: number
+root:
+  VStack:
+  children:
+    - TextInput:
+      value: bind $name
+    - Checkbox:
+      checked: bind $on
+    - Slider:
+      value: bind $level
+"#;
+
+    #[test]
+    fn feed_events_read_state() {
+        let mut h = Harness::from_yaml(DOC).expect("doc parses");
+        assert!(h.tree().contains("TextInput"), "tree: {}", h.tree());
+
+        h.input("name", "Ada");
+        h.toggle("on", true);
+        h.slide("level", 0.5);
+        assert_eq!(h.state()["name"], json!("Ada"));
+        assert_eq!(h.state()["on"], json!(true));
+        assert_eq!(h.state()["level"], json!(0.5));
+
+        h.set_state(json!({"name": "Grace"}));
+        assert_eq!(h.state()["name"], json!("Grace"));
+    }
+
+    #[test]
+    fn bad_doc_reports_diagnostics() {
+        let err = Harness::from_yaml("forge: \"1.0\"\nbase: iced\nroot: [unclosed\n");
+        assert!(err.is_err());
+    }
+}
+
+#[cfg(feature = "base-ratatui")]
+mod ratatui {
+    use gpui_forge_runtime::harness::ratatui::Harness;
+    use serde_json::json;
+
+    const DOC: &str = r#"forge: "1.0"
+base: ratatui
+state:
+  tab: number
+root:
+  VStack:
+  children:
+    - Tabs:
+      titles: "one\ntwo"
+      selected: $tab
+"#;
+
+    #[test]
+    fn feed_keys_read_state_and_frame() {
+        let mut h = Harness::from_yaml(DOC, 40, 10).expect("doc parses");
+        assert!(h.tree().contains("Tabs"), "tree: {}", h.tree());
+        h.key("Tab");
+        let frame = h.text();
+        assert!(frame.contains("one"), "frame: {frame}");
+    }
+
+    #[test]
+    fn set_state_round_trips() {
+        let mut h = Harness::from_yaml(DOC, 40, 10).expect("doc parses");
+        h.set_state(json!({"tab": 1}));
+        assert_eq!(h.state()["tab"], json!(1));
+    }
+}
