@@ -77,27 +77,23 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
         if let Some(path) = &keymap.mode {
             line(&mut out, 1, &format!("mode: ${path}"));
         }
-        // `*` first keeps the declaration order readable — wildcard keys
-        // apply in every mode.
-        for want in [None, Some(())] {
-            for group in keymap
-                .bindings
-                .iter()
-                .map(|b| &b.mode)
-                .collect::<std::collections::BTreeSet<_>>()
-            {
-                if want.is_none() != group.is_none() {
-                    continue;
-                }
-                let name = group.as_deref().unwrap_or("*");
-                line(&mut out, 1, &format!("{}:", text_scalar(name)));
-                for b in keymap.bindings.iter().filter(|b| &b.mode == group) {
-                    line(
-                        &mut out,
-                        2,
-                        &format!("{}: {}", text_scalar(&b.key), handler(&b.handler)),
-                    );
-                }
+        // Groups emit in first-appearance order so the write preserves the
+        // author's declaration order — the read/write round-trip must hold.
+        let mut groups: Vec<&Option<String>> = Vec::new();
+        for b in &keymap.bindings {
+            if !groups.contains(&&b.mode) {
+                groups.push(&b.mode);
+            }
+        }
+        for group in groups {
+            let name = group.as_deref().unwrap_or("*");
+            line(&mut out, 1, &format!("{}:", text_scalar(name)));
+            for b in keymap.bindings.iter().filter(|b| b.mode == *group) {
+                line(
+                    &mut out,
+                    2,
+                    &format!("{}: {}", text_scalar(&b.key), handler(&b.handler)),
+                );
             }
         }
     }
@@ -106,23 +102,23 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
         for w in &doc.windows {
             line(&mut out, 1, &format!("- name: {}", text_scalar(&w.name)));
             if let Some(t) = &w.title {
-                line(&mut out, 2, &format!("title: {}", text_scalar(t)));
+                line(&mut out, 3, &format!("title: {}", text_scalar(t)));
             }
             if let Some(v) = w.width {
-                line(&mut out, 2, &format!("width: {v}"));
+                line(&mut out, 3, &format!("width: {v}"));
             }
             if let Some(v) = w.height {
-                line(&mut out, 2, &format!("height: {v}"));
+                line(&mut out, 3, &format!("height: {v}"));
             }
             if !w.state.is_empty() {
-                line(&mut out, 2, "state:");
+                line(&mut out, 3, "state:");
                 for (key, text) in &w.state {
-                    line(&mut out, 3, &format!("{key}: {}", text_scalar(text)));
+                    line(&mut out, 5, &format!("{key}: {}", text_scalar(text)));
                 }
             }
             if let Some(root) = &w.root {
-                line(&mut out, 2, "root:");
-                write_node(&mut out, root, 4, false, options);
+                line(&mut out, 3, "root:");
+                write_node(&mut out, root, 5, false, options);
             }
         }
     }
