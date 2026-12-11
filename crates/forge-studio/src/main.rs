@@ -5498,7 +5498,7 @@ fn hl_rows(view: &ForgeView) -> Vec<Json> {
         .unwrap_or_default()
 }
 
-/// Rebuilds `studio.files_highlights` — `glob = color` joined by `;` —
+/// Rebuilds `studio.files_highlights` — `glob = color` joined by `.` —
 /// from the row list. Empty globs drop out. The rest round-trips to the
 /// prefs file verbatim.
 fn hl_sync(view: &mut ForgeView, rows: &[Json], cx: &mut Context<ForgeView>) {

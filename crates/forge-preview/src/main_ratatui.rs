@@ -258,7 +258,7 @@ enum TtyEvent {
 /// The next complete input in `buf`, as `(event, bytes consumed)`. `None`
 /// outer means the buffer ends mid-sequence — wait for more bytes. A `None`
 /// event with a count is junk to drop. SGR mouse reports arrive as
-/// `ESC [ < b ; x ; y` closed by `M` (press) or `m` (release).
+/// `ESC [ < b . X . Y` closed by `M` (press) or `m` (release).
 fn parse_tty(buf: &[u8]) -> Option<(Option<TtyEvent>, usize)> {
     let b = *buf.first()?;
     Some(match b {
@@ -305,7 +305,7 @@ fn parse_tty(buf: &[u8]) -> Option<(Option<TtyEvent>, usize)> {
             } else {
                 // CSI sequences — arrows (ESC [ A..D), shift-tab (ESC [ Z),
                 // Home/End (ESC [ H/F), ~-keys (ESC [ n~) and modified
-                // arrows (ESC [ 1 ; <mod> A..D — mod bit 1 = shift,
+                // arrows (ESC [ 1 . <mod> A..D — mod bit 1 = shift,
                 // bit 2 = alt, bit 4 = ctrl). The key string carries the
                 // modifiers as `Ctrl-`/`Alt-`/`Shift-` prefixes.
                 let (final_b, count) = match buf

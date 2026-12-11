@@ -243,7 +243,7 @@ fn keymap_key_name(ks: &Keystroke) -> Option<String> {
         k if k.chars().count() == 1 => Some(ks.key_char.clone().unwrap_or_else(|| k.to_owned())),
         _ => None,
     }?;
-    // `key_char` already carries Shift for characters; named keys get the
+    // `key_char` already carries Shift for characters. Named keys get the
     // explicit prefix. Tab handled its shift above.
     let shifted_named =
         ks.modifiers.shift && ks.key.chars().count() != 1 && base != "BackTab" && base != "Tab";
@@ -4788,7 +4788,7 @@ impl ForgeView {
             let pid = id.to_owned();
             let tab = SharedString::from(title.to_owned());
             move |_ctx: PanelBuildContext, _window, cx| {
-                // A registry rebuild borrows the mounted panel's node; the
+                // A registry rebuild borrows the mounted panel's node. The
                 // owner rewrites it on its next render pass either way.
                 let (node, key) = owner
                     .upgrade()
@@ -6901,7 +6901,7 @@ impl ForgeView {
                 // `marks:` — git-gutter stripes (#179). The editor has no
                 // mark API, so a canvas overlay paints them at the left edge.
                 // Prepaint reads the *live* scroll offset so stripes track
-                // scroll between Forge renders; a line's stripe spans its
+                // scroll between Forge renders. A line's stripe spans its
                 // full line height and never moves the text.
                 let marks = self
                     .prop(node, "marks")
@@ -8035,7 +8035,7 @@ impl ForgeView {
                 // ("id|title|icon|side"), each child's `panel:` prop names the
                 // pane it fills (a child without `panel:` is the center), and
                 // `show:` — usually bound — selects which declared panes are
-                // visible. Panels keep their place when hidden; the DockArea
+                // visible. Panels keep their place when hidden. The DockArea
                 // entity persists across renders so user drags survive.
                 let area = match self.docks.get(key) {
                     Some(area) => area.clone(),
@@ -8068,7 +8068,7 @@ impl ForgeView {
                     }
                 }
 
-                // Point each pane at its child node; the pane's own render
+                // Point each pane at its child node. The pane's own render
                 // pass calls back into `render_node` with it.
                 for (i, child) in node.children.iter().enumerate() {
                     let pid = self.prop_text(child, "panel").unwrap_or_else(|| {
@@ -8094,7 +8094,7 @@ impl ForgeView {
                     });
                 }
 
-                // `show:` gates visibility; absent → every pane shows.
+                // `show:` gates visibility. Absent → every pane is visible.
                 let show: Option<Vec<String>> = self.prop(node, "show").map(|v| self.list(v));
                 if let Some(panels_map) = self.dock_panels.get(key) {
                     for (pid, panel) in panels_map.iter() {
@@ -9633,7 +9633,7 @@ impl Render for ForgeView {
             // Document `keymap:` (#177) — keys bubble here only when the
             // focused widget didn't consume them, so on gpui the keymap is
             // a fallback layer, not a shadow. Modal documents gate by
-            // moving focus; the ratatui path resolves keymap-first.
+            // moving focus. The ratatui path resolves keymap-first.
             .on_key_down(move |ev: &KeyDownEvent, _window, cx| {
                 let Some(key) = keymap_key_name(&ev.keystroke) else {
                     return;

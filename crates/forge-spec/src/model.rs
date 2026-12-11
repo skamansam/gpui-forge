@@ -29,7 +29,7 @@ pub struct Document {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub menus: Vec<MenuDecl>,
     /// Top-level `windows:` — extra OS windows the document declares
-    /// (#176). Each gets its own view and state root; the host picks the
+    /// (#176). Each gets its own view and state root. The host picks the
     /// timing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<WindowDecl>,

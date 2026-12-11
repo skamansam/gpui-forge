@@ -453,11 +453,11 @@ impl ForgeView {
         self.fire_focused("change");
     }
 
-    /// Key handling for a focused `CodeEditor` (#178) — translate the key
-    /// string to one of the widget's `Action`s, apply it, keep the cursor
-    /// in view, then write the buffer back to the bound `text` and fire
-    /// `change`. `Shift-<arrow>` grows the selection; the tty layer encodes
-    /// it as a `Shift-` prefix.
+    /// Key handling for a focused `CodeEditor` (#178). Translate the key
+    /// string to one of the widget's `Action`s and apply it. Then write
+    /// the buffer back to the bound `text` and fire `change`.
+    /// `Shift-<arrow>` grows the selection. The tty layer encodes it as a
+    /// `Shift-` prefix.
     #[cfg(not(target_arch = "wasm32"))]
     fn code_editor_key(&mut self, key: &str) {
         use ratatui_code_editor::actions::*;
@@ -1306,7 +1306,7 @@ impl ForgeView {
             #[cfg(not(target_arch = "wasm32"))]
             (FocusKind::CodeEditor, "down") => {
                 if let Some(ed) = self.editors.get_mut(&path.to_string()) {
-                    // `cursor_from_mouse` maps the cell to a byte offset;
+                    // `cursor_from_mouse` maps the cell to a byte offset.
                     // `handle_mouse_down` sets the cursor and anchor.
                     if let Some(c) = ed.cursor_from_mouse(col, row, &rect) {
                         ed.handle_mouse_down(c);

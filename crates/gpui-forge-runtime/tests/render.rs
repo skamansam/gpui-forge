@@ -191,7 +191,7 @@ fn forge_view_integration() {
         });
 
         // #180 — a pushed error fires the root's `on error:` with
-        // `(token, message)` args; on a doc without the binding it lands
+        // `(token, message)` args. On a doc without the binding it lands
         // in `take_errors` instead.
         let (err_doc, _) = check::check(
             ERR_DOC,
@@ -211,7 +211,7 @@ fn forge_view_integration() {
             view.push_error("etag-7", "second", cx);
         });
         // `nope` doesn't match the Editor's token — the root's `on error:`
-        // still catches it; unclaimed would have gone to `take_errors`.
+        // still catches it. Unclaimed would have gone to `take_errors`.
         assert_eq!(
             b.borrow().last().map(String::as_str),
             Some("oops(etag-7, second)")
@@ -244,6 +244,6 @@ fn forge_view_integration() {
 
         std::process::exit(0);
     });
-    // Unreachable: the run callback exits the process after the checks.
+    // Unreachable: the run callback exits the process after validation.
     unreachable!()
 }

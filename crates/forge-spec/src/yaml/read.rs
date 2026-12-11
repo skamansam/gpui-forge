@@ -523,7 +523,7 @@ impl Reader<'_> {
     }
 
     /// The top-level `windows:` list (#176) — `{name, title?, width?,
-    /// height?, state?, root?}` entries; `root` is a full node subtree.
+    /// height?, state?, root?}` entries. `Root` is a full node subtree.
     fn windows(&mut self, val: YNode) -> Vec<WindowDecl> {
         let mut windows = Vec::new();
         let items = match val {
