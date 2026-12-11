@@ -235,6 +235,11 @@ elements:
         summary: 'Squiggle markers: a list of `{line, col, end_col?, severity?,
           message, hint?}` maps (1-based line/col, severity error|warning|info|hint).
           Usually bound — `$studio.markers` — and fed by `forge check`.'
+      marks:
+        type: list<map>
+        summary: 'Gutter stripes: a list of `{line, kind}` maps (1-based line,
+          kind added|changed|removed). Usually bound — `$file.marks` — and fed
+          by the host''s diff (#179).'
       disabled:
         type: bool
         default: false

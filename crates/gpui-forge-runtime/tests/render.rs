@@ -31,6 +31,21 @@ root:
       on click: go()
 "#;
 
+/// #180 — a document that claims host errors: `on error:` on the root and a
+/// `token:`'d Editor with `marks:` (#179) so the props parse without hints.
+const ERR_DOC: &str = r#"forge: "1.0"
+base: gpui-kit
+
+root:
+  VStack:
+  on error: oops()
+  children:
+    - Editor:
+      token: etag-7
+      marks:
+        - {line: 1, kind: added}
+"#;
+
 /// A no-op adapter. Registered on the shell to prove nested previews share
 /// the parent's `libraries` (alias.Name elements render instead of the
 /// "not provided by this adapter" placeholder).
@@ -132,6 +147,34 @@ fn forge_view_integration() {
             );
             assert!(src.contains("gap"), "{src}");
         });
+
+        // #180 — a pushed error fires the root's `on error:` with
+        // `(token, message)` args; on a doc without the binding it lands
+        // in `take_errors` instead.
+        let (err_doc, _) = check::check(
+            ERR_DOC,
+            gpui_forge_runtime::base::BASE_ID,
+            &check::catalogs(),
+        );
+        view.update(cx, |view, cx| {
+            view.set_document(err_doc.unwrap(), cx);
+            view.push_error("etag-7", "conflict", cx);
+        });
+        assert_eq!(
+            b.borrow().last().map(String::as_str),
+            Some("oops(etag-7, conflict)")
+        );
+        view.update(cx, |view, cx| {
+            view.push_error("nope", "unclaimed", cx);
+            view.push_error("etag-7", "second", cx);
+        });
+        // `nope` doesn't match the Editor's token — the root's `on error:`
+        // still catches it; unclaimed would have gone to `take_errors`.
+        assert_eq!(
+            b.borrow().last().map(String::as_str),
+            Some("oops(etag-7, second)")
+        );
+
         std::process::exit(0);
     });
     // Unreachable: the run callback exits the process after the checks.

@@ -4442,6 +4442,51 @@ impl ForgeView {
             .collect()
     }
 
+    /// `marks:` on `Editor` — gutter stripes as `(line, kind)` pairs, from a
+    /// bound list (`$file.marks`, fed by the host's diff) or an inline list of
+    /// `{line, kind}` maps. `kind` is `added` (default), `changed` or
+    /// `removed` (#179).
+    fn gutter_marks(&self, value: &Value) -> Vec<(u32, GutterMark)> {
+        let items: Vec<Json> = match value {
+            Value::Binding { path, .. } => match self.lookup(path) {
+                Some(Json::Array(items)) => items.clone(),
+                _ => Vec::new(),
+            },
+            Value::List(items) => items
+                .iter()
+                .filter_map(|item| match item {
+                    Value::Map(entries) => Some(Json::Object(
+                        entries
+                            .iter()
+                            .map(|(k, v)| {
+                                let json = match v {
+                                    Value::Bool(b) => Json::Bool(*b),
+                                    Value::Number { value, .. } => Json::from(*value),
+                                    other => Json::String(self.text(other)),
+                                };
+                                (k.clone(), json)
+                            })
+                            .collect(),
+                    )),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        items
+            .iter()
+            .filter_map(|item| {
+                let line = item.get("line")?.as_u64()? as u32;
+                let kind = match item.get("kind").and_then(Json::as_str) {
+                    Some("removed") => GutterMark::Removed,
+                    Some("changed") => GutterMark::Changed,
+                    _ => GutterMark::Added,
+                };
+                Some((line, kind))
+            })
+            .collect()
+    }
+
     /// The catalog a node's element defs come from — its namespace when set,
     /// else the document's base catalog, else the first (gpui-kit). Foreign-
     /// base nodes inside previews resolve props against their own library.
@@ -6516,6 +6561,65 @@ impl ForgeView {
                 let element = match self.prop(node, "height").and_then(length) {
                     Some(height) => editor.h(height).into_any_element(),
                     None => editor.h_full().into_any_element(),
+                };
+                // `marks:` — git-gutter stripes (#179). The editor has no
+                // mark API, so a canvas overlay paints them at the left edge.
+                // Prepaint reads the *live* scroll offset so stripes track
+                // scroll between Forge renders; a line's stripe spans its
+                // full line height and never moves the text.
+                let marks = self
+                    .prop(node, "marks")
+                    .map(|v| self.gutter_marks(v))
+                    .unwrap_or_default();
+                let element = if marks.is_empty() {
+                    element
+                } else {
+                    let gutter_state = state.clone();
+                    div()
+                        .relative()
+                        .child(element)
+                        .child(
+                            canvas(
+                                move |_, _, cx| {
+                                    let s = gutter_state.read(cx);
+                                    (s.scroll_offset(), s.line_height())
+                                },
+                                move |bounds, (scroll, line_height), window, cx| {
+                                    let Some(line_height) = line_height else {
+                                        return;
+                                    };
+                                    let (added, changed, removed) =
+                                        (cx.theme().success, cx.theme().warning, cx.theme().danger);
+                                    for (line, kind) in &marks {
+                                        let color = match kind {
+                                            GutterMark::Added => added,
+                                            GutterMark::Changed => changed,
+                                            GutterMark::Removed => removed,
+                                        };
+                                        let top = bounds.origin.y
+                                            + line_height * (*line as f32 - 1.)
+                                            + scroll.y;
+                                        let stripe = Bounds {
+                                            origin: point(bounds.origin.x, top),
+                                            size: gpui::size(px(4.), line_height),
+                                        };
+                                        if stripe.origin.y + stripe.size.height > bounds.origin.y
+                                            && stripe.origin.y
+                                                < bounds.origin.y + bounds.size.height
+                                        {
+                                            window.paint_quad(fill(stripe, color));
+                                        }
+                                    }
+                                },
+                            )
+                            .absolute()
+                            .left_0()
+                            .top_0()
+                            .bottom_0()
+                            .w(px(4.))
+                            .into_any_element(),
+                        )
+                        .into_any_element()
                 };
                 if std::env::var_os("FORGE_BOUNDS").is_some() {
                     BoundsLogger::new(element, format!("editor-{key}")).into_any_element()
@@ -10072,6 +10176,15 @@ fn tab_variant(name: &str) -> TabVariant {
         "Folder" => TabVariant::Folder,
         _ => TabVariant::Tab,
     }
+}
+
+/// A `marks:` gutter stripe's change kind (#179) — `added`, `changed`
+/// or `removed`, colored success/warning/danger.
+#[derive(Debug, Clone, Copy)]
+enum GutterMark {
+    Added,
+    Changed,
+    Removed,
 }
 
 fn size(name: &str) -> Size {

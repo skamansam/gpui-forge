@@ -34144,6 +34144,35 @@
                   "null"
                 ]
               },
+              "marks": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Gutter stripes: a list of `{line, kind}` maps (1-based line, kind added|changed|removed). Usually bound — `$file.marks` — and fed by the host's diff (#179)."
+              },
               "max_lines": {
                 "anyOf": [
                   {
@@ -34320,7 +34349,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|marks|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
             }
           }
         },
@@ -34511,6 +34540,35 @@
                   "null"
                 ]
               },
+              "marks": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Gutter stripes: a list of `{line, kind}` maps (1-based line, kind added|changed|removed). Usually bound — `$file.marks` — and fed by the host's diff (#179)."
+              },
               "max_lines": {
                 "anyOf": [
                   {
@@ -34687,7 +34745,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|marks|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
             }
           }
         },
