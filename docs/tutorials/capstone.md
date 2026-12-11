@@ -1,9 +1,10 @@
 # Capstone: the complete Inkpad app
 
 Here's the payoff. This final tutorial pulls every feature from the
-series into one app: several `state:` variables, two imported libraries,
-and all four control-flow heads. `&name` ref areas, a `Dialog#` and a
-`forge.*` custom element round out the document. Then you'll scaffold a
+series into one app. `state:` variables, two imported libraries, all
+four control-flow heads, a native menu bar and app keybindings are in.
+`&name` ref areas, a `Dialog#` and a `forge.*` custom element round out
+the document. Then you'll scaffold a
 real Rust app around it and wire the hooks, so file open and save
 actually work.
 
@@ -11,7 +12,7 @@ actually work.
 
 ## What you'll need
 
-- The Inkpad project from [custom elements](custom-elements.md).
+- The Inkpad project from [loose ends](loose-ends.md).
 - `forge` on your PATH, or `cargo run -p forge-cli --` in the checkout.
 - Rust, for the generated app crate.
 
@@ -44,6 +45,36 @@ state:
   icon: string          # picked icon name
   icon_q: string        # icon search text
   icon_meta: object     # published icon-set info
+
+menus:
+  File:
+    - label: New Note
+      key: Ctrl-n
+      call: new_doc()
+    - label: Save
+      key: Ctrl-s
+      call: save_doc()
+    - "-"
+    - label: About
+      call: open_dialog('about')
+  View:
+    - label: Write
+      key: Ctrl-1
+      call: set_view('0')
+    - label: Preview
+      key: Ctrl-2
+      call: set_view('1')
+    - label: Split
+      key: Ctrl-3
+      call: set_view('2')
+
+keymap:
+  "*":
+    "Ctrl-n": new_doc()
+    "Ctrl-s": save_doc()
+    "Ctrl-1": set_view('0')
+    "Ctrl-2": set_view('1')
+    "Ctrl-3": set_view('2')
 
 # ---- named areas -------------------------------------------------------
 
@@ -344,6 +375,18 @@ view.set_hook("new_doc", Rc::new(|_args, view, cx| {
     );
 }));
 
+// set_view(n) — the menu accelerators and keymap write the $view number
+// the Tabs binds.
+view.set_hook("set_view", Rc::new(|args, view, cx| {
+    let Some(n) = args.first().cloned() else { return };
+    let Ok(n) = n.parse::<f64>() else { return };
+    view.update_state(
+        &parse_path("view").unwrap(),
+        Json::Number(n.into()),
+        cx,
+    );
+}));
+
 // pick_icon(name) — the bound `selected` already wrote $icon; this also
 // shows it in the status bar's icon slot.
 view.set_hook("pick_icon", Rc::new(|args, view, cx| {
@@ -401,6 +444,8 @@ The finished Inkpad uses every feature in the series:
   outputs and a scoped cell template.
 - **Hooks** — Rust closures registered with `view.set_hook` that read
   files, write files and push state.
+- **Menus and keybindings** — a `menus:` block for the platform menu bar
+  and a `keymap:` `*` group for the app shortcuts.
 
 Where next: [the Forge YAML reference](../reference/forge-yaml.md) for
 the full syntax, [the CLI](../reference/forge-cli.md) for `build`,

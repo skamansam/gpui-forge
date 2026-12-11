@@ -31,6 +31,7 @@ material for maintainers). `notes/` collects trackers.
 | [conditionals.md](tutorials/conditionals.md) | The app plus `if:`/`else:`/`match:` UI states |
 | [named-areas.md](tutorials/named-areas.md) | The app refactored into `&name` ref blocks and a `Dialog#` |
 | [custom-elements.md](tutorials/custom-elements.md) | The app plus `forge.*` widgets with bound outputs and templates |
+| [loose-ends.md](tutorials/loose-ends.md) | The app plus a `menus:` bar and `keymap:` shortcuts |
 | [capstone.md](tutorials/capstone.md) | The full app — every feature, built and hooked in Rust |
 
 ## How-to guides
