@@ -128,4 +128,48 @@ root:
         h.push_error("etag-7", "conflict");
         assert_eq!(log.borrow().as_slice(), ["oops(etag-7, conflict)"]);
     }
+
+    /// #178 — a bound `CodeEditor` edits through `Action`s: typed keys
+    /// write the buffer back to `text` and fire `change`, arrows move the
+    /// cursor and `Shift-<arrow>` extends the selection.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn code_editor_edits_and_fires_change() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+state:
+  src: text
+root:
+  VStack:
+  children:
+    - CodeEditor:
+      language: rust
+      text: $src
+      on change: edited()
+"#,
+            40,
+            10,
+        )
+        .expect("doc parses");
+        h.set_state(json!({"src": "fn main() {}"}));
+        // Render once so the editor registers its focus zone.
+        let _ = h.text();
+        h.key("Tab"); // focus the editor
+        let log = h.hook_log();
+        h.key("x");
+        assert_eq!(h.state()["src"], json!("xfn main() {}"));
+        h.key("y");
+        assert_eq!(h.state()["src"], json!("xyfn main() {}"));
+        // An arrow moves the cursor without touching the buffer.
+        h.key("Right");
+        assert_eq!(h.state()["src"], json!("xyfn main() {}"));
+        h.key("Backspace");
+        assert_eq!(h.state()["src"], json!("xyn main() {}"));
+        // The arrow is navigation — only the three edits fire `change`.
+        assert_eq!(
+            log.borrow().as_slice(),
+            ["edited()", "edited()", "edited()"]
+        );
+    }
 }
