@@ -964,6 +964,9 @@ fn open_dialog(
                 meta: vec![],
                 state: vec![],
                 dialogs: vec![],
+                keymap: None,
+                menus: vec![],
+                windows: vec![],
                 refs: vec![],
                 raw: None,
                 root: Node {
