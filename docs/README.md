@@ -43,6 +43,7 @@ material for maintainers). `notes/` collects trackers.
 | [studio-projects.md](how-to/studio-projects.md) | Work with files, projects and recent documents in Studio |
 | [studio-themes.md](how-to/studio-themes.md) | Pick, edit and persist Studio themes |
 | [playground.md](how-to/playground.md) | Build documents in the browser playground |
+| [keys-menus-windows.md](how-to/keys-menus-windows.md) | Bind keys per mode, declare menus and open extra windows |
 
 ## Reference
 
