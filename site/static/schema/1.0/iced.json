@@ -3929,6 +3929,37 @@
         "pattern": "^[a-z][\\w-]*$"
       },
       "type": "object"
+    },
+    "windows": {
+      "description": "Extra OS windows the document declares (#176) — each opens as its own view with its own state root.",
+      "items": {
+        "properties": {
+          "height": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "$ref": "#/definitions/node"
+          },
+          "state": {
+            "description": "Seed values written into the window's state root.",
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     }
   },
   "required": [

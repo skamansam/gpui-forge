@@ -101,6 +101,31 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
             }
         }
     }
+    if !doc.windows.is_empty() {
+        line(&mut out, 0, "windows:");
+        for w in &doc.windows {
+            line(&mut out, 1, &format!("- name: {}", text_scalar(&w.name)));
+            if let Some(t) = &w.title {
+                line(&mut out, 2, &format!("title: {}", text_scalar(t)));
+            }
+            if let Some(v) = w.width {
+                line(&mut out, 2, &format!("width: {v}"));
+            }
+            if let Some(v) = w.height {
+                line(&mut out, 2, &format!("height: {v}"));
+            }
+            if !w.state.is_empty() {
+                line(&mut out, 2, "state:");
+                for (key, text) in &w.state {
+                    line(&mut out, 3, &format!("{key}: {}", text_scalar(text)));
+                }
+            }
+            if let Some(root) = &w.root {
+                line(&mut out, 2, "root:");
+                write_node(&mut out, root, 4, false, options);
+            }
+        }
+    }
     if !doc.menus.is_empty() {
         line(&mut out, 0, "menus:");
         for menu in &doc.menus {

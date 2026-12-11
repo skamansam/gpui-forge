@@ -250,6 +250,25 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
                 "additionalProperties": { "type": ["string", "number", "boolean", "null"] },
             },
             "root": { "$ref": "#/definitions/node" },
+            "windows": {
+                "type": "array",
+                "description": "Extra OS windows the document declares (#176) — each opens as its own view with its own state root.",
+                "items": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "name": { "type": "string" },
+                        "title": { "type": "string" },
+                        "width": { "type": "number" },
+                        "height": { "type": "number" },
+                        "state": {
+                            "type": "object",
+                            "description": "Seed values written into the window's state root.",
+                        },
+                        "root": { "$ref": "#/definitions/node" },
+                    },
+                },
+            },
             "menus": {
                 "type": "object",
                 "description": "Native menu bar (#186) — `MenuName: [items]`. An item is `-` (separator), `{label, key?, call}` or `{menu, items}` for a submenu. `key` also binds the key in every keymap mode.",

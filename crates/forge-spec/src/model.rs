@@ -28,6 +28,11 @@ pub struct Document {
     /// item also binds the key in every keymap mode.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub menus: Vec<MenuDecl>,
+    /// Top-level `windows:` — extra OS windows the document declares
+    /// (#176). Each gets its own view and state root; the host picks the
+    /// timing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<WindowDecl>,
     /// Ref blocks — `name: &name` fragments merged into nodes via `<<: *name`.
     /// The fragment is a node's entry-bag (`children:`, props, `style:`…) with
     /// no element head — `element.name` is `""` by convention.
@@ -752,6 +757,26 @@ pub struct KeyBinding {
     /// The logical key name — `j`, `Ctrl-s`, `Shift-Left`.
     pub key: String,
     pub handler: HandlerRef,
+}
+
+/// One `windows:` entry — a named profile the host can open as its own
+/// window with its own state root (#176).
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct WindowDecl {
+    /// The profile name — `open_window(name)` and `HostMsg::OpenWindow`
+    /// address it.
+    pub name: String,
+    /// Titlebar title — defaults to `name`.
+    pub title: Option<String>,
+    /// Initial window size in px.
+    pub width: Option<f64>,
+    pub height: Option<f64>,
+    /// `state:` seed — `path: literal` entries written into the window's
+    /// fresh state root after the doc's declared defaults land.
+    pub state: Vec<(String, String)>,
+    /// An optional subtree the window renders instead of the document
+    /// root.
+    pub root: Option<Box<Node>>,
 }
 
 /// One top-level menu in `menus:` — a label and its items.

@@ -1495,6 +1495,74 @@ impl ForgeView {
             .update(cx, |view, cx| view.set_document(doc, cx));
     }
 
+    /// Opens one OS window per `windows:` decl (#176), or only the named
+    /// profile — the `open_window` hook calls it. Each window gets a fresh
+    /// `ForgeView` sharing this view's catalogs, libraries and sinks, with
+    /// its own state root: the doc's declared defaults plus the decl's
+    /// `state:` seed.
+    pub fn open_doc_windows(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
+        let Some(doc) = self.doc.clone() else { return };
+        let catalogs = self.catalogs.clone();
+        let libraries = self.libraries.clone();
+        let sinks = self.on_hook.clone().zip(self.on_state.clone());
+        for decl in &doc.windows {
+            if name.is_some_and(|n| n != decl.name) {
+                continue;
+            }
+            let title = decl.title.clone().unwrap_or_else(|| decl.name.clone());
+            let w = decl.width.unwrap_or(800.0) as f32;
+            let h = decl.height.unwrap_or(600.0) as f32;
+            let bounds = Bounds::centered(
+                None,
+                gpui_kit::Size {
+                    width: px(w),
+                    height: px(h),
+                },
+                cx,
+            );
+            let mut window_doc = doc.clone();
+            if let Some(root) = &decl.root {
+                window_doc.root = (**root).clone();
+            }
+            let (seeds, sinks, catalogs, libraries) = (
+                decl.state.clone(),
+                sinks.clone(),
+                catalogs.clone(),
+                libraries.clone(),
+            );
+            let _ = cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some(title.into()),
+                        appears_transparent: true,
+                        traffic_light_position: None,
+                    }),
+                    ..Default::default()
+                },
+                |_, cx| {
+                    cx.new(|cx| {
+                        let mut view = ForgeView::new(catalogs);
+                        view.libraries = libraries;
+                        if let Some((on_hook, on_state)) = sinks {
+                            view.set_sinks(on_hook, on_state);
+                        }
+                        view.set_document(window_doc, cx);
+                        for (path, raw) in &seeds {
+                            let Ok(p) = parse_path(path) else {
+                                continue;
+                            };
+                            let json = serde_json::from_str(raw)
+                                .unwrap_or_else(|_| Json::String(raw.clone()));
+                            view.update_state(&p, json, cx);
+                        }
+                        view
+                    })
+                },
+            );
+        }
+    }
+
     pub fn set_sinks(&mut self, on_hook: HookSink, on_state: StateSink) {
         self.on_hook = Some(on_hook);
         self.on_state = Some(on_state);
@@ -5012,6 +5080,9 @@ impl ForgeView {
     pub fn fire_call(&mut self, name: &str, args: Vec<String>, cx: &mut Context<Self>) {
         if let Some(handler) = self.hooks.get(name).cloned() {
             handler(&args, self, cx);
+        } else if name == "open_window" {
+            // Built-in — a doc-registered hook of the same name wins.
+            self.open_doc_windows(args.first().map(String::as_str), cx);
         } else if let Some(sink) = self.on_hook.clone() {
             sink(&format!("{}({})", name, args.join(", ")), self, cx);
         }

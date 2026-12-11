@@ -41,6 +41,12 @@ pub enum HostMsg {
         #[allow(dead_code)]
         colors: serde_json::Map<String, serde_json::Value>,
     },
+    /// Open the `windows:` decls (#176) — `{"cmd":"open-window"}` opens
+    /// all, `{"cmd":"open-window","name":"inspector"}` just that profile.
+    #[allow(dead_code)] // only the gpui-kit host maps it yet
+    OpenWindow {
+        name: Option<String>,
+    },
     Raise,
     /// #120 Phase 1 — the canvas slot's screen-space bounds. The host
     /// floats its window over them (fake-embed).
@@ -167,6 +173,11 @@ pub fn spawn_reader(tx: mpsc::Sender<HostMsg>) {
                         name: v["name"].as_str().map(str::to_owned),
                         dark: v["dark"].as_bool().unwrap_or_default(),
                         colors: v["colors"].as_object().cloned().unwrap_or_default(),
+                    });
+                }
+                Some("open-window") => {
+                    let _ = tx.send(HostMsg::OpenWindow {
+                        name: v["name"].as_str().map(str::to_owned),
                     });
                 }
                 Some("raise") => {

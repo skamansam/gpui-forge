@@ -208,6 +208,9 @@ fn main() {
                                                     }
                                                 }
                                             }
+                                            HostMsg::OpenWindow { name } => {
+                                                view.open_doc_windows(name.as_deref(), cx);
+                                            }
                                             HostMsg::Raise => {
                                                 // Deferred — a window update from
                                                 // inside the entity update would

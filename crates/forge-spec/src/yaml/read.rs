@@ -7,7 +7,7 @@ use crate::SPEC_VERSION;
 use crate::diagnostic::{Diagnostic, Diagnostics, Pos};
 use crate::model::{
     Case, Compare, Control, Document, ElementRef, EventBinding, Import, KeyBinding, Keymap,
-    MenuDecl, MenuEntry, Node, Value,
+    MenuDecl, MenuEntry, Node, Value, WindowDecl,
 };
 use crate::source_map::{NodeSpans, SourceMap};
 use crate::value::Quoting;
@@ -196,6 +196,7 @@ impl Reader<'_> {
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut refs = Vec::new();
         let (mut keymap, mut menus) = (None, Vec::new());
+        let mut windows = Vec::new();
         let (mut saw_version, mut saw_root) = (false, false);
         for (key, val) in entries {
             match key.text.as_str() {
@@ -223,6 +224,7 @@ impl Reader<'_> {
                 "state" => state = self.meta(val),
                 "keymap" => keymap = self.keymap(val),
                 "menus" => menus = self.menus(val),
+                "windows" => windows = self.windows(val),
                 "root" => {
                     saw_root = true;
                     root = self.node(val);
@@ -287,6 +289,7 @@ impl Reader<'_> {
             dialogs,
             keymap,
             menus,
+            windows,
             refs,
             root: root?,
             raw: None,
@@ -517,6 +520,77 @@ impl Reader<'_> {
                 None
             }
         }
+    }
+
+    /// The top-level `windows:` list (#176) — `{name, title?, width?,
+    /// height?, state?, root?}` entries; `root` is a full node subtree.
+    fn windows(&mut self, val: YNode) -> Vec<WindowDecl> {
+        let mut windows = Vec::new();
+        let items = match val {
+            YNode::Seq(items, _) => items,
+            YNode::Scalar(s) if s.is_null() => Vec::new(),
+            other => {
+                self.hint(
+                    other.pos(),
+                    "`windows` must be a list",
+                    "start each window with `- name: …`",
+                );
+                Vec::new()
+            }
+        };
+        for item in items {
+            let YNode::Map(entries, _) = &item else {
+                self.hint(
+                    item.pos(),
+                    "`windows` entries are mappings",
+                    "write `- {name: …, title: …}`",
+                );
+                continue;
+            };
+            let (mut name, mut title, mut width, mut height) = (None, None, None, None);
+            let (mut state, mut root) = (Vec::new(), None);
+            for (k, v) in entries {
+                match k.text.as_str() {
+                    "name" => name = self.text(v.clone()),
+                    "title" => title = self.text(v.clone()),
+                    "width" => {
+                        width = self.text(v.clone()).and_then(|t| t.parse::<f64>().ok());
+                        if width.is_none() {
+                            self.hint(k.pos, "`width` must be a number", "");
+                        }
+                    }
+                    "height" => {
+                        height = self.text(v.clone()).and_then(|t| t.parse::<f64>().ok());
+                        if height.is_none() {
+                            self.hint(k.pos, "`height` must be a number", "");
+                        }
+                    }
+                    "state" => state = self.meta(v.clone()),
+                    "root" => root = self.node(v.clone()).map(Box::new),
+                    other => self.hint(
+                        k.pos,
+                        format!("unknown `windows` key `{other}`"),
+                        "expected `name`, `title`, `width`, `height`, `state` or `root`",
+                    ),
+                }
+            }
+            match name {
+                Some(name) => windows.push(WindowDecl {
+                    name,
+                    title,
+                    width,
+                    height,
+                    state,
+                    root,
+                }),
+                None => self.hint(
+                    item.pos(),
+                    "a `windows` entry needs `name`",
+                    "write `- {name: inspector}`",
+                ),
+            }
+        }
+        windows
     }
 
     /// The `&name` anchor at a node's position, if the value carries one.
