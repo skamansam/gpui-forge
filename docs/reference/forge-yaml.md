@@ -186,6 +186,7 @@ so a mode group shadows the widget's own keys. On gpui the keymap catches keys t
 left unconsumed, so modal documents gate by moving focus.
 
 ```yaml
+forge: "1.0"
 keymap:
   mode: $mode
   normal:
@@ -194,12 +195,15 @@ keymap:
     Esc: normal()
   "*":
     "Ctrl-s": save()
+root:
+  Text: "modal editor"
 ```
 
 A `menus:` block declares the app's native menu bar. Item `key:` values use the same vocabulary
 and bind in every keymap mode.
 
 ```yaml
+forge: "1.0"
 menus:
   File:
     - label: Save
@@ -210,6 +214,8 @@ menus:
       items:
         - label: Reopen
           call: reopen()
+root:
+  Text: "menu-driven app"
 ```
 
 A `windows:` list declares extra OS windows. Each opens as its own view with its own state root —
@@ -217,12 +223,15 @@ the doc's declared defaults plus the decl's `state:` seed. A decl's `root:` repl
 root. `open_window(name)` fires as a document hook, and hosts can drive it over the wire.
 
 ```yaml
+forge: "1.0"
 windows:
   - name: inspector
     title: Inspector
     width: 480
     state:
       profile: inspector
+root:
+  Text: "main window"
 ```
 
 ### Control flow
