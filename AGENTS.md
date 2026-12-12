@@ -53,9 +53,9 @@ Three workflows own the pipeline:
 - `release.yml` builds the 5-OS matrix and publishes. A `v*` tag push or
   a dispatch with `mode: create` makes the release. `mode: update`
   re-uploads an existing one. A `-` in the version marks it prerelease.
-- `release-preview.yml` runs on pushes to non-main branches and cuts
-  `v<base>-preview.<branch>.<n>` releases through `mode: create`.
-  `[skip preview]` in the head commit opts out.
+- `release-preview.yml` runs when a PR leaves draft, or on manual
+  dispatch, and cuts `v<base>-preview.<branch>.<n>` releases through
+  `mode: create`. Doc-only PRs do not trigger it.
 - `bump-version.yml` bumps Cargo.toml on a merged PR: label `bug` →
   patch (default), `enhancement`/`feature` → minor, `breaking` → major.
   Then it dispatches `mode: create`.

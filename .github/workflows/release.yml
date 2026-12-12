@@ -48,9 +48,10 @@ jobs:
           target: ${{ matrix.target }}
           # Release legs build target/release. A separate cache key keeps
           # them from clobbering the debug-profile cache main saves.
-          # Saving every run keeps tag retries and later tags incremental.
+          # Only main and tag runs save — a preview save on every dispatch
+          # would evict the debug caches PR legs restore.
           cache-key: release-${{ matrix.target }}
-          cache-save-if: true
+          cache-save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') }}
           # Deliberate: the action defaults rustflags to `-D warnings` —
           # release builds stay warning-free at the source, not by cap-lints.
       - uses: rui314/setup-mold@v1
@@ -90,14 +91,7 @@ jobs:
 
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev \
-            libwebkit2gtk-4.1-dev libxkbcommon-x11-dev libx11-xcb-dev \
-            libssl-dev libzstd-dev libasound2-dev libvulkan1 \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libgstreamer-plugins-bad1.0-dev gstreamer1.0-plugins-base \
-            gstreamer1.0-plugins-good
+        uses: ./.github/actions/linux-deps
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
         run: brew install gstreamer
@@ -118,8 +112,11 @@ jobs:
         run: cargo build --release --locked -p forge-cli -p forge-studio -p forge-preview --target ${{ matrix.target }}
 
       # Foreign-base hosts are best-effort — an old-gpui base that can't
-      # compile on this platform is skipped, not a release blocker.
+      # compile on this platform is skipped, not a release blocker. They
+      # cost ~40% of each leg, so previews skip them: nobody installing a
+      # preview needs all five optional hosts.
       - name: Build foreign-base preview hosts (best-effort)
+        if: startsWith(github.ref, 'refs/tags/') || !contains(inputs.version, '-preview.')
         shell: bash
         run: |
           for base in guise bezel ratatui iced; do

@@ -1,0 +1,24 @@
+name: Linux system dependencies
+description: >-
+  The apt packages a gpui build needs. Shared by the CI test leg and the
+  Release build legs so the lists cannot drift.
+inputs:
+  xvfb:
+    description: Also install xvfb for the headless smoke test
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev \
+          libwebkit2gtk-4.1-dev libxkbcommon-x11-dev libx11-xcb-dev \
+          libssl-dev libzstd-dev libasound2-dev vulkan-validationlayers libvulkan1 \
+          libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+          libgstreamer-plugins-bad1.0-dev gstreamer1.0-plugins-base \
+          gstreamer1.0-plugins-good
+    - shell: bash
+      if: inputs.xvfb == 'true'
+      run: sudo apt-get install -y xvfb
