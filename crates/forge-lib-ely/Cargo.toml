@@ -4,6 +4,7 @@ description = "Ely GPUI Components adapter for GPUI Forge (ely.* namespaced elem
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

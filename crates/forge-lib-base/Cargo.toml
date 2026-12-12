@@ -4,6 +4,7 @@ description = "Base GPUI adapter for GPUI Forge (base.* namespaced elements on t
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

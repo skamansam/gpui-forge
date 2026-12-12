@@ -4,6 +4,7 @@ description = "Loads Forge documents and renders them with the selected base com
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [features]

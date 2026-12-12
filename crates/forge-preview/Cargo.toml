@@ -4,6 +4,7 @@ description = "Out-of-process Forge document preview host — one binary per bas
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 # One base per binary — `cargo build -p forge-preview` produces `forge-preview`

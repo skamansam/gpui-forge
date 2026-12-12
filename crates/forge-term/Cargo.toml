@@ -4,6 +4,7 @@ description = "alacritty_terminal-backed terminal emulation for Forge: ANSI byte
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [features]

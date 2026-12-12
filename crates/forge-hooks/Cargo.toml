@@ -4,6 +4,7 @@ description = "Hook registry for GPUI Forge: #[forge_hook] functions collected v
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

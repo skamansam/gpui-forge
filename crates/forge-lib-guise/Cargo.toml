@@ -4,6 +4,7 @@ description = "Adapters for gpui-0.2 libraries — the Vanilla GPUI 0.2 base (#8
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 # Every adapter targets the guise base only — their crates pin crates.io

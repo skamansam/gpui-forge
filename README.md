@@ -449,9 +449,11 @@ or PR on the
 <!-- License -->
 ## :warning: License
 
-No license file ships yet — treat the code as all-rights-reserved
-until one lands. Adapter-linked libraries keep their own licenses
-(`forge license <doc>` reports them. Zorite-based widgets are GPL-3.0).
+gpui-forge ships under Apache-2.0. `LICENSE` holds the full text and
+`NOTICE` holds the attribution line that derivatives must keep.
+Adapter-linked libraries keep their own licenses. Run
+`forge license <doc>` to report them. Zorite-based widgets stay
+GPL-3.0 opt-in.
 
 <!-- Contact -->
 ## :handshake: Contact

@@ -4,6 +4,7 @@ description = "The Forge Schema: GPUI-free document model, Forge YAML, catalog m
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]

@@ -4,6 +4,7 @@ description = "gpui-video-player adapter for GPUI Forge (video.* namespaced elem
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 # Two variants (#77): `base-gpui-kit` links the crate's `gpui-pre` feature

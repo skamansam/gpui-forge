@@ -4,6 +4,7 @@ description = "adabraka-ui adapter for GPUI Forge (adabraka.* namespaced element
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 # adabraka-ui upstream pins adabraka-gpui 0.5. The vendored copy in
