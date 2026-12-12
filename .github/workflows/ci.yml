@@ -15,23 +15,18 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  fmt:
-    name: Rustfmt
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          components: rustfmt
-      - run: cargo fmt --all --check
-
-  prose:
-    name: STE prose lint
+  lints:
+    name: Lints (fmt, prose, spec)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          components: rustfmt
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --all --check
       # The gate lints each prose file a change touches, in full. Vendored
       # trees are excluded inside the script.
       - name: Lint prose the change touches
@@ -41,15 +36,6 @@ jobs:
           else
             scripts/ste-check.sh "${{ github.event.before }}"
           fi
-
-  spec:
-    name: forge-spec is GPUI-free
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: forge-spec must not depend on any GPUI build
         run: |
           if cargo tree -p forge-spec --locked -e normal | grep -E '(^|[^a-z-])(gpui|gpui-pre|bezel-gpui|adabraka-gpui)( |$)'; then
@@ -71,16 +57,11 @@ jobs:
           components: clippy
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: rui314/setup-mold@v1
-      - name: Install Linux system dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev \
-            libwebkit2gtk-4.1-dev libxkbcommon-x11-dev libx11-xcb-dev \
-            libssl-dev libzstd-dev libasound2-dev vulkan-validationlayers libvulkan1 \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libgstreamer-plugins-bad1.0-dev gstreamer1.0-plugins-base \
-            gstreamer1.0-plugins-good
+      - uses: ./.github/actions/linux-deps
+        if: runner.os == 'Linux'
+        with:
+          xvfb: "true"
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
         run: brew install gstreamer
@@ -95,6 +76,18 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- --deny warnings
       - name: Test
         run: cargo test --workspace --locked
+      # The smoke test rides on this leg's warm target dir. A standalone
+      # job paid a cold checkout plus a full dep build for a 20s check.
+      - name: Smoke test — a built app launches and stays alive under xvfb
+        if: runner.os == 'Linux'
+        run: |
+          cargo run -p forge-cli --locked -- build crates/forge-studio/welcome.forge.yaml -o /tmp/forge-welcome
+          code=0
+          timeout 20 xvfb-run -a /tmp/forge-welcome || code=$?
+          # 124 = timeout killed a still-running app — the launch succeeded.
+          if [ "$code" -ne 124 ]; then
+            echo "::error::app exited early with code $code"; exit 1
+          fi
 
   base-guards:
     name: Base feature guards
@@ -118,29 +111,14 @@ jobs:
             echo "::error::feature-free build broke"; exit 1
           fi
           echo "ok: feature-free build compiles"
-
-  e2e:
-    name: forge build smoke test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: rui314/setup-mold@v1
-      - name: Install Linux system dependencies
+      - name: Per-base preview hosts compile
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc g++ clang libfontconfig-dev libwayland-dev \
-            libwebkit2gtk-4.1-dev libxkbcommon-x11-dev libx11-xcb-dev \
-            libssl-dev libzstd-dev libasound2-dev vulkan-validationlayers libvulkan1 xvfb
-      - name: Compile the example app to a native binary
-        run: cargo run -p forge-cli --locked -- build crates/forge-studio/welcome.forge.yaml -o /tmp/forge-welcome
-      - name: Smoke test — the binary launches and stays alive under xvfb
-        run: |
-          code=0
-          timeout 20 xvfb-run -a /tmp/forge-welcome || code=$?
-          # 124 = timeout killed a still-running app — the launch succeeded.
-          if [ "$code" -ne 124 ]; then
-            echo "::error::app exited early with code $code"; exit 1
-          fi
+          # The release build's host step is best-effort — a broken host only
+          # leaves an annotation there. Check them here so PRs catch it.
+          for base in guise bezel ratatui iced; do
+            if ! cargo check -p forge-preview --bin "forge-preview-$base" \
+                --locked --no-default-features --features "base-$base"; then
+              echo "::error::forge-preview-$base does not compile"; exit 1
+            fi
+            echo "ok: forge-preview-$base"
+          done

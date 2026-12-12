@@ -40,6 +40,16 @@ pub mod render;
 #[cfg(any(feature = "base-ratatui", feature = "base-iced"))]
 pub mod harness;
 
+/// `forge drive` (#191) — the loopback automation socket and its client
+/// helpers. Base-agnostic: a host of any base calls `drive::listen` and
+/// answers `DriveMsg`s against its `ForgeView`. No sockets on wasm.
+#[cfg(not(target_arch = "wasm32"))]
+pub mod drive;
+
+/// The rendered-node map — what painted per frame. `forge drive` reads it
+/// for `tree`/`fire`. Pick mode will read the same truth for hit-testing.
+pub mod rendered;
+
 /// Iconify catalog browsing + vendoring — gpui-kit only (needs `http_client`).
 #[cfg(feature = "base-gpui-kit")]
 pub mod iconify;

@@ -4,7 +4,7 @@
 //! `forge build doc.forge.yaml`  — scaffold a native app crate and compile it
 
 use gpui_forge_runtime::check;
-use serde_json::Value as Json;
+use serde_json::{Value as Json, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -194,6 +194,38 @@ fn main() {
                     if let Some(doc) = doc {
                         view.set_document(doc, cx);
                     }
+                    // `forge drive` — FORGE_DRIVE binds the automation
+                    // socket. `view.drive` turns on zone recording so `tree`
+                    // replies carry bounds.
+                    let drive = gpui_forge_runtime::drive::listen(env!("CARGO_PKG_NAME"));
+                    if drive.is_some() {
+                        view.drive = true;
+                    }
+                    cx.spawn(async move |view, cx| {
+                        let _drive = drive;
+                        loop {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(50))
+                                .await;
+                            if let Some(d) = _drive.as_ref() {
+                                let mut reqs = Vec::new();
+                                while let Ok(r) = d.rx.try_recv() {
+                                    reqs.push(r);
+                                }
+                                if !reqs.is_empty() {
+                                    let writable = d.writable;
+                                    let _ = view.update(cx, |view: &mut ForgeView, cx| {
+                                        for req in reqs {
+                                            let reply =
+                                                view.drive_request(req.msg, writable, cx);
+                                            let _ = req.reply.send(reply);
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    })
+                    .detach();
                     view
                 })
             })
@@ -378,7 +410,51 @@ fn main() {
     // plain alternate screen never reports them.
     let _ = execute!(out, terminal::EnterAlternateScreen, event::EnableMouseCapture);
     let mut term = Terminal::new(CrosstermBackend::new(out)).expect("terminal");
-    loop {
+    // `forge drive` — FORGE_DRIVE binds the automation socket; the loop
+    // drains requests and replies on each request's own channel.
+    let drive = gpui_forge_runtime::drive::listen(env!("CARGO_PKG_NAME"));
+    'outer: loop {
+        if let Some(d) = drive.as_ref() {
+            while let Ok(req) = d.rx.try_recv() {
+                use gpui_forge_runtime::drive::DriveMsg;
+                // The host-level arms bypass `drive_request`'s writable
+                // gate — check `is_write` here or a read-only client quits.
+                let reply = if !d.writable && req.msg.is_write() {
+                    serde_json::json!({"ok": false, "error": "read-only drive session"})
+                } else {
+                    match req.msg {
+                    // The host owns the Terminal — a TestBackend draw is the
+                    // text capture.
+                    DriveMsg::Screenshot { .. } => {
+                        let size = term.size().unwrap_or_default();
+                        let mut shot = Terminal::new(
+                            ratatui::backend::TestBackend::new(size.width, size.height),
+                        )
+                        .expect("shot terminal");
+                        let _ = shot.draw(|f| view.render(f));
+                        let buf = shot.backend().buffer();
+                        let text = (0..buf.area.height)
+                            .map(|y| {
+                                (0..buf.area.width)
+                                    .map(|x| buf[(x, y)].symbol())
+                                    .collect::<String>()
+                                    .trim_end()
+                                    .to_owned()
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        serde_json::json!({"ok": true, "cols": buf.area.width, "rows": buf.area.height, "text": text})
+                    }
+                    DriveMsg::Quit => {
+                        let _ = req.reply.send(serde_json::json!({"ok": true}));
+                        break 'outer;
+                    }
+                    msg => view.drive_request(msg, d.writable),
+                    }
+                };
+                let _ = req.reply.send(reply);
+            }
+        }
         let _ = term.draw(|f| view.render(f));
         if !event::poll(Duration::from_millis(50)).unwrap_or(false) {
             continue;
@@ -547,6 +623,38 @@ fn main() {
                     if let Some(doc) = docs::load(docs::PRIMARY) {
                         view.set_document(doc, cx);
                     }
+                    // `forge drive` — FORGE_DRIVE binds the automation
+                    // socket. `view.drive` turns on zone recording so `tree`
+                    // replies carry bounds.
+                    let drive = gpui_forge_runtime::drive::listen(env!("CARGO_PKG_NAME"));
+                    if drive.is_some() {
+                        view.drive = true;
+                    }
+                    cx.spawn(async move |view, cx| {
+                        let _drive = drive;
+                        loop {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(50))
+                                .await;
+                            if let Some(d) = _drive.as_ref() {
+                                let mut reqs = Vec::new();
+                                while let Ok(r) = d.rx.try_recv() {
+                                    reqs.push(r);
+                                }
+                                if !reqs.is_empty() {
+                                    let writable = d.writable;
+                                    let _ = view.update(cx, |view: &mut ForgeView, cx| {
+                                        for req in reqs {
+                                            let reply =
+                                                view.drive_request(req.msg, writable, cx);
+                                            let _ = req.reply.send(reply);
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    })
+                    .detach();
                     view
                 })
             })
@@ -626,6 +734,7 @@ fn main() {
         "build" => build_cmd(&rest),
         "skeleton" => skeleton_cmd(&rest),
         "preview" => preview_cmd(&rest),
+        "drive" => drive_cmd(&rest),
         "studio" | "run" => {
             // `forge studio` — launch Forge Studio (the editor app).
             let status = Command::new("cargo")
@@ -672,6 +781,11 @@ fn usage() {
     );
     eprintln!("  forge package                         build --release + bundle for this OS");
     eprintln!("  forge preview <doc.forge.yaml>        build + launch the app");
+    eprintln!("  forge drive <cmd> [args]              drive a FORGE_DRIVE-enabled app");
+    eprintln!("      list | ping | tree | query <path> | set <path> <json>");
+    eprintln!("      key <name> | fire <id> <event> | call <name> [args…]");
+    eprintln!("      open-window [name] | screenshot [path] | quit");
+    eprintln!("      --pid <n> | --app <name>   pick a target when several run");
 }
 
 /// The gpui-forge workspace root — this crate sits at `<root>/crates/forge-cli`.
@@ -1573,6 +1687,137 @@ fn preview_cmd(rest: &[String]) -> i32 {
             1
         }
     }
+}
+
+/// `forge drive` (#191) — the thin client over the automation socket. One
+/// subcommand → one JSON line → one reply, printed verbatim so an agent can
+/// pipe it.
+fn drive_cmd(rest: &[String]) -> i32 {
+    use gpui_forge_runtime::drive;
+    // One pass: `--pid`/`--app` consume their value into the target picks.
+    // `--` ends flags. Every other arg is positional — the first is the
+    // command word, the rest its operands. An operand may repeat the
+    // command word or lead with `-`. A literal `--pid` after `--` stays an
+    // operand too.
+    let mut positional = Vec::new();
+    let mut pid: Option<String> = None;
+    let mut app: Option<String> = None;
+    let mut it = rest.iter().peekable();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--pid" => pid = it.next().cloned(),
+            "--app" => app = it.next().cloned(),
+            "--" => {
+                positional.extend(it.by_ref().cloned());
+                break;
+            }
+            s if s.starts_with("--") => {
+                eprintln!("forge drive: unknown flag `{s}`");
+                return 2;
+            }
+            _ => positional.push(a.clone()),
+        }
+    }
+    let Some(cmd) = positional.first().cloned() else {
+        eprintln!("forge drive: need a command — see `forge` usage");
+        return 2;
+    };
+    if cmd == "list" {
+        let targets = drive::targets();
+        if targets.is_empty() {
+            println!("forge: no driven apps — launch one with FORGE_DRIVE=1");
+            return 1;
+        }
+        for t in targets {
+            let mode = if t.writable { "rw" } else { "ro" };
+            println!("{}\tpid {}\t{}\t{}", t.app, t.pid, mode, t.file.display());
+        }
+        return 0;
+    }
+    let args = &positional[1..];
+    let targets = drive::targets();
+    let target = match (pid, app, targets.len()) {
+        (Some(pid), _, _) => targets
+            .iter()
+            .find(|t| t.pid == pid.parse().unwrap_or(0))
+            .cloned(),
+        (None, Some(app), _) => targets.iter().find(|t| t.app == app).cloned(),
+        (None, None, 1) => targets.into_iter().next(),
+        (None, None, 0) => {
+            eprintln!("forge drive: no driven apps — launch one with FORGE_DRIVE=1");
+            return 1;
+        }
+        (None, None, _) => {
+            eprintln!("forge drive: several apps driven — pick one with --pid or --app:");
+            for t in &targets {
+                eprintln!("  {} (pid {})", t.app, t.pid);
+            }
+            return 2;
+        }
+    };
+    let Some(target) = target else {
+        eprintln!("forge drive: no matching app");
+        return 1;
+    };
+    let wire = match cmd.as_str() {
+        "ping" => json!({"cmd": "ping"}),
+        "tree" => json!({"cmd": "tree"}),
+        "query" => match args.first() {
+            Some(path) => json!({"cmd": "query", "path": path}),
+            None => return usage_err("query <path>"),
+        },
+        "set" => match (args.first(), args.get(1)) {
+            (Some(path), Some(value)) => match serde_json::from_str::<Json>(value) {
+                Ok(value) => json!({"cmd": "set", "path": path, "value": value}),
+                Err(e) => {
+                    eprintln!("forge drive: bad json `{value}`: {e}");
+                    return 2;
+                }
+            },
+            _ => return usage_err("set <path> <json>"),
+        },
+        "key" => match args.first() {
+            Some(key) => json!({"cmd": "key", "key": key}),
+            None => return usage_err("key <name>"),
+        },
+        "fire" => match (args.first(), args.get(1)) {
+            (Some(id), Some(event)) => json!({"cmd": "fire", "id": id, "event": event}),
+            _ => return usage_err("fire <id> <event>"),
+        },
+        "call" => match args.first() {
+            Some(name) => json!({"cmd": "call", "name": name, "args": &args[1..]}),
+            None => return usage_err("call <name> [args…]"),
+        },
+        "open-window" => json!({"cmd": "open-window", "name": args.first()}),
+        "screenshot" => json!({"cmd": "screenshot", "path": args.first()}),
+        "quit" => json!({"cmd": "quit"}),
+        other => {
+            eprintln!("forge drive: unknown command `{other}` — see `forge` usage");
+            return 2;
+        }
+    };
+    match drive::send(&target, wire) {
+        Ok(reply) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&reply).unwrap_or_default()
+            );
+            if reply["ok"].as_bool().unwrap_or(true) {
+                0
+            } else {
+                1
+            }
+        }
+        Err(e) => {
+            eprintln!("forge drive: {e}");
+            1
+        }
+    }
+}
+
+fn usage_err(usage: &str) -> i32 {
+    eprintln!("forge drive: usage is `{usage}`");
+    2
 }
 
 /// Emits `src/doc.rs`: the document as compiled Rust instead of a runtime

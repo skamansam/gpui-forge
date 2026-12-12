@@ -1,3 +1,6 @@
+// Vendored upstream code — the repo's `-D warnings` gate does not lint it
+// (same convention as vendor/adabraka-ui and vendor/tui-nodes).
+#![allow(warnings)]
 #![warn(clippy::all, clippy::pedantic, clippy::nursery)]
 /*!
 # Two Dimensional Grid

@@ -428,6 +428,39 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     if themes_dir.is_dir() {
         let _ = ThemeRegistry::watch_dir(themes_dir, cx, |_| {});
     }
+    // `forge drive` (#191): FORGE_DRIVE binds the automation socket so an
+    // agent can drive Studio itself — `view.drive` turns on zone recording
+    // for `tree` bounds.
+    let drive = gpui_forge_runtime::drive::listen("forge-studio");
+    if drive.is_some() {
+        view.drive = true;
+    }
+    // Replies ride each request's own channel back to its connection
+    // thread, so the render loop only has to drain and answer.
+    cx.spawn(async move |view, cx| {
+        let _drive = drive;
+        loop {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(50))
+                .await;
+            if let Some(d) = _drive.as_ref() {
+                let mut reqs = Vec::new();
+                while let Ok(r) = d.rx.try_recv() {
+                    reqs.push(r);
+                }
+                if !reqs.is_empty() {
+                    let writable = d.writable;
+                    let _ = view.update(cx, |view: &mut ForgeView, cx| {
+                        for req in reqs {
+                            let reply = view.drive_request(req.msg, writable, cx);
+                            let _ = req.reply.send(reply);
+                        }
+                    });
+                }
+            }
+        }
+    })
+    .detach();
     let sorted = ThemeRegistry::global(cx).sorted_themes();
     let light_themes: Vec<String> = sorted
         .iter()
