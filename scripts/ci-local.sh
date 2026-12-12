@@ -42,6 +42,14 @@ if ! RUSTFLAGS="-D warnings" cargo check -p gpui-forge-runtime --locked \
   exit 1
 fi
 
+# Per-base preview hosts. The release build treats them as best-effort, so
+# without this a broken host only shows up as a release annotation.
+echo "==> per-base preview hosts"
+for base in guise bezel ratatui iced; do
+  RUSTFLAGS="-D warnings" cargo check -p forge-preview --bin "forge-preview-$base" \
+    --locked --no-default-features --features "base-$base"
+done
+
 # `cargo check` per wasm base — compile-level parity with the site canvas
 # legs without paying for a full wasm build. iced and ratatui graphs are
 # stable-clean. gpui-kit and bezel need nightly for wasm_thread's

@@ -118,6 +118,17 @@ jobs:
             echo "::error::feature-free build broke"; exit 1
           fi
           echo "ok: feature-free build compiles"
+      - name: Per-base preview hosts compile
+        run: |
+          # The release build's host step is best-effort — a broken host only
+          # leaves an annotation there. Check them here so PRs catch it.
+          for base in guise bezel ratatui iced; do
+            if ! cargo check -p forge-preview --bin "forge-preview-$base" \
+                --locked --no-default-features --features "base-$base"; then
+              echo "::error::forge-preview-$base does not compile"; exit 1
+            fi
+            echo "ok: forge-preview-$base"
+          done
 
   e2e:
     name: forge build smoke test
