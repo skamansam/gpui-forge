@@ -1,3 +1,5 @@
+// Vendored upstream sources keep their own lint posture.
+#![allow(warnings)]
 use ratatui::layout::Margin;
 use ratatui::style::Color;
 use ratatui::style::Modifier;
