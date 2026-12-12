@@ -3,6 +3,50 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "definitions": {
+    "menuItem": {
+      "anyOf": [
+        {
+          "const": "-"
+        },
+        {
+          "properties": {
+            "call": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "call"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/definitions/menuItem"
+              },
+              "type": "array"
+            },
+            "menu": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "menu",
+            "items"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A menu entry — `-`, `{label, key?, call}` or `{menu, items}`."
+    },
     "node": {
       "allOf": [
         {
@@ -30916,6 +30960,9 @@
                   },
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "null"
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -30971,6 +31018,55 @@
               "panels": {
                 "anyOf": [
                   {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                ],
+                "description": "Pane registry entries as `id|title|icon|side`; side is left, right, bottom or center."
+              },
+              "show": {
+                "anyOf": [
+                  {
                     "items": {
                       "type": [
                         "string",
@@ -30982,13 +31078,14 @@
                     "type": "array"
                   },
                   {
-                    "pattern": "^(\\$|\\{)",
+                    "pattern": "^(\\$|\\{|bind\\s)",
                     "type": "string"
                   },
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "Pane ids to show; absent means every pane shows."
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -31004,7 +31101,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Dock(#[\\w-]+| \\.[\\w-]+)?|children|gap|item_size|max_scale|panels|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Dock(#[\\w-]+| \\.[\\w-]+)?|children|gap|item_size|max_scale|panels|show|style|tooltip)$"
             }
           }
         },
@@ -31027,6 +31124,9 @@
                   },
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "null"
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -31082,6 +31182,55 @@
               "panels": {
                 "anyOf": [
                   {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "pattern": "^(\\$|\\{)",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                ],
+                "description": "Pane registry entries as `id|title|icon|side`; side is left, right, bottom or center."
+              },
+              "show": {
+                "anyOf": [
+                  {
                     "items": {
                       "type": [
                         "string",
@@ -31093,13 +31242,14 @@
                     "type": "array"
                   },
                   {
-                    "pattern": "^(\\$|\\{)",
+                    "pattern": "^(\\$|\\{|bind\\s)",
                     "type": "string"
                   },
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "Pane ids to show; absent means every pane shows."
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -31115,7 +31265,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Dock(#[\\w-]+| \\.[\\w-]+)?|children|gap|item_size|max_scale|panels|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Dock(#[\\w-]+| \\.[\\w-]+)?|children|gap|item_size|max_scale|panels|show|style|tooltip)$"
             }
           }
         },
@@ -34144,6 +34294,35 @@
                   "null"
                 ]
               },
+              "marks": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Gutter stripes: a list of `{line, kind}` maps (1-based line, kind added|changed|removed). Usually bound — `$file.marks` — and fed by the host's diff (#179)."
+              },
               "max_lines": {
                 "anyOf": [
                   {
@@ -34320,7 +34499,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|marks|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
             }
           }
         },
@@ -34511,6 +34690,35 @@
                   "null"
                 ]
               },
+              "marks": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Gutter stripes: a list of `{line, kind}` maps (1-based line, kind added|changed|removed). Usually bound — `$file.marks` — and fed by the host's diff (#179)."
+              },
               "max_lines": {
                 "anyOf": [
                   {
@@ -34687,7 +34895,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Editor(#[\\w-]+| \\.[\\w-]+)?|children|diagnostics|disabled|height|highlighting|language|languages|line_numbers|markdown|marks|max_lines|min_lines|on (change)|placeholder|read_only|readonly|show-selection|show_border|style|tooltip|value)$"
             }
           }
         },
@@ -117292,6 +117500,34 @@
       "const": "1.0",
       "description": "Forge spec version — quote it: `forge: \"1.0\"`."
     },
+    "keymap": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Mode group — `key: call()` entries.",
+        "type": "object"
+      },
+      "description": "Modal key bindings (#177). `mode: $var` names the state path holding the active mode (default: `mode`); every other key is a mode group — or `*` for all modes — mapping a logical key name to a `call()`.",
+      "properties": {
+        "mode": {
+          "description": "State path the active mode reads from — `mode: $mode`.",
+          "pattern": "^\\$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "menus": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/definitions/menuItem"
+        },
+        "type": "array"
+      },
+      "description": "Native menu bar (#186) — `MenuName: [items]`. An item is `-` (separator), `{label, key?, call}` or `{menu, items}` for a submenu. `key` also binds the key in every keymap mode.",
+      "type": "object"
+    },
     "meta": {
       "additionalProperties": {
         "type": [
@@ -117328,6 +117564,37 @@
         "pattern": "^[a-z][\\w-]*$"
       },
       "type": "object"
+    },
+    "windows": {
+      "description": "Extra OS windows the document declares (#176) — each opens as its own view with its own state root.",
+      "items": {
+        "properties": {
+          "height": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "$ref": "#/definitions/node"
+          },
+          "state": {
+            "description": "Seed values written into the window's state root.",
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     }
   },
   "required": [

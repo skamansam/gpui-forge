@@ -899,6 +899,9 @@ fn open_dialog(
     let child = cx.new(|cx| {
         let mut v = ForgeView::new(catalogs);
         v.libraries = libraries;
+        // A dialog is a temporary view — its doc must not touch the app
+        // menu bar or install global key bindings.
+        v.owns_menus = false;
         let weak = shell.clone();
         let shared = shared.clone();
         let prev_studio = Rc::new(RefCell::new(studio_seed.clone()));
@@ -964,6 +967,9 @@ fn open_dialog(
                 meta: vec![],
                 state: vec![],
                 dialogs: vec![],
+                keymap: None,
+                menus: vec![],
+                windows: vec![],
                 refs: vec![],
                 raw: None,
                 root: Node {
@@ -5495,7 +5501,7 @@ fn hl_rows(view: &ForgeView) -> Vec<Json> {
         .unwrap_or_default()
 }
 
-/// Rebuilds `studio.files_highlights` — `glob = color` joined by `;` —
+/// Rebuilds `studio.files_highlights` — `glob = color` joined by `.` —
 /// from the row list. Empty globs drop out. The rest round-trips to the
 /// prefs file verbatim.
 fn hl_sync(view: &mut ForgeView, rows: &[Json], cx: &mut Context<ForgeView>) {

@@ -15,7 +15,7 @@
       Hosts the gpui-kit canvas. GPUI's web platform draws into a canvas on <body>. Each
       preview lives in its own iframe and the page talks to it with postMessage:
         page -> canvas  { type: 'forge:hello' }  { type: 'forge:render', yaml, state? }
-                        { type: 'forge:theme', dark }
+                        { type: 'forge:theme', dark }  { type: 'forge:error', token, message }
         canvas -> page  { type: 'forge:ready' }  { type: 'forge:diagnostics', diagnostics }
                         { type: 'forge:hook', call }  { type: 'forge:state', state }
     -->
@@ -129,6 +129,10 @@
           // plain light/dark toggle still works.
           if (data.json && glue.apply_theme_json) guard(() => glue.apply_theme_json(data.json));
           else guard(() => set_theme(data.dark));
+        } else if (data?.type === 'forge:error' && glue.push_error) {
+          // Host→doc error channel — the doc's `on error:` bindings fire
+          // with `(token, message)` (#180).
+          guard(() => glue.push_error(data.token ?? '', data.message ?? ''));
         }
       });
     </script>

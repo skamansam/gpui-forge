@@ -50,6 +50,9 @@ root:
 | `use` | no | Map of import alias → `"<library-id> [<version-req>]"` |
 | `meta` | no | Map of string → string (title, description, …). `meta: {watch: "true"}` opts the document into Studio hot reload. Edits on disk re-validate and re-render it, and a parse failure keeps the last-good copy (diagnostics land in the status bar + markers). `meta.title` names the app. The skeleton bakes it into the window title. A remote preview host sets its window title to it when the document loads. Build-level keys: `meta.assets` names the app's asset directory, `meta.include` lists sibling documents the build pulls in, and `meta.window` points a member document at its application's entry document. |
 | `root` | yes | The root node |
+| `keymap` | no | Modal key bindings — `mode: $var` picks the state path holding the active mode (default: `mode`), and each other key is a mode group mapping `key: call()`. `*` binds in every mode |
+| `menus` | no | Native menu bar — `MenuName: [items]`. An item is `-` (separator), `{label, key?, call}` or `{menu, items}` for a submenu |
+| `windows` | no | Extra OS windows — `{name, title?, width?, height?, state?, root?}`. Each opens as its own view with its own state root |
 
 ### Base and library prerequisites
 
@@ -164,8 +167,72 @@ Canonical key order written by the formatter: element key, props, `style`, event
 not flag it as unknown. The runtime attaches the text as a hover tooltip around the rendered
 element.
 
+`token` may appear on any element. The runtime echoes it unchanged as the first argument of every
+event the element emits, so hosts correlate replies with the value they handed out. `panel` may
+appear on any child of a `Dock` — it names the pane the child fills.
+
+One universal event exists too: `on error:` may appear on any element. A host pushes errors into
+the document and the binding fires on the `token:`-matched node, else the root.
+
 Binding paths also accept `-` in each segment, so style props can bind state by their catalog
 names — e.g. `document.edits.style.text-align`.
+
+### Keys, menus and windows
+
+A `keymap:` block binds keys per mode. `mode:` names the binding that holds the active mode and
+defaults to the `mode` state var. Every other key is a mode group mapping a logical key name to a
+`call()`, and `*` binds in every mode. On ratatui the keymap resolves before the focused widget,
+so a mode group shadows the widget's own keys. On gpui the keymap catches keys the focused widget
+left unconsumed, so modal documents gate by moving focus.
+
+```yaml
+forge: "1.0"
+keymap:
+  mode: $mode
+  normal:
+    j: down()
+  insert:
+    Esc: normal()
+  "*":
+    "Ctrl-s": save()
+root:
+  Text: "modal editor"
+```
+
+A `menus:` block declares the app's native menu bar. Item `key:` values use the same vocabulary
+and bind in every keymap mode.
+
+```yaml
+forge: "1.0"
+menus:
+  File:
+    - label: Save
+      key: Ctrl-s
+      call: save('buf')
+    - "-"
+    - menu: Recent
+      items:
+        - label: Reopen
+          call: reopen()
+root:
+  Text: "menu-driven app"
+```
+
+A `windows:` list declares extra OS windows. Each opens as its own view with its own state root —
+the doc's declared defaults plus the decl's `state:` seed. A decl's `root:` replaces the document
+root. `open_window(name)` fires as a document hook, and hosts can drive it over the wire.
+
+```yaml
+forge: "1.0"
+windows:
+  - name: inspector
+    title: Inspector
+    width: 480
+    state:
+      profile: inspector
+root:
+  Text: "main window"
+```
 
 ### Control flow
 

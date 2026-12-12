@@ -20,6 +20,19 @@ pub struct Document {
     pub state: Vec<(String, String)>,
     /// Top-level `Dialog#name:` declarations, opened by `open_dialog(name)`.
     pub dialogs: Vec<Node>,
+    /// Top-level `keymap:` — modal key bindings (#177). `None` for
+    /// documents without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keymap: Option<Keymap>,
+    /// Top-level `menus:` — the app's native menu bar (#186). `key` on an
+    /// item also binds the key in every keymap mode.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub menus: Vec<MenuDecl>,
+    /// Top-level `windows:` — extra OS windows the document declares
+    /// (#176). Each gets its own view and state root. The host picks the
+    /// timing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub windows: Vec<WindowDecl>,
     /// Ref blocks — `name: &name` fragments merged into nodes via `<<: *name`.
     /// The fragment is a node's entry-bag (`children:`, props, `style:`…) with
     /// no element head — `element.name` is `""` by convention.
@@ -722,6 +735,74 @@ impl fmt::Display for ElementRef {
         }
         f.write_str(&self.name)
     }
+}
+
+/// A document's `keymap:` block — modal key bindings resolved before the
+/// focused element sees a key (#177).
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct Keymap {
+    /// The state path holding the active mode — `mode: $mode` in the
+    /// block. `None` reads the `mode` state var by convention.
+    pub mode: Option<Path>,
+    /// Bindings in declaration order — the runtime tries the group matching
+    /// the active mode first, then `*` entries.
+    pub bindings: Vec<KeyBinding>,
+}
+
+/// One `key:` binding inside a `keymap:` group.
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct KeyBinding {
+    /// The group name — `None` for the `*` wildcard group.
+    pub mode: Option<String>,
+    /// The logical key name — `j`, `Ctrl-s`, `Shift-Left`.
+    pub key: String,
+    pub handler: HandlerRef,
+}
+
+/// One `windows:` entry — a named profile the host can open as its own
+/// window with its own state root (#176).
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct WindowDecl {
+    /// The profile name — `open_window(name)` and `HostMsg::OpenWindow`
+    /// address it.
+    pub name: String,
+    /// Titlebar title — defaults to `name`.
+    pub title: Option<String>,
+    /// Initial window size in px.
+    pub width: Option<f64>,
+    pub height: Option<f64>,
+    /// `state:` seed — `path: literal` entries written into the window's
+    /// fresh state root after the doc's declared defaults land.
+    pub state: Vec<(String, String)>,
+    /// An optional subtree the window renders instead of the document
+    /// root.
+    pub root: Option<Box<Node>>,
+}
+
+/// One top-level menu in `menus:` — a label and its items.
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub struct MenuDecl {
+    pub label: String,
+    pub items: Vec<MenuEntry>,
+}
+
+/// One entry inside a `menus:` menu.
+#[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
+pub enum MenuEntry {
+    /// A `-` separator.
+    Separator,
+    /// `{label, key?, call}` — `key` is the logical key vocabulary from
+    /// `keymap:` and binds in every mode.
+    Item {
+        label: String,
+        key: Option<String>,
+        handler: HandlerRef,
+    },
+    /// `{menu, items}` — a nested submenu.
+    Submenu {
+        label: String,
+        items: Vec<MenuEntry>,
+    },
 }
 
 #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]

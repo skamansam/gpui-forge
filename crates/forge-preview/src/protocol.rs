@@ -17,6 +17,18 @@ pub enum HostMsg {
     Place(bool),
     Dnd(bool),
     Select(String),
+    /// Batched state writes — `{"cmd":"state-batch","writes":{"a.b":1}}`.
+    /// One sink call and one render for the whole batch.
+    #[allow(dead_code)] // not every host maps it yet
+    StateBatch(Vec<(String, serde_json::Value)>),
+    /// A host-side error pushed into the document — fires `on error:`
+    /// bindings on the `token:`-matched node, else the root's (#180).
+    /// `{"cmd":"error","token":"<etag>","message":"<what happened>"}`.
+    #[allow(dead_code)] // not every host maps it yet
+    Error {
+        token: String,
+        message: String,
+    },
     Theme {
         /// `dead_code`: protocol.rs compiles into every host binary — each
         /// host reads the fields it can map.
@@ -28,6 +40,12 @@ pub enum HostMsg {
         /// its actual colors. Empty when the sender has no palette.
         #[allow(dead_code)]
         colors: serde_json::Map<String, serde_json::Value>,
+    },
+    /// Open the `windows:` decls (#176) — `{"cmd":"open-window"}` opens
+    /// all, `{"cmd":"open-window","name":"inspector"}` just that profile.
+    #[allow(dead_code)] // only the gpui-kit host maps it yet
+    OpenWindow {
+        name: Option<String>,
     },
     Raise,
     /// #120 Phase 1 — the canvas slot's screen-space bounds. The host
@@ -134,11 +152,32 @@ pub fn spawn_reader(tx: mpsc::Sender<HostMsg>) {
                         let _ = tx.send(HostMsg::Select(path.to_string()));
                     }
                 }
+                Some("state-batch") => {
+                    if let Some(writes) = v["writes"].as_object() {
+                        let _ = tx.send(HostMsg::StateBatch(
+                            writes
+                                .iter()
+                                .map(|(k, val)| (k.clone(), val.clone()))
+                                .collect(),
+                        ));
+                    }
+                }
+                Some("error") => {
+                    let _ = tx.send(HostMsg::Error {
+                        token: v["token"].as_str().unwrap_or_default().to_owned(),
+                        message: v["message"].as_str().unwrap_or_default().to_owned(),
+                    });
+                }
                 Some("theme") => {
                     let _ = tx.send(HostMsg::Theme {
                         name: v["name"].as_str().map(str::to_owned),
                         dark: v["dark"].as_bool().unwrap_or_default(),
                         colors: v["colors"].as_object().cloned().unwrap_or_default(),
+                    });
+                }
+                Some("open-window") => {
+                    let _ = tx.send(HostMsg::OpenWindow {
+                        name: v["name"].as_str().map(str::to_owned),
                     });
                 }
                 Some("raise") => {

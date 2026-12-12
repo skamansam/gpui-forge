@@ -250,6 +250,49 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
                 "additionalProperties": { "type": ["string", "number", "boolean", "null"] },
             },
             "root": { "$ref": "#/definitions/node" },
+            "windows": {
+                "type": "array",
+                "description": "Extra OS windows the document declares (#176) — each opens as its own view with its own state root.",
+                "items": {
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "name": { "type": "string" },
+                        "title": { "type": "string" },
+                        "width": { "type": "number" },
+                        "height": { "type": "number" },
+                        "state": {
+                            "type": "object",
+                            "description": "Seed values written into the window's state root.",
+                        },
+                        "root": { "$ref": "#/definitions/node" },
+                    },
+                },
+            },
+            "menus": {
+                "type": "object",
+                "description": "Native menu bar (#186) — `MenuName: [items]`. An item is `-` (separator), `{label, key?, call}` or `{menu, items}` for a submenu. `key` also binds the key in every keymap mode.",
+                "additionalProperties": {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/menuItem" },
+                },
+            },
+            "keymap": {
+                "type": "object",
+                "description": "Modal key bindings (#177). `mode: $var` names the state path holding the active mode (default: `mode`); every other key is a mode group — or `*` for all modes — mapping a logical key name to a `call()`.",
+                "properties": {
+                    "mode": {
+                        "type": "string",
+                        "pattern": "^\\$",
+                        "description": "State path the active mode reads from — `mode: $mode`.",
+                    },
+                },
+                "additionalProperties": {
+                    "type": "object",
+                    "description": "Mode group — `key: call()` entries.",
+                    "additionalProperties": { "type": "string" },
+                },
+            },
         },
         // `Dialog#name:` declarations. Other unknown top-level keys are
         // fragment slots for `&anchor` declarations, so they stay allowed.
@@ -262,6 +305,32 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
         "definitions": {
             "node": node,
             "style": style_schema(),
+            "menuItem": {
+                "description": "A menu entry — `-`, `{label, key?, call}` or `{menu, items}`.",
+                "anyOf": [
+                    { "const": "-" },
+                    {
+                        "type": "object",
+                        "required": ["label", "call"],
+                        "properties": {
+                            "label": { "type": "string" },
+                            "key": { "type": "string" },
+                            "call": { "type": "string" },
+                        },
+                    },
+                    {
+                        "type": "object",
+                        "required": ["menu", "items"],
+                        "properties": {
+                            "menu": { "type": "string" },
+                            "items": {
+                                "type": "array",
+                                "items": { "$ref": "#/definitions/menuItem" },
+                            },
+                        },
+                    },
+                ],
+            },
         },
     })
 }

@@ -31,6 +31,63 @@ root:
       on click: go()
 "#;
 
+/// #180 — a document that claims host errors: `on error:` on the root and a
+/// `token:`'d Editor with `marks:` (#179) so the props parse without hints.
+const ERR_DOC: &str = r#"forge: "1.0"
+base: gpui-kit
+
+root:
+  VStack:
+  on error: oops()
+  children:
+    - Editor:
+      token: etag-7
+      marks:
+        - {line: 1, kind: added}
+"#;
+
+/// #183 — a `Dock` declares its pane registry in `panels:` and children
+/// claim panes with `panel:` — both must parse without diagnostics.
+const DOCK_DOC: &str = r#"forge: "1.0"
+base: gpui-kit
+
+root:
+  Dock:
+  panels:
+    - "explorer|Explorer||left"
+    - "console|Console||bottom"
+  show: [explorer]
+  children:
+    - Text: center content
+    - VStack:
+      panel: explorer
+      children:
+        - Text: tree
+"#;
+
+/// #176 — `windows:` declares extra windows — names, sizes, state seeds
+/// and an optional own root — that parse without diagnostics.
+const WINDOWS_DOC: &str = r#"forge: "1.0"
+base: gpui-kit
+state:
+  profile: string
+windows:
+  - name: inspector
+    title: Inspector
+    width: 480
+    height: 800
+    state:
+      profile: inspector
+    root:
+      VStack:
+      children:
+        - Text: inspector pane
+root:
+  VStack:
+  children:
+    - Text: main
+"#;
+
 /// A no-op adapter. Registered on the shell to prove nested previews share
 /// the parent's `libraries` (alias.Name elements render instead of the
 /// "not provided by this adapter" placeholder).
@@ -132,8 +189,61 @@ fn forge_view_integration() {
             );
             assert!(src.contains("gap"), "{src}");
         });
+
+        // #180 — a pushed error fires the root's `on error:` with
+        // `(token, message)` args. On a doc without the binding it lands
+        // in `take_errors` instead.
+        let (err_doc, _) = check::check(
+            ERR_DOC,
+            gpui_forge_runtime::base::BASE_ID,
+            &check::catalogs(),
+        );
+        view.update(cx, |view, cx| {
+            view.set_document(err_doc.unwrap(), cx);
+            view.push_error("etag-7", "conflict", cx);
+        });
+        assert_eq!(
+            b.borrow().last().map(String::as_str),
+            Some("oops(etag-7, conflict)")
+        );
+        view.update(cx, |view, cx| {
+            view.push_error("nope", "unclaimed", cx);
+            view.push_error("etag-7", "second", cx);
+        });
+        // `nope` doesn't match the Editor's token — the root's `on error:`
+        // still catches it. Unclaimed would have gone to `take_errors`.
+        assert_eq!(
+            b.borrow().last().map(String::as_str),
+            Some("oops(etag-7, second)")
+        );
+
+        // #176 — `windows:` parses: one decl, seeded state, own root.
+        let (win_doc, win_diags) = check::check(
+            WINDOWS_DOC,
+            gpui_forge_runtime::base::BASE_ID,
+            &check::catalogs(),
+        );
+        assert!(win_diags.is_empty(), "{win_diags:?}");
+        let win_doc = win_doc.unwrap();
+        assert_eq!(win_doc.windows.len(), 1);
+        assert_eq!(win_doc.windows[0].name, "inspector");
+        assert_eq!(
+            win_doc.windows[0].state,
+            vec![("profile".to_owned(), "inspector".to_owned())]
+        );
+        assert!(win_doc.windows[0].root.is_some());
+
+        // #183 — the Dock doc validates: `panels`/`show` are catalog props
+        // and `panel` on a child is a universal prop, so no hints.
+        let (_, dock_diags) = check::check(
+            DOCK_DOC,
+            gpui_forge_runtime::base::BASE_ID,
+            &check::catalogs(),
+        );
+        assert!(dock_diags.is_empty(), "{dock_diags:?}");
+
         std::process::exit(0);
     });
-    // Unreachable: the run callback exits the process after the checks.
+    // Unreachable: the run callback exits the process after validation.
     unreachable!()
 }

@@ -584,7 +584,9 @@ elements:
     content: text
     children: none
     props:
-      text: string
+      text:
+        type: string
+        bindable: true
       language:
         type: enum
         values: [text, rust, javascript, typescript, python, go, java, c_sharp, c, cpp, html, css, yaml, json, toml, shell, markdown, markdown-inline]

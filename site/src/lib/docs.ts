@@ -1,4 +1,30 @@
 import { marked } from 'marked';
+import { markedHighlight } from 'marked-highlight';
+import hljs from 'highlight.js/lib/core';
+import yaml from 'highlight.js/lib/languages/yaml';
+import bash from 'highlight.js/lib/languages/bash';
+import rust from 'highlight.js/lib/languages/rust';
+import ini from 'highlight.js/lib/languages/ini';
+import json from 'highlight.js/lib/languages/json';
+import plaintext from 'highlight.js/lib/languages/plaintext';
+
+hljs.registerLanguage('yaml', yaml);
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('rust', rust);
+hljs.registerLanguage('ini', ini);
+hljs.registerLanguage('json', json);
+hljs.registerLanguage('plaintext', plaintext);
+
+marked.use(
+	markedHighlight({
+		emptyLangClass: 'hljs',
+		langPrefix: 'hljs language-',
+		highlight(code, lang) {
+			const language = hljs.getLanguage(lang) ? lang : 'plaintext';
+			return hljs.highlight(code, { language }).value;
+		}
+	})
+);
 import { resolve } from '$app/paths';
 
 // `docs/<category>/<slug>.md` — the directory is the sidebar category, the
@@ -34,7 +60,11 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'conditionals',
 		'named-areas',
 		'custom-elements',
-		'capstone'
+		'loose-ends',
+		'programming',
+		'capstone',
+		'github',
+		'ai-agent'
 	],
 	'how-to': [
 		'yaml-validation',
@@ -42,6 +72,7 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'studio-editing',
 		'studio-projects',
 		'studio-themes',
+		'keys-menus-windows',
 		'playground'
 	],
 	reference: [

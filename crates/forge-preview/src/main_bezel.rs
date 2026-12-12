@@ -92,6 +92,9 @@ fn main() {
                                             serde_json::Value::String(path),
                                             cx,
                                         ),
+                                        HostMsg::Error { token, message } => {
+                                            view.push_error(&token, &message, cx);
+                                        }
                                         HostMsg::Theme { dark, .. } => {
                                             // bezel's appearance is a global
                                             // dark/light toggle only — it has no

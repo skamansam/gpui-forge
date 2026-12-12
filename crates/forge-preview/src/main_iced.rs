@@ -79,6 +79,17 @@ impl Host {
                                 .unwrap(),
                             serde_json::Value::String(path),
                         ),
+                        HostMsg::StateBatch(writes) => {
+                            use gpui_forge_runtime::forge_spec::value::parse_path;
+                            let writes: Vec<_> = writes
+                                .iter()
+                                .filter_map(|(k, v)| parse_path(k).ok().map(|p| (p, v.clone())))
+                                .collect();
+                            self.view.update_state_batch(&writes);
+                        }
+                        HostMsg::Error { token, message } => {
+                            self.view.push_error(&token, &message);
+                        }
                         HostMsg::Theme { dark, colors, .. } => {
                             // Forge theme names don't resolve in iced — the
                             // wire palette does: build a custom Theme from

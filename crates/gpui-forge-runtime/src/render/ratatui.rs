@@ -131,6 +131,19 @@ pub struct ForgeView {
     /// `bound path string → TextArea` — cursor and scroll persist between
     /// renders. Keyed by string because `Path` has no `Hash`.
     textareas: HashMap<String, TuiTextArea<'static>>,
+    /// `bound path string → code Editor` — cursor, selection, folds and
+    /// scroll persist between renders. Native only — the crate's
+    /// grammars link C code wasm cannot ship.
+    #[cfg(not(target_arch = "wasm32"))]
+    editors: HashMap<String, CodeEditorWidget>,
+    /// `editor key → config signature` — grammar, folding and diff baseline
+    /// are creation-time only, so a change forces a rebuild.
+    #[cfg(not(target_arch = "wasm32"))]
+    editor_cfg: HashMap<String, String>,
+    /// `editor key → last applied scroll offset` — the widget scrolls
+    /// relative, so renders apply the signed delta, not the bound value.
+    #[cfg(not(target_arch = "wasm32"))]
+    editor_offsets: HashMap<String, usize>,
     /// `for`/`with` scope vars — `(name, value)` frames pushed while control
     /// children expand (same contract as the GPUI twins).
     scopes: Vec<(String, Json)>,
@@ -177,6 +190,12 @@ impl ForgeView {
             focused: 0,
             trees: HashMap::new(),
             textareas: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            editors: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            editor_cfg: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            editor_offsets: HashMap::new(),
             scopes: Vec::new(),
             theme: HashMap::new(),
             dark: false,
@@ -190,6 +209,17 @@ impl ForgeView {
     pub fn set_document(&mut self, doc: Document) {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
+        // A new document invalidates retained widgets — caches hold text,
+        // scroll and expansion keyed by paths that may now point at
+        // different nodes.
+        self.trees.clear();
+        self.textareas.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.editors.clear();
+            self.editor_cfg.clear();
+            self.editor_offsets.clear();
+        }
     }
 
     pub fn set_state(&mut self, state: Json) {
@@ -207,6 +237,21 @@ impl ForgeView {
     /// Writes `value` at `path` in the view state — the two-way binding write.
     pub fn update_state(&mut self, path: &Path, value: Json) {
         self.write(path, value);
+    }
+
+    /// Applies every write, then fires the state sink once — a streaming
+    /// host pays one sink call per batch instead of one per write.
+    pub fn update_state_batch(&mut self, writes: &[(Path, Json)]) {
+        if writes.is_empty() {
+            return;
+        }
+        for (path, value) in writes {
+            set_path(&mut self.state, path, value.clone());
+        }
+        if let Some(sink) = self.on_state.clone() {
+            let state = self.state.clone();
+            sink(&state, self);
+        }
     }
 
     pub fn set_empty_text(&mut self, text: Option<String>) {
@@ -287,6 +332,46 @@ impl ForgeView {
             handler(&args, self);
         } else if let Some(sink) = self.on_hook.clone() {
             sink(&format!("{}({})", name, args.join(", ")), self);
+        }
+    }
+
+    /// Host→doc error channel (#180) — fires `on error:` bindings on the
+    /// node whose `token:` matches, then the root node's, passing
+    /// `(token, message)` args. Unclaimed errors land in `take_errors`.
+    pub fn push_error(&mut self, token: &str, message: &str) {
+        let Some(doc) = &self.doc else { return };
+        let mut targets = Vec::new();
+        let mut stack = vec![&doc.root];
+        while let Some(node) = stack.pop() {
+            if !token.is_empty() && self.prop_text(node, "token") == token {
+                targets.push(node);
+            }
+            stack.extend(node.children.iter());
+        }
+        if !targets.iter().any(|n| std::ptr::eq(*n, &doc.root)) {
+            targets.push(&doc.root);
+        }
+        let calls: Vec<(String, Vec<String>)> = targets
+            .into_iter()
+            .flat_map(|node| {
+                node.events
+                    .iter()
+                    .filter(|e| e.event == "error")
+                    .map(|e| {
+                        (
+                            e.handler.name.clone(),
+                            vec![token.to_owned(), message.to_owned()],
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        if calls.is_empty() {
+            self.report(format!("error[{token}]: {message}"));
+            return;
+        }
+        for (name, args) in calls {
+            self.fire_call(&name, args);
         }
     }
 
@@ -391,10 +476,127 @@ impl ForgeView {
         self.fire_focused("change");
     }
 
+    /// Key handling for a focused `CodeEditor` (#178). Translate the key
+    /// string to one of the widget's `Action`s and apply it. Then write
+    /// the buffer back to the bound `text` and fire `change`.
+    /// `Shift-<arrow>` grows the selection. The tty layer encodes it as a
+    /// `Shift-` prefix.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn code_editor_key(&mut self, key: &str) {
+        use ratatui_code_editor::actions::*;
+        let Some((path, _, _, rect)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let Some(ed) = self.editors.get_mut(&path.to_string()) else {
+            return;
+        };
+        match key {
+            "Shift-Left" => ed.apply(MoveLeft { shift: true }),
+            "Shift-Right" => ed.apply(MoveRight { shift: true }),
+            "Shift-Up" => ed.apply(MoveUp { shift: true }),
+            "Shift-Down" => ed.apply(MoveDown { shift: true }),
+            "Left" => ed.apply(MoveLeft { shift: false }),
+            "Right" => ed.apply(MoveRight { shift: false }),
+            "Up" => ed.apply(MoveUp { shift: false }),
+            "Down" => ed.apply(MoveDown { shift: false }),
+            "Backspace" | "Delete" => ed.apply(Delete {}),
+            "Enter" => ed.apply(InsertNewline {}),
+            "Ctrl-z" => ed.apply(Undo {}),
+            "Ctrl-y" => ed.apply(Redo {}),
+            "Ctrl-d" => ed.apply(Duplicate {}),
+            "Ctrl-a" => ed.apply(SelectAll {}),
+            c if c.chars().count() == 1 => ed.apply(InsertText { text: c.to_owned() }),
+            _ => return,
+        }
+        ed.focus(&rect);
+        let text = ed.get_content();
+        // Navigation actions leave the buffer alone — only a real edit
+        // writes back and fires `change`.
+        if Json::String(text.clone()) != self.json_text(&path) {
+            self.write(&path, Json::String(text));
+            self.fire_focused("change");
+        }
+    }
+
+    /// Resolves a key against the document's `keymap:` (#177) — the group
+    /// matching the active mode first, then `*` entries. The mode reads
+    /// from `keymap.mode`'s binding, or the `mode` state var by
+    /// convention. `None` when no binding matches.
+    fn keymap_call(&self, key: &str) -> Option<(String, Vec<String>)> {
+        if let Some(keymap) = self.doc.as_ref().and_then(|d| d.keymap.as_ref()) {
+            let mode_path = keymap
+                .mode
+                .clone()
+                .or_else(|| forge_spec::value::parse_path("mode").ok());
+            let mode = mode_path
+                .and_then(|p| self.lookup(&p).and_then(Json::as_str).map(str::to_owned))
+                .unwrap_or_default();
+            for want in [Some(mode.as_str()), None] {
+                for b in &keymap.bindings {
+                    if b.key == key && b.mode.as_deref() == want {
+                        let args = b.handler.args.iter().map(|a| self.text_of(a)).collect();
+                        return Some((b.handler.name.clone(), args));
+                    }
+                }
+            }
+        }
+        // Menu accelerators bind in every mode (#186) — they resolve after
+        // the keymap so a mode group can still shadow them. A document
+        // without `keymap:` still fires menu keys.
+        if let Some(doc) = &self.doc {
+            for menu in &doc.menus {
+                if let Some(hit) = self.menu_key(&menu.items, key) {
+                    return Some(hit);
+                }
+            }
+        }
+        None
+    }
+
+    /// Whether `keymap:` or `menus:` claims `key` — terminal hosts ask
+    /// before applying their own reserved-key defaults (Esc to quit).
+    pub fn claims_key(&self, key: &str) -> bool {
+        self.keymap_call(key).is_some()
+    }
+
+    /// Finds `key` in a `menus:` item list, recursing into submenus.
+    fn menu_key(
+        &self,
+        items: &[forge_spec::model::MenuEntry],
+        key: &str,
+    ) -> Option<(String, Vec<String>)> {
+        for item in items {
+            match item {
+                forge_spec::model::MenuEntry::Item {
+                    key: Some(k),
+                    handler,
+                    ..
+                } if k == key => {
+                    let args = handler.args.iter().map(|a| self.text_of(a)).collect();
+                    return Some((handler.name.clone(), args));
+                }
+                forge_spec::model::MenuEntry::Submenu { items, .. } => {
+                    if let Some(hit) = self.menu_key(items, key) {
+                        return Some(hit);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
     /// Terminal keys — the host reads the tty and forwards them (#112).
     /// `Tab`/`Shift-Tab` cycles focusable inputs. Printable keys write into
     /// the focused input's binding. `Enter`/`Space` fires toggle/select.
     pub fn on_key(&mut self, key: &str) {
+        // `keymap:` resolves before the focused widget (#177) — a mode
+        // group hit shadows the widget's own keys, which is what makes
+        // modal editing possible.
+        if let Some((name, args)) = self.keymap_call(key) {
+            self.fire_call(&name, args);
+            return;
+        }
         let kind = self.focusables.get(self.focused).map(|(_, k, _, _)| *k);
         match (kind, key) {
             (_, "Tab") | (_, "BackTab") => {}
@@ -540,6 +742,13 @@ impl ForgeView {
             self.textarea_key(key);
             return;
         }
+        // CodeEditor owns its key handling the same way — every key maps to
+        // one of the widget's `Action`s, then the buffer writes back.
+        #[cfg(not(target_arch = "wasm32"))]
+        if kind == Some(FocusKind::CodeEditor) && key != "Tab" && key != "BackTab" {
+            self.code_editor_key(key);
+            return;
+        }
         match key {
             "Tab" => {
                 if !self.focusables.is_empty() {
@@ -577,15 +786,19 @@ impl ForgeView {
 
     /// The node's `on:` bindings resolved to `(event, name, args)` — stored
     /// on the focusable so `on_key` can fire them without re-walking the doc.
+    /// A `token:` prop resolves now and leads the args so hosts can
+    /// correlate the event with the value they handed out (#180).
     fn calls_for(&self, node: &Node) -> Calls {
+        let token = self.prop_text(node, "token");
         node.events
             .iter()
             .map(|e| {
-                (
-                    e.event.clone(),
-                    e.handler.name.clone(),
-                    e.handler.args.iter().map(|a| self.text_of(a)).collect(),
-                )
+                let mut args: Vec<String> =
+                    e.handler.args.iter().map(|a| self.text_of(a)).collect();
+                if !token.is_empty() {
+                    args.insert(0, token.clone());
+                }
+                (e.event.clone(), e.handler.name.clone(), args)
             })
             .collect()
     }
@@ -1120,6 +1333,26 @@ impl ForgeView {
             }
             (FocusKind::Scroll, "scroll-up") | (FocusKind::Scroll, "scroll-down") => {
                 self.scroll_by(if kind == "scroll-up" { -1 } else { 1 });
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            (FocusKind::CodeEditor, "down") => {
+                if let Some(ed) = self.editors.get_mut(&path.to_string()) {
+                    // `cursor_from_mouse` maps the cell to a byte offset.
+                    // `handle_mouse_down` sets the cursor and anchor.
+                    if let Some(c) = ed.cursor_from_mouse(col, row, &rect) {
+                        ed.handle_mouse_down(c);
+                    }
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            (FocusKind::CodeEditor, "scroll-up") | (FocusKind::CodeEditor, "scroll-down") => {
+                if let Some(ed) = self.editors.get_mut(&path.to_string()) {
+                    if kind == "scroll-up" {
+                        ed.scroll_up();
+                    } else {
+                        ed.scroll_down(rect.height as usize);
+                    }
+                }
             }
             (FocusKind::Slider, "down") => {
                 // A click maps its column to a value, snapped to `step`.
@@ -2227,40 +2460,102 @@ impl ForgeView {
             "CodeEditor" => {
                 // ratatui-code-editor — tree-sitter highlighting for the
                 // catalog's language list. `original` diffs against `text`.
-                // Editing needs the crate's crossterm driver — the
-                // doc widget renders and scrolls.
+                // With `text` bound the widget is editable: cursor,
+                // selection and folds persist in `editors` and keys map to
+                // its `Action`s (#178). `offset` binds scroll for a
+                // read-only editor.
                 let lang = self.prop_text(node, "language");
                 let text = self.node_text(node);
-                match CodeEditorWidget::new(&lang, &text, ratatui_code_editor::theme::vesper()) {
-                    Ok(mut ed) => {
-                        if self.prop_text(node, "folding") == "false" {
+                let binding = Self::binding_of(node, "text");
+                if let Some(path) = &binding {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::CodeEditor, calls, area));
+                }
+                let key = binding
+                    .as_ref()
+                    .map(|p| p.to_string())
+                    .unwrap_or_else(|| path.to_string());
+                // Grammar, folding and the diff baseline are creation-time
+                // — a config change rebuilds the widget.
+                let folding = self.prop_text(node, "folding") != "false";
+                let original = self.prop_text(node, "original");
+                let sig = format!("{lang}|{folding}|{original}");
+                if self.editor_cfg.get(&key).is_some_and(|s| s != &sig) {
+                    self.editors.remove(&key);
+                }
+                if !self.editors.contains_key(&key) {
+                    let built =
+                        CodeEditorWidget::new(&lang, &text, ratatui_code_editor::theme::vesper())
+                            .or_else(|_| {
+                                CodeEditorWidget::new(
+                                    "text",
+                                    &text,
+                                    ratatui_code_editor::theme::vesper(),
+                                )
+                            });
+                    if let Ok(mut ed) = built {
+                        if !folding {
                             ed.set_code_folding_enabled(false);
                         }
-                        let original = self.prop_text(node, "original");
                         if !original.is_empty() {
                             let _ = ed.set_original_code(&original);
                             ed.set_diff_enabled(true);
                         }
-                        let off = self.num(node, "offset", 0.0).max(0.0) as usize;
-                        for _ in 0..off.min(500) {
-                            ed.scroll_down(area.height as usize);
-                        }
-                        if let Some(path) = Self::binding_of(node, "offset") {
-                            let calls = self.calls_for(node);
-                            self.focusables
-                                .push((path.clone(), FocusKind::Scroll, calls, area));
-                            self.scroll_meta.push((
-                                path,
-                                ScrollMeta {
-                                    max: 500,
-                                    horizontal: false,
-                                    track: false,
-                                },
-                            ));
-                        }
-                        frame.render_widget(&ed, area);
+                        ed.focus(&area);
+                        self.editors.insert(key.clone(), ed);
+                        self.editor_cfg.insert(key.clone(), sig);
                     }
-                    Err(_) => {
+                }
+                // `offset` scrolls read-only editors — bound offsets also
+                // register a Scroll focusable so arrows page the view.
+                // `calls_for` must run before the `editors` borrow below.
+                let scroll = if binding.is_none() {
+                    let off = self.num(node, "offset", 0.0).max(0.0) as usize;
+                    let bound = Self::binding_of(node, "offset").map(|p| (p, self.calls_for(node)));
+                    Some((off, bound))
+                } else {
+                    None
+                };
+                match self.editors.get_mut(&key) {
+                    Some(ed) => {
+                        // External writes resync — edits through
+                        // `code_editor_key` already match the bound text.
+                        if ed.get_content() != text {
+                            ed.set_content(&text);
+                            ed.focus(&area);
+                        }
+                        if let Some((off, bound)) = scroll {
+                            // The widget scrolls relative — apply the
+                            // signed delta from the last applied offset.
+                            let cur = self.editor_offsets.get(&key).copied().unwrap_or(0);
+                            for _ in 0..cur.saturating_sub(off).min(500) {
+                                ed.scroll_up();
+                            }
+                            for _ in 0..off.saturating_sub(cur).min(500) {
+                                ed.scroll_down(area.height as usize);
+                            }
+                            self.editor_offsets.insert(key.clone(), off);
+                            if let Some((path, calls)) = bound {
+                                self.focusables.push((
+                                    path.clone(),
+                                    FocusKind::Scroll,
+                                    calls,
+                                    area,
+                                ));
+                                self.scroll_meta.push((
+                                    path,
+                                    ScrollMeta {
+                                        max: 500,
+                                        horizontal: false,
+                                        track: false,
+                                    },
+                                ));
+                            }
+                        }
+                        frame.render_widget(&*ed, area);
+                    }
+                    None => {
                         frame.render_widget(Paragraph::new(text), area);
                     }
                 }
@@ -3082,6 +3377,9 @@ pub enum FocusKind {
     Slider,
     Dialog,
     TextArea,
+    /// A `CodeEditor` — keys map to its `Action`s so cursor, selection,
+    /// indent and scroll all live inside the widget.
+    CodeEditor,
 }
 
 /// Per-path range for a `FocusKind::Slider` zone — `min`/`max`/`step`

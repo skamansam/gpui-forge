@@ -383,6 +383,30 @@ root:
 }
 
 #[test]
+fn window_root_merge_round_trips_after_refs() {
+    let src = r#"forge: "1.0"
+
+pane: &pane
+  icon: gear
+
+windows:
+  - name: inspector
+    root:
+      VStack:
+      <<: *pane
+
+root:
+  Label: Main
+"#;
+    let doc = read(src);
+    let out = write(&doc);
+    // The refs block must precede `windows:` — a `<<: *pane` inside a
+    // window root resolves only after `&pane` is defined.
+    assert!(out.find("pane: &pane") < out.find("windows:"));
+    assert_eq!(read(&out), doc);
+}
+
+#[test]
 fn preserving_writer_keeps_anchors_and_merges() {
     let src = r#"forge: "1.0"
 

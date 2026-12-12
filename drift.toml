@@ -98,3 +98,21 @@ surface = "iced::widget"
 
 [crates.ratatui]
 surface = "ratatui::widgets"
+[crates.tui_nodes]
+# Vendored: guards out-of-bounds edge cells in `buf.cell_mut()`.
+vendored = "vendor/tui-nodes"
+
+[crates.tui_slider]
+# 0.4.10 wants a newer rustc than the workspace resolver's floor.
+pin = "0.4.9"
+reason = "resolver keeps the rust-version-compatible 0.4.9"
+
+[crates.gpui]
+# forge-preview pins `=0.2.2` — the whole GPUI graph moves as a unit.
+pin = "0.2.2"
+reason = "gpui-graph pin — coordinated bump, not drive-by"
+
+[crates.tui_piechart]
+pin = "1.4.5"
+reason = "resolver keeps the rust-version-compatible 1.4.5"
+
