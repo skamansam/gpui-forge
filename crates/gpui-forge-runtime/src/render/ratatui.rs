@@ -192,7 +192,9 @@ impl ForgeView {
             textareas: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             editors: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             editor_cfg: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             editor_offsets: HashMap::new(),
             scopes: Vec::new(),
             theme: HashMap::new(),

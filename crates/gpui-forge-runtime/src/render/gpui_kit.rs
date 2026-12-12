@@ -692,7 +692,7 @@ pub struct ForgeView {
     /// writes so shell-side handlers — validation, sync — reach it.
     linked: Option<WeakEntity<ForgeView>>,
     /// Whether this view's `menus:` may reach the app menu bar. Standalone
-    /// and window views own it; embedded previews and temporary dialog
+    /// and window views own it. Embedded previews and temporary dialog
     /// views must not clobber the host's menus (or global key bindings).
     pub owns_menus: bool,
 }
