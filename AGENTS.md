@@ -67,3 +67,8 @@ the built ref.
 Do not re-point an existing tag at a new commit. Each fix ships under
 a new release number so users and package managers can tell builds
 apart.
+
+## Devin Review
+
+PRs get an automated Devin Review pass. Re-trigger it with a PR comment
+reading `/devin review` — a space, not a dash.
