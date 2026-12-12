@@ -899,6 +899,9 @@ fn open_dialog(
     let child = cx.new(|cx| {
         let mut v = ForgeView::new(catalogs);
         v.libraries = libraries;
+        // A dialog is a temporary view — its doc must not touch the app
+        // menu bar or install global key bindings.
+        v.owns_menus = false;
         let weak = shell.clone();
         let shared = shared.clone();
         let prev_studio = Rc::new(RefCell::new(studio_seed.clone()));

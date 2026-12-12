@@ -51,15 +51,42 @@ fn main() {
         let Ok(mut tty) = std::fs::File::open("/dev/tty") else {
             return;
         };
+        // Raw bytes flow over a channel so the parser can poll with a
+        // deadline — a blocking `read` can't tell a lone Escape from an
+        // incomplete sequence.
+        let (btx, brx) = mpsc::channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 64];
+            loop {
+                match tty.read(&mut buf) {
+                    Ok(0) | Err(_) => return,
+                    Ok(n) => {
+                        if btx.send(buf[..n].to_vec()).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+        });
         // Mouse reports span reads, so bytes accumulate in `pending` and the
         // parser consumes whole sequences.
         let mut pending: Vec<u8> = Vec::new();
-        let mut buf = [0u8; 64];
-        while let Ok(n) = tty.read(&mut buf) {
-            if n == 0 {
-                break;
+        loop {
+            match brx.recv_timeout(std::time::Duration::from_millis(50)) {
+                Ok(bytes) => pending.extend_from_slice(&bytes),
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    // A 27 that stays alone through a quiet window is a lone
+                    // Escape, not a sequence prefix — dispatch it without
+                    // waiting on the next key.
+                    if pending.first() == Some(&27) {
+                        pending.drain(..1);
+                        if etx.send(TtyEvent::Key("Esc".to_owned())).is_err() {
+                            return;
+                        }
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
-            pending.extend_from_slice(&buf[..n]);
             while let Some((event, used)) = parse_tty(&pending) {
                 pending.drain(..used);
                 if let Some(event) = event
@@ -199,6 +226,17 @@ fn main() {
                         view.on_mouse(&kind, col, row);
                     }
                 },
+                HostMsg::StateBatch(writes) => {
+                    use gpui_forge_runtime::forge_spec::value::parse_path;
+                    let writes: Vec<_> = writes
+                        .iter()
+                        .filter_map(|(k, v)| parse_path(k).ok().map(|p| (p, v.clone())))
+                        .collect();
+                    view.update_state_batch(&writes);
+                }
+                // `open-window` is a gpui mechanism — the terminal draws
+                // one pane.
+                HostMsg::OpenWindow { .. } => {}
                 HostMsg::Quit => quit = true,
             }
         }
@@ -321,7 +359,7 @@ fn parse_tty(buf: &[u8]) -> Option<(Option<TtyEvent>, usize)> {
                 let mods: u16 = params
                     .split(';')
                     .nth(1)
-                    .and_then(|s| s.parse().ok())
+                    .and_then(|s| s.parse::<u16>().ok())
                     .unwrap_or(1)
                     .saturating_sub(1);
                 let prefix = format!(

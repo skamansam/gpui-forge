@@ -318,25 +318,46 @@ use std::time::Duration;
 
 const SRC: &str = include_str!("../app.forge.yaml");
 
-/// A crossterm `KeyCode` as the name `ForgeView::on_key` expects. `None`
-/// means "no Forge meaning" — release repeats and dead keys drop here.
+/// A crossterm `KeyEvent` as the name `ForgeView::on_key` expects —
+/// `Ctrl-`/`Alt-`/`Shift-`/`Super-` prefixes plus the key name, the same
+/// vocabulary `keymap:` and `menus:` bind against. `None` means "no Forge
+/// meaning" — release repeats and dead keys drop here.
 fn key_name(k: &event::KeyEvent) -> Option<String> {
-    let name = match k.code {
+    if k.code == KeyCode::BackTab {
+        // Crossterm reports shift-tab as its own code — no modifiers.
+        return Some("BackTab".into());
+    }
+    let base: String = match k.code {
         KeyCode::Tab => "Tab".into(),
-        KeyCode::BackTab => "BackTab".into(),
         KeyCode::Enter => "Enter".into(),
+        KeyCode::Esc => "Esc".into(),
         KeyCode::Up => "Up".into(),
         KeyCode::Down => "Down".into(),
+        KeyCode::Left => "Left".into(),
+        KeyCode::Right => "Right".into(),
         KeyCode::PageUp => "PageUp".into(),
         KeyCode::PageDown => "PageDown".into(),
         KeyCode::Home => "Home".into(),
         KeyCode::End => "End".into(),
         KeyCode::Backspace => "Backspace".into(),
-        KeyCode::Char(' ') => " ".into(),
+        KeyCode::Delete => "Delete".into(),
+        KeyCode::Insert => "Insert".into(),
+        KeyCode::F(n) => format!("F{n}"),
         KeyCode::Char(c) => c.to_string(),
         _ => return None,
     };
-    Some(name)
+    // Crossterm folds shift into printable chars already — `Shift-` only
+    // prefixes named keys, or `Shift-A` would type `Shift-A`.
+    let shift = k.modifiers.contains(KeyModifiers::SHIFT)
+        && !matches!(k.code, KeyCode::Char(_));
+    Some(format!(
+        "{}{}{}{}{}",
+        if k.modifiers.contains(KeyModifiers::CONTROL) { "Ctrl-" } else { "" },
+        if k.modifiers.contains(KeyModifiers::ALT) { "Alt-" } else { "" },
+        if shift { "Shift-" } else { "" },
+        if k.modifiers.contains(KeyModifiers::SUPER) { "Super-" } else { "" },
+        base
+    ))
 }
 
 fn main() {
@@ -364,14 +385,16 @@ fn main() {
         }
         match event::read() {
             Ok(Event::Key(k)) if k.kind != KeyEventKind::Release => {
-                if k.code == KeyCode::Esc
-                    || (k.code == KeyCode::Char('c')
-                        && k.modifiers.contains(KeyModifiers::CONTROL))
-                {
-                    break;
-                }
                 if let Some(name) = key_name(&k) {
-                    view.on_key(&name);
+                    // A document `keymap:`/`menus:` binding wins over the
+                    // reserved keys — Esc and Ctrl-c quit only unclaimed.
+                    if view.claims_key(&name) {
+                        view.on_key(&name);
+                    } else if name == "Esc" || name == "Ctrl-c" {
+                        break;
+                    } else {
+                        view.on_key(&name);
+                    }
                 }
             }
             Ok(Event::Mouse(m)) => {

@@ -136,6 +136,14 @@ pub struct ForgeView {
     /// grammars link C code wasm cannot ship.
     #[cfg(not(target_arch = "wasm32"))]
     editors: HashMap<String, CodeEditorWidget>,
+    /// `editor key → config signature` — grammar, folding and diff baseline
+    /// are creation-time only, so a change forces a rebuild.
+    #[cfg(not(target_arch = "wasm32"))]
+    editor_cfg: HashMap<String, String>,
+    /// `editor key → last applied scroll offset` — the widget scrolls
+    /// relative, so renders apply the signed delta, not the bound value.
+    #[cfg(not(target_arch = "wasm32"))]
+    editor_offsets: HashMap<String, usize>,
     /// `for`/`with` scope vars — `(name, value)` frames pushed while control
     /// children expand (same contract as the GPUI twins).
     scopes: Vec<(String, Json)>,
@@ -184,6 +192,8 @@ impl ForgeView {
             textareas: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             editors: HashMap::new(),
+            editor_cfg: HashMap::new(),
+            editor_offsets: HashMap::new(),
             scopes: Vec::new(),
             theme: HashMap::new(),
             dark: false,
@@ -197,6 +207,17 @@ impl ForgeView {
     pub fn set_document(&mut self, doc: Document) {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
+        // A new document invalidates retained widgets — caches hold text,
+        // scroll and expansion keyed by paths that may now point at
+        // different nodes.
+        self.trees.clear();
+        self.textareas.clear();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.editors.clear();
+            self.editor_cfg.clear();
+            self.editor_offsets.clear();
+        }
     }
 
     pub fn set_state(&mut self, state: Json) {
@@ -500,24 +521,26 @@ impl ForgeView {
     /// from `keymap.mode`'s binding, or the `mode` state var by
     /// convention. `None` when no binding matches.
     fn keymap_call(&self, key: &str) -> Option<(String, Vec<String>)> {
-        let keymap = self.doc.as_ref()?.keymap.as_ref()?;
-        let mode_path = keymap
-            .mode
-            .clone()
-            .or_else(|| forge_spec::value::parse_path("mode").ok());
-        let mode = mode_path
-            .and_then(|p| self.lookup(&p).and_then(Json::as_str).map(str::to_owned))
-            .unwrap_or_default();
-        for want in [Some(mode.as_str()), None] {
-            for b in &keymap.bindings {
-                if b.key == key && b.mode.as_deref() == want {
-                    let args = b.handler.args.iter().map(|a| self.text_of(a)).collect();
-                    return Some((b.handler.name.clone(), args));
+        if let Some(keymap) = self.doc.as_ref().and_then(|d| d.keymap.as_ref()) {
+            let mode_path = keymap
+                .mode
+                .clone()
+                .or_else(|| forge_spec::value::parse_path("mode").ok());
+            let mode = mode_path
+                .and_then(|p| self.lookup(&p).and_then(Json::as_str).map(str::to_owned))
+                .unwrap_or_default();
+            for want in [Some(mode.as_str()), None] {
+                for b in &keymap.bindings {
+                    if b.key == key && b.mode.as_deref() == want {
+                        let args = b.handler.args.iter().map(|a| self.text_of(a)).collect();
+                        return Some((b.handler.name.clone(), args));
+                    }
                 }
             }
         }
         // Menu accelerators bind in every mode (#186) — they resolve after
-        // the keymap so a mode group can still shadow them.
+        // the keymap so a mode group can still shadow them. A document
+        // without `keymap:` still fires menu keys.
         if let Some(doc) = &self.doc {
             for menu in &doc.menus {
                 if let Some(hit) = self.menu_key(&menu.items, key) {
@@ -526,6 +549,12 @@ impl ForgeView {
             }
         }
         None
+    }
+
+    /// Whether `keymap:` or `menus:` claims `key` — terminal hosts ask
+    /// before applying their own reserved-key defaults (Esc to quit).
+    pub fn claims_key(&self, key: &str) -> bool {
+        self.keymap_call(key).is_some()
     }
 
     /// Finds `key` in a `menus:` item list, recursing into submenus.
@@ -2445,6 +2474,14 @@ impl ForgeView {
                     .as_ref()
                     .map(|p| p.to_string())
                     .unwrap_or_else(|| path.to_string());
+                // Grammar, folding and the diff baseline are creation-time
+                // — a config change rebuilds the widget.
+                let folding = self.prop_text(node, "folding") != "false";
+                let original = self.prop_text(node, "original");
+                let sig = format!("{lang}|{folding}|{original}");
+                if self.editor_cfg.get(&key).is_some_and(|s| s != &sig) {
+                    self.editors.remove(&key);
+                }
                 if !self.editors.contains_key(&key) {
                     let built =
                         CodeEditorWidget::new(&lang, &text, ratatui_code_editor::theme::vesper())
@@ -2456,21 +2493,25 @@ impl ForgeView {
                                 )
                             });
                     if let Ok(mut ed) = built {
-                        if self.prop_text(node, "folding") == "false" {
+                        if !folding {
                             ed.set_code_folding_enabled(false);
                         }
-                        let original = self.prop_text(node, "original");
                         if !original.is_empty() {
                             let _ = ed.set_original_code(&original);
                             ed.set_diff_enabled(true);
                         }
                         ed.focus(&area);
                         self.editors.insert(key.clone(), ed);
+                        self.editor_cfg.insert(key.clone(), sig);
                     }
                 }
-                let off_binding = if binding.is_none() {
+                // `offset` scrolls read-only editors — bound offsets also
+                // register a Scroll focusable so arrows page the view.
+                // `calls_for` must run before the `editors` borrow below.
+                let scroll = if binding.is_none() {
                     let off = self.num(node, "offset", 0.0).max(0.0) as usize;
-                    Self::binding_of(node, "offset").map(|p| (off, p, self.calls_for(node)))
+                    let bound = Self::binding_of(node, "offset").map(|p| (p, self.calls_for(node)));
+                    Some((off, bound))
                 } else {
                     None
                 };
@@ -2478,24 +2519,37 @@ impl ForgeView {
                     Some(ed) => {
                         // External writes resync — edits through
                         // `code_editor_key` already match the bound text.
-                        if binding.is_some() && ed.get_content() != text {
+                        if ed.get_content() != text {
                             ed.set_content(&text);
                             ed.focus(&area);
                         }
-                        if let Some((off, path, calls)) = off_binding {
-                            for _ in 0..off.min(500) {
+                        if let Some((off, bound)) = scroll {
+                            // The widget scrolls relative — apply the
+                            // signed delta from the last applied offset.
+                            let cur = self.editor_offsets.get(&key).copied().unwrap_or(0);
+                            for _ in 0..cur.saturating_sub(off).min(500) {
+                                ed.scroll_up();
+                            }
+                            for _ in 0..off.saturating_sub(cur).min(500) {
                                 ed.scroll_down(area.height as usize);
                             }
-                            self.focusables
-                                .push((path.clone(), FocusKind::Scroll, calls, area));
-                            self.scroll_meta.push((
-                                path,
-                                ScrollMeta {
-                                    max: 500,
-                                    horizontal: false,
-                                    track: false,
-                                },
-                            ));
+                            self.editor_offsets.insert(key.clone(), off);
+                            if let Some((path, calls)) = bound {
+                                self.focusables.push((
+                                    path.clone(),
+                                    FocusKind::Scroll,
+                                    calls,
+                                    area,
+                                ));
+                                self.scroll_meta.push((
+                                    path,
+                                    ScrollMeta {
+                                        max: 500,
+                                        horizontal: false,
+                                        track: false,
+                                    },
+                                ));
+                            }
                         }
                         frame.render_widget(&*ed, area);
                     }

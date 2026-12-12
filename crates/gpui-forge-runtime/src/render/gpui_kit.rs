@@ -691,6 +691,10 @@ pub struct ForgeView {
     /// A linked view (a modal dialog over this shell) receives `studio.*`
     /// writes so shell-side handlers — validation, sync — reach it.
     linked: Option<WeakEntity<ForgeView>>,
+    /// Whether this view's `menus:` may reach the app menu bar. Standalone
+    /// and window views own it; embedded previews and temporary dialog
+    /// views must not clobber the host's menus (or global key bindings).
+    pub owns_menus: bool,
 }
 
 type PickZones = Rc<std::cell::RefCell<Vec<(Bounds<Pixels>, String)>>>;
@@ -874,6 +878,7 @@ impl ForgeView {
             on_hook: None,
             on_state: None,
             linked: None,
+            owns_menus: true,
             subscriptions: Vec::new(),
             errors: Vec::new(),
             base_dir: None,
@@ -908,8 +913,13 @@ impl ForgeView {
     /// `menus:` → the app menu bar (#186) — `MenuItem::action` carries a
     /// `MenuFire` index into `menu_calls`, `key:` items also register a
     /// global `KeyBinding` so accelerators fire from any focus. Called on
-    /// every `set_document` — a doc without `menus:` clears the bar.
+    /// every `set_document` — a doc without `menus:` clears the bar. Only
+    /// an `owns_menus` view installs: an embedded preview's doc would
+    /// otherwise wipe the host's menu on mount.
     fn install_menus(&mut self, cx: &mut Context<Self>) {
+        if !self.owns_menus {
+            return;
+        }
         self.menu_calls.clear();
         let mut bindings = Vec::new();
         let mut menus = Vec::new();
@@ -1483,6 +1493,7 @@ impl ForgeView {
                 cx.new(|_| {
                     let mut view = ForgeView::new(catalogs);
                     view.libraries = libraries;
+                    view.owns_menus = false;
                     view
                 })
             })
@@ -4140,13 +4151,10 @@ impl ForgeView {
         let name = binding.handler.name.clone();
         // Hook handlers may `entity.update` — possibly reentrantly — so a panic is
         // caught and reported to the host instead of killing the window.
+        // Dispatch runs through `fire_call` so built-ins like `open_window`
+        // work from node events, not only host-driven calls.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if let Some(handler) = self.hooks.get(&name).cloned() {
-                handler(&args, self, cx);
-            } else if let Some(sink) = self.on_hook.clone() {
-                let call = format!("{}({})", name, args.join(", "));
-                sink(&call, self, cx);
-            }
+            self.fire_call(&name, args, cx);
         }));
         if let Err(payload) = result {
             let detail = payload

@@ -222,6 +222,33 @@ root:
         assert_eq!(log.borrow().last().map(String::as_str), Some("save(buf)"));
     }
 
+    /// `menus:` without a `keymap:` — accelerators still fire. The keymap
+    /// search must not gate the menu search.
+    #[test]
+    fn menu_keys_fire_without_keymap() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+menus:
+  File:
+    - label: Save
+      key: Ctrl-s
+      call: save('buf')
+root:
+  VStack:
+  children:
+    - Text:
+      text: "hi"
+"#,
+            40,
+            10,
+        )
+        .expect("doc parses");
+        let log = h.hook_log();
+        h.key("Ctrl-s");
+        assert_eq!(log.borrow().as_slice(), ["save(buf)"]);
+    }
+
     /// #178 — a bound `CodeEditor` edits through `Action`s: typed keys
     /// write the buffer back to `text` and fire `change`, arrows move the
     /// cursor and `Shift-<arrow>` extends the selection.

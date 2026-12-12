@@ -97,6 +97,20 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
             }
         }
     }
+    if !doc.menus.is_empty() {
+        line(&mut out, 0, "menus:");
+        for menu in &doc.menus {
+            line(&mut out, 1, &format!("{}:", text_scalar(&menu.label)));
+            write_menu_items(&mut out, &menu.items, 2);
+        }
+    }
+    // Ref blocks precede every `<<: *name` use — anchors must be defined
+    // before their aliases resolve (windows, dialogs and root live below).
+    for (name, fragment) in &doc.refs {
+        out.push('\n');
+        line(&mut out, 0, &format!("{name}: &{name}"));
+        write_entries(&mut out, fragment, 2, options);
+    }
     if !doc.windows.is_empty() {
         line(&mut out, 0, "windows:");
         for w in &doc.windows {
@@ -121,20 +135,6 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
                 write_node(&mut out, root, 5, false, options);
             }
         }
-    }
-    if !doc.menus.is_empty() {
-        line(&mut out, 0, "menus:");
-        for menu in &doc.menus {
-            line(&mut out, 1, &format!("{}:", text_scalar(&menu.label)));
-            write_menu_items(&mut out, &menu.items, 2);
-        }
-    }
-    // Ref blocks precede every `<<: *name` use — anchors must be defined
-    // before their aliases resolve (dialogs and root both live below).
-    for (name, fragment) in &doc.refs {
-        out.push('\n');
-        line(&mut out, 0, &format!("{name}: &{name}"));
-        write_entries(&mut out, fragment, 2, options);
     }
     for dialog in &doc.dialogs {
         out.push('\n');
