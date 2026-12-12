@@ -4,6 +4,7 @@ description = "Opt-in zorite adapters for GPUI Forge (pdf.*, wb.*, math.* namesp
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 # Opt-in adapters (#78): each zorite library is a feature so projects link only

@@ -4,6 +4,7 @@ description = "Project automation — `cargo xtask <verb>` runs the workspace's 
 version = "0.1.0"
 edition = "2024"
 publish = false
+license.workspace = true
 
 [dependencies]
 # `xtask components` — catalogs parse through forge-spec. `syn` indexes the

@@ -9,7 +9,7 @@ description: |
   Forge Studio — the native visual builder for Forge documents. Bundles
   the forge CLI and every preview host so Studio can render each base.
 homepage: https://github.com/skamansam/gpui-forge
-license: proprietary
+license: Apache-2.0
 contents:
   # Everything the leg built lands side by side — Studio finds its preview
   # hosts next to its own executable.

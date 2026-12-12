@@ -4,6 +4,7 @@ description = "gpui-flow adapter for GPUI Forge (gflow.* namespaced elements on 
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 repository.workspace = true
 
 [dependencies]
