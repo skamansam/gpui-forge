@@ -38,10 +38,13 @@ impl RenderedNode {
 
 /// Finds `sel` in the paint list — an exact path first (`0.2.1`), then a
 /// declared `id:`. Rows a `for:` expanded all share the template's `id`, so
-/// an id lookup returns the first painted row.
+/// an id lookup returns the first painted row. Path matches search
+/// backwards — an alias arm (`DropdownButton` → `DropdownMenu`) records its
+/// mapped widget last at the same path, and `fire` belongs to what painted.
 pub fn find<'a>(nodes: &'a [(String, RenderedNode)], sel: &str) -> Option<&'a RenderedNode> {
     nodes
         .iter()
+        .rev()
         .find(|(path, _)| path == sel)
         .or_else(|| nodes.iter().find(|(_, n)| n.id.as_deref() == Some(sel)))
         .map(|(_, n)| n)
@@ -54,11 +57,18 @@ pub fn assemble_tree(nodes: &[(String, RenderedNode)], bounds: &dyn Fn(&str) -> 
     // Paint order is not document order — a child can record before its
     // parent, so every entry is a candidate. Strict segment prefix is what
     // makes `guide` and `guide.md` siblings, not parent and child.
+    // Alias arms render a renamed clone under the same path — the original
+    // and the mapping both record. The later entry is what painted, so an
+    // earlier record at an identical path drops out of the tree.
+    let shadowed = |i: usize| -> bool {
+        (i + 1..nodes.len()).any(|j| nodes[j].1.segments == nodes[i].1.segments)
+    };
     let parent = |i: usize| -> Option<usize> {
         let mine = &nodes[i].1.segments;
         (0..nodes.len())
             .filter(|&j| {
                 j != i
+                    && !shadowed(j)
                     && nodes[j].1.segments.len() < mine.len()
                     && mine.starts_with(&nodes[j].1.segments)
             })
@@ -67,6 +77,9 @@ pub fn assemble_tree(nodes: &[(String, RenderedNode)], bounds: &dyn Fn(&str) -> 
     let mut children = vec![Vec::new(); nodes.len()];
     let mut roots = Vec::new();
     for i in 0..nodes.len() {
+        if shadowed(i) {
+            continue;
+        }
         match parent(i) {
             Some(p) => children[p].push(i),
             None => roots.push(i),
@@ -144,5 +157,28 @@ mod tests {
         assert_eq!(kids[0]["path"], "0.1.guide");
         assert_eq!(kids[1]["path"], "0.1.guide.md");
         assert!(kids[1]["children"].as_array().unwrap().is_empty());
+    }
+
+    /// Alias arms (`DropdownButton` → `DropdownMenu`) record the original and
+    /// the mapped clone at one path — the tree keeps only what painted last,
+    /// and `find` resolves to it.
+    #[test]
+    fn alias_records_keep_the_last_widget() {
+        let mut original = rn(&["0", "1"]);
+        original.element = "DropdownButton".into();
+        let mut mapped = rn(&["0", "1"]);
+        mapped.element = "DropdownMenu".into();
+        let nodes = vec![
+            ("0".to_owned(), rn(&["0"])),
+            ("0.1".to_owned(), original),
+            ("0.1".to_owned(), mapped),
+            ("0.1.0".to_owned(), rn(&["0", "1", "0"])),
+        ];
+        let tree = assemble_tree(&nodes, &|_| Json::Null);
+        let kids = tree["children"].as_array().unwrap();
+        assert_eq!(kids.len(), 1);
+        assert_eq!(kids[0]["element"], "DropdownMenu");
+        assert_eq!(kids[0]["children"][0]["path"], "0.1.0");
+        assert_eq!(find(&nodes, "0.1").unwrap().element, "DropdownMenu",);
     }
 }
