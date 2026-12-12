@@ -46,6 +46,10 @@ pub mod harness;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod drive;
 
+/// The rendered-node map — what painted per frame. `forge drive` reads it
+/// for `tree`/`fire`. Pick mode will read the same truth for hit-testing.
+pub mod rendered;
+
 /// Iconify catalog browsing + vendoring — gpui-kit only (needs `http_client`).
 #[cfg(feature = "base-gpui-kit")]
 pub mod iconify;

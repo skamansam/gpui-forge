@@ -194,6 +194,38 @@ fn main() {
                     if let Some(doc) = doc {
                         view.set_document(doc, cx);
                     }
+                    // `forge drive` — FORGE_DRIVE binds the automation
+                    // socket. `view.drive` turns on zone recording so `tree`
+                    // replies carry bounds.
+                    let drive = gpui_forge_runtime::drive::listen(env!("CARGO_PKG_NAME"));
+                    if drive.is_some() {
+                        view.drive = true;
+                    }
+                    cx.spawn(async move |view, cx| {
+                        let _drive = drive;
+                        loop {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(50))
+                                .await;
+                            if let Some(d) = _drive.as_ref() {
+                                let mut reqs = Vec::new();
+                                while let Ok(r) = d.rx.try_recv() {
+                                    reqs.push(r);
+                                }
+                                if !reqs.is_empty() {
+                                    let writable = d.writable;
+                                    let _ = view.update(cx, |view: &mut ForgeView, cx| {
+                                        for req in reqs {
+                                            let reply =
+                                                view.drive_request(req.msg, writable, cx);
+                                            let _ = req.reply.send(reply);
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                    })
+                    .detach();
                     view
                 })
             })
@@ -385,7 +417,12 @@ fn main() {
         if let Some(d) = drive.as_ref() {
             while let Ok(req) = d.rx.try_recv() {
                 use gpui_forge_runtime::drive::DriveMsg;
-                let reply = match req.msg {
+                // The host-level arms bypass `drive_request`'s writable
+                // gate — check `is_write` here or a read-only client quits.
+                let reply = if !d.writable && req.msg.is_write() {
+                    serde_json::json!({"ok": false, "error": "read-only drive session"})
+                } else {
+                    match req.msg {
                     // The host owns the Terminal — a TestBackend draw is the
                     // text capture.
                     DriveMsg::Screenshot { .. } => {
@@ -413,6 +450,7 @@ fn main() {
                         break 'outer;
                     }
                     msg => view.drive_request(msg, d.writable),
+                    }
                 };
                 let _ = req.reply.send(reply);
             }
@@ -586,7 +624,7 @@ fn main() {
                         view.set_document(doc, cx);
                     }
                     // `forge drive` — FORGE_DRIVE binds the automation
-                    // socket; `view.drive` turns on zone recording so `tree`
+                    // socket. `view.drive` turns on zone recording so `tree`
                     // replies carry bounds.
                     let drive = gpui_forge_runtime::drive::listen(env!("CARGO_PKG_NAME"));
                     if drive.is_some() {
@@ -1656,8 +1694,29 @@ fn preview_cmd(rest: &[String]) -> i32 {
 /// pipe it.
 fn drive_cmd(rest: &[String]) -> i32 {
     use gpui_forge_runtime::drive;
-    let cmd = rest.iter().find(|a| !a.starts_with('-'));
-    let Some(cmd) = cmd else {
+    // One pass: `--pid`/`--app` consume their value, `--` ends flags, and
+    // every other arg is positional — the first is the command word, the
+    // rest its operands. An operand may repeat the command word
+    // (`forge drive call call`) or lead with `-` (`set offset -3`).
+    let mut positional = Vec::new();
+    let mut it = rest.iter().peekable();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--pid" | "--app" => {
+                it.next();
+            }
+            "--" => {
+                positional.extend(it.by_ref().cloned());
+                break;
+            }
+            s if s.starts_with("--") => {
+                eprintln!("forge drive: unknown flag `{s}`");
+                return 2;
+            }
+            _ => positional.push(a.clone()),
+        }
+    }
+    let Some(cmd) = positional.first().cloned() else {
         eprintln!("forge drive: need a command — see `forge` usage");
         return 2;
     };
@@ -1673,17 +1732,7 @@ fn drive_cmd(rest: &[String]) -> i32 {
         }
         return 0;
     }
-    // Positional args are everything after the command word and its flags.
-    let skip = ["--pid", "--app"];
-    let mut args = Vec::new();
-    let mut it = rest.iter().peekable();
-    while let Some(a) = it.next() {
-        if skip.contains(&a.as_str()) {
-            it.next();
-        } else if !a.starts_with('-') && a != cmd {
-            args.push(a.clone());
-        }
-    }
+    let args = &positional[1..];
     let targets = drive::targets();
     let target = match (
         opt_value(rest, "--pid"),

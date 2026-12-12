@@ -700,6 +700,10 @@ pub struct ForgeView {
     /// A host bound the `forge drive` socket (#191) — zone recording runs so
     /// `tree` replies can report screen-space bounds per node.
     pub drive: bool,
+    /// What painted last frame, per path — the `tree`/`fire` source of
+    /// truth. Expansion and `bake_scope` have already run, so recorded
+    /// events carry resolved row args.
+    rendered_nodes: Vec<(String, crate::rendered::RenderedNode)>,
 }
 
 type PickZones = Rc<std::cell::RefCell<Vec<(Bounds<Pixels>, String)>>>;
@@ -885,6 +889,7 @@ impl ForgeView {
             linked: None,
             owns_menus: true,
             drive: false,
+            rendered_nodes: Vec::new(),
             subscriptions: Vec::new(),
             errors: Vec::new(),
             base_dir: None,
@@ -4155,6 +4160,12 @@ impl ForgeView {
             args.insert(0, token);
         }
         let name = binding.handler.name.clone();
+        self.dispatch_call(name, args, cx);
+    }
+
+    /// The dispatch half of `fire` — panic boundary plus `fire_call`, shared
+    /// by the interactive path and `drive`'s baked-node path.
+    fn dispatch_call(&mut self, name: String, args: Vec<String>, cx: &mut Context<Self>) {
         // Hook handlers may `entity.update` — possibly reentrantly — so a panic is
         // caught and reported to the host instead of killing the window.
         // Dispatch runs through `fire_call` so built-ins like `open_window`
@@ -4171,6 +4182,26 @@ impl ForgeView {
             self.report(format!("hook `{name}` failed: {detail}"));
             cx.notify();
         }
+    }
+
+    /// `fire` against a `rendered_nodes` entry — the baked clone whose args
+    /// already resolved `for:`/`with:` scope vars. `forge drive` (#191).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn fire_rendered(
+        &mut self,
+        node: &crate::rendered::RenderedNode,
+        event: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(binding) = node.events.iter().find(|e| e.event == event) else {
+            return;
+        };
+        let mut args: Vec<String> = binding.handler.args.iter().map(|a| self.text(a)).collect();
+        if !node.token.is_empty() {
+            args.insert(0, node.token.clone());
+        }
+        let name = binding.handler.name.clone();
+        self.dispatch_call(name, args, cx);
     }
 
     fn write(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
@@ -5167,7 +5198,24 @@ impl ForgeView {
                 "title": self.meta.get("title").cloned().unwrap_or(Json::Null),
                 "doc": self.doc.is_some(),
             }),
-            DriveMsg::Tree => json!({"ok": true, "tree": self.drive_tree()}),
+            DriveMsg::Tree => {
+                let zones = self.pick_zones.borrow();
+                let tree = crate::rendered::assemble_tree(&self.rendered_nodes, &|p: &str| {
+                    zones
+                        .iter()
+                        .find(|(_, zp)| zp == p)
+                        .map(|(b, _)| {
+                            json!({
+                                "x": f64::from(b.origin.x),
+                                "y": f64::from(b.origin.y),
+                                "w": f64::from(b.size.width),
+                                "h": f64::from(b.size.height),
+                            })
+                        })
+                        .unwrap_or(Json::Null)
+                });
+                json!({"ok": true, "tree": tree})
+            }
             DriveMsg::Query { path } => match parse_path(&path) {
                 Ok(path) => json!({
                     "ok": true,
@@ -5208,16 +5256,18 @@ impl ForgeView {
                     json!({"ok": false, "error": format!("no binding for `{key}`")})
                 }
             }
-            DriveMsg::Fire { id, event } => match self.drive_node(&id) {
-                Some(node) if node.events.iter().any(|e| e.event == event) => {
-                    self.fire(&node, &event, cx);
-                    json!({"ok": true, "fired": event})
+            DriveMsg::Fire { id, event } => {
+                match crate::rendered::find(&self.rendered_nodes, &id).cloned() {
+                    Some(node) if node.events.iter().any(|e| e.event == event) => {
+                        self.fire_rendered(&node, &event, cx);
+                        json!({"ok": true, "fired": event})
+                    }
+                    Some(_) => {
+                        json!({"ok": false, "error": format!("node `{id}` has no `on {event}`")})
+                    }
+                    None => json!({"ok": false, "error": format!("no node `{id}`")}),
                 }
-                Some(_) => {
-                    json!({"ok": false, "error": format!("node `{id}` has no `on {event}`")})
-                }
-                None => json!({"ok": false, "error": format!("no node `{id}`")}),
-            },
+            }
             DriveMsg::Call { name, args } => {
                 self.fire_call(&name, args, cx);
                 json!({"ok": true, "fired": name})
@@ -5236,77 +5286,6 @@ impl ForgeView {
                 json!({"ok": true})
             }
         }
-    }
-
-    /// The document tree as JSON — `tree` replies. Paths follow the render
-    /// convention (`0`, `0.2`, `0.2.1`) so `fire` accepts them. Bounds come
-    /// from the zone recording `drive` enables at prepaint time — absent on
-    /// a node that has not painted yet.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn drive_tree(&self) -> Json {
-        let Some(doc) = self.doc.as_ref() else {
-            return Json::Null;
-        };
-        let zones = self.pick_zones.borrow();
-        fn walk(
-            node: &Node,
-            path: &str,
-            zones: &std::cell::Ref<'_, Vec<(Bounds<Pixels>, String)>>,
-        ) -> Json {
-            let bounds = zones.iter().find(|(_, p)| p == path).map(|(b, _)| {
-                json!({
-                    "x": f64::from(b.origin.x),
-                    "y": f64::from(b.origin.y),
-                    "w": f64::from(b.size.width),
-                    "h": f64::from(b.size.height),
-                })
-            });
-            json!({
-                "path": path,
-                "element": match &node.element.namespace {
-                    Some(ns) => format!("{ns}.{}", node.element.name),
-                    None => node.element.name.clone(),
-                },
-                "id": node.id,
-                "events": node.events.iter().map(|e| e.event.clone()).collect::<Vec<_>>(),
-                "bounds": bounds.unwrap_or(Json::Null),
-                "children": node
-                    .children
-                    .iter()
-                    .enumerate()
-                    .map(|(i, c)| walk(c, &format!("{path}.{i}"), zones))
-                    .collect::<Vec<_>>(),
-            })
-        }
-        walk(&doc.root, "0", &zones)
-    }
-
-    /// `fire`'s node lookup — `id:` first, then a positional path like
-    /// `0.2.1` for nodes a doc never named.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn drive_node(&self, sel: &str) -> Option<Node> {
-        let root = &self.doc.as_ref()?.root;
-        if !sel.is_empty() && sel.chars().all(|c| c.is_ascii_digit() || c == '.') {
-            let mut node = root;
-            for (i, seg) in sel.split('.').enumerate() {
-                let idx: usize = seg.parse().ok()?;
-                if i == 0 {
-                    if idx != 0 {
-                        return None;
-                    }
-                    continue;
-                }
-                node = node.children.get(idx)?;
-            }
-            return Some(node.clone());
-        }
-        fn by_id<'a>(node: &'a Node, id: &str) -> Option<&'a Node> {
-            if node.id.as_deref() == Some(id) {
-                return Some(node);
-            }
-            node.children.iter().find_map(|c| by_id(c, id))
-        }
-        by_id(root, sel).cloned()
     }
 
     /// A `menus:` accelerator's `(call, args)` — the drive half of
@@ -9343,7 +9322,14 @@ impl ForgeView {
         };
         let path = key.replacen("root", "0", 1).replace('/', ".");
         // Pick mode and `forge drive` both need per-node rects — the same
-        // zone recording feeds the picker's hit-test and `tree` bounds.
+        // zone recording feeds the picker's hit-test and `tree` bounds. The
+        // node itself lands in `rendered_nodes` — `fire` needs its baked
+        // event args, which the declared doc tree does not carry.
+        if self.pick || self.drive {
+            let token = self.prop_text(node, "token").unwrap_or_default();
+            self.rendered_nodes
+                .push((path.clone(), crate::rendered::RenderedNode::of(node, token)));
+        }
         let element = if self.pick || self.drive {
             // Element-picker. Each node records its rect into `pick_zones`.
             // The single top-level pick overlay can then resolve the deepest
@@ -9759,6 +9745,12 @@ fn component_tag(node: &Node) -> Option<String> {
 
 impl Render for ForgeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The maps rebuild per frame — a hidden node's old bounds must not
+        // survive into `tree` replies or the picker's hit-test.
+        if self.pick || self.drive {
+            self.rendered_nodes.clear();
+            self.pick_zones.borrow_mut().clear();
+        }
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let content = self

@@ -153,35 +153,41 @@ fn main() {
         if let Some(d) = drive.as_ref() {
             while let Ok(req) = d.rx.try_recv() {
                 use gpui_forge_runtime::drive::DriveMsg;
-                let reply = match req.msg {
-                    // Only the host owns a Terminal — draw once into a
-                    // TestBackend and hand the grid back as text lines.
-                    DriveMsg::Screenshot { .. } => {
-                        let mut shot = Terminal::new(ratatui::backend::TestBackend::new(
-                            frame_size.0,
-                            frame_size.1,
-                        ))
-                        .expect("shot terminal");
-                        let _ = shot.draw(|f| view.render(f));
-                        let buf = shot.backend().buffer();
-                        let text = (0..buf.area.height)
-                            .map(|y| {
-                                (0..buf.area.width)
-                                    .map(|x| buf[(x, y)].symbol())
-                                    .collect::<String>()
-                                    .trim_end()
-                                    .to_owned()
-                            })
-                            .collect::<Vec<_>>()
-                            .join("\n");
-                        json!({"ok": true, "cols": buf.area.width, "rows": buf.area.height, "text": text})
+                // The host-level arms bypass `drive_request`'s writable
+                // gate — check `is_write` here or a read-only client quits.
+                let reply = if !d.writable && req.msg.is_write() {
+                    json!({"ok": false, "error": "read-only drive session"})
+                } else {
+                    match req.msg {
+                        // Only the host owns a Terminal — draw once into a
+                        // TestBackend and hand the grid back as text lines.
+                        DriveMsg::Screenshot { .. } => {
+                            let mut shot = Terminal::new(ratatui::backend::TestBackend::new(
+                                frame_size.0,
+                                frame_size.1,
+                            ))
+                            .expect("shot terminal");
+                            let _ = shot.draw(|f| view.render(f));
+                            let buf = shot.backend().buffer();
+                            let text = (0..buf.area.height)
+                                .map(|y| {
+                                    (0..buf.area.width)
+                                        .map(|x| buf[(x, y)].symbol())
+                                        .collect::<String>()
+                                        .trim_end()
+                                        .to_owned()
+                                })
+                                .collect::<Vec<_>>()
+                                .join("\n");
+                            json!({"ok": true, "cols": buf.area.width, "rows": buf.area.height, "text": text})
+                        }
+                        DriveMsg::Quit => {
+                            let _ = req.reply.send(json!({"ok": true}));
+                            quit = true;
+                            continue;
+                        }
+                        msg => view.drive_request(msg, d.writable),
                     }
-                    DriveMsg::Quit => {
-                        let _ = req.reply.send(json!({"ok": true}));
-                        quit = true;
-                        continue;
-                    }
-                    msg => view.drive_request(msg, d.writable),
                 };
                 let _ = req.reply.send(reply);
             }

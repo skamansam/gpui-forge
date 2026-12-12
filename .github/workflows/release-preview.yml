@@ -38,6 +38,11 @@ concurrency:
 jobs:
   dispatch:
     runs-on: ubuntu-latest
+    # A fork PR cannot dispatch: its token is read-only and `head_ref` names
+    # a branch that lives in the fork, not here.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       actions: write
       contents: read

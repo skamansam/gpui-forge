@@ -19,7 +19,7 @@
 //! ephemeral port.
 
 use serde_json::{Value as Json, json};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::mpsc;
@@ -194,13 +194,23 @@ pub fn listen(app: &str) -> Option<Drive> {
         "token": token,
         "writable": writable,
     });
-    std::fs::write(&file, doc.to_string()).ok()?;
-    // Other users must not read the token — a guessed port must not be enough.
+    // Other users must not read the token — the file is born 0600, not
+    // chmodded after the fact, so no window exists where it is readable.
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600));
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&file)
+            .and_then(|mut f| f.write_all(doc.to_string().as_bytes()))
+            .ok()?;
     }
+    #[cfg(not(unix))]
+    std::fs::write(&file, doc.to_string()).ok()?;
     let (tx, rx) = mpsc::channel::<DriveReq>();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
@@ -220,8 +230,10 @@ fn conn(stream: TcpStream, tx: mpsc::Sender<DriveReq>, token: &str) {
         Ok(w) => w,
         Err(_) => return,
     };
+    // The token check rides on the request line itself, so the line read
+    // caps at 64 KiB — an unauthenticated client cannot grow the buffer.
     let mut line = String::new();
-    let reply = match BufReader::new(stream).read_line(&mut line) {
+    let reply = match BufReader::new(stream.take(64 * 1024)).read_line(&mut line) {
         Ok(0) | Err(_) => return,
         Ok(_) => {
             let v = serde_json::from_str::<Json>(&line);
