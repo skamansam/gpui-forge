@@ -1,7 +1,8 @@
 //! Canonical Forge YAML writer (the formatter).
 
 use crate::model::{
-    BindingMode, Case, Compare, Control, Document, ElementRef, HandlerRef, Node, Segment, Value,
+    BindingMode, Case, Compare, Control, Document, ElementRef, HandlerRef, MenuEntry, Node,
+    Segment, Value,
 };
 use crate::value::{self, Quoting};
 
@@ -67,6 +68,65 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
         line(&mut out, 0, "meta:");
         for (key, text) in &doc.meta {
             line(&mut out, 2, &format!("{key}: {}", text_scalar(text)));
+        }
+    }
+    if let Some(keymap) = &doc.keymap
+        && !keymap.bindings.is_empty()
+    {
+        line(&mut out, 0, "keymap:");
+        if let Some(path) = &keymap.mode {
+            line(&mut out, 1, &format!("mode: ${path}"));
+        }
+        // Groups emit in first-appearance order so the write preserves the
+        // author's declaration order — the read/write round-trip must hold.
+        let mut groups: Vec<&Option<String>> = Vec::new();
+        for b in &keymap.bindings {
+            if !groups.contains(&&b.mode) {
+                groups.push(&b.mode);
+            }
+        }
+        for group in groups {
+            let name = group.as_deref().unwrap_or("*");
+            line(&mut out, 1, &format!("{}:", text_scalar(name)));
+            for b in keymap.bindings.iter().filter(|b| b.mode == *group) {
+                line(
+                    &mut out,
+                    2,
+                    &format!("{}: {}", text_scalar(&b.key), handler(&b.handler)),
+                );
+            }
+        }
+    }
+    if !doc.windows.is_empty() {
+        line(&mut out, 0, "windows:");
+        for w in &doc.windows {
+            line(&mut out, 1, &format!("- name: {}", text_scalar(&w.name)));
+            if let Some(t) = &w.title {
+                line(&mut out, 3, &format!("title: {}", text_scalar(t)));
+            }
+            if let Some(v) = w.width {
+                line(&mut out, 3, &format!("width: {v}"));
+            }
+            if let Some(v) = w.height {
+                line(&mut out, 3, &format!("height: {v}"));
+            }
+            if !w.state.is_empty() {
+                line(&mut out, 3, "state:");
+                for (key, text) in &w.state {
+                    line(&mut out, 5, &format!("{key}: {}", text_scalar(text)));
+                }
+            }
+            if let Some(root) = &w.root {
+                line(&mut out, 3, "root:");
+                write_node(&mut out, root, 5, false, options);
+            }
+        }
+    }
+    if !doc.menus.is_empty() {
+        line(&mut out, 0, "menus:");
+        for menu in &doc.menus {
+            line(&mut out, 1, &format!("{}:", text_scalar(&menu.label)));
+            write_menu_items(&mut out, &menu.items, 2);
         }
     }
     // Ref blocks precede every `<<: *name` use — anchors must be defined
@@ -406,4 +466,30 @@ fn double_quoted(s: &str, escape_braces: bool) -> String {
     }
     out.push('"');
     out
+}
+
+/// `menus:` item lists — `-` separators, `{label, key?, call}` items and
+/// `{menu, items}` submenus (#186).
+fn write_menu_items(out: &mut String, items: &[MenuEntry], indent: usize) {
+    for item in items {
+        match item {
+            MenuEntry::Separator => line(out, indent, "- \"-\""),
+            MenuEntry::Item {
+                label,
+                key,
+                handler: call,
+            } => {
+                line(out, indent, &format!("- label: {}", text_scalar(label)));
+                if let Some(k) = key {
+                    line(out, indent + 2, &format!("key: {}", text_scalar(k)));
+                }
+                line(out, indent + 2, &format!("call: {}", handler(call)));
+            }
+            MenuEntry::Submenu { label, items } => {
+                line(out, indent, &format!("- menu: {}", text_scalar(label)));
+                line(out, indent + 2, "items:");
+                write_menu_items(out, items, indent + 3);
+            }
+        }
+    }
 }

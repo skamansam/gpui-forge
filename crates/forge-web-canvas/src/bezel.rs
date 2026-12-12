@@ -151,6 +151,13 @@ pub fn diagnostics(yaml: &str) -> String {
     CATALOGS.with(|c| check::to_json(&check::check(yaml, BASE, c).1))
 }
 
+/// Pushes a host error into the document — fires `on error:` bindings on
+/// the `token:`-matched node, else the root's (#180).
+#[wasm_bindgen]
+pub fn push_error(token: &str, message: &str) {
+    with_view(|view, cx| view.update(cx, |view, cx| view.push_error(token, message, cx)));
+}
+
 /// Replaces the view state that bindings read from and write to.
 #[wasm_bindgen]
 pub fn set_state(json: &str) -> Result<(), JsValue> {
@@ -160,6 +167,20 @@ pub fn set_state(json: &str) -> Result<(), JsValue> {
     } else {
         with_view(|view, cx| view.update(cx, |view, cx| view.set_state(state, cx)));
     }
+    Ok(())
+}
+
+/// Applies several state writes in one batch — `{"path.to.key": value}`.
+#[wasm_bindgen]
+pub fn update_state_batch(json: &str) -> Result<(), JsValue> {
+    use forge_spec::value::parse_path;
+    let obj: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let writes: Vec<(forge_spec::Path, serde_json::Value)> = obj
+        .into_iter()
+        .filter_map(|(k, v)| parse_path(&k).ok().map(|p| (p, v)))
+        .collect();
+    with_view(|view, cx| view.update(cx, |view, cx| view.update_state_batch(&writes, cx)));
     Ok(())
 }
 

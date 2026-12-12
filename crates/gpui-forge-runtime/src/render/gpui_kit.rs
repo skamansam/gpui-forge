@@ -13,8 +13,9 @@ use forge_spec::value::parse_path;
 use forge_spec::yaml;
 use forge_spec::{
     BindingMode, Color, Compare, Control, Document, ElementRef, Entries, EventBinding, HandlerRef,
-    Node, Path, PathSegment, Segment, Unit, Value,
+    MenuEntry, Node, Path, PathSegment, Segment, Unit, Value,
 };
+use gpui_base::dock::PanelEvent;
 use gpui_kit::component::Colorize;
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::WindowExt;
@@ -44,6 +45,9 @@ use gpui_kit::component::date_picker::{DatePicker, DatePickerState};
 use gpui_kit::component::description_list::{DescriptionItem, DescriptionList};
 use gpui_kit::component::dialog::AlertDialog;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffState};
+use gpui_kit::component::dock::{
+    DockArea, DockPlacement, DockSkin, PanelBuildContext, register_panel,
+};
 use gpui_kit::component::empty::{
     Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
 };
@@ -111,6 +115,15 @@ use serde_json::Value as Json;
 pub type HookSink = Rc<dyn Fn(&str, &mut ForgeView, &mut Context<ForgeView>)>;
 
 gpui::actions!(gpui_forge_runtime, [CancelPick, SaveDocument]);
+
+/// A `menus:` item's accelerator or menu-bar activation (#186) — the index
+/// resolves the stored `(call, args)` on the view.
+#[derive(Clone, Debug, Default, PartialEq, gpui::Action)]
+#[action(namespace = gpui_forge_runtime, no_json)]
+pub struct MenuFire {
+    /// Index into `ForgeView::menu_calls`.
+    pub index: usize,
+}
 
 /// A drag payload: `Component` comes from palette items (`insert_component`
 /// handlers), `Node` from existing document nodes (reparent drags).
@@ -202,6 +215,86 @@ fn pane_key_name(ks: &Keystroke) -> Option<String> {
         _ => return None,
     };
     Some(name.to_string())
+}
+
+/// GPUI keystroke → the `keymap:` vocabulary — `Ctrl-`/`Alt-`/`Shift-`
+/// prefixes on named keys, `key_char` for characters (Shift rides along in
+/// the glyph). Superset of `pane_key_name`, which drops chords.
+fn keymap_key_name(ks: &Keystroke) -> Option<String> {
+    let base = match ks.key.as_str() {
+        "tab" => Some(if ks.modifiers.shift {
+            "BackTab".to_owned()
+        } else {
+            "Tab".to_owned()
+        }),
+        "enter" => Some("Enter".to_owned()),
+        "backspace" => Some("Backspace".to_owned()),
+        "delete" => Some("Delete".to_owned()),
+        "escape" => Some("Esc".to_owned()),
+        "space" => Some(" ".to_owned()),
+        "up" => Some("Up".to_owned()),
+        "down" => Some("Down".to_owned()),
+        "left" => Some("Left".to_owned()),
+        "right" => Some("Right".to_owned()),
+        "home" => Some("Home".to_owned()),
+        "end" => Some("End".to_owned()),
+        "pageup" => Some("PageUp".to_owned()),
+        "pagedown" => Some("PageDown".to_owned()),
+        k if k.chars().count() == 1 => Some(ks.key_char.clone().unwrap_or_else(|| k.to_owned())),
+        _ => None,
+    }?;
+    // `key_char` already carries Shift for characters. Named keys get the
+    // explicit prefix. Tab handled its shift above.
+    let shifted_named =
+        ks.modifiers.shift && ks.key.chars().count() != 1 && base != "BackTab" && base != "Tab";
+    Some(format!(
+        "{}{}{}{}",
+        if ks.modifiers.control || ks.modifiers.platform {
+            "Ctrl-"
+        } else {
+            ""
+        },
+        if ks.modifiers.alt { "Alt-" } else { "" },
+        if shifted_named { "Shift-" } else { "" },
+        base,
+    ))
+}
+
+/// The `keymap:`/`menus:` key vocabulary → gpui's lowercase keystroke
+/// string (`"Ctrl-Shift-s"` → `"ctrl-shift-s"`). `None` for keys gpui's
+/// parser can't name.
+fn gpui_keystroke(key: &str) -> Option<String> {
+    let mut parts: Vec<&str> = key.split('-').collect();
+    let base = parts.pop()?;
+    let mut mods = String::new();
+    for m in parts {
+        match m {
+            "Ctrl" => mods.push_str("ctrl-"),
+            "Alt" => mods.push_str("alt-"),
+            "Shift" => mods.push_str("shift-"),
+            _ => return None,
+        }
+    }
+    let named = match base {
+        "Tab" => "tab",
+        "BackTab" => return Some(format!("{mods}shift-tab")),
+        "Enter" => "enter",
+        "Backspace" => "backspace",
+        "Delete" => "delete",
+        "Esc" => "escape",
+        " " => "space",
+        "Up" => "up",
+        "Down" => "down",
+        "Left" => "left",
+        "Right" => "right",
+        "Home" => "home",
+        "End" => "end",
+        "PageUp" => "pageup",
+        "PageDown" => "pagedown",
+        c if c.chars().count() == 1 => return Some(format!("{mods}{}", c.to_lowercase())),
+        _ => return None,
+    };
+    Some(format!("{mods}{named}"))
 }
 
 /// Maps a pointer position inside a stream/local card to its `(col, row)`
@@ -494,6 +587,14 @@ pub struct ForgeView {
     /// sibling or ancestor id toggling is enough. A fresh state lays panels
     /// out at their minimums. Owning the entity keeps user-dragged sizes alive.
     resizables: HashMap<String, Entity<ResizableState>>,
+    /// `Dock` node key → its `DockArea` — kept across renders so the user
+    /// layout (drags, resizes) survives state writes (#183).
+    docks: HashMap<String, Entity<DockArea>>,
+    /// `Dock` node key → panel id → mounted `ForgePanel` (#183).
+    dock_panels: HashMap<String, HashMap<String, Entity<ForgePanel>>>,
+    /// Resolved `(call, args)` per `menus:` item — `MenuFire.index` looks
+    /// up here (#186).
+    menu_calls: Vec<(String, Vec<String>)>,
     /// The shared `ThemeSwitcher` select — one Light/Dark state per view.
     theme_select: Option<Entity<SelectState<Options>>>,
     comboboxes: HashMap<String, Entity<ComboboxState<Vec<SharedString>>>>,
@@ -741,6 +842,9 @@ impl ForgeView {
             project_iconset: None,
             selects: HashMap::new(),
             resizables: HashMap::new(),
+            docks: HashMap::new(),
+            dock_panels: HashMap::new(),
+            menu_calls: Vec::new(),
             theme_select: None,
             comboboxes: HashMap::new(),
             carousels: HashMap::new(),
@@ -797,7 +901,78 @@ impl ForgeView {
             }
         }
         self.doc = Some(doc);
+        self.install_menus(cx);
         cx.notify();
+    }
+
+    /// `menus:` → the app menu bar (#186) — `MenuItem::action` carries a
+    /// `MenuFire` index into `menu_calls`, `key:` items also register a
+    /// global `KeyBinding` so accelerators fire from any focus. Called on
+    /// every `set_document` — a doc without `menus:` clears the bar.
+    fn install_menus(&mut self, cx: &mut Context<Self>) {
+        self.menu_calls.clear();
+        let mut bindings = Vec::new();
+        let mut menus = Vec::new();
+        let Some(decls) = self.doc.as_ref().map(|d| d.menus.clone()) else {
+            cx.set_menus(menus);
+            return;
+        };
+        for decl in &decls {
+            let mut items = Vec::new();
+            self.menu_entries(&decl.items, &mut items, &mut bindings);
+            menus.push(gpui_kit::Menu::new(SharedString::from(decl.label.clone())).items(items));
+        }
+        // `bind_keys` first — `set_menus` reads the keymap for the
+        // accelerators it displays.
+        cx.bind_keys(bindings);
+        cx.set_menus(menus);
+    }
+
+    /// Flattens `MenuEntry`s into `MenuItem`s, registering calls and
+    /// accelerators as it goes.
+    fn menu_entries(
+        &mut self,
+        entries: &[MenuEntry],
+        out: &mut Vec<gpui_kit::MenuItem>,
+        bindings: &mut Vec<gpui_kit::KeyBinding>,
+    ) {
+        for entry in entries {
+            match entry {
+                MenuEntry::Separator => out.push(gpui_kit::MenuItem::separator()),
+                MenuEntry::Submenu { label, items } => {
+                    let mut inner = Vec::new();
+                    self.menu_entries(items, &mut inner, bindings);
+                    out.push(gpui_kit::MenuItem::submenu({
+                        let mut m = gpui_kit::Menu::new(SharedString::from(label.clone()));
+                        m.items = inner;
+                        m
+                    }));
+                }
+                MenuEntry::Item {
+                    label,
+                    key,
+                    handler,
+                } => {
+                    let index = self.menu_calls.len();
+                    let args = handler.args.iter().map(|a| self.text(a)).collect();
+                    self.menu_calls.push((handler.name.clone(), args));
+                    if let Some(keystroke) = key.as_deref().and_then(gpui_keystroke) {
+                        // `KeyBinding::new` wants `&'static` — menu keys are
+                        // bounded per document, so leaking is fine.
+                        let keystroke: &'static str = Box::leak(keystroke.into_boxed_str());
+                        bindings.push(gpui_kit::KeyBinding::new(
+                            keystroke,
+                            MenuFire { index },
+                            None,
+                        ));
+                    }
+                    out.push(gpui_kit::MenuItem::action(
+                        SharedString::from(label.clone()),
+                        MenuFire { index },
+                    ));
+                }
+            }
+        }
     }
 
     pub fn set_state(&mut self, state: Json, cx: &mut Context<Self>) {
@@ -851,6 +1026,18 @@ impl ForgeView {
 
     pub fn update_state(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
         self.write(path, value, cx);
+    }
+
+    /// Applies every write, then fires the sink and notifies once. A
+    /// streaming host pays one render per batch instead of one per write.
+    pub fn update_state_batch(&mut self, writes: &[(Path, Json)], cx: &mut Context<Self>) {
+        if writes.is_empty() {
+            return;
+        }
+        for (path, value) in writes {
+            self.write_inner(path, value.clone(), cx);
+        }
+        self.state_changed(cx);
     }
 
     /// Text displayed while the view has no document (used by `forge.Preview`).
@@ -1306,6 +1493,74 @@ impl ForgeView {
     pub fn set_preview_document(&mut self, id: &str, doc: Document, cx: &mut Context<Self>) {
         self.preview(id, cx)
             .update(cx, |view, cx| view.set_document(doc, cx));
+    }
+
+    /// Opens one OS window per `windows:` decl (#176), or only the named
+    /// profile — the `open_window` hook calls it. Each window gets a fresh
+    /// `ForgeView` sharing this view's catalogs, libraries and sinks, with
+    /// its own state root: the doc's declared defaults plus the decl's
+    /// `state:` seed.
+    pub fn open_doc_windows(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
+        let Some(doc) = self.doc.clone() else { return };
+        let catalogs = self.catalogs.clone();
+        let libraries = self.libraries.clone();
+        let sinks = self.on_hook.clone().zip(self.on_state.clone());
+        for decl in &doc.windows {
+            if name.is_some_and(|n| n != decl.name) {
+                continue;
+            }
+            let title = decl.title.clone().unwrap_or_else(|| decl.name.clone());
+            let w = decl.width.unwrap_or(800.0) as f32;
+            let h = decl.height.unwrap_or(600.0) as f32;
+            let bounds = Bounds::centered(
+                None,
+                gpui_kit::Size {
+                    width: px(w),
+                    height: px(h),
+                },
+                cx,
+            );
+            let mut window_doc = doc.clone();
+            if let Some(root) = &decl.root {
+                window_doc.root = (**root).clone();
+            }
+            let (seeds, sinks, catalogs, libraries) = (
+                decl.state.clone(),
+                sinks.clone(),
+                catalogs.clone(),
+                libraries.clone(),
+            );
+            let _ = cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some(title.into()),
+                        appears_transparent: true,
+                        traffic_light_position: None,
+                    }),
+                    ..Default::default()
+                },
+                |_, cx| {
+                    cx.new(|cx| {
+                        let mut view = ForgeView::new(catalogs);
+                        view.libraries = libraries;
+                        if let Some((on_hook, on_state)) = sinks {
+                            view.set_sinks(on_hook, on_state);
+                        }
+                        view.set_document(window_doc, cx);
+                        for (path, raw) in &seeds {
+                            let Ok(p) = parse_path(path) else {
+                                continue;
+                            };
+                            let json = serde_json::from_str(raw)
+                                .unwrap_or_else(|_| Json::String(raw.clone()));
+                            view.update_state(&p, json, cx);
+                        }
+                        view
+                    })
+                },
+            );
+        }
     }
 
     pub fn set_sinks(&mut self, on_hook: HookSink, on_state: StateSink) {
@@ -3876,7 +4131,12 @@ impl ForgeView {
         let Some(binding) = node.events.iter().find(|e| e.event == event) else {
             return;
         };
-        let args: Vec<String> = binding.handler.args.iter().map(|a| self.text(a)).collect();
+        let mut args: Vec<String> = binding.handler.args.iter().map(|a| self.text(a)).collect();
+        // `token:` resolves now and leads the args so hosts can correlate
+        // the event with the value they handed out (#180).
+        if let Some(token) = self.prop_text(node, "token").filter(|t| !t.is_empty()) {
+            args.insert(0, token);
+        }
         let name = binding.handler.name.clone();
         // Hook handlers may `entity.update` — possibly reentrantly — so a panic is
         // caught and reported to the host instead of killing the window.
@@ -3900,7 +4160,29 @@ impl ForgeView {
     }
 
     fn write(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
+        self.write_inner(path, value, cx);
+        self.state_changed(cx);
+    }
+
+    /// The write half of `write` — no sink, no notify. `update_state_batch`
+    /// runs it per pair and flushes once.
+    fn write_inner(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
         set_path(&mut self.state, path, value.clone());
+        // The linked dialog mirrors `studio.*` writes. The equality guard
+        // keeps the dialog's `on_state` merge from echoing the value back.
+        if matches!(path.0.first(), Some(PathSegment::Field(n)) if n == "studio")
+            && let Some(linked) = self.linked.as_ref().and_then(|l| l.upgrade())
+        {
+            linked.update(cx, |view, cx| {
+                if get_path(view.state(), path) != Some(&value) {
+                    view.update_state(path, value, cx);
+                }
+            });
+        }
+    }
+
+    /// The flush half of `write` — one sink call and one notify.
+    fn state_changed(&mut self, cx: &mut Context<Self>) {
         if let Some(sink) = self.on_state.clone() {
             let state = self.state.clone();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -3915,21 +4197,34 @@ impl ForgeView {
                 self.report(format!("state sink failed: {detail}"));
             }
         }
-        // The linked dialog mirrors `studio.*` writes. The equality guard
-        // keeps the dialog's `on_state` merge from echoing the value back.
-        if matches!(path.0.first(), Some(PathSegment::Field(n)) if n == "studio")
-            && let Some(linked) = self.linked.as_ref().and_then(|l| l.upgrade())
-        {
-            linked.update(cx, |view, cx| {
-                if get_path(view.state(), path) != Some(&value) {
-                    view.update_state(path, value, cx);
-                }
-            });
-        }
         cx.notify();
     }
 
     /// Walks `json` down a spec `Path` — the read side of `set_path`.
+    /// Resolves a key against the document's `keymap:` (#177) — the group
+    /// matching the active mode first, then `*` entries. The mode reads
+    /// from `keymap.mode`'s binding, or the `mode` state var by
+    /// convention. `None` when no binding matches.
+    fn keymap_call(&self, key: &str) -> Option<(String, Vec<String>)> {
+        let keymap = self.doc.as_ref()?.keymap.as_ref()?;
+        let mode_path = keymap
+            .mode
+            .clone()
+            .or_else(|| forge_spec::value::parse_path("mode").ok());
+        let mode = mode_path
+            .and_then(|p| self.lookup(&p).and_then(Json::as_str).map(str::to_owned))
+            .unwrap_or_default();
+        for want in [Some(mode.as_str()), None] {
+            for b in &keymap.bindings {
+                if b.key == key && b.mode.as_deref() == want {
+                    let args = b.handler.args.iter().map(|a| self.text(a)).collect();
+                    return Some((b.handler.name.clone(), args));
+                }
+            }
+        }
+        None
+    }
+
     fn lookup(&self, path: &Path) -> Option<&Json> {
         let mut segments = path.0.iter();
         // `meta.*` reads the document's `meta:` map — a constant namespace.
@@ -4414,6 +4709,117 @@ impl ForgeView {
             .collect()
     }
 
+    /// `marks:` on `Editor` — gutter stripes as `(line, kind)` pairs, from a
+    /// bound list (`$file.marks`, fed by the host's diff) or an inline list of
+    /// `{line, kind}` maps. `kind` is `added` (default), `changed` or
+    /// `removed` (#179).
+    fn gutter_marks(&self, value: &Value) -> Vec<(u32, GutterMark)> {
+        let items: Vec<Json> = match value {
+            Value::Binding { path, .. } => match self.lookup(path) {
+                Some(Json::Array(items)) => items.clone(),
+                _ => Vec::new(),
+            },
+            Value::List(items) => items
+                .iter()
+                .filter_map(|item| match item {
+                    Value::Map(entries) => Some(Json::Object(
+                        entries
+                            .iter()
+                            .map(|(k, v)| {
+                                let json = match v {
+                                    Value::Bool(b) => Json::Bool(*b),
+                                    Value::Number { value, .. } => Json::from(*value),
+                                    other => Json::String(self.text(other)),
+                                };
+                                (k.clone(), json)
+                            })
+                            .collect(),
+                    )),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        items
+            .iter()
+            .filter_map(|item| {
+                let line = item.get("line")?.as_u64()? as u32;
+                let kind = match item.get("kind").and_then(Json::as_str) {
+                    Some("removed") => GutterMark::Removed,
+                    Some("changed") => GutterMark::Changed,
+                    _ => GutterMark::Added,
+                };
+                Some((line, kind))
+            })
+            .collect()
+    }
+
+    /// Mounts pane `id` of the `key` dock if missing: builds its
+    /// `ForgePanel`, registers the name in `PanelRegistry` so
+    /// `DockArea::load` can rebuild it, and adds it at `placement` (#183).
+    #[allow(clippy::too_many_arguments)]
+    fn ensure_dock_panel(
+        &mut self,
+        key: &str,
+        area: &Entity<DockArea>,
+        id: &str,
+        title: &str,
+        placement: DockPlacement,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let panels = self.dock_panels.entry(key.to_owned()).or_default();
+        if panels.contains_key(id) {
+            return;
+        }
+        let name: &'static str = Box::leak(format!("forge.{id}").into_boxed_str());
+        let owner = cx.weak_entity();
+        let panel: Entity<ForgePanel> = cx.new(|cx| ForgePanel {
+            name,
+            tab: SharedString::from(title.to_owned()),
+            visible: true,
+            node: Node::default(),
+            key: String::new(),
+            owner: owner.clone(),
+            focus_handle: cx.focus_handle(),
+        });
+        register_panel(cx, name, {
+            let dock_key = key.to_owned();
+            let pid = id.to_owned();
+            let tab = SharedString::from(title.to_owned());
+            move |_ctx: PanelBuildContext, _window, cx| {
+                // A registry rebuild borrows the mounted panel's node. The
+                // owner rewrites it on its next render pass either way.
+                let (node, key) = owner
+                    .upgrade()
+                    .and_then(|v| {
+                        v.read(cx)
+                            .dock_panels
+                            .get(&dock_key)
+                            .and_then(|m| m.get(&pid))
+                            .map(|p| {
+                                let p = p.read(cx);
+                                (p.node.clone(), p.key.clone())
+                            })
+                    })
+                    .unwrap_or_default();
+                std::sync::Arc::new(cx.new(|cx| ForgePanel {
+                    name,
+                    tab: tab.clone(),
+                    visible: true,
+                    node,
+                    key,
+                    owner: owner.clone(),
+                    focus_handle: cx.focus_handle(),
+                })) as std::sync::Arc<dyn gpui_base::dock::PanelView>
+            }
+        });
+        area.update(cx, |a, cx| {
+            a.add_panel(panel.clone(), placement, None, window, cx)
+        });
+        panels.insert(id.to_owned(), panel);
+    }
+
     /// The catalog a node's element defs come from — its namespace when set,
     /// else the document's base catalog, else the first (gpui-kit). Foreign-
     /// base nodes inside previews resolve props against their own library.
@@ -4675,8 +5081,52 @@ impl ForgeView {
     pub fn fire_call(&mut self, name: &str, args: Vec<String>, cx: &mut Context<Self>) {
         if let Some(handler) = self.hooks.get(name).cloned() {
             handler(&args, self, cx);
+        } else if name == "open_window" {
+            // Built-in — a doc-registered hook of the same name wins.
+            self.open_doc_windows(args.first().map(String::as_str), cx);
         } else if let Some(sink) = self.on_hook.clone() {
             sink(&format!("{}({})", name, args.join(", ")), self, cx);
+        }
+    }
+
+    /// Host→doc error channel (#180) — fires `on error:` bindings on the
+    /// node whose `token:` matches, then the root node's, passing
+    /// `(token, message)` args. Unclaimed errors land in `take_errors`.
+    pub fn push_error(&mut self, token: &str, message: &str, cx: &mut Context<Self>) {
+        let Some(doc) = &self.doc else { return };
+        let mut targets = Vec::new();
+        let mut stack = vec![&doc.root];
+        while let Some(node) = stack.pop() {
+            if !token.is_empty() && self.prop_text(node, "token").as_deref() == Some(token) {
+                targets.push(node);
+            }
+            stack.extend(node.children.iter());
+        }
+        if !targets.iter().any(|n| std::ptr::eq(*n, &doc.root)) {
+            targets.push(&doc.root);
+        }
+        let calls: Vec<(String, Vec<String>)> = targets
+            .into_iter()
+            .flat_map(|node| {
+                node.events
+                    .iter()
+                    .filter(|e| e.event == "error")
+                    .map(|e| {
+                        (
+                            e.handler.name.clone(),
+                            vec![token.to_owned(), message.to_owned()],
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        if calls.is_empty() {
+            self.report(format!("error[{token}]: {message}"));
+            cx.notify();
+            return;
+        }
+        for (name, args) in calls {
+            self.fire_call(&name, args, cx);
         }
     }
 
@@ -6448,6 +6898,65 @@ impl ForgeView {
                     Some(height) => editor.h(height).into_any_element(),
                     None => editor.h_full().into_any_element(),
                 };
+                // `marks:` — git-gutter stripes (#179). The editor has no
+                // mark API, so a canvas overlay paints them at the left edge.
+                // Prepaint reads the *live* scroll offset so stripes track
+                // scroll between Forge renders. A line's stripe spans its
+                // full line height and never moves the text.
+                let marks = self
+                    .prop(node, "marks")
+                    .map(|v| self.gutter_marks(v))
+                    .unwrap_or_default();
+                let element = if marks.is_empty() {
+                    element
+                } else {
+                    let gutter_state = state.clone();
+                    div()
+                        .relative()
+                        .child(element)
+                        .child(
+                            canvas(
+                                move |_, _, cx| {
+                                    let s = gutter_state.read(cx);
+                                    (s.scroll_offset(), s.line_height())
+                                },
+                                move |bounds, (scroll, line_height), window, cx| {
+                                    let Some(line_height) = line_height else {
+                                        return;
+                                    };
+                                    let (added, changed, removed) =
+                                        (cx.theme().success, cx.theme().warning, cx.theme().danger);
+                                    for (line, kind) in &marks {
+                                        let color = match kind {
+                                            GutterMark::Added => added,
+                                            GutterMark::Changed => changed,
+                                            GutterMark::Removed => removed,
+                                        };
+                                        let top = bounds.origin.y
+                                            + line_height * (*line as f32 - 1.)
+                                            + scroll.y;
+                                        let stripe = Bounds {
+                                            origin: point(bounds.origin.x, top),
+                                            size: gpui::size(px(4.), line_height),
+                                        };
+                                        if stripe.origin.y + stripe.size.height > bounds.origin.y
+                                            && stripe.origin.y
+                                                < bounds.origin.y + bounds.size.height
+                                        {
+                                            window.paint_quad(fill(stripe, color));
+                                        }
+                                    }
+                                },
+                            )
+                            .absolute()
+                            .left_0()
+                            .top_0()
+                            .bottom_0()
+                            .w(px(4.))
+                            .into_any_element(),
+                        )
+                        .into_any_element()
+                };
                 if std::env::var_os("FORGE_BOUNDS").is_some() {
                     BoundsLogger::new(element, format!("editor-{key}")).into_any_element()
                 } else {
@@ -7521,6 +8030,83 @@ impl ForgeView {
             }
             "TableHead" => self.table_head(node).into_any_element(),
             "TableCell" => self.table_cell(node).into_any_element(),
+            "Dock" => {
+                // #183 — `panels:` declares the pane registry
+                // ("id|title|icon|side"), each child's `panel:` prop names the
+                // pane it fills (a child without `panel:` is the center), and
+                // `show:` — usually bound — selects which declared panes are
+                // visible. Panels keep their place when hidden. The DockArea
+                // entity persists across renders so user drags survive.
+                let area = match self.docks.get(key) {
+                    Some(area) => area.clone(),
+                    None => {
+                        let (area, _skin) = DockSkin::dock_area(
+                            SharedString::from(key.to_owned()),
+                            None,
+                            window,
+                            cx,
+                        );
+                        self.docks.insert(key.to_owned(), area.clone());
+                        area
+                    }
+                };
+                if let Some(value) = self.prop(node, "panels").cloned() {
+                    for entry in self.list(&value) {
+                        let mut parts = entry.splitn(4, '|');
+                        let Some(id) = parts.next().map(str::trim).filter(|s| !s.is_empty()) else {
+                            continue;
+                        };
+                        let title = parts.next().map(str::trim).unwrap_or(id).to_owned();
+                        let side = parts.nth(1).map(str::trim).unwrap_or("left");
+                        let placement = match side {
+                            "right" => DockPlacement::Right,
+                            "bottom" | "top" => DockPlacement::Bottom,
+                            "center" => DockPlacement::Center,
+                            _ => DockPlacement::Left,
+                        };
+                        self.ensure_dock_panel(key, &area, id, &title, placement, window, cx);
+                    }
+                }
+
+                // Point each pane at its child node. The pane's own render
+                // pass calls back into `render_node` with it.
+                for (i, child) in node.children.iter().enumerate() {
+                    let pid = self.prop_text(child, "panel").unwrap_or_else(|| {
+                        if i == 0 {
+                            "center".to_owned()
+                        } else {
+                            String::new()
+                        }
+                    });
+                    if pid.is_empty() {
+                        continue;
+                    }
+                    let placement = if pid == "center" {
+                        DockPlacement::Center
+                    } else {
+                        DockPlacement::Left
+                    };
+                    self.ensure_dock_panel(key, &area, &pid, &pid, placement, window, cx);
+                    let node_key = format!("{key}/{i}");
+                    self.dock_panels[key][&pid].update(cx, |p, _| {
+                        p.node = child.clone();
+                        p.key = node_key;
+                    });
+                }
+
+                // `show:` gates visibility. Absent → every pane is visible.
+                let show: Option<Vec<String>> = self.prop(node, "show").map(|v| self.list(v));
+                if let Some(panels_map) = self.dock_panels.get(key) {
+                    for (pid, panel) in panels_map.iter() {
+                        let visible = match &show {
+                            Some(ids) => pid == "center" || ids.iter().any(|i| i == pid),
+                            None => true,
+                        };
+                        panel.update(cx, |p, _| p.visible = visible);
+                    }
+                }
+                area.clone().into_any_element()
+            }
             "Resizable" => {
                 let panels: Vec<ResizablePanel> = node
                     .children
@@ -9002,6 +9588,8 @@ impl Render for ForgeView {
         let weak = cx.entity().downgrade();
         let pick_weak = weak.clone();
         let save_weak = weak.clone();
+        let keymap_weak = weak.clone();
+        let menu_weak = weak.clone();
         let root = div()
             .id("forge-canvas")
             .size_full()
@@ -9031,6 +9619,30 @@ impl Render for ForgeView {
             .on_action::<SaveDocument>(move |_, _, cx| {
                 try_update(&save_weak, cx, "save", |p, cx| {
                     p.fire_call("save_document", vec![], cx);
+                })
+                .ok();
+            })
+            .on_action::<MenuFire>(move |action, _, cx| {
+                try_update(&menu_weak, cx, "menu", |p, cx| {
+                    if let Some((name, args)) = p.menu_calls.get(action.index).cloned() {
+                        p.fire_call(&name, args, cx);
+                    }
+                })
+                .ok();
+            })
+            // Document `keymap:` (#177) — keys bubble here only when the
+            // focused widget didn't consume them, so on gpui the keymap is
+            // a fallback layer, not a shadow. Modal documents gate by
+            // moving focus. The ratatui path resolves keymap-first.
+            .on_key_down(move |ev: &KeyDownEvent, _window, cx| {
+                let Some(key) = keymap_key_name(&ev.keystroke) else {
+                    return;
+                };
+                try_update(&keymap_weak, cx, "key", |this, cx| {
+                    if let Some((name, args)) = this.keymap_call(&key) {
+                        this.fire_call(&name, args, cx);
+                        cx.stop_propagation();
+                    }
                 })
                 .ok();
             })
@@ -10002,6 +10614,68 @@ fn tab_variant(name: &str) -> TabVariant {
         "Underline" => TabVariant::Underline,
         "Folder" => TabVariant::Folder,
         _ => TabVariant::Tab,
+    }
+}
+
+/// A `marks:` gutter stripe's change kind (#179) — `added`, `changed`
+/// or `removed`, colored success/warning/danger.
+#[derive(Debug, Clone, Copy)]
+enum GutterMark {
+    Added,
+    Changed,
+    Removed,
+}
+
+/// A `Dock` child mounted into the docking layout (#183). The panel
+/// renders on its own entity update — after the owner's `render` has
+/// returned — so delegating back into `render_node` doesn't re-borrow
+/// `ForgeView`. `node`/`key` are refreshed by the owner's render pass.
+struct ForgePanel {
+    /// `panel_name()` must be `&'static` — the name is leaked once.
+    name: &'static str,
+    tab: SharedString,
+    visible: bool,
+    node: Node,
+    key: String,
+    owner: WeakEntity<ForgeView>,
+    focus_handle: FocusHandle,
+}
+
+impl gpui_base::dock::Panel for ForgePanel {
+    fn panel_name(&self) -> &'static str {
+        self.name
+    }
+
+    fn visible(&self, _: &App) -> bool {
+        self.visible
+    }
+}
+
+impl gpui_kit::component::dock::Panel for ForgePanel {
+    fn tab_name(&self, _: &App) -> Option<SharedString> {
+        Some(self.tab.clone())
+    }
+
+    fn title(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.tab.clone()
+    }
+}
+
+impl EventEmitter<PanelEvent> for ForgePanel {}
+
+impl Focusable for ForgePanel {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
+impl Render for ForgePanel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.owner
+            .update(cx, |view, vcx| {
+                view.render_node(&self.node.clone(), &self.key.clone(), window, vcx)
+            })
+            .unwrap_or_else(|_| div().into_any_element())
     }
 }
 

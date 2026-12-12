@@ -158,6 +158,19 @@ fn main() {
                                                 serde_json::Value::String(path),
                                                 cx,
                                             ),
+                                            HostMsg::StateBatch(writes) => {
+                                                use gpui_forge_runtime::forge_spec::value::parse_path;
+                                                let writes: Vec<_> = writes
+                                                    .iter()
+                                                    .filter_map(|(k, v)| {
+                                                        parse_path(k).ok().map(|p| (p, v.clone()))
+                                                    })
+                                                    .collect();
+                                                view.update_state_batch(&writes, cx);
+                                            }
+                                            HostMsg::Error { token, message } => {
+                                                view.push_error(&token, &message, cx);
+                                            }
                                             HostMsg::Theme { name, dark, colors } => {
                                                 let config = name.as_deref().and_then(|n| {
                                                     ThemeRegistry::global(cx)
@@ -194,6 +207,9 @@ fn main() {
                                                         }
                                                     }
                                                 }
+                                            }
+                                            HostMsg::OpenWindow { name } => {
+                                                view.open_doc_windows(name.as_deref(), cx);
                                             }
                                             HostMsg::Raise => {
                                                 // Deferred — a window update from

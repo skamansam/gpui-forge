@@ -3,6 +3,50 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": true,
   "definitions": {
+    "menuItem": {
+      "anyOf": [
+        {
+          "const": "-"
+        },
+        {
+          "properties": {
+            "call": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "call"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "items": {
+              "items": {
+                "$ref": "#/definitions/menuItem"
+              },
+              "type": "array"
+            },
+            "menu": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "menu",
+            "items"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A menu entry — `-`, `{label, key?, call}` or `{menu, items}`."
+    },
     "node": {
       "allOf": [
         {
@@ -23493,6 +23537,34 @@
       "const": "1.0",
       "description": "Forge spec version — quote it: `forge: \"1.0\"`."
     },
+    "keymap": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Mode group — `key: call()` entries.",
+        "type": "object"
+      },
+      "description": "Modal key bindings (#177). `mode: $var` names the state path holding the active mode (default: `mode`); every other key is a mode group — or `*` for all modes — mapping a logical key name to a `call()`.",
+      "properties": {
+        "mode": {
+          "description": "State path the active mode reads from — `mode: $mode`.",
+          "pattern": "^\\$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "menus": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/definitions/menuItem"
+        },
+        "type": "array"
+      },
+      "description": "Native menu bar (#186) — `MenuName: [items]`. An item is `-` (separator), `{label, key?, call}` or `{menu, items}` for a submenu. `key` also binds the key in every keymap mode.",
+      "type": "object"
+    },
     "meta": {
       "additionalProperties": {
         "type": [
@@ -23529,6 +23601,37 @@
         "pattern": "^[a-z][\\w-]*$"
       },
       "type": "object"
+    },
+    "windows": {
+      "description": "Extra OS windows the document declares (#176) — each opens as its own view with its own state root.",
+      "items": {
+        "properties": {
+          "height": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "$ref": "#/definitions/node"
+          },
+          "state": {
+            "description": "Seed values written into the window's state root.",
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     }
   },
   "required": [

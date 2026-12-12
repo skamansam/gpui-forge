@@ -235,6 +235,11 @@ elements:
         summary: 'Squiggle markers: a list of `{line, col, end_col?, severity?,
           message, hint?}` maps (1-based line/col, severity error|warning|info|hint).
           Usually bound — `$studio.markers` — and fed by `forge check`.'
+      marks:
+        type: list<map>
+        summary: 'Gutter stripes: a list of `{line, kind}` maps (1-based line,
+          kind added|changed|removed). Usually bound — `$file.marks` — and fed
+          by the host''s diff (#179).'
       disabled:
         type: bool
         default: false
@@ -1178,6 +1183,21 @@ elements:
       text-align:
         type: enum
         values: [Left, Center, Right]
+    children: any
+
+  Dock:
+    icon: layout-panel
+    group: Windows
+    summary: Docked pane layout; `panels` declares the pane registry and each child's `panel` names the pane it fills.
+    component: gpui_base::dock::DockArea
+    props:
+      panels:
+        type: list<string>
+        summary: Pane registry entries as `id|title|icon|side`; side is left, right, bottom or center.
+      show:
+        type: list<string>
+        bindable: true
+        summary: Pane ids to show; absent means every pane shows.
     children: any
 
   Resizable:

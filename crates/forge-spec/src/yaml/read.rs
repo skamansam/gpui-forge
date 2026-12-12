@@ -6,7 +6,8 @@ use super::tree::{self, Scalar, YNode};
 use crate::SPEC_VERSION;
 use crate::diagnostic::{Diagnostic, Diagnostics, Pos};
 use crate::model::{
-    Case, Compare, Control, Document, ElementRef, EventBinding, Import, Node, Value,
+    Case, Compare, Control, Document, ElementRef, EventBinding, Import, KeyBinding, Keymap,
+    MenuDecl, MenuEntry, Node, Value, WindowDecl,
 };
 use crate::source_map::{NodeSpans, SourceMap};
 use crate::value::Quoting;
@@ -194,6 +195,8 @@ impl Reader<'_> {
         let (mut imports, mut meta, mut state, mut dialogs) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut refs = Vec::new();
+        let (mut keymap, mut menus) = (None, Vec::new());
+        let mut windows = Vec::new();
         let (mut saw_version, mut saw_root) = (false, false);
         for (key, val) in entries {
             match key.text.as_str() {
@@ -219,6 +222,9 @@ impl Reader<'_> {
                 "use" => imports = self.imports(val),
                 "meta" => meta = self.meta(val),
                 "state" => state = self.meta(val),
+                "keymap" => keymap = self.keymap(val),
+                "menus" => menus = self.menus(val),
+                "windows" => windows = self.windows(val),
                 "root" => {
                     saw_root = true;
                     root = self.node(val);
@@ -281,6 +287,9 @@ impl Reader<'_> {
             meta,
             state,
             dialogs,
+            keymap,
+            menus,
+            windows,
             refs,
             root: root?,
             raw: None,
@@ -381,6 +390,207 @@ impl Reader<'_> {
             meta[i].1 = resolved;
         }
         meta
+    }
+
+    /// The top-level `keymap:` block (#177) — `mode: $var` picks the state
+    /// path the active mode reads from, and every other key is a mode group
+    /// mapping `key: call()`. `*` is the wildcard group.
+    fn keymap(&mut self, val: YNode) -> Option<Keymap> {
+        let mut mode = None;
+        let mut bindings = Vec::new();
+        for (key, val) in self.mapping(val, "`keymap`") {
+            if key.text == "mode" {
+                mode = match self.value(val.clone(), &key, false) {
+                    Some(Value::Binding { path, .. }) => Some(path),
+                    _ => {
+                        self.hint(
+                            key.pos,
+                            "`keymap.mode` must be a binding",
+                            "write `mode: $mode` to name the state var",
+                        );
+                        None
+                    }
+                };
+                continue;
+            }
+            let group = if key.text == "*" {
+                None
+            } else {
+                Some(key.text.clone())
+            };
+            for (k, v) in self.mapping(val, "`keymap` group") {
+                let text = self.text(v);
+                let Some(text) = text else { continue };
+                match parse_handler(&text) {
+                    Ok(handler) => bindings.push(KeyBinding {
+                        mode: group.clone(),
+                        key: k.text,
+                        handler,
+                    }),
+                    Err(e) => self.error(k.pos, e),
+                }
+            }
+        }
+        Some(Keymap { mode, bindings })
+    }
+
+    /// The top-level `menus:` block (#186) — `MenuName: [items]`. An item
+    /// is `-` (separator), `{label, key?, call}` or `{menu, items}` for a
+    /// submenu.
+    fn menus(&mut self, val: YNode) -> Vec<MenuDecl> {
+        let mut menus = Vec::new();
+        for (key, val) in self.mapping(val, "`menus`") {
+            menus.push(MenuDecl {
+                label: key.text,
+                items: self.menu_items(val),
+            });
+        }
+        menus
+    }
+
+    fn menu_items(&mut self, val: YNode) -> Vec<MenuEntry> {
+        match val {
+            YNode::Seq(items, _) => items
+                .iter()
+                .filter_map(|item| self.menu_item(item))
+                .collect(),
+            YNode::Scalar(s) if s.is_null() => Vec::new(),
+            other => {
+                self.hint(
+                    other.pos(),
+                    "`menus` entries must be lists",
+                    "start each item with `- `",
+                );
+                Vec::new()
+            }
+        }
+    }
+
+    fn menu_item(&mut self, val: &YNode) -> Option<MenuEntry> {
+        match val {
+            YNode::Scalar(s) if s.text.trim() == "-" => Some(MenuEntry::Separator),
+            YNode::Map(entries, _) => {
+                let (mut label, mut key, mut call, mut menu) = (None, None, None, None);
+                let mut items = Vec::new();
+                for (k, v) in entries {
+                    match k.text.as_str() {
+                        "label" => label = self.text(v.clone()),
+                        "key" => key = self.text(v.clone()),
+                        "call" => call = Some((k.pos, self.text(v.clone()))),
+                        "menu" => menu = self.text(v.clone()),
+                        "items" => items = self.menu_items(v.clone()),
+                        other => self.hint(
+                            k.pos,
+                            format!("unknown menu item key `{other}`"),
+                            "expected `label`, `key`, `call`, `menu` or `items`",
+                        ),
+                    }
+                }
+                if let Some(name) = menu {
+                    return Some(MenuEntry::Submenu { label: name, items });
+                }
+                match (label, call) {
+                    (Some(label), Some((pos, Some(text)))) => match parse_handler(&text) {
+                        Ok(handler) => Some(MenuEntry::Item {
+                            label,
+                            key,
+                            handler,
+                        }),
+                        Err(e) => {
+                            self.error(pos, e);
+                            None
+                        }
+                    },
+                    _ => {
+                        self.hint(
+                            val.pos(),
+                            "a menu item needs `label` and `call`",
+                            "write `{label: Save, call: save()}` or `{menu: …, items: […]}`",
+                        );
+                        None
+                    }
+                }
+            }
+            other => {
+                self.hint(
+                    other.pos(),
+                    "menu items are mappings or `-`",
+                    "write `- {label: …, call: …}` or a bare `-` separator",
+                );
+                None
+            }
+        }
+    }
+
+    /// The top-level `windows:` list (#176) — `{name, title?, width?,
+    /// height?, state?, root?}` entries. `Root` is a full node subtree.
+    fn windows(&mut self, val: YNode) -> Vec<WindowDecl> {
+        let mut windows = Vec::new();
+        let items = match val {
+            YNode::Seq(items, _) => items,
+            YNode::Scalar(s) if s.is_null() => Vec::new(),
+            other => {
+                self.hint(
+                    other.pos(),
+                    "`windows` must be a list",
+                    "start each window with `- name: …`",
+                );
+                Vec::new()
+            }
+        };
+        for item in items {
+            let YNode::Map(entries, _) = &item else {
+                self.hint(
+                    item.pos(),
+                    "`windows` entries are mappings",
+                    "write `- {name: …, title: …}`",
+                );
+                continue;
+            };
+            let (mut name, mut title, mut width, mut height) = (None, None, None, None);
+            let (mut state, mut root) = (Vec::new(), None);
+            for (k, v) in entries {
+                match k.text.as_str() {
+                    "name" => name = self.text(v.clone()),
+                    "title" => title = self.text(v.clone()),
+                    "width" => {
+                        width = self.text(v.clone()).and_then(|t| t.parse::<f64>().ok());
+                        if width.is_none() {
+                            self.hint(k.pos, "`width` must be a number", "");
+                        }
+                    }
+                    "height" => {
+                        height = self.text(v.clone()).and_then(|t| t.parse::<f64>().ok());
+                        if height.is_none() {
+                            self.hint(k.pos, "`height` must be a number", "");
+                        }
+                    }
+                    "state" => state = self.meta(v.clone()),
+                    "root" => root = self.node(v.clone()).map(Box::new),
+                    other => self.hint(
+                        k.pos,
+                        format!("unknown `windows` key `{other}`"),
+                        "expected `name`, `title`, `width`, `height`, `state` or `root`",
+                    ),
+                }
+            }
+            match name {
+                Some(name) => windows.push(WindowDecl {
+                    name,
+                    title,
+                    width,
+                    height,
+                    state,
+                    root,
+                }),
+                None => self.hint(
+                    item.pos(),
+                    "a `windows` entry needs `name`",
+                    "write `- {name: inspector}`",
+                ),
+            }
+        }
+        windows
     }
 
     /// The `&name` anchor at a node's position, if the value carries one.

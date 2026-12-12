@@ -31,7 +31,11 @@ material for maintainers). `notes/` collects trackers.
 | [conditionals.md](tutorials/conditionals.md) | The app plus `if:`/`else:`/`match:` UI states |
 | [named-areas.md](tutorials/named-areas.md) | The app refactored into `&name` ref blocks and a `Dialog#` |
 | [custom-elements.md](tutorials/custom-elements.md) | The app plus `forge.*` widgets with bound outputs and templates |
+| [loose-ends.md](tutorials/loose-ends.md) | The app plus a `menus:` bar and `keymap:` shortcuts |
+| [programming.md](tutorials/programming.md) | The app plus the Rust hooks that make it work |
 | [capstone.md](tutorials/capstone.md) | The full app — every feature, built and hooked in Rust |
+| [github.md](tutorials/github.md) | Special: local hooks, CI and release pipelines on GitHub |
+| [ai-agent.md](tutorials/ai-agent.md) | Special: hand the programming and GitHub bits to an agent |
 
 ## How-to guides
 
@@ -43,6 +47,7 @@ material for maintainers). `notes/` collects trackers.
 | [studio-projects.md](how-to/studio-projects.md) | Work with files, projects and recent documents in Studio |
 | [studio-themes.md](how-to/studio-themes.md) | Pick, edit and persist Studio themes |
 | [playground.md](how-to/playground.md) | Build documents in the browser playground |
+| [keys-menus-windows.md](how-to/keys-menus-windows.md) | Bind keys per mode, declare menus and open extra windows |
 
 ## Reference
 

@@ -44,7 +44,9 @@ fn forge_ready() {}
 enum Feed {
     Document(forge_spec::Document),
     State(serde_json::Value),
+    StateBatch(Vec<(forge_spec::Path, serde_json::Value)>),
     Fire(String, Vec<String>),
+    Error(String, String),
     Theme(iced::Theme),
 }
 
@@ -69,7 +71,9 @@ impl App {
                     self.view.set_document(doc);
                 }
                 Feed::State(state) => self.view.set_state(state),
+                Feed::StateBatch(writes) => self.view.update_state_batch(&writes),
                 Feed::Fire(name, args) => self.view.fire_call(&name, args),
+                Feed::Error(token, message) => self.view.push_error(&token, &message),
                 Feed::Theme(theme) => {
                     self.theme = theme.clone();
                     self.view.theme = theme;
@@ -154,6 +158,19 @@ pub fn render(yaml: &str) -> String {
 pub fn set_state(json: &str) {
     if let Ok(state) = serde_json::from_str(json) {
         feed(Feed::State(state));
+    }
+}
+
+/// Applies several state writes in one batch — `{"path.to.key": value}`.
+#[wasm_bindgen]
+pub fn update_state_batch(json: &str) {
+    use forge_spec::value::parse_path;
+    if let Ok(obj) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json) {
+        let writes: Vec<(forge_spec::Path, serde_json::Value)> = obj
+            .into_iter()
+            .filter_map(|(k, v)| parse_path(&k).ok().map(|p| (p, v)))
+            .collect();
+        feed(Feed::StateBatch(writes));
     }
 }
 
@@ -247,6 +264,13 @@ pub fn fire(name: &str, args: &str) {
         name.to_owned(),
         args.split(',').map(|s| s.trim().to_owned()).collect(),
     ));
+}
+
+/// Pushes a host error into the document — fires `on error:` bindings on
+/// the `token:`-matched node, else the root's (#180).
+#[wasm_bindgen]
+pub fn push_error(token: &str, message: &str) {
+    feed(Feed::Error(token.to_owned(), message.to_owned()));
 }
 
 /// The bundled catalog, for palettes and inspectors on the page.

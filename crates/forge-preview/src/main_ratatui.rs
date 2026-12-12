@@ -143,6 +143,7 @@ fn main() {
                         .unwrap(),
                     serde_json::Value::String(path),
                 ),
+                HostMsg::Error { token, message } => view.push_error(&token, &message),
                 HostMsg::Theme { dark, colors, .. } => view.set_theme(dark, &colors),
                 HostMsg::Raise => {
                     // The host's terminal is already focused — nothing to raise.
@@ -257,7 +258,7 @@ enum TtyEvent {
 /// The next complete input in `buf`, as `(event, bytes consumed)`. `None`
 /// outer means the buffer ends mid-sequence — wait for more bytes. A `None`
 /// event with a count is junk to drop. SGR mouse reports arrive as
-/// `ESC [ < b ; x ; y` closed by `M` (press) or `m` (release).
+/// `ESC [ < b . X . Y` closed by `M` (press) or `m` (release).
 fn parse_tty(buf: &[u8]) -> Option<(Option<TtyEvent>, usize)> {
     let b = *buf.first()?;
     Some(match b {
@@ -269,7 +270,7 @@ fn parse_tty(buf: &[u8]) -> Option<(Option<TtyEvent>, usize)> {
                 return None;
             }
             if buf[1] != b'[' {
-                return Some((None, 1)); // a lone ESC
+                return Some((Some(TtyEvent::Key("Esc".to_owned())), 1));
             }
             if buf.len() < 3 {
                 return None;
@@ -302,17 +303,58 @@ fn parse_tty(buf: &[u8]) -> Option<(Option<TtyEvent>, usize)> {
                 };
                 (Some(TtyEvent::Mouse { kind, col, row }), i + 1)
             } else {
-                match buf[2] {
-                    // CSI sequences — arrows (ESC [ A..D) + shift-tab (ESC [ Z).
-                    b'A' => (Some(TtyEvent::Key("Up".to_owned())), 3),
-                    b'B' => (Some(TtyEvent::Key("Down".to_owned())), 3),
-                    b'C' => (Some(TtyEvent::Key("Right".to_owned())), 3),
-                    b'D' => (Some(TtyEvent::Key("Left".to_owned())), 3),
-                    b'Z' => (Some(TtyEvent::Key("BackTab".to_owned())), 3),
-                    _ => (None, 2),
-                }
+                // CSI sequences — arrows (ESC [ A..D), shift-tab (ESC [ Z),
+                // Home/End (ESC [ H/F), ~-keys (ESC [ n~) and modified
+                // arrows (ESC [ 1 . <mod> A..D — mod bit 1 = shift,
+                // bit 2 = alt, bit 4 = ctrl). The key string carries the
+                // modifiers as `Ctrl-`/`Alt-`/`Shift-` prefixes.
+                let (final_b, count) = match buf
+                    .iter()
+                    .skip(2)
+                    .position(|&c| matches!(c, b'A'..=b'D' | b'H' | b'F' | b'Z' | b'~'))
+                {
+                    Some(i) => (buf[2 + i], 3 + i),
+                    None => return None,
+                };
+                let params = std::str::from_utf8(&buf[2..count - 1]).unwrap_or("");
+                // The CSI modifier param is 1 + (shift|alt|ctrl bits).
+                let mods: u16 = params
+                    .split(';')
+                    .nth(1)
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or(1)
+                    .saturating_sub(1);
+                let prefix = format!(
+                    "{}{}{}",
+                    if mods & 4 != 0 { "Ctrl-" } else { "" },
+                    if mods & 2 != 0 { "Alt-" } else { "" },
+                    if mods & 1 != 0 { "Shift-" } else { "" },
+                );
+                let key = match final_b {
+                    b'A' => format!("{prefix}Up"),
+                    b'B' => format!("{prefix}Down"),
+                    b'C' => format!("{prefix}Right"),
+                    b'D' => format!("{prefix}Left"),
+                    b'H' => format!("{prefix}Home"),
+                    b'F' => format!("{prefix}End"),
+                    b'Z' => "BackTab".to_owned(),
+                    b'~' => match params.split(';').next().unwrap_or("") {
+                        "3" => format!("{prefix}Delete"),
+                        "5" => format!("{prefix}PageUp"),
+                        "6" => format!("{prefix}PageDown"),
+                        _ => return Some((None, count)),
+                    },
+                    _ => return Some((None, count)),
+                };
+                (Some(TtyEvent::Key(key)), count)
             }
         }
+        // Ctrl-letter bytes (1..=26, outside the Tab/Enter cases above)
+        // arrive as `Ctrl-a`..`Ctrl-z` so documents can bind them.
+        1..=26 => (
+            Some(TtyEvent::Key(format!("Ctrl-{}", (b + b'a' - 1) as char))),
+            1,
+        ),
         32..=126 => (Some(TtyEvent::Key((b as char).to_string())), 1),
         _ => (None, 1),
     })

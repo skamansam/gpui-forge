@@ -19,7 +19,28 @@ Document
   base    : BaseId?                // "gpui-kit" | "bezel" | "adabraka" | "gpui-0.2" | "ratatui" | "iced" | …; inherited from forge.toml when absent
   imports : [Import]               // ordered
   meta    : Map<String, String>    // free-form: title, description, author, ...
+  state   : OrderedMap<String, String>  // declared state vars: `path -> type`
+  dialogs : [Node]                 // `Dialog#name:` declarations
+  keymap  : Keymap?                // modal key bindings
+  menus   : [MenuDecl]             // native menu bar
+  windows : [WindowDecl]           // extra OS windows, one state root each
   root    : Node
+
+Keymap
+  mode     : Path?                 // state path of the active mode — `mode: $mode`; default `mode`
+  bindings : [KeyBinding]          // {mode?, key, handler} — mode None is the `*` wildcard group
+
+MenuDecl
+  label : String                   // top-level menu name
+  items : [MenuEntry]              // Separator | {label, key?, handler} | {label, items} submenu
+
+WindowDecl
+  name   : String                  // profile id — `open_window(name)` and the wire command address it
+  title  : String?
+  width  : Number?
+  height : Number?
+  state  : OrderedMap<String, String>  // seed values on top of the doc's declared defaults
+  root   : Node?                   // own subtree; default = document root
 
 Import
   alias   : Ident                  // namespace used in element names, e.g. "ely"
