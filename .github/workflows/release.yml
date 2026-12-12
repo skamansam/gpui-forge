@@ -152,6 +152,8 @@ jobs:
           ada="hosts/adabraka/target/${{ matrix.target }}/release/forge-preview-adabraka"
           [ -f "$ada" ] && cp "$ada" dist/
           strip dist/* || true
+          # Apache-2.0 §4(a): the license and attribution ship with the binaries.
+          cp LICENSE NOTICE dist/
           tar -czf "gpui-forge-${{ matrix.name }}.tar.gz" -C dist .
 
       # .deb + .rpm via nfpm. The package lands binaries under
@@ -192,6 +194,7 @@ jobs:
           mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" \
             "$APP/Contents/Frameworks/gstreamer-1.0"
           cp dist/* "$APP/Contents/MacOS/"
+          cp LICENSE NOTICE "$APP/Contents/Resources/"
 
           # The gpui exes link Homebrew dylibs, and the gstreamer plugins
           # the app dlopens link the same brew tree. Bundle the dep
@@ -287,6 +290,9 @@ jobs:
           # only warns. Leave it out.
           Get-ChildItem "$gst\lib\gstreamer-1.0\*.dll" -Exclude 'gstpython*' |
             Copy-Item -Destination 'dist/lib/gstreamer-1.0/'
+          # Apache-2.0 §4(a): the license and attribution ship with the binaries.
+          # The NSIS script installs dist/ whole, so this covers setup.exe too.
+          Copy-Item LICENSE, NOTICE dist/
           Compress-Archive -Path dist/* -DestinationPath "gpui-forge-${{ matrix.name }}.zip"
 
       # NSIS setup.exe — makensis ships on windows-latest. The script
