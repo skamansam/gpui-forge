@@ -10,6 +10,10 @@ use serde_json::{Value as Json, json};
 /// bindings. Children and props stay out, so the per-frame map stays cheap.
 #[derive(Clone)]
 pub struct RenderedNode {
+    /// The node's path split on the renderer's segment separator. A `for:`
+    /// row key may itself contain dots — `guide.md` — so ancestry compares
+    /// segments, never the joined display path.
+    pub segments: Vec<String>,
     pub element: String,
     pub id: Option<String>,
     /// The resolved `token:` prop — event args lead with it (#180).
@@ -18,8 +22,9 @@ pub struct RenderedNode {
 }
 
 impl RenderedNode {
-    pub fn of(node: &Node, token: String) -> Self {
+    pub fn of(node: &Node, token: String, segments: Vec<String>) -> Self {
         Self {
+            segments,
             element: match &node.element.namespace {
                 Some(ns) => format!("{ns}.{}", node.element.name),
                 None => node.element.name.clone(),
@@ -43,19 +48,21 @@ pub fn find<'a>(nodes: &'a [(String, RenderedNode)], sel: &str) -> Option<&'a Re
 }
 
 /// Nests the flat paint list into the `tree` reply. A parent resolves by
-/// the longest recorded path prefix. Expansion keys may contain dots, and
-/// a control node that paints nothing leaves no segment to attach to.
+/// the longest recorded segment prefix. A control node that paints
+/// nothing leaves no segment to attach to.
 pub fn assemble_tree(nodes: &[(String, RenderedNode)], bounds: &dyn Fn(&str) -> Json) -> Json {
+    // Paint order is not document order — a child can record before its
+    // parent, so every entry is a candidate. Strict segment prefix is what
+    // makes `guide` and `guide.md` siblings, not parent and child.
     let parent = |i: usize| -> Option<usize> {
-        let path = &nodes[i].0;
-        (0..i)
+        let mine = &nodes[i].1.segments;
+        (0..nodes.len())
             .filter(|&j| {
-                let p = &nodes[j].0;
-                path.len() > p.len()
-                    && path.starts_with(p.as_str())
-                    && path.as_bytes()[p.len()] == b'.'
+                j != i
+                    && nodes[j].1.segments.len() < mine.len()
+                    && mine.starts_with(&nodes[j].1.segments)
             })
-            .max_by_key(|&j| nodes[j].0.len())
+            .max_by_key(|&j| nodes[j].1.segments.len())
     };
     let mut children = vec![Vec::new(); nodes.len()];
     let mut roots = Vec::new();
@@ -91,5 +98,51 @@ pub fn assemble_tree(nodes: &[(String, RenderedNode)], bounds: &dyn Fn(&str) -> 
         // Several painted roots — a control at the document root expanded.
         json!({"path": "0", "element": "root", "id": Json::Null,
                "events": [], "bounds": bounds("0"), "children": built})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rn(segments: &[&str]) -> RenderedNode {
+        RenderedNode {
+            segments: segments.iter().map(|s| s.to_string()).collect(),
+            element: "Div".into(),
+            id: None,
+            token: String::new(),
+            events: vec![],
+        }
+    }
+
+    /// Children paint before their parent under gpui — the flat list is not
+    /// document-ordered, so ancestry must scan the whole list.
+    #[test]
+    fn assemble_tree_nests_child_first_records() {
+        let nodes = vec![
+            ("0.0".to_owned(), rn(&["0", "0"])),
+            ("0".to_owned(), rn(&["0"])),
+        ];
+        let tree = assemble_tree(&nodes, &|_| Json::Null);
+        assert_eq!(tree["path"], "0");
+        assert_eq!(tree["children"][0]["path"], "0.0");
+    }
+
+    /// A `for:` row key may contain dots — `guide.md` stays a sibling of
+    /// `guide`, not its child, because ancestry compares segments.
+    #[test]
+    fn assemble_tree_dotted_keys_stay_siblings() {
+        let nodes = vec![
+            ("0.1.guide".to_owned(), rn(&["0", "1", "guide"])),
+            ("0.1.guide.md".to_owned(), rn(&["0", "1", "guide.md"])),
+            ("0.1".to_owned(), rn(&["0", "1"])),
+            ("0".to_owned(), rn(&["0"])),
+        ];
+        let tree = assemble_tree(&nodes, &|_| Json::Null);
+        let kids = &tree["children"][0]["children"];
+        assert_eq!(kids.as_array().unwrap().len(), 2);
+        assert_eq!(kids[0]["path"], "0.1.guide");
+        assert_eq!(kids[1]["path"], "0.1.guide.md");
+        assert!(kids[1]["children"].as_array().unwrap().is_empty());
     }
 }

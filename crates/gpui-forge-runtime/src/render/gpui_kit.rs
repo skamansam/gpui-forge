@@ -6174,6 +6174,25 @@ impl ForgeView {
             let kids = self.expand(node, key, window, cx);
             return div().children(kids).into_any_element();
         }
+        // Segments split in key space — a `for:` row key may contain dots
+        // (`guide.md`) and the display path cannot re-split it (#192).
+        let segments: Vec<String> = key
+            .replacen("root", "0", 1)
+            .split('/')
+            .map(str::to_owned)
+            .collect();
+        let path = segments.join(".");
+        // `forge drive` reads the painted node from `rendered_nodes` — `fire`
+        // needs its baked event args, which the declared doc tree does not
+        // carry. Recorded before the adapter and intrinsic arms below, which
+        // return early and would otherwise leave their widgets unfindable.
+        if self.pick || self.drive {
+            let token = self.prop_text(node, "token").unwrap_or_default();
+            self.rendered_nodes.push((
+                path.clone(),
+                crate::rendered::RenderedNode::of(node, token, segments),
+            ));
+        }
         if let Some(namespace) = &node.element.namespace {
             let library = self
                 .doc
@@ -9320,16 +9339,8 @@ impl ForgeView {
         } else {
             element
         };
-        let path = key.replacen("root", "0", 1).replace('/', ".");
         // Pick mode and `forge drive` both need per-node rects — the same
-        // zone recording feeds the picker's hit-test and `tree` bounds. The
-        // node itself lands in `rendered_nodes` — `fire` needs its baked
-        // event args, which the declared doc tree does not carry.
-        if self.pick || self.drive {
-            let token = self.prop_text(node, "token").unwrap_or_default();
-            self.rendered_nodes
-                .push((path.clone(), crate::rendered::RenderedNode::of(node, token)));
-        }
+        // zone recording feeds the picker's hit-test and `tree` bounds.
         let element = if self.pick || self.drive {
             // Element-picker. Each node records its rect into `pick_zones`.
             // The single top-level pick overlay can then resolve the deepest

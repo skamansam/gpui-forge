@@ -185,6 +185,18 @@ pub fn listen(app: &str) -> Option<Drive> {
     let port = listener.local_addr().ok()?.port();
     let token = token();
     let dir = drive_dir();
+    // A fresh discovery dir is born 0700 — the default under a shared temp
+    // root must not be writable by other users.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&dir)
+            .ok()?;
+    }
+    #[cfg(not(unix))]
     std::fs::create_dir_all(&dir).ok()?;
     let file = dir.join(format!("{app}-{}.json", std::process::id()));
     let doc = json!({
@@ -235,6 +247,9 @@ fn conn(stream: TcpStream, tx: mpsc::Sender<DriveReq>, token: &str) {
     let mut line = String::new();
     let reply = match BufReader::new(stream.take(64 * 1024)).read_line(&mut line) {
         Ok(0) | Err(_) => return,
+        Ok(_) if line.len() == 64 * 1024 && !line.ends_with('\n') => {
+            json!({"ok": false, "error": "request exceeds the 64 KiB limit"})
+        }
         Ok(_) => {
             let v = serde_json::from_str::<Json>(&line);
             match v {

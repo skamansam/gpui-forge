@@ -1694,17 +1694,19 @@ fn preview_cmd(rest: &[String]) -> i32 {
 /// pipe it.
 fn drive_cmd(rest: &[String]) -> i32 {
     use gpui_forge_runtime::drive;
-    // One pass: `--pid`/`--app` consume their value, `--` ends flags, and
-    // every other arg is positional — the first is the command word, the
-    // rest its operands. An operand may repeat the command word
-    // (`forge drive call call`) or lead with `-` (`set offset -3`).
+    // One pass: `--pid`/`--app` consume their value into the target picks.
+    // `--` ends flags. Every other arg is positional — the first is the
+    // command word, the rest its operands. An operand may repeat the
+    // command word or lead with `-`. A literal `--pid` after `--` stays an
+    // operand too.
     let mut positional = Vec::new();
+    let mut pid: Option<String> = None;
+    let mut app: Option<String> = None;
     let mut it = rest.iter().peekable();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--pid" | "--app" => {
-                it.next();
-            }
+            "--pid" => pid = it.next().cloned(),
+            "--app" => app = it.next().cloned(),
             "--" => {
                 positional.extend(it.by_ref().cloned());
                 break;
@@ -1734,11 +1736,7 @@ fn drive_cmd(rest: &[String]) -> i32 {
     }
     let args = &positional[1..];
     let targets = drive::targets();
-    let target = match (
-        opt_value(rest, "--pid"),
-        opt_value(rest, "--app"),
-        targets.len(),
-    ) {
+    let target = match (pid, app, targets.len()) {
         (Some(pid), _, _) => targets
             .iter()
             .find(|t| t.pid == pid.parse().unwrap_or(0))

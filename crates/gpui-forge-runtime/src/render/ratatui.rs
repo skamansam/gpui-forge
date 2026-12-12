@@ -1642,8 +1642,16 @@ impl ForgeView {
         self.rendered_nodes.clear();
         let area = frame.area();
         if let Some(doc) = self.doc.clone() {
-            for node in self.expand(&doc.root) {
-                self.render_node(&node, "0", area, frame);
+            let roots = self.expand(&doc.root);
+            // A root control can expand to several nodes — each needs its own
+            // path or `fire` resolves them all to the first record.
+            for (i, node) in roots.iter().enumerate() {
+                let path = if roots.len() == 1 {
+                    "0".to_owned()
+                } else {
+                    format!("0.{i}")
+                };
+                self.render_node(node, &path, area, frame);
             }
         } else if let Some(text) = self.empty_text.clone() {
             frame.render_widget(
@@ -1686,7 +1694,11 @@ impl ForgeView {
         let token = self.prop_text(node, "token");
         self.rendered_nodes.push((
             path.to_owned(),
-            crate::rendered::RenderedNode::of(node, token),
+            crate::rendered::RenderedNode::of(
+                node,
+                token,
+                path.split('.').map(str::to_owned).collect(),
+            ),
         ));
         if node.element.namespace.as_deref() == Some("forge") {
             if node.element.name == "Preview" {
