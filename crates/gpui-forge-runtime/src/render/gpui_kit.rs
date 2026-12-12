@@ -110,6 +110,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{prelude::*, *};
 use serde_json::Value as Json;
+#[cfg(not(target_arch = "wasm32"))]
+use serde_json::json;
 
 /// Called with `hook(args)` when an event fires and no hook is registered for its name.
 pub type HookSink = Rc<dyn Fn(&str, &mut ForgeView, &mut Context<ForgeView>)>;
@@ -695,6 +697,9 @@ pub struct ForgeView {
     /// and window views own it. Embedded previews and temporary dialog
     /// views must not clobber the host's menus (or global key bindings).
     pub owns_menus: bool,
+    /// A host bound the `forge drive` socket (#191) — zone recording runs so
+    /// `tree` replies can report screen-space bounds per node.
+    pub drive: bool,
 }
 
 type PickZones = Rc<std::cell::RefCell<Vec<(Bounds<Pixels>, String)>>>;
@@ -879,6 +884,7 @@ impl ForgeView {
             on_state: None,
             linked: None,
             owns_menus: true,
+            drive: false,
             subscriptions: Vec::new(),
             errors: Vec::new(),
             base_dir: None,
@@ -5138,6 +5144,199 @@ impl ForgeView {
         }
     }
 
+    /// `forge drive` (#191) — one socket command → its reply JSON. Runs on
+    /// the render thread, so it sees resolved state and may touch `cx`.
+    /// `writable` is the session mode: read-only sessions get an error for
+    /// anything `is_write`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn drive_request(
+        &mut self,
+        msg: crate::drive::DriveMsg,
+        writable: bool,
+        cx: &mut Context<Self>,
+    ) -> Json {
+        use crate::drive::DriveMsg;
+        if !writable && msg.is_write() {
+            return json!({"ok": false, "error": "read-only drive session"});
+        }
+        match msg {
+            DriveMsg::Ping => json!({
+                "ok": true,
+                "pong": true,
+                "pid": std::process::id(),
+                "title": self.meta.get("title").cloned().unwrap_or(Json::Null),
+                "doc": self.doc.is_some(),
+            }),
+            DriveMsg::Tree => json!({"ok": true, "tree": self.drive_tree()}),
+            DriveMsg::Query { path } => match parse_path(&path) {
+                Ok(path) => json!({
+                    "ok": true,
+                    "value": get_path(&self.state, &path)
+                        .cloned()
+                        .unwrap_or(Json::Null),
+                }),
+                Err(e) => json!({"ok": false, "error": format!("bad path: {e}")}),
+            },
+            DriveMsg::Set { path, value } => match parse_path(&path) {
+                Ok(path) => {
+                    self.update_state(&path, value, cx);
+                    json!({"ok": true})
+                }
+                Err(e) => json!({"ok": false, "error": format!("bad path: {e}")}),
+            },
+            DriveMsg::State { writes } => {
+                let writes: Vec<(Path, Json)> = writes
+                    .iter()
+                    .filter_map(|(k, v)| parse_path(k).ok().map(|p| (p, v.clone())))
+                    .collect();
+                if writes.is_empty() {
+                    return json!({"ok": false, "error": "no valid `path` keys in writes"});
+                }
+                self.update_state_batch(&writes, cx);
+                json!({"ok": true})
+            }
+            DriveMsg::Key { key } => {
+                // Same precedence as a keystroke: `keymap:` first, then
+                // `menus:` accelerators. Widget-level handling is bypassed —
+                // a driven key aims at the document, not the focus.
+                if let Some((name, args)) =
+                    self.keymap_call(&key).or_else(|| self.menu_key_call(&key))
+                {
+                    self.fire_call(&name, args, cx);
+                    json!({"ok": true, "fired": name})
+                } else {
+                    json!({"ok": false, "error": format!("no binding for `{key}`")})
+                }
+            }
+            DriveMsg::Fire { id, event } => match self.drive_node(&id) {
+                Some(node) if node.events.iter().any(|e| e.event == event) => {
+                    self.fire(&node, &event, cx);
+                    json!({"ok": true, "fired": event})
+                }
+                Some(_) => {
+                    json!({"ok": false, "error": format!("node `{id}` has no `on {event}`")})
+                }
+                None => json!({"ok": false, "error": format!("no node `{id}`")}),
+            },
+            DriveMsg::Call { name, args } => {
+                self.fire_call(&name, args, cx);
+                json!({"ok": true, "fired": name})
+            }
+            DriveMsg::OpenWindow { name } => {
+                self.open_doc_windows(name.as_deref(), cx);
+                json!({"ok": true})
+            }
+            DriveMsg::Screenshot { .. } => json!({
+                "ok": false,
+                "error": "gpui cannot capture a live window — use `tree` for \
+                          bounds, or grab the window with OS tooling",
+            }),
+            DriveMsg::Quit => {
+                cx.defer(|cx| cx.quit());
+                json!({"ok": true})
+            }
+        }
+    }
+
+    /// The document tree as JSON — `tree` replies. Paths follow the render
+    /// convention (`0`, `0.2`, `0.2.1`) so `fire` accepts them. Bounds come
+    /// from the zone recording `drive` enables at prepaint time — absent on
+    /// a node that has not painted yet.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn drive_tree(&self) -> Json {
+        let Some(doc) = self.doc.as_ref() else {
+            return Json::Null;
+        };
+        let zones = self.pick_zones.borrow();
+        fn walk(
+            node: &Node,
+            path: &str,
+            zones: &std::cell::Ref<'_, Vec<(Bounds<Pixels>, String)>>,
+        ) -> Json {
+            let bounds = zones.iter().find(|(_, p)| p == path).map(|(b, _)| {
+                json!({
+                    "x": f64::from(b.origin.x),
+                    "y": f64::from(b.origin.y),
+                    "w": f64::from(b.size.width),
+                    "h": f64::from(b.size.height),
+                })
+            });
+            json!({
+                "path": path,
+                "element": match &node.element.namespace {
+                    Some(ns) => format!("{ns}.{}", node.element.name),
+                    None => node.element.name.clone(),
+                },
+                "id": node.id,
+                "events": node.events.iter().map(|e| e.event.clone()).collect::<Vec<_>>(),
+                "bounds": bounds.unwrap_or(Json::Null),
+                "children": node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| walk(c, &format!("{path}.{i}"), zones))
+                    .collect::<Vec<_>>(),
+            })
+        }
+        walk(&doc.root, "0", &zones)
+    }
+
+    /// `fire`'s node lookup — `id:` first, then a positional path like
+    /// `0.2.1` for nodes a doc never named.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn drive_node(&self, sel: &str) -> Option<Node> {
+        let root = &self.doc.as_ref()?.root;
+        if !sel.is_empty() && sel.chars().all(|c| c.is_ascii_digit() || c == '.') {
+            let mut node = root;
+            for (i, seg) in sel.split('.').enumerate() {
+                let idx: usize = seg.parse().ok()?;
+                if i == 0 {
+                    if idx != 0 {
+                        return None;
+                    }
+                    continue;
+                }
+                node = node.children.get(idx)?;
+            }
+            return Some(node.clone());
+        }
+        fn by_id<'a>(node: &'a Node, id: &str) -> Option<&'a Node> {
+            if node.id.as_deref() == Some(id) {
+                return Some(node);
+            }
+            node.children.iter().find_map(|c| by_id(c, id))
+        }
+        by_id(root, sel).cloned()
+    }
+
+    /// A `menus:` accelerator's `(call, args)` — the drive half of
+    /// `MenuFire`, for sessions where gpui key bindings are not the channel.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn menu_key_call(&self, key: &str) -> Option<(String, Vec<String>)> {
+        fn find<'a>(entries: &'a [MenuEntry], key: &str) -> Option<&'a HandlerRef> {
+            for entry in entries {
+                match entry {
+                    MenuEntry::Item {
+                        key: k, handler, ..
+                    } if k.as_deref() == Some(key) => {
+                        return Some(handler);
+                    }
+                    MenuEntry::Submenu { items, .. } => {
+                        if let Some(h) = find(items, key) {
+                            return Some(h);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            None
+        }
+        let doc = self.doc.as_ref()?;
+        let handler = doc.menus.iter().find_map(|m| find(&m.items, key))?;
+        let args = handler.args.iter().map(|a| self.text(a)).collect();
+        Some((handler.name.clone(), args))
+    }
+
     /// Registers a namespaced-element library: its catalog is merged for
     /// validation/props and `alias.<name>` elements render through it.
     pub fn register_library(&mut self, lib: impl ForgeLibrary + 'static) {
@@ -9143,7 +9342,9 @@ impl ForgeView {
             element
         };
         let path = key.replacen("root", "0", 1).replace('/', ".");
-        let element = if self.pick {
+        // Pick mode and `forge drive` both need per-node rects — the same
+        // zone recording feeds the picker's hit-test and `tree` bounds.
+        let element = if self.pick || self.drive {
             // Element-picker. Each node records its rect into `pick_zones`.
             // The single top-level pick overlay can then resolve the deepest
             // node under the pointer. Per-node click overlays cannot — the

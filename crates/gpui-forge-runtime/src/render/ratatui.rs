@@ -44,6 +44,8 @@ use ratatui_toaster::{Toast, ToastType};
 /// cells on wasm — anything past this is far larger than a real viewport.
 const MAX_VIRTUAL_DIM: f64 = 1024.0;
 use serde_json::Value as Json;
+#[cfg(not(target_arch = "wasm32"))]
+use serde_json::json;
 use std::collections::HashMap;
 use std::rc::Rc;
 use throbber_widgets_tui::symbols::throbber::{self, WhichUse};
@@ -405,6 +407,156 @@ impl ForgeView {
     /// Drains accumulated errors — the host captures them.
     pub fn take_errors(&mut self) -> Vec<String> {
         std::mem::take(&mut self.errors)
+    }
+
+    /// `forge drive` (#191) — one socket command → its reply JSON. The
+    /// flat view has no `cx`. `Screenshot` and `Quit` stay host-level
+    /// (only the host owns a `Terminal` and the process).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn drive_request(&mut self, msg: crate::drive::DriveMsg, writable: bool) -> Json {
+        use crate::drive::DriveMsg;
+        if !writable && msg.is_write() {
+            return json!({"ok": false, "error": "read-only drive session"});
+        }
+        match msg {
+            DriveMsg::Ping => json!({
+                "ok": true,
+                "pong": true,
+                "pid": std::process::id(),
+                "title": self.meta.get("title").cloned().unwrap_or(Json::Null),
+                "doc": self.doc.is_some(),
+            }),
+            DriveMsg::Tree => json!({"ok": true, "tree": self.drive_tree()}),
+            DriveMsg::Query { path } => match forge_spec::value::parse_path(&path) {
+                Ok(path) => json!({
+                    "ok": true,
+                    "value": self.lookup(&path).cloned().unwrap_or(Json::Null),
+                }),
+                Err(e) => json!({"ok": false, "error": format!("bad path: {e}")}),
+            },
+            DriveMsg::Set { path, value } => match forge_spec::value::parse_path(&path) {
+                Ok(path) => {
+                    self.update_state(&path, value);
+                    json!({"ok": true})
+                }
+                Err(e) => json!({"ok": false, "error": format!("bad path: {e}")}),
+            },
+            DriveMsg::State { writes } => {
+                let writes: Vec<(Path, Json)> = writes
+                    .iter()
+                    .filter_map(|(k, v)| {
+                        forge_spec::value::parse_path(k)
+                            .ok()
+                            .map(|p| (p, v.clone()))
+                    })
+                    .collect();
+                if writes.is_empty() {
+                    return json!({"ok": false, "error": "no valid `path` keys in writes"});
+                }
+                self.update_state_batch(&writes);
+                json!({"ok": true})
+            }
+            // `on_key` is the real input path — a driven key behaves exactly
+            // like a typed one: keymap first, then focus/widget handling.
+            DriveMsg::Key { key } => {
+                let claimed = self.claims_key(&key);
+                self.on_key(&key);
+                json!({"ok": true, "claimed": claimed})
+            }
+            DriveMsg::Fire { id, event } => match self.drive_node(&id) {
+                Some(node) => {
+                    let calls = self.calls_for(&node);
+                    let hits: Vec<(String, Vec<String>)> = calls
+                        .into_iter()
+                        .filter(|(e, _, _)| e == &event)
+                        .map(|(_, n, a)| (n, a))
+                        .collect();
+                    if hits.is_empty() {
+                        json!({"ok": false, "error": format!("node `{id}` has no `on {event}`")})
+                    } else {
+                        for (name, args) in hits {
+                            self.fire_call(&name, args);
+                        }
+                        json!({"ok": true, "fired": event})
+                    }
+                }
+                None => json!({"ok": false, "error": format!("no node `{id}`")}),
+            },
+            DriveMsg::Call { name, args } => {
+                self.fire_call(&name, args);
+                json!({"ok": true, "fired": name})
+            }
+            DriveMsg::OpenWindow { .. } => json!({
+                "ok": false,
+                "error": "windows are a gpui mechanism — the terminal draws \
+                          every profile in one surface",
+            }),
+            DriveMsg::Screenshot { .. } => json!({
+                "ok": false,
+                "error": "screenshot is host-level — the host owns the Terminal",
+            }),
+            DriveMsg::Quit => json!({"ok": true}),
+        }
+    }
+
+    /// The document tree as JSON — `tree` replies. Bounds come from the
+    /// `zones` map rebuilt each render — absent on a node not yet drawn.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn drive_tree(&self) -> Json {
+        let Some(doc) = self.doc.as_ref() else {
+            return Json::Null;
+        };
+        fn walk(node: &Node, path: &str, zones: &[(String, Rect)]) -> Json {
+            let bounds = zones
+                .iter()
+                .find(|(p, _)| p == path)
+                .map(|(_, r)| json!({"x": r.x, "y": r.y, "w": r.width, "h": r.height}));
+            json!({
+                "path": path,
+                "element": match &node.element.namespace {
+                    Some(ns) => format!("{ns}.{}", node.element.name),
+                    None => node.element.name.clone(),
+                },
+                "id": node.id,
+                "events": node.events.iter().map(|e| e.event.clone()).collect::<Vec<_>>(),
+                "bounds": bounds.unwrap_or(Json::Null),
+                "children": node
+                    .children
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| walk(c, &format!("{path}.{i}"), zones))
+                    .collect::<Vec<_>>(),
+            })
+        }
+        walk(&doc.root, "0", &self.zones)
+    }
+
+    /// `fire`'s node lookup — `id:` first, then a positional path like
+    /// `0.2.1` for nodes a doc never named.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn drive_node(&self, sel: &str) -> Option<Node> {
+        let root = &self.doc.as_ref()?.root;
+        if !sel.is_empty() && sel.chars().all(|c| c.is_ascii_digit() || c == '.') {
+            let mut node = root;
+            for (i, seg) in sel.split('.').enumerate() {
+                let idx: usize = seg.parse().ok()?;
+                if i == 0 {
+                    if idx != 0 {
+                        return None;
+                    }
+                    continue;
+                }
+                node = node.children.get(idx)?;
+            }
+            return Some(node.clone());
+        }
+        fn by_id<'a>(node: &'a Node, id: &str) -> Option<&'a Node> {
+            if node.id.as_deref() == Some(id) {
+                return Some(node);
+            }
+            node.children.iter().find_map(|c| by_id(c, id))
+        }
+        by_id(root, sel).cloned()
     }
 
     /// Arrow handling for a focused `Tree` — the `TreeState` methods move

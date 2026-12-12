@@ -97,9 +97,19 @@ fn main() {
                                 emit(json!({"event":"state","state": state}));
                             }),
                         );
+                        // `forge drive` (#191): FORGE_DRIVE binds the
+                        // automation socket. `view.drive` turns on zone
+                        // recording so `tree` replies carry bounds.
+                        let drive = gpui_forge_runtime::drive::listen("forge-preview");
+                        if drive.is_some() {
+                            view.drive = true;
+                        }
                         // Control channel polled on a timer — doc syncs and
                         // quit commands arrive after window creation too.
                         cx.spawn(async move |view, cx| {
+                            // `drive` keeps the listener alive for the app's
+                            // lifetime — its `Drop` removes the discovery file.
+                            let _drive = drive;
                             loop {
                                 cx.background_executor()
                                     .timer(std::time::Duration::from_millis(50))
@@ -107,6 +117,22 @@ fn main() {
                                 let mut msgs = Vec::new();
                                 while let Ok(m) = rx.try_recv() {
                                     msgs.push(m);
+                                }
+                                if let Some(d) = _drive.as_ref() {
+                                    let mut reqs = Vec::new();
+                                    while let Ok(r) = d.rx.try_recv() {
+                                        reqs.push(r);
+                                    }
+                                    if !reqs.is_empty() {
+                                        let writable = d.writable;
+                                        let _ = view.update(cx, |view: &mut ForgeView, cx| {
+                                            for req in reqs {
+                                                let reply =
+                                                    view.drive_request(req.msg, writable, cx);
+                                                let _ = req.reply.send(reply);
+                                            }
+                                        });
+                                    }
                                 }
                                 if msgs.is_empty() {
                                     continue;

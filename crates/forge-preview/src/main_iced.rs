@@ -235,7 +235,7 @@ fn main() -> iced::Result {
     let (tx, rx) = mpsc::channel::<HostMsg>();
     spawn_reader(tx);
     // iced 0.14 — `application(boot, update, view)` takes the
-    // `(state, task)` initializer up front; `.title()` sets the window name.
+    // `(state, task)` initializer up front. `.title()` sets the window name.
     // `BootFn` wants `Fn`, not `FnOnce` — the receiver moves in through a
     // take-once cell because boot runs exactly once.
     let rx = std::cell::RefCell::new(Some(rx));
