@@ -129,6 +129,18 @@
           // plain light/dark toggle still works.
           if (data.json && glue.apply_theme_json) guard(() => glue.apply_theme_json(data.json));
           else guard(() => set_theme(data.dark));
+        } else if (data?.type === 'forge:term_frame' && glue.feed_term_frame) {
+          // A `mode: stream` preview pane's frame pump — mirrors the desktop
+          // host's feed_term_frame so canned sessions replay in the canvas.
+          guard(() =>
+            glue.feed_term_frame(
+              data.id ?? '',
+              data.seq ?? 0,
+              data.cols ?? 80,
+              data.rows ?? 24,
+              data.data ?? '',
+            ),
+          );
         } else if (data?.type === 'forge:error' && glue.push_error) {
           // Host→doc error channel — the doc's `on error:` bindings fire
           // with `(token, message)` (#180).

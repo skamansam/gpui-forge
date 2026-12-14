@@ -222,6 +222,7 @@ impl Render for Demo {
                         default_fg: rgb(0xd0d0d0).into(),
                         default_bg: rgb(0x101018).into(),
                         cursor: rgb(0xd0d0d0).into(),
+                        selection: rgb(0x405070).into(),
                     },
                 )
                 .metrics_sink(self.metrics.clone()),

@@ -48,3 +48,33 @@ or shipping a raw MCP server directly (extra dep tree, auth surface).
 - Scope: drive Forge documents (uniform for ALL forge apps) vs. studio
   chrome specifically. The doc-level layer generalizes to every app built
   on gpui-forge-runtime.
+
+## Terminal component: forge-term + forge-term-pty
+
+Ship a real embedded terminal so apps don't rebuild one. Full spec:
+`docs/notes/forge-terminal.md`.
+
+**Landed.** `forge-term` has `snapshot.rs` (`GridSnapshot`, `ModeFlags`,
+`TerminalModel`) and `input.rs` (key/mouse/paste encoding). New crate
+`forge-term-pty` has `Session`/`SessionBuilder`: `alacritty_terminal::tty`
+spawn, `EventLoop` on its own I/O thread, a drain thread with Zed-style
+4 ms event batching, and the write path (`write`, `send_text`, `send_key`,
+`resize` → TIOCSWINSZ, `kill`, `exit_status`).
+
+Introspection lives on `Session`: `screen_text`, `scrollback_text`,
+`snapshot`, `modes`, `title`, `cwd`, `foreground_process`,
+`history_lines`, `wait_idle`, `subscribe`. `wait_idle` is the agent
+primitive — write, wait for quiet, read the screen. `TermHost` in
+`forge-term::view` adds focus, input, drag selection (auto-copy), wheel
+scrollback and mouse-report forwarding over any `TerminalModel`.
+
+**Still open**
+
+- OSC 7/133 command records need a vendored alacritty patch — stock 0.26
+  doesn't expose them.
+- IME composition. The view needs a real `InputHandler` for CJK input.
+- `SHLVL` can't be stripped on stock alacritty (its `Options` has no
+  `env_remove`). Shells start one level deep.
+- Windows ConPTY lacks testing on every forge app.
+- `forge-term` is Apache-2.0. Zed's `terminal`/`terminal_view` are GPL-3.0.
+  Mirror their design, don't copy their code.
