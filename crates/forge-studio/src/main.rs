@@ -689,6 +689,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "files_rename",
         "files_add",
         "rename_file",
+        "test_error",
         "quit",
     ] {
         let shared = shared.clone();
@@ -1717,6 +1718,9 @@ fn dispatch(
         "prop_changed" => prop_changed(view, args, shared, cx),
         "style_changed" => style_changed(view, args, shared, cx),
         "refname_changed" => refname_changed(view, shared, cx),
+        "test_error" => {
+            view.report("test toast — simulated error".to_owned());
+        }
         "quit" => {
             if let Some(mut host) = HOST.lock().unwrap().take() {
                 let _ = host.child.kill();
@@ -2463,23 +2467,39 @@ fn logs_reveal(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeVie
 /// `(asset name, download URL)` pairs.
 type ReleaseInfo = (String, String, Vec<(String, String)>);
 
+/// One blocking GET with a hard timeout — update checks run internally
+/// instead of spawning curl, which flashed a console window on Windows.
+fn http_get(uri: &str, timeout: std::time::Duration) -> Option<ureq::http::Response<ureq::Body>> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .build()
+        .into();
+    agent
+        .get(uri)
+        .header(
+            "User-Agent",
+            concat!("forge-studio/", env!("CARGO_PKG_VERSION")),
+        )
+        .call()
+        .ok()
+}
+
 /// GitHub's latest-release payload for `check_updates` — the tag, the
 /// release page URL, and `(asset name, download URL)` pairs so the
 /// updater can pick an installer for this platform.
 fn latest_release() -> Option<ReleaseInfo> {
-    let out = std::process::Command::new("curl")
-        .args([
-            "-fsSL",
-            "--max-time",
-            "8",
-            "https://api.github.com/repos/skamansam/gpui-forge/releases/latest",
-        ])
-        .output()
-        .ok()?;
-    if !out.status.success() {
+    let mut res = http_get(
+        "https://api.github.com/repos/skamansam/gpui-forge/releases/latest",
+        std::time::Duration::from_secs(8),
+    )?;
+    if !res.status().is_success() {
         return None;
     }
-    let json: Json = serde_json::from_slice(&out.stdout).ok()?;
+    let json: Json = res
+        .body_mut()
+        .read_to_string()
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())?;
     let tag = json["tag_name"].as_str()?.to_owned();
     let url = json["html_url"].as_str().unwrap_or_default().to_owned();
     let assets = json["assets"]
@@ -2570,7 +2590,7 @@ fn update_asset(assets: &[(String, String)]) -> Option<(String, String)> {
     }
 }
 
-/// `curl` an asset into `update_dir()` — the same download pattern
+/// Downloads an asset into `update_dir()` over the same internal HTTP path
 /// `latest_release` uses. The `.part` temp file + rename keeps a
 /// half-written download from ever counting as the payload.
 fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
@@ -2578,14 +2598,13 @@ fn fetch_asset(url: &str, name: &str) -> Option<PathBuf> {
     std::fs::create_dir_all(&dir).ok()?;
     let dest = dir.join(name);
     let part = dir.join(format!("{name}.part"));
-    let ok = std::process::Command::new("curl")
-        .args(["-fSL", "--max-time", "300", "-o"])
-        .arg(&part)
-        .arg(url)
-        .output()
-        .ok()?
-        .status
-        .success();
+    let ok = http_get(url, std::time::Duration::from_secs(300))
+        .filter(|res| res.status().is_success())
+        .and_then(|mut res| {
+            let mut file = std::fs::File::create(&part).ok()?;
+            std::io::copy(&mut res.body_mut().as_reader(), &mut file).ok()
+        })
+        .is_some();
     if ok && std::fs::rename(&part, &dest).is_ok() {
         Some(dest)
     } else {
@@ -2603,13 +2622,17 @@ fn apply_update(file: &Path) -> bool {
     {
         // The installer must not run while this exe is still mapped, or a
         // silent overwrite fails. `cmd /c` waits ~2s (three pings), then
-        // starts the NSIS setup with the silent flag.
+        // starts the NSIS setup with the silent flag. CREATE_NO_WINDOW
+        // keeps the intermediate console hidden.
         let line = format!(
             "ping -n 3 127.0.0.1 >nul & start \"\" \"{}\" /S",
             file.display()
         );
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
         std::process::Command::new("cmd")
             .args(["/c", &line])
+            .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .is_ok()
     }

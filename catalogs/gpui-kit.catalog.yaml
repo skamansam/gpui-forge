@@ -1532,7 +1532,7 @@ elements:
   Combobox:
     icon: chevrons-up-down
     group: Input
-    summary: Searchable pick list over `options`; `value` as a `bind` receives the selection array.
+    summary: Searchable pick list over `options`. `value` as a `bind` receives the selection, an array by default or a string with `single`.
     component: gpui_kit::component::combobox::Combobox
     props:
       options:
@@ -1540,6 +1540,12 @@ elements:
         summary: List of option strings.
       value: string
       placeholder: string
+      single:
+        type: bool
+        summary: Bind `value` receives the picked value as a string.
+      multiple:
+        type: bool
+        summary: Picking keeps the popover open and collects a selection array.
     events:
       change:
 

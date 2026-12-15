@@ -41,6 +41,7 @@
 	// under a non-empty `paths.base` deployment.
 	const canvasAsset = (p: string) => `${resolve('/')}canvas/assets/${p}`;
 	let iconNames = $state<string[]>([]);
+	let paletteQuery = $state('');
 
 	// The playground's state tooling (#130): a JSON editor seeds the canvas's
 	// bindings, and the canvas reports its live state back.
@@ -176,16 +177,24 @@
 	// The palette as collapsible groups — each element's `group:` field forms an
 	// accordion section per library, like the desktop palette (#130).
 	const paletteGroups = $derived(
-		libs.map((lib) => {
-			const groups: [string, [string, Element][]][] = [];
-			for (const [name, el] of Object.entries(lib.elements)) {
-				const g = (el as { group?: string }).group ?? 'Elements';
-				const found = groups.find(([label]) => label === g);
-				if (found) found[1].push([name, el]);
-				else groups.push([g, [[name, el]]]);
-			}
-			return { ...lib, groups };
-		}),
+		libs
+			.map((lib) => {
+				const q = paletteQuery.trim().toLowerCase();
+				const groups: [string, [string, Element][]][] = [];
+				for (const [name, el] of Object.entries(lib.elements)) {
+					if (q && !name.toLowerCase().includes(q)) continue;
+					const g = (el as { group?: string }).group ?? 'Elements';
+					const found = groups.find(([label]) => label === g);
+					if (found) found[1].push([name, el]);
+					else groups.push([g, [[name, el]]]);
+				}
+				// Sections and widget names sort alphabetically — same order the
+				// desktop palette applies.
+				groups.sort((a, b) => a[0].localeCompare(b[0]));
+				for (const [, els] of groups) els.sort((a, b) => a[0].localeCompare(b[0]));
+				return { ...lib, groups };
+			})
+			.filter((lib) => !paletteQuery.trim() || lib.groups.length > 0),
 	);
 
 	// `state:` decls seed the canvas bindings — `user.name: string` becomes
@@ -396,6 +405,8 @@
 				{#each bases as b (b.id)}<option value={b.id}>{b.name ?? b.id}</option>{/each}
 			</select>
 		</div>
+		<input class="palette-search" type="search" bind:value={paletteQuery}
+			placeholder="filter components…" aria-label="filter components" />
 		<p class="hint">{canHaveChildren ? `Click to add inside ${key}` : 'Select a container to add children'}</p>
 		<div class="list">
 			{#each paletteGroups as lib (lib.id)}
@@ -543,6 +554,7 @@
 	.parity-note a { color: var(--accent-2); margin-left: 6px; white-space: nowrap; }
 	.col { display: flex; flex-direction: column; min-width: 0; }
 	.hint { color: var(--muted); font-size: 12px; margin: 8px 12px; }
+	.palette-search { margin: 4px 12px 0; }
 	.desktop-only { flex: 1; display: grid; place-items: center; color: var(--muted); font-size: 13px; padding: 24px; text-align: center; }
 	.list { display: flex; flex-direction: column; overflow: auto; }
 	.lib { color: var(--muted); font-size: 11px; margin: 8px 12px 2px; text-transform: uppercase; letter-spacing: 0.05em; }

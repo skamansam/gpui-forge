@@ -4119,6 +4119,7 @@ dependencies = [
  "jiff",
  "serde_json",
  "toml_edit 0.22.27",
+ "ureq",
  "x11rb 0.14.0",
 ]
 

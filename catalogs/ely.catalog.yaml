@@ -354,21 +354,21 @@ elements:
     component: ely_core::layout::ZStack
     children: any
   Collapsible:
-    icon: circle-dot
+    icon: chevrons-up-down
     group: Layout
     summary: "Collapsible — `use: ely`."
     component: ely_core::layout::Collapsible
     children: any
 
   Disclosure:
-    icon: circle-dot
+    icon: chevron-down
     group: Primitives
     summary: "Disclosure — `use: ely`."
     component: ely_core::primitives::Disclosure
     children: any
 
   Sidebar:
-    icon: circle-dot
+    icon: panel-left
     group: Layout
     summary: "Sidebar — `use: ely`."
     component: ely_core::layout::Sidebar
@@ -382,28 +382,28 @@ elements:
     children: any
 
   RadioCard:
-    icon: circle-dot
+    icon: square-check-big
     group: Forms
     summary: "RadioCard — `use: ely`."
     component: ely_core::forms::RadioCard
     children: any
 
   Checkbox:
-    icon: circle-dot
+    icon: square-check
     group: Forms
     summary: "Checkbox — `use: ely`."
     component: ely_core::forms::Checkbox
     children: any
 
   Slider:
-    icon: circle-dot
+    icon: sliders-horizontal
     group: Forms
     summary: "Slider — `use: ely`."
     component: ely_core::forms::Slider
     children: any
 
   Knob:
-    icon: circle-dot
+    icon: circle-gauge
     group: Forms
     summary: "Knob — `use: ely`."
     component: ely_core::forms::Knob
@@ -422,21 +422,21 @@ elements:
       segments: number
 
   NumberInput:
-    icon: circle-dot
+    icon: hash
     group: Forms
     summary: "NumberInput — `use: ely`."
     component: ely_core::forms::NumberInput
     children: any
 
   Pagination:
-    icon: circle-dot
+    icon: ellipsis
     group: Navigation
     summary: "Pagination — `use: ely`."
     component: ely_core::navigation::Pagination
     children: any
 
   PinInput:
-    icon: circle-dot
+    icon: rectangle-ellipsis
     group: Forms
     summary: "PinInput — `use: ely`."
     component: ely_core::forms::PinInput
@@ -466,14 +466,14 @@ elements:
     children: any
 
   Form:
-    icon: circle-dot
+    icon: clipboard-list
     group: Forms
     summary: "Form — `use: ely`."
     component: ely_core::forms::Form
     children: any
 
   Skeleton:
-    icon: circle-dot
+    icon: bone
     group: Motion
     summary: "Skeleton — `use: ely`."
     component: ely_core::motion::Skeleton
@@ -488,98 +488,98 @@ elements:
     children: any
 
   Panel:
-    icon: circle-dot
+    icon: panel-right
     group: Layout
     summary: "Panel — `use: ely`."
     component: ely_core::layout::Panel
     children: any
 
   Fieldset:
-    icon: circle-dot
+    icon: group
     group: Layout
     summary: "Fieldset — `use: ely`."
     component: ely_core::layout::Fieldset
     children: any
 
   Section:
-    icon: circle-dot
+    icon: section
     group: Layout
     summary: "Section — `use: ely`."
     component: ely_core::layout::Section
     children: any
 
   Code:
-    icon: circle-dot
+    icon: code
     group: Typography
     summary: "Code — `use: ely`."
     component: ely_core::typography::Code
     children: any
 
   CopyableText:
-    icon: circle-dot
+    icon: copy
     group: Typography
     summary: "CopyableText — `use: ely`."
     component: ely_core::typography::CopyableText
     children: any
 
   PercentText:
-    icon: circle-dot
+    icon: percent
     group: Typography
     summary: "PercentText — `use: ely`."
     component: ely_core::typography::PercentText
     children: any
 
   NumberText:
-    icon: circle-dot
+    icon: binary
     group: Typography
     summary: "NumberText — `use: ely`."
     component: ely_core::typography::NumberText
     children: any
 
   InlineEdit:
-    icon: circle-dot
+    icon: pencil-line
     group: Forms
     summary: "InlineEdit — `use: ely`."
     component: ely_core::forms::InlineEdit
     children: any
 
   NavItem:
-    icon: circle-dot
+    icon: navigation
     group: Navigation
     summary: "NavItem — `use: ely`."
     component: ely_core::navigation::NavItem
     children: any
 
   Notification:
-    icon: circle-dot
+    icon: bell
     group: Feedback
     summary: "Notification — `use: ely`."
     component: ely_core::feedback::Notification
     children: any
 
   HotkeyInput:
-    icon: circle-dot
+    icon: keyboard
     group: Forms
     summary: "HotkeyInput — `use: ely`."
     component: ely_core::forms::HotkeyInput
     children: any
 
   Select:
-    icon: circle-dot
+    icon: square-chevron-down
     group: Forms
     summary: "Select — `use: ely`."
     component: ely_core::forms::Select
     children: any
 
   MultiSelect:
-    icon: circle-dot
+    icon: list-checks
     group: Forms
     summary: "MultiSelect — `use: ely`."
     component: ely_core::forms::MultiSelect
     children: any
 
   ChoiceChips:
-    icon: circle-dot
+    icon: tags
     group: Forms
     summary: "ChoiceChips — `use: ely`."
     component: ely_core::forms::ChoiceChips
@@ -1463,7 +1463,7 @@ elements:
     events: {change:}
 
   RadioGroup:
-    icon: circle-dot
+    icon: list-check
     group: Forms
     summary: "Radio group over `options`."
     component: ely_core::forms::RadioGroup
@@ -1866,7 +1866,7 @@ elements:
     children: any
 
   DirtyIndicator:
-    icon: circle-dot
+    icon: asterisk
     group: Forms
     summary: "Unsaved-changes dot."
     component: ely_core::forms::DirtyIndicator

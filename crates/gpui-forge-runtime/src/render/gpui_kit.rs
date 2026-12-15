@@ -572,9 +572,13 @@ pub struct ForgeView {
     files_nav: HashMap<String, String>,
     /// `forge.Icons` search text per element key — `query:` can bind it out.
     icons_queries: HashMap<String, String>,
-    /// `forge.Icons` grid scroll handles per element key — the handle's
-    /// bounds are how the cell-column count tracks the rendered width.
-    icons_scrolls: HashMap<String, UniformListScrollHandle>,
+    /// `forge.Icons` virtualized list per element key — `ListState` keeps
+    /// measured row heights and the scroll offset. `viewport_bounds` is how
+    /// the cell-column count tracks the rendered width.
+    icons_lists: HashMap<String, gpui_kit::ListState>,
+    /// `forge.Icons` row-content fingerprints per element key — the list
+    /// remeasures only when the rows actually change.
+    icons_row_sigs: HashMap<String, u64>,
     /// `forge.Icons` hovered cell per element key — drives the corner
     /// add/remove badge a doc's `toggle` hook wires to the project.
     icons_hover: HashMap<String, String>,
@@ -598,6 +602,9 @@ pub struct ForgeView {
     /// The shared `ThemeSwitcher` select — one Light/Dark state per view.
     theme_select: Option<Entity<SelectState<Options>>>,
     comboboxes: HashMap<String, Entity<ComboboxState<Vec<SharedString>>>>,
+    /// Last `options:` fed to each `Combobox` — a changed list swaps the
+    /// delegate in place so bound lists that fill late still display.
+    combobox_options: HashMap<String, Vec<SharedString>>,
     carousels: HashMap<String, Entity<CarouselState>>,
     commands: HashMap<String, Entity<CommandState>>,
     questionnaires: HashMap<String, Entity<QuestionnaireState>>,
@@ -841,7 +848,8 @@ impl ForgeView {
             files_queries: HashMap::new(),
             files_nav: HashMap::new(),
             icons_queries: HashMap::new(),
-            icons_scrolls: HashMap::new(),
+            icons_lists: HashMap::new(),
+            icons_row_sigs: HashMap::new(),
             icons_hover: HashMap::new(),
             project_iconset: None,
             selects: HashMap::new(),
@@ -851,6 +859,7 @@ impl ForgeView {
             menu_calls: Vec::new(),
             theme_select: None,
             comboboxes: HashMap::new(),
+            combobox_options: HashMap::new(),
             carousels: HashMap::new(),
             commands: HashMap::new(),
             questionnaires: HashMap::new(),
@@ -1001,6 +1010,7 @@ impl ForgeView {
         self.trees.clear();
         self.selects.clear();
         self.comboboxes.clear();
+        self.combobox_options.clear();
         self.carousels.clear();
         self.commands.clear();
         self.questionnaires.clear();
@@ -2836,16 +2846,19 @@ impl ForgeView {
         }
         // Cells — icon over its name. `selected` highlights, click writes the
         // bound path and fires `select` with the name baked as its arg. A
-        // `uniform_list` of fixed-height rows virtualizes the ~1800-icon lucide
-        // catalog — a flat flex-wrap grid of that many SVGs hangs layout.
-        // Column count follows the list's measured width (the tracked scroll
-        // handle's bounds, populated after first layout. The window viewport
+        // `list` of measured rows virtualizes the ~1800-icon lucide catalog —
+        // a flat flex-wrap grid of that many SVGs hangs layout. Variable row
+        // heights let section headers stay short while icon rows keep the
+        // cell stride.
+        // Column count follows the list's measured width (the `ListState`
+        // viewport bounds, populated after first layout. The window viewport
         // minus sidebar chrome estimates the first frame). Resizes re-render
         // and re-wrap.
-        // `size:` (XSmall/Small/Medium/Large) sizes both the icon glyphs and
-        // the cell stride. The legacy `studio.icon_size` slot is the fallback
-        // for docs that never bound the prop. Unset = Medium, the original
-        // 88px.
+        // `size:` (XSmall/Small/Medium/Large) sizes the icon glyphs only.
+        // The cell stride stays fixed so a size change resizes each icon in
+        // place instead of reflowing the grid (#bugs). The legacy
+        // `studio.icon_size` slot is the fallback for docs that never bound
+        // the prop. Unset = Medium, the original 88px.
         let icon_size = self
             .prop_text(node, "size")
             .filter(|s| !s.is_empty())
@@ -2855,18 +2868,13 @@ impl ForgeView {
                     .map(str::to_owned)
             })
             .unwrap_or_else(|| "Medium".to_owned());
-        let (cell, row_h) = match icon_size.as_str() {
-            "XSmall" => (56., 44.),
-            "Small" => (72., 60.),
-            "Large" => (120., 108.),
-            _ => (88., 84.),
-        };
-        let scroll = self
-            .icons_scrolls
+        let (cell, row_h) = (88., 84.);
+        let list_state = self
+            .icons_lists
             .entry(key.to_owned())
-            .or_default()
+            .or_insert_with(|| gpui_kit::ListState::new(0, ListAlignment::Top, px(400.)))
             .clone();
-        let measured = scroll.0.borrow().base_handle.bounds().size.width;
+        let measured = list_state.viewport_bounds().size.width;
         let w: f32 = if measured > px(0.) {
             measured.into()
         } else {
@@ -2932,6 +2940,30 @@ impl ForgeView {
             rows.extend(members.chunks(cols).map(|c| IconRow::Icons(c.to_vec())));
         }
         let row_count = rows.len();
+        // Row-content fingerprint — the `list` remeasures only when the rows
+        // actually change. Unchanged renders (hover, selection) keep the
+        // measured heights and the scroll offset.
+        let rows_sig = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            for row in &rows {
+                match row {
+                    IconRow::Header(t) => {
+                        0u8.hash(&mut h);
+                        t.hash(&mut h);
+                    }
+                    IconRow::Icons(ns) => {
+                        1u8.hash(&mut h);
+                        ns.hash(&mut h);
+                    }
+                }
+            }
+            h.finish()
+        };
+        if self.icons_row_sigs.get(key) != Some(&rows_sig) {
+            self.icons_row_sigs.insert(key.to_owned(), rows_sig);
+            list_state.reset(row_count);
+        }
         let fmt_bytes = |n: u64| {
             if n >= 1 << 20 {
                 format!("{:.1} MB", n as f64 / (1 << 20) as f64)
@@ -3118,271 +3150,247 @@ impl ForgeView {
             // mechanism `for:` uses). No children → the built-in
             // glyph+name cell renders.
             let cell_tpl = node.children.clone();
-            uniform_list(
-                format!("{key}-grid"),
-                row_count,
-                move |range, window, cx| {
-                    range
-                        .map(|ix| match &rows[ix] {
-                            // Section header — a label row the same height
-                            // as icon rows so `uniform_list`'s fixed stride
-                            // stays valid. Bottom-aligned so the title sits
-                            // just above its grid.
-                            IconRow::Header(title) => div()
+            list(list_state, move |ix, window, cx| {
+                match &rows[ix] {
+                    // Section header — a short label row. `list`
+                    // measures each row, so the title keeps only a
+                    // small gap above it instead of a full icon-row
+                    // stride.
+                    IconRow::Header(title) => div()
+                        .flex()
+                        .flex_row()
+                        .items_end()
+                        .pt_3()
+                        .pb_1()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(cx.theme().foreground)
+                                .child(title.clone()),
+                        )
+                        .into_any_element(),
+                    IconRow::Icons(names) => {
+                        let mut row = div().flex().flex_row().gap(px(gap_px)).h(px(row_h));
+                        for name in names {
+                            let active = selected.as_deref() == Some(name.as_str());
+                            // A materialized name means the icon is
+                            // already on disk under `assets/icons/` —
+                            // ring it so the browser reads "have it"
+                            // at a glance. Bundled sets are all
+                            // embedded, so the mark adds no signal.
+                            let on_disk = materialized.contains(name)
+                                && !BUNDLED_SETS.contains(&set.as_str());
+                            // `added` (bound list) marks icons the
+                            // project already ships — the badge
+                            // paints minus for them even unhovered.
+                            let in_project = added.contains(name);
+                            let hovered = hovered_name.as_deref() == Some(name.as_str());
+                            let select_path = selected_path.clone();
+                            let handler = select_handler.clone();
+                            let opener = open_handler.clone();
+                            let cell_name = name.clone();
+                            let weak = weak.clone();
+                            let mut cell_div = div()
+                                .id(format!("{key}-{name}"))
+                                .relative()
                                 .flex()
-                                .flex_row()
-                                .items_end()
-                                .h(px(row_h))
-                                .pb_1()
-                                .child(
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap_1()
+                                // Pinned to the shared column
+                                // width — every row's cells are
+                                // the same box, so columns align
+                                // and partial rows left-pack.
+                                .w(px(cell_w))
+                                .flex_shrink_0()
+                                .p_2()
+                                .rounded_md()
+                                .cursor_pointer()
+                                .when(active, |d| d.bg(cx.theme().accent))
+                                .when(on_disk, |d| {
+                                    d.border_1().border_color(cx.theme().success.opacity(0.6))
+                                })
+                                .hover(|d| d.bg(cx.theme().accent.opacity(0.4)));
+                            if cell_tpl.is_empty() {
+                                // Never point `path()` at bytes that
+                                // don't exist — the image cache
+                                // retains a failed load forever. An
+                                // iconify name resolvable in the
+                                // cached set JSON renders through
+                                // the `svg()` layer. Otherwise the
+                                // whole set's one load is queued
+                                // and a placeholder displays until
+                                // `refresh_windows` flips
+                                // everything local.
+                                let cell_icon = if materialized.contains(name)
+                                    || crate::iconify::icon_cached(&set, name)
+                                    || !crate::iconify::known_set(&set)
+                                {
+                                    icon_set(&set, name)
+                                } else {
+                                    crate::iconify::ensure_set(&set, cx);
+                                    icon("image")
+                                }
+                                .with_size(size(&icon_size));
+                                cell_div = cell_div.child(cell_icon).child(
                                     div()
-                                        .text_sm()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(cx.theme().foreground)
-                                        .child(title.clone()),
-                                )
-                                .into_any_element(),
-                            IconRow::Icons(names) => {
-                                let mut row = div().flex().flex_row().gap(px(gap_px)).h(px(row_h));
-                                for name in names {
-                                    let active = selected.as_deref() == Some(name.as_str());
-                                    // A materialized name means the icon is
-                                    // already on disk under `assets/icons/` —
-                                    // ring it so the browser reads "have it"
-                                    // at a glance. Bundled sets are all
-                                    // embedded, so the mark adds no signal.
-                                    let on_disk = materialized.contains(name)
-                                        && !BUNDLED_SETS.contains(&set.as_str());
-                                    // `added` (bound list) marks icons the
-                                    // project already ships — the badge
-                                    // paints minus for them even unhovered.
-                                    let in_project = added.contains(name);
-                                    let hovered = hovered_name.as_deref() == Some(name.as_str());
-                                    let select_path = selected_path.clone();
-                                    let handler = select_handler.clone();
-                                    let opener = open_handler.clone();
-                                    let cell_name = name.clone();
+                                        .w_full()
+                                        .h(px(16.))
+                                        .text_xs()
+                                        .text_center()
+                                        .text_color(if on_disk {
+                                            cx.theme().success
+                                        } else {
+                                            cx.theme().muted_foreground
+                                        })
+                                        .whitespace_nowrap()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .child(name.clone()),
+                                );
+                            } else {
+                                // The doc's template — the runtime's
+                                // own probe stays out (the doc's
+                                // `Icon` resolves lazily itself).
+                                let item = serde_json::json!({
+                                    "name": name,
+                                    "set": set,
+                                    "selected": active,
+                                    "downloaded": on_disk,
+                                    "added": in_project,
+                                });
+                                let tpl_key = format!("{key}/{name}");
+                                let weak2 = weak.clone();
+                                cell_div = cell_div.children(
+                                    try_update(&weak2, cx, "icon cell", |view, cx| {
+                                        view.scopes.push(("item".to_owned(), item, None));
+                                        let mut out = Vec::new();
+                                        for (ci, child) in cell_tpl.iter().enumerate() {
+                                            out.extend(view.expand(
+                                                child,
+                                                &format!("{tpl_key}/{ci}"),
+                                                &mut *window,
+                                                cx,
+                                            ));
+                                        }
+                                        view.scopes.pop();
+                                        out
+                                    })
+                                    .unwrap_or_default(),
+                                );
+                            }
+                            // Corner badge — only meaningful when a
+                            // `toggle` hook exists. Hovered displays
+                            // plus/minus, `added` rows keep the
+                            // minus on steady-state too.
+                            let badge =
+                                ((hovered || in_project) && toggle_handler.is_some()).then(|| {
                                     let weak = weak.clone();
-                                    let mut cell_div = div()
-                                        .id(format!("{key}-{name}"))
-                                        .relative()
+                                    let toggle = toggle_handler.clone().unwrap();
+                                    let cell_div_id_name = name.clone();
+                                    div()
+                                        .absolute()
+                                        .top(px(2.))
+                                        .right(px(2.))
+                                        .w(px(18.))
+                                        .h(px(18.))
+                                        .rounded_full()
+                                        .bg(cx.theme().secondary)
                                         .flex()
-                                        .flex_col()
                                         .items_center()
                                         .justify_center()
-                                        .gap_1()
-                                        // Pinned to the shared column
-                                        // width — every row's cells are
-                                        // the same box, so columns align
-                                        // and partial rows left-pack.
-                                        .w(px(cell_w))
-                                        .flex_shrink_0()
-                                        .p_2()
-                                        .rounded_md()
-                                        .cursor_pointer()
-                                        .when(active, |d| d.bg(cx.theme().accent))
-                                        .when(on_disk, |d| {
-                                            d.border_1()
-                                                .border_color(cx.theme().success.opacity(0.6))
+                                        .child(
+                                            icon(if in_project { "minus" } else { "plus" })
+                                                .with_size(size("XSmall")),
+                                        )
+                                        .text_color(cx.theme().secondary_foreground)
+                                        .on_mouse_down(MouseButton::Left, move |e, _, cx| {
+                                            cx.stop_propagation();
+                                            let _ = e;
+                                            try_update(&weak, cx, "icon toggle", |this, cx| {
+                                                let synth = Node {
+                                                    events: vec![EventBinding {
+                                                        event: "toggle".into(),
+                                                        handler: HandlerRef {
+                                                            name: toggle.clone(),
+                                                            args: vec![Value::String(
+                                                                cell_div_id_name.clone(),
+                                                            )],
+                                                        },
+                                                    }],
+                                                    ..Default::default()
+                                                };
+                                                this.fire(&synth, "toggle", cx);
+                                            })
+                                            .ok();
                                         })
-                                        .hover(|d| d.bg(cx.theme().accent.opacity(0.4)));
-                                    if cell_tpl.is_empty() {
-                                        // Never point `path()` at bytes that
-                                        // don't exist — the image cache
-                                        // retains a failed load forever. An
-                                        // iconify name resolvable in the
-                                        // cached set JSON renders through
-                                        // the `svg()` layer. Otherwise the
-                                        // whole set's one load is queued
-                                        // and a placeholder displays until
-                                        // `refresh_windows` flips
-                                        // everything local.
-                                        let cell_icon = if materialized.contains(name)
-                                            || crate::iconify::icon_cached(&set, name)
-                                            || !crate::iconify::known_set(&set)
-                                        {
-                                            icon_set(&set, name)
-                                        } else {
-                                            crate::iconify::ensure_set(&set, cx);
-                                            icon("image")
-                                        }
-                                        .with_size(size(&icon_size));
-                                        cell_div = cell_div.child(cell_icon).child(
-                                            div()
-                                                .w_full()
-                                                .h(px(16.))
-                                                .text_xs()
-                                                .text_center()
-                                                .text_color(if on_disk {
-                                                    cx.theme().success
-                                                } else {
-                                                    cx.theme().muted_foreground
-                                                })
-                                                .whitespace_nowrap()
-                                                .overflow_hidden()
-                                                .text_ellipsis()
-                                                .child(name.clone()),
-                                        );
-                                    } else {
-                                        // The doc's template — the runtime's
-                                        // own probe stays out (the doc's
-                                        // `Icon` resolves lazily itself).
-                                        let item = serde_json::json!({
-                                            "name": name,
-                                            "set": set,
-                                            "selected": active,
-                                            "downloaded": on_disk,
-                                            "added": in_project,
-                                        });
-                                        let tpl_key = format!("{key}/{name}");
-                                        let weak2 = weak.clone();
-                                        cell_div = cell_div.children(
-                                            try_update(&weak2, cx, "icon cell", |view, cx| {
-                                                view.scopes.push(("item".to_owned(), item, None));
-                                                let mut out = Vec::new();
-                                                for (ci, child) in cell_tpl.iter().enumerate() {
-                                                    out.extend(view.expand(
-                                                        child,
-                                                        &format!("{tpl_key}/{ci}"),
-                                                        &mut *window,
-                                                        cx,
-                                                    ));
-                                                }
-                                                view.scopes.pop();
-                                                out
-                                            })
-                                            .unwrap_or_default(),
-                                        );
-                                    }
-                                    // Corner badge — only meaningful when a
-                                    // `toggle` hook exists. Hovered displays
-                                    // plus/minus, `added` rows keep the
-                                    // minus on steady-state too.
-                                    let badge = ((hovered || in_project)
-                                        && toggle_handler.is_some())
-                                    .then(|| {
-                                        let weak = weak.clone();
-                                        let toggle = toggle_handler.clone().unwrap();
-                                        let cell_div_id_name = name.clone();
-                                        div()
-                                            .absolute()
-                                            .top(px(2.))
-                                            .right(px(2.))
-                                            .w(px(18.))
-                                            .h(px(18.))
-                                            .rounded_full()
-                                            .bg(cx.theme().secondary)
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .child(
-                                                icon(if in_project { "minus" } else { "plus" })
-                                                    .with_size(size("XSmall")),
-                                            )
-                                            .text_color(cx.theme().secondary_foreground)
-                                            .on_mouse_down(MouseButton::Left, move |e, _, cx| {
-                                                cx.stop_propagation();
-                                                let _ = e;
-                                                try_update(&weak, cx, "icon toggle", |this, cx| {
-                                                    let synth = Node {
-                                                        events: vec![EventBinding {
-                                                            event: "toggle".into(),
-                                                            handler: HandlerRef {
-                                                                name: toggle.clone(),
-                                                                args: vec![Value::String(
-                                                                    cell_div_id_name.clone(),
-                                                                )],
-                                                            },
-                                                        }],
-                                                        ..Default::default()
-                                                    };
-                                                    this.fire(&synth, "toggle", cx);
-                                                })
-                                                .ok();
-                                            })
-                                            .into_any_element()
-                                    });
-                                    let hov_weak = weak.clone();
-                                    let hov_key = key.to_owned();
-                                    let hov_name = name.clone();
-                                    row = row.child(
-                                        cell_div
-                                            .tooltip({
-                                                let tip = name.clone();
-                                                move |_, cx| {
-                                                    cx.new(|_| Tooltip::new(tip.clone())).into()
-                                                }
-                                            })
-                                            .on_hover(move |hovering, _, cx| {
-                                                try_update(
-                                                    &hov_weak,
-                                                    cx,
-                                                    "icon hover",
-                                                    |this, cx| {
-                                                        if *hovering {
-                                                            this.icons_hover.insert(
-                                                                hov_key.clone(),
-                                                                hov_name.clone(),
-                                                            );
-                                                        } else if this
-                                                            .icons_hover
-                                                            .get(&hov_key)
-                                                            .is_some_and(|n| n == &hov_name)
-                                                        {
-                                                            this.icons_hover.remove(&hov_key);
-                                                        }
-                                                        cx.notify();
-                                                    },
-                                                )
-                                                .ok();
-                                            })
-                                            .when_some(badge, |d, b| d.child(b))
-                                            .on_mouse_down(MouseButton::Left, move |e, _, cx| {
-                                                let clicks = e.click_count;
-                                                let name = cell_name.clone();
-                                                try_update(&weak, cx, "icon select", |this, cx| {
-                                                    if let Some(path) = &select_path {
-                                                        this.write(
-                                                            path,
-                                                            Json::String(name.clone()),
-                                                            cx,
-                                                        );
-                                                    }
-                                                    // Double-click → `open`
-                                                    // (the detail/sizes view).
-                                                    // Single → `select`.
-                                                    let (event, handler) = if clicks >= 2 {
-                                                        ("open", opener.clone())
-                                                    } else {
-                                                        ("select", handler.clone())
-                                                    };
-                                                    if let Some(handler) = handler {
-                                                        let synth = Node {
-                                                            events: vec![EventBinding {
-                                                                event: event.into(),
-                                                                handler: HandlerRef {
-                                                                    name: handler,
-                                                                    args: vec![Value::String(
-                                                                        name.clone(),
-                                                                    )],
-                                                                },
-                                                            }],
-                                                            ..Default::default()
-                                                        };
-                                                        this.fire(&synth, event, cx);
-                                                    }
-                                                })
-                                                .ok();
-                                            }),
-                                    );
-                                }
-                                row.into_any_element()
-                            }
-                        })
-                        .collect()
-                },
-            )
-            .track_scroll(&scroll)
+                                        .into_any_element()
+                                });
+                            let hov_weak = weak.clone();
+                            let hov_key = key.to_owned();
+                            let hov_name = name.clone();
+                            row = row.child(
+                                cell_div
+                                    .tooltip({
+                                        let tip = name.clone();
+                                        move |_, cx| cx.new(|_| Tooltip::new(tip.clone())).into()
+                                    })
+                                    .on_hover(move |hovering, _, cx| {
+                                        try_update(&hov_weak, cx, "icon hover", |this, cx| {
+                                            if *hovering {
+                                                this.icons_hover
+                                                    .insert(hov_key.clone(), hov_name.clone());
+                                            } else if this
+                                                .icons_hover
+                                                .get(&hov_key)
+                                                .is_some_and(|n| n == &hov_name)
+                                            {
+                                                this.icons_hover.remove(&hov_key);
+                                            }
+                                            cx.notify();
+                                        })
+                                        .ok();
+                                    })
+                                    .when_some(badge, |d, b| d.child(b))
+                                    .on_mouse_down(MouseButton::Left, move |e, _, cx| {
+                                        let clicks = e.click_count;
+                                        let name = cell_name.clone();
+                                        try_update(&weak, cx, "icon select", |this, cx| {
+                                            if let Some(path) = &select_path {
+                                                this.write(path, Json::String(name.clone()), cx);
+                                            }
+                                            // Double-click → `open`
+                                            // (the detail/sizes view).
+                                            // Single → `select`.
+                                            let (event, handler) = if clicks >= 2 {
+                                                ("open", opener.clone())
+                                            } else {
+                                                ("select", handler.clone())
+                                            };
+                                            if let Some(handler) = handler {
+                                                let synth = Node {
+                                                    events: vec![EventBinding {
+                                                        event: event.into(),
+                                                        handler: HandlerRef {
+                                                            name: handler,
+                                                            args: vec![Value::String(name.clone())],
+                                                        },
+                                                    }],
+                                                    ..Default::default()
+                                                };
+                                                this.fire(&synth, event, cx);
+                                            }
+                                        })
+                                        .ok();
+                                    }),
+                            );
+                        }
+                        row.into_any_element()
+                    }
+                }
+            })
             .flex_1()
             .min_h_0()
             .into_any_element()
@@ -7057,8 +7065,14 @@ impl ForgeView {
                     None => {
                         let selected = options.iter().position(|o| *o == value).map(IndexPath::new);
                         let ix = options.iter().position(|o| *o == value).map(IndexPath::new);
-                        let state =
-                            cx.new(|cx| SelectState::new(options.clone(), selected, window, cx));
+                        // `searchable:` puts a filter input at the top of the
+                        // dropdown — the catalog declared it but the arm
+                        // never wired it (#bugs).
+                        let searchable = self.prop_bool(node, "searchable");
+                        let state = cx.new(|cx| {
+                            SelectState::new(options.clone(), selected, window, cx)
+                                .searchable(searchable)
+                        });
                         // Sync the bound `value` into the state's selected index —
                         // external writes (e.g. theme reset) land here too.
                         state.update(cx, |s, cx| s.set_selected_index(ix, window, cx));
@@ -8639,13 +8653,35 @@ impl ForgeView {
                     })
                     .unwrap_or_default();
                 let placeholder = self.prop_text(node, "placeholder");
+                // `single:` writes the picked value as a string, `multiple:`
+                // keeps the popover open. The default is single-select
+                // behaviour with an array write for back-compat.
+                let single = self.prop_bool(node, "single");
+                let multiple = self.prop_bool(node, "multiple");
+                let path = self.two_way(node, "value");
+                let initial: Vec<SharedString> = path
+                    .as_ref()
+                    .and_then(|p| self.lookup(p).cloned())
+                    .map(|j| match j {
+                        Json::String(s) => vec![SharedString::from(s.as_str())],
+                        Json::Array(a) => a
+                            .iter()
+                            .filter_map(|v| v.as_str().map(SharedString::from))
+                            .collect(),
+                        _ => Vec::new(),
+                    })
+                    .unwrap_or_default();
                 let skey = format!("{key}|{}", bind_salt(node));
                 let state = match self.comboboxes.get(&skey) {
                     Some(state) => state.clone(),
                     None => {
-                        let state = cx
-                            .new(|cx| ComboboxState::new(options.clone(), Vec::new(), window, cx));
-                        let path = self.two_way(node, "value");
+                        let state = cx.new(|cx| {
+                            let mut s = ComboboxState::new(options.clone(), Vec::new(), window, cx)
+                                .searchable(true)
+                                .multiple(multiple);
+                            s.set_selected_values(&initial, window, cx);
+                            s
+                        });
                         let changed = node.clone();
                         let subscription = cx.subscribe(&state, move |this, _state, event, cx| {
                             let values = match event {
@@ -8656,12 +8692,21 @@ impl ForgeView {
                             if let Some(path) = &path {
                                 this.write(
                                     path,
-                                    Json::Array(
-                                        values
-                                            .iter()
-                                            .map(|v| Json::String(v.to_string()))
-                                            .collect(),
-                                    ),
+                                    if single {
+                                        Json::String(
+                                            values
+                                                .first()
+                                                .map(|v| v.to_string())
+                                                .unwrap_or_default(),
+                                        )
+                                    } else {
+                                        Json::Array(
+                                            values
+                                                .iter()
+                                                .map(|v| Json::String(v.to_string()))
+                                                .collect(),
+                                        )
+                                    },
                                     cx,
                                 );
                             }
@@ -8669,9 +8714,16 @@ impl ForgeView {
                         });
                         self.subscriptions.push(subscription);
                         self.comboboxes.insert(skey.clone(), state.clone());
+                        self.combobox_options.insert(skey.clone(), options.clone());
                         state
                     }
                 };
+                // Options can arrive after the state's first render — swap the
+                // delegate when the prop's list changed. Selection survives.
+                if self.combobox_options.get(&skey) != Some(&options) {
+                    self.combobox_options.insert(skey.clone(), options.clone());
+                    state.update(cx, |s, cx| s.set_items(options.clone(), window, cx));
+                }
                 Combobox::new(&state)
                     .when_some(placeholder, |c, p| c.placeholder(p))
                     .into_any_element()

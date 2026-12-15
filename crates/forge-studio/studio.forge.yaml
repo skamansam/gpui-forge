@@ -192,20 +192,13 @@ projectMenu: &projectMenu
       icon: sparkles
       on click: format_document()
     - MenuSeparator:
-    - MenuItem: Undo
-      icon: undo-2
-      on click: undo()
-    - MenuItem: Redo
-      icon: redo-2
-      on click: redo()
-    - MenuSeparator:
-    - MenuItem: Save
-      icon: save
-      on click: save_document()
-    - MenuSeparator:
     - MenuItem: Preferences...
       icon: settings
       on click: open_dialog("preferences")
+    - MenuSeparator:
+    - MenuItem: Test error
+      icon: bug
+      on click: test_error()
 
 helpMenu: &helpMenu
   icon: circle-question-mark
@@ -255,8 +248,6 @@ titleBar: &titleBar
           style:
             weight: semibold
             gap: 12px
-        - Tag: self-hosted
-          outline: true
         - DropdownMenu#file-menu:
           <<: *appMenu
         - DropdownMenu#edit-menu:
@@ -265,6 +256,20 @@ titleBar: &titleBar
           <<: *projectMenu
         - DropdownMenu#help-menu:
           <<: *helpMenu
+        - Box:
+          style: {grow: true}
+        - Button: "v{$studio.app_version}"
+          variant: Ghost
+          size: Small
+          tooltip: check for updates
+          on click: check_updates()
+        - Button: "Update {$studio.update_ready}"
+          icon: download
+          variant: Secondary
+          size: Small
+          tooltip: install the downloaded update
+          if: $studio.update_ready
+          on click: install_update()
 
 
 # ============================================================================
@@ -720,15 +725,17 @@ iconsTab: &iconsTab
             - Select#icons_set:
               options: $studio.iconsets
               value: bind $studio.iconset
+              searchable: true
               on change: refresh_project_icons()
               style: {width: 160px}
             - Text: Category
               if: $studio.icon_categories
               style: {size: xs, color: $theme.muted_foreground}
-            - Select#icons_cat: 
+            - Select#icons_cat:
               if: $studio.icon_categories
               options: $studio.icon_categories
               value: bind $studio.icon_category
+              searchable: true
               style: {width: 160px}
             - Text: Size
               style: {size: xs, color: $theme.muted_foreground}
@@ -816,10 +823,10 @@ iconsTab: &iconsTab
               size: $studio.icon_size
             - Text: "{$item.name}"
               if: $item.downloaded
-              style: {size: xs, color: $theme.success}
+              style: {size: xs, color: $theme.success, truncate: true, width: full, text-align: center}
               else:
                 - Text: "{$item.name}"
-                  style: {size: xs, color: $theme.muted_foreground}
+                  style: {size: xs, color: $theme.muted_foreground, truncate: true, width: full, text-align: center}
 
 
 # ============================================================================
