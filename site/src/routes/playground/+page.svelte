@@ -42,6 +42,10 @@
 	const canvasAsset = (p: string) => `${resolve('/')}canvas/assets/${p}`;
 	let iconNames = $state<string[]>([]);
 	let paletteQuery = $state('');
+	// Per-group collapsed state for the palette accordion. A live search
+	// forces every matching section open (#197 review) — toggles during the
+	// search are programmatic, so only manual toggles while idle are recorded.
+	let paletteOpen = $state<Record<string, boolean>>({});
 
 	// The playground's state tooling (#130): a JSON editor seeds the canvas's
 	// bindings, and the canvas reports its live state back.
@@ -412,7 +416,8 @@
 			{#each paletteGroups as lib (lib.id)}
 				{#if lib.tag}<div class="lib">{lib.id}</div>{/if}
 				{#each lib.groups as [group, els] (lib.id + group)}
-					<details open>
+					<details open={paletteQuery.trim() !== '' || (paletteOpen[lib.id + group] ?? true)}
+						ontoggle={(e) => { if (paletteQuery.trim() === '') paletteOpen[lib.id + group] = e.currentTarget.open; }}>
 						<summary>{group}</summary>
 						<div class="icon-grid">
 							{#each els as [name, el] (lib.tag + name)}

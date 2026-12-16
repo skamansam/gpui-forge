@@ -2622,7 +2622,9 @@ fn apply_update(file: &Path) -> bool {
     {
         // The installer must not run while this exe is still mapped, or a
         // silent overwrite fails. `cmd /c` waits ~2s (three pings), then
-        // starts the NSIS setup with the silent flag. CREATE_NO_WINDOW
+        // starts the NSIS setup with the silent flag. `raw_arg` hands the
+        // line to cmd verbatim — `arg`'s Windows escaping emits quotes cmd
+        // misreads ("Windows cannot find '\'", #197 review). CREATE_NO_WINDOW
         // keeps the intermediate console hidden.
         let line = format!(
             "ping -n 3 127.0.0.1 >nul & start \"\" \"{}\" /S",
@@ -2631,7 +2633,8 @@ fn apply_update(file: &Path) -> bool {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x08000000;
         std::process::Command::new("cmd")
-            .args(["/c", &line])
+            .arg("/c")
+            .raw_arg(line)
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .is_ok()

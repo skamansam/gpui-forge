@@ -84,6 +84,7 @@ use gpui_kit::component::resizable::{
     ResizablePanel, ResizableState, h_resizable, resizable_panel, v_resizable,
 };
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::searchable_list::{SearchableListItem, SearchableVec};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::separator::Separator;
 use gpui_kit::component::setting::{SettingGroup, SettingItem, SettingPage, Settings};
@@ -513,7 +514,46 @@ pub type StateSink = Rc<dyn Fn(&Json, &mut ForgeView, &mut Context<ForgeView>)>;
 /// Rust logic behind `on <event>: name(args)` — the hook registry (#52).
 pub type HookHandler = Rc<dyn Fn(&[String], &mut ForgeView, &mut Context<ForgeView>)>;
 
-type Options = Vec<SharedString>;
+/// `Select`/`Combobox` delegate — `SearchableVec` keeps the full item list
+/// plus the matched view a query builds, so `searchable` pickers filter.
+/// `Vec<T>`'s delegate impl never filters (#197 review).
+type Options = SearchableVec<FuzzyOption>;
+
+/// Pick-list item — a `SharedString` value with subsequence matching. The
+/// dep's `matches` default is substring-only, which reads as a broken filter
+/// the moment a query skips letters (`lce` should still find `lucide`).
+#[derive(Clone, Debug)]
+struct FuzzyOption(SharedString);
+
+impl SearchableListItem for FuzzyOption {
+    type Value = SharedString;
+
+    fn title(&self) -> SharedString {
+        self.0.clone()
+    }
+
+    fn value(&self) -> &Self::Value {
+        &self.0
+    }
+
+    fn matches(&self, query: &str) -> bool {
+        fuzzy_match(&self.0, query)
+    }
+}
+
+/// Case-insensitive subsequence match — every query char lands in order.
+fn fuzzy_match(candidate: &str, query: &str) -> bool {
+    let mut rest = candidate.chars().flat_map(char::to_lowercase);
+    query
+        .chars()
+        .flat_map(char::to_lowercase)
+        .all(|q| rest.by_ref().any(|c| c == q))
+}
+
+/// Wrap plain option strings as the searchable delegate every picker uses.
+fn fuzzy_options(items: Vec<SharedString>) -> Options {
+    SearchableVec::new(items.into_iter().map(FuzzyOption).collect::<Vec<_>>())
+}
 
 /// Shared cell-metrics slot — structurally `forge_term::CellMetrics`, kept
 /// local so this file's wasm build never names `forge_term`.
@@ -601,7 +641,7 @@ pub struct ForgeView {
     menu_calls: Vec<(String, Vec<String>)>,
     /// The shared `ThemeSwitcher` select — one Light/Dark state per view.
     theme_select: Option<Entity<SelectState<Options>>>,
-    comboboxes: HashMap<String, Entity<ComboboxState<Vec<SharedString>>>>,
+    comboboxes: HashMap<String, Entity<ComboboxState<Options>>>,
     /// Last `options:` fed to each `Combobox` — a changed list swaps the
     /// delegate in place so bound lists that fill late still display.
     combobox_options: HashMap<String, Vec<SharedString>>,
@@ -1788,7 +1828,9 @@ impl ForgeView {
                     let s = match self.selects.get(&state_key) {
                         Some(s) => s.clone(),
                         None => {
-                            let s = cx.new(|cx| SelectState::new(options, selected, window, cx));
+                            let s = cx.new(|cx| {
+                                SelectState::new(fuzzy_options(options), selected, window, cx)
+                            });
                             let path = parse_path(&path).unwrap();
                             let preview = preview.clone();
                             let sub = cx.subscribe(
@@ -7046,7 +7088,7 @@ impl ForgeView {
                     .into_any_element()
             }
             "Select" => {
-                let options: Options = self
+                let options: Vec<SharedString> = self
                     .prop(node, "options")
                     .map(|v| self.list(v))
                     .unwrap_or_default()
@@ -7064,18 +7106,21 @@ impl ForgeView {
                     Some(state) => state.clone(),
                     None => {
                         let selected = options.iter().position(|o| *o == value).map(IndexPath::new);
-                        let ix = options.iter().position(|o| *o == value).map(IndexPath::new);
                         // `searchable:` puts a filter input at the top of the
                         // dropdown — the catalog declared it but the arm
                         // never wired it (#bugs).
                         let searchable = self.prop_bool(node, "searchable");
                         let state = cx.new(|cx| {
-                            SelectState::new(options.clone(), selected, window, cx)
+                            SelectState::new(fuzzy_options(options.clone()), selected, window, cx)
                                 .searchable(searchable)
                         });
                         // Sync the bound `value` into the state's selected index —
-                        // external writes (e.g. theme reset) land here too.
-                        state.update(cx, |s, cx| s.set_selected_index(ix, window, cx));
+                        // external writes (e.g. theme reset) land here too. A value
+                        // lookup, not an index — under a live filter the matched
+                        // view indexes differently.
+                        state.update(cx, |s, cx| {
+                            s.set_selected_value(&SharedString::from(value.clone()), window, cx)
+                        });
                         let changed = node.clone();
                         let subscription = cx.subscribe(
                             &state,
@@ -7095,11 +7140,14 @@ impl ForgeView {
                 };
                 // `value: bind` is controlled — external writes (theme reset,
                 // doc loads) re-select the matching option when it differs.
+                // Compare committed values, not indices — a live filter makes
+                // the matched view's index mean a different option.
                 if matches!(self.prop(node, "value"), Some(Value::Binding { .. }))
-                    && let Some(ix) = options.iter().position(|o| *o == value).map(IndexPath::new)
-                    && state.read(cx).selected_index(cx).map(|p| p.row) != Some(ix.row)
+                    && state.read(cx).selected_value() != Some(&SharedString::from(value.clone()))
                 {
-                    state.update(cx, |s, cx| s.set_selected_index(Some(ix), window, cx));
+                    state.update(cx, |s, cx| {
+                        s.set_selected_value(&SharedString::from(value.clone()), window, cx)
+                    });
                 }
                 Select::new(&state)
                     .when_some(self.prop_text(node, "placeholder"), |s, p| s.placeholder(p))
@@ -7953,7 +8001,7 @@ impl ForgeView {
                         let dark = gpui_kit::component::theme::Theme::global(cx).is_dark();
                         let state = cx.new(|cx| {
                             SelectState::new(
-                                vec!["Light".into(), "Dark".into()],
+                                fuzzy_options(vec!["Light".into(), "Dark".into()]),
                                 Some(IndexPath::new(if dark { 1 } else { 0 })),
                                 window,
                                 cx,
@@ -8676,9 +8724,14 @@ impl ForgeView {
                     Some(state) => state.clone(),
                     None => {
                         let state = cx.new(|cx| {
-                            let mut s = ComboboxState::new(options.clone(), Vec::new(), window, cx)
-                                .searchable(true)
-                                .multiple(multiple);
+                            let mut s = ComboboxState::new(
+                                fuzzy_options(options.clone()),
+                                Vec::new(),
+                                window,
+                                cx,
+                            )
+                            .searchable(true)
+                            .multiple(multiple);
                             s.set_selected_values(&initial, window, cx);
                             s
                         });
@@ -8722,7 +8775,9 @@ impl ForgeView {
                 // delegate when the prop's list changed. Selection survives.
                 if self.combobox_options.get(&skey) != Some(&options) {
                     self.combobox_options.insert(skey.clone(), options.clone());
-                    state.update(cx, |s, cx| s.set_items(options.clone(), window, cx));
+                    state.update(cx, |s, cx| {
+                        s.set_items(fuzzy_options(options.clone()), window, cx)
+                    });
                 }
                 Combobox::new(&state)
                     .when_some(placeholder, |c, p| c.placeholder(p))
@@ -11151,8 +11206,23 @@ pub(crate) fn bind_salt(node: &Node) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::pane_key_name;
+    use super::{fuzzy_match, pane_key_name};
     use gpui_kit::{Keystroke, Modifiers};
+
+    #[test]
+    fn fuzzy_match_is_subsequence_not_substring() {
+        // Substring hits still hit.
+        assert!(fuzzy_match("lucide", "luc"));
+        // Skipped letters stay matched — the searchable pickers' real filter.
+        assert!(fuzzy_match("lucide", "lce"));
+        assert!(fuzzy_match("hugeicons-stroke", "hstroke"));
+        // Out-of-order and absent chars miss.
+        assert!(!fuzzy_match("lucide", "cilu"));
+        assert!(!fuzzy_match("lucide", "lux"));
+        // Case folds both ways. An empty query matches everything.
+        assert!(fuzzy_match("Lucide", "LU"));
+        assert!(fuzzy_match("anything", ""));
+    }
 
     fn ks(key: &str, key_char: Option<&str>, modifiers: Modifiers) -> Keystroke {
         Keystroke {
