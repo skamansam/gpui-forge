@@ -84,7 +84,9 @@ use gpui_kit::component::resizable::{
     ResizablePanel, ResizableState, h_resizable, resizable_panel, v_resizable,
 };
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::searchable_list::{SearchableListItem, SearchableVec};
+use gpui_kit::component::searchable_list::{
+    SearchableListChange, SearchableListDelegate, SearchableListItem, SearchableVec,
+};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::separator::Separator;
 use gpui_kit::component::setting::{SettingGroup, SettingItem, SettingPage, Settings};
@@ -517,7 +519,90 @@ pub type HookHandler = Rc<dyn Fn(&[String], &mut ForgeView, &mut Context<ForgeVi
 /// `Select`/`Combobox` delegate — `SearchableVec` keeps the full item list
 /// plus the matched view a query builds, so `searchable` pickers filter.
 /// `Vec<T>`'s delegate impl never filters (#197 review).
-type Options = SearchableVec<FuzzyOption>;
+type Options = PickerOptions;
+
+/// `SearchableVec` with one deviation: each click-selected item gets a fresh
+/// synthetic `IndexPath` instead of its row. gpui-component 0.8.1's
+/// `ComboboxState` detects a changed selection by comparing index paths
+/// alone. A filtered pick can land on the previous selection's row. Then
+/// upstream skips the change event and the popup close (#197 review).
+/// Fresh indices keep the event path alive without vendoring the component.
+#[derive(Clone, Debug)]
+struct PickerOptions {
+    inner: SearchableVec<FuzzyOption>,
+    /// Counter for synthetic rows — each pick lands above `PICKED_ROW_BASE`.
+    next_pick: usize,
+}
+
+/// First synthetic row — matched rows stay far below it, so a stored
+/// synthetic index never aliases a real option.
+const PICKED_ROW_BASE: usize = usize::MAX / 2;
+
+impl SearchableListDelegate for PickerOptions {
+    type Item = FuzzyOption;
+
+    fn items_count(&self, section: usize) -> usize {
+        self.inner.items_count(section)
+    }
+
+    fn item(&self, ix: IndexPath) -> Option<&Self::Item> {
+        self.inner.item(ix)
+    }
+
+    fn position<V>(&self, value: &V) -> Option<IndexPath>
+    where
+        Self::Item: SearchableListItem<Value = V>,
+        V: PartialEq,
+    {
+        self.inner.position(value)
+    }
+
+    fn perform_search(&mut self, query: &str, window: &mut Window, cx: &mut App) -> Task<()> {
+        self.inner.perform_search(query, window, cx)
+    }
+
+    fn on_will_change(
+        &mut self,
+        selection: &mut Vec<(IndexPath, Self::Item)>,
+        changes: &[SearchableListChange],
+    ) {
+        // Upstream's default, except `Select` records the item under a fresh
+        // synthetic index — the caller's index-only diff then always sees a
+        // changed selection. Deselect still works: the stored synthetic index
+        // matches the retained-entry check, and value matches drop the rest.
+        for change in changes {
+            match change {
+                SearchableListChange::Select { index } => {
+                    let Some(item) = self.item(*index) else {
+                        continue;
+                    };
+                    if selection
+                        .iter()
+                        .any(|(_, selected_item)| selected_item.value() == item.value())
+                    {
+                        continue;
+                    }
+                    let item = item.clone();
+                    let ix = IndexPath::default().row(PICKED_ROW_BASE + self.next_pick);
+                    self.next_pick += 1;
+                    selection.push((ix, item));
+                }
+                SearchableListChange::Deselect { index } => {
+                    if let Some(item) = self.item(*index)
+                        && selection
+                            .iter()
+                            .any(|(_, selected_item)| selected_item.value() == item.value())
+                    {
+                        selection
+                            .retain(|(_, selected_item)| selected_item.value() != item.value());
+                        continue;
+                    }
+                    selection.retain(|(selected_ix, _)| selected_ix != index);
+                }
+            }
+        }
+    }
+}
 
 /// Pick-list item — a `SharedString` value with subsequence matching. The
 /// dep's `matches` default is substring-only, which reads as a broken filter
@@ -552,7 +637,10 @@ fn fuzzy_match(candidate: &str, query: &str) -> bool {
 
 /// Wrap plain option strings as the searchable delegate every picker uses.
 fn fuzzy_options(items: Vec<SharedString>) -> Options {
-    SearchableVec::new(items.into_iter().map(FuzzyOption).collect::<Vec<_>>())
+    PickerOptions {
+        inner: SearchableVec::new(items.into_iter().map(FuzzyOption).collect::<Vec<_>>()),
+        next_pick: 0,
+    }
 }
 
 /// Shared cell-metrics slot — structurally `forge_term::CellMetrics`, kept
@@ -11206,8 +11294,41 @@ pub(crate) fn bind_salt(node: &Node) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{fuzzy_match, pane_key_name};
+    use super::{FuzzyOption, IndexPath, fuzzy_match, fuzzy_options, pane_key_name};
+    use gpui_kit::component::searchable_list::{
+        SearchableListChange, SearchableListDelegate, SearchableListItem as _,
+    };
     use gpui_kit::{Keystroke, Modifiers};
+
+    #[test]
+    fn picker_options_reindex_each_pick() {
+        // A filtered pick landing on the previous selection's row must still
+        // read as a changed selection — upstream compares index paths alone
+        // (#197 review). Seed A committed at row 0, then filter so B owns
+        // row 0 and pick it. The synthetic index differs, and the stored
+        // item is the picked one.
+        let mut options = fuzzy_options(vec!["b".into(), "a".into()]);
+        let mut selection = vec![(IndexPath::default().row(0), FuzzyOption("a".into()))];
+        let changes = [
+            SearchableListChange::Deselect {
+                index: IndexPath::default().row(0),
+            },
+            SearchableListChange::Select {
+                index: IndexPath::default().row(0),
+            },
+        ];
+        let before: Vec<IndexPath> = selection.iter().map(|(ix, _)| *ix).collect();
+        options.on_will_change(&mut selection, &changes);
+        let after: Vec<IndexPath> = selection.iter().map(|(ix, _)| *ix).collect();
+        assert_ne!(before, after);
+        assert_eq!(selection.len(), 1);
+        assert_eq!(selection[0].1.value().as_str(), "b");
+
+        // A second pick reindexes again — the check never reads "unchanged".
+        options.on_will_change(&mut selection, &changes);
+        let again: Vec<IndexPath> = selection.iter().map(|(ix, _)| *ix).collect();
+        assert_ne!(after, again);
+    }
 
     #[test]
     fn fuzzy_match_is_subsequence_not_substring() {
