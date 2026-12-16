@@ -561,8 +561,11 @@ impl ForgeLibrary for Base {
                     .flex()
                     .items_center()
                     .justify_center();
-                if let Some(src) = prop_str_opt(node, "src") {
-                    root = root.child(AvatarImage::new(view.resolve_path(&src).as_path()));
+                // A blocked path keeps the initials fallback.
+                if let Some(src) = prop_str_opt(node, "src")
+                    && let Some(path) = view.resolve_contained(&src)
+                {
+                    root = root.child(AvatarImage::new(path.as_path()));
                 }
                 let fallback = prop_str(node, "fallback");
                 root = root.child(

@@ -131,7 +131,9 @@ mod pdf {
                     let bytes = self.assets.as_ref().and_then(|r| r(&src));
                     let cache_key = match &bytes {
                         Some(_) => std::path::PathBuf::from(&src),
-                        None => view.resolve_path(&src),
+                        // A document's `src` must stay contained — no
+                        // absolute paths or `..` escapes to arbitrary files.
+                        None => view.resolve_contained(&src)?,
                     };
                     let viewer = self.viewer(key, cache_key, bytes, quality, window, cx);
                     Some(viewer.into_any_element())

@@ -223,10 +223,9 @@ impl Drop for Video {
         if Arc::strong_count(&self.0) == 1
             && let Some(mut inner) = self.0.try_write()
         {
-            inner
-                .source
-                .set_state(gst::State::Null)
-                .expect("failed to set state");
+            if let Err(err) = inner.source.set_state(gst::State::Null) {
+                log::error!("video teardown could not stop the pipeline: {err}");
+            }
 
             inner.alive.store(false, Ordering::SeqCst);
             if let Some(worker) = inner.worker.take()
@@ -252,24 +251,24 @@ impl Video {
     pub fn new_with_options(uri: &url::Url, options: VideoOptions) -> Result<Self, Error> {
         gst::init()?;
 
-        let pipeline = format!(
-            "playbin uri=\"{}\" video-sink=\"videoscale ! videoconvert ! appsink name=gpui_video drop=true max-buffers=200 enable-last-sample=false caps=video/x-raw,format=NV12,pixel-aspect-ratio=1/1\"",
-            uri.as_str()
-        );
-        let pipeline = gst::parse::launch(pipeline.as_ref())?
+        // `uri` goes through a property, never the launch string — a `"` in
+        // it can't escape into pipeline syntax.
+        let pipeline = gst::ElementFactory::make("playbin")
+            .build()?
             .downcast::<gst::Pipeline>()
             .map_err(|_| Error::Cast)?;
+        pipeline.set_property("uri", uri.as_str());
+        let sink_bin = gst::parse::bin_from_description(
+            "videoscale ! videoconvert ! appsink name=gpui_video drop=true max-buffers=200 enable-last-sample=false caps=video/x-raw,format=NV12,pixel-aspect-ratio=1/1",
+            true,
+        )?;
+        pipeline.set_property("video-sink", &sink_bin);
 
-        let video_sink: gst::Element = pipeline.property("video-sink");
-        let pad = video_sink.pads().first().cloned().unwrap();
-        let pad = pad.dynamic_cast::<gst::GhostPad>().unwrap();
-        let bin = pad
-            .parent_element()
-            .unwrap()
-            .downcast::<gst::Bin>()
-            .unwrap();
-        let video_sink = bin.by_name("gpui_video").unwrap();
-        let video_sink = video_sink.downcast::<gst_app::AppSink>().unwrap();
+        let video_sink = sink_bin
+            .by_name("gpui_video")
+            .ok_or_else(|| Error::AppSink("gpui_video".to_owned()))?
+            .downcast::<gst_app::AppSink>()
+            .map_err(|_| Error::Cast)?;
 
         Self::from_gst_pipeline_with_options(pipeline, video_sink, None, options)
     }

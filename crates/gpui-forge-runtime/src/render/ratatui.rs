@@ -67,6 +67,9 @@ pub type StateSink = Rc<dyn Fn(&Json, &mut ForgeView)>;
 /// Rust logic behind `on <event>: name(args)` — the hook registry.
 pub type HookHandler = Rc<dyn Fn(&[String], &mut ForgeView)>;
 
+/// Byte cap for `src:` image reads — the decode buffers the file's pixels.
+const ASSET_FILE_MAX: u64 = 16 * 1024 * 1024;
+
 /// An external element library plugged into the runtime — alias + catalog +
 /// render shim for `alias.Name` elements (the adapter contract).
 pub trait ForgeLibrary {
@@ -169,6 +172,13 @@ pub struct ForgeView {
     /// The canvas flag — a `dnd` view paints `document.selected` as an accent
     /// frame over the node's zone (the gpui canvas's selection outline).
     dnd: bool,
+    /// Whether the document may use capabilities that run host code or touch
+    /// paths outside `base_dir` — `forge.Preview` children never inherit it.
+    trusted: bool,
+    /// `(doc path, src, w, h) → (mtime, raster)` — an Image's decode caches
+    /// so `render` does not re-open and re-raster the file every frame.
+    image_cache:
+        HashMap<(String, String, u32, u32), (std::time::SystemTime, std::rc::Rc<Vec<Line<'static>>>)>,
     /// Shown while there is no document.
     empty_text: Option<String>,
 }
@@ -205,6 +215,8 @@ impl ForgeView {
             editor_offsets: HashMap::new(),
             scopes: Vec::new(),
             theme: HashMap::new(),
+            trusted: false,
+            image_cache: HashMap::new(),
             dark: false,
             pick: false,
             placing: false,
@@ -302,6 +314,61 @@ impl ForgeView {
 
     pub fn set_base_dir(&mut self, dir: impl Into<std::path::PathBuf>) {
         self.base_dir = Some(dir.into());
+    }
+
+    /// Resolves `src` against `base_dir` when relative.
+    fn resolve_path(&self, src: &str) -> std::path::PathBuf {
+        let path = std::path::Path::new(src);
+        if path.is_relative()
+            && let Some(base) = &self.base_dir
+        {
+            return base.join(path);
+        }
+        path.to_path_buf()
+    }
+
+    /// `resolve_path` plus containment for document-driven loads. An
+    /// untrusted document's `src` must be relative and must canonicalize to
+    /// a regular file under `base_dir` — absolute paths, `..` escapes,
+    /// FIFOs and device nodes are rejected. A trusted document
+    /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
+    /// `None` when `base_dir` is unset on an untrusted view.
+    pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
+        if std::path::Path::new(src).is_absolute() && !self.trusted {
+            return None;
+        }
+        let path = self.resolve_path(src).canonicalize().ok()?;
+        if !self.trusted {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            if !path.starts_with(base) {
+                return None;
+            }
+        }
+        path.is_file().then_some(path)
+    }
+
+    /// `resolve_contained` plus a size cap — for loaders that buffer or
+    /// decode the whole file, so a huge file cannot exhaust memory.
+    pub fn resolve_contained_sized(
+        &self,
+        src: &str,
+        max_bytes: u64,
+    ) -> Option<std::path::PathBuf> {
+        let path = self.resolve_contained(src)?;
+        let len = path.metadata().ok()?.len();
+        (len <= max_bytes).then_some(path)
+    }
+
+    /// Marks this view's document as host-trusted. Trusted documents may
+    /// pass absolute paths and escape `base_dir` in `resolve_contained`.
+    /// `forge.Preview` children stay untrusted.
+    pub fn set_trusted(&mut self, trusted: bool) {
+        self.trusted = trusted;
+    }
+
+    /// Whether this view's document may use capabilities that run host code.
+    pub fn is_trusted(&self) -> bool {
+        self.trusted
     }
 
     /// `HostMsg::Theme` — the sender's resolved palette lands as the
@@ -2989,43 +3056,54 @@ impl ForgeView {
                         s
                     }
                 };
-                let path = self
-                    .base_dir
-                    .as_ref()
-                    .map(|d| d.join(&src))
-                    .unwrap_or_else(|| std::path::PathBuf::from(&src));
-                match image::open(&path) {
-                    Ok(img) => {
-                        let w = u32::from(area.width.max(1));
-                        let h = u32::from(area.height.max(1)) * 2;
-                        let rgba = image::imageops::resize(
-                            &img,
-                            w,
-                            h,
-                            image::imageops::FilterType::Triangle,
-                        );
-                        let mut lines = Vec::new();
-                        for y in (0..h).step_by(2) {
-                            let mut spans = Vec::new();
-                            for x in 0..w {
-                                let t = rgba.get_pixel(x, y).0;
-                                let b = if y + 1 < h {
-                                    rgba.get_pixel(x, y + 1).0
-                                } else {
-                                    [0, 0, 0, 0]
-                                };
-                                spans.push(Span::styled(
-                                    "\u{2580}",
-                                    Style::default()
-                                        .fg(Color::Rgb(t[0], t[1], t[2]))
-                                        .bg(Color::Rgb(b[0], b[1], b[2])),
-                                ));
-                            }
-                            lines.push(Line::from(spans));
-                        }
-                        frame.render_widget(Paragraph::new(lines), area);
+                let w = u32::from(area.width.max(1));
+                let h = u32::from(area.height.max(1)) * 2;
+                // Decode + raster once per `(node, src, size, mtime)` — the
+                // frame loop must not re-open the file every paint.
+                let cache_key = (path.to_owned(), src.clone(), w, h);
+                let lines: Option<std::rc::Rc<Vec<Line>>> = (|| {
+                    let file = self.resolve_contained_sized(&src, ASSET_FILE_MAX)?;
+                    let mtime = file.metadata().ok()?.modified().ok()?;
+                    if let Some((seen, lines)) = self.image_cache.get(&cache_key)
+                        && *seen == mtime
+                    {
+                        return Some(lines.clone());
                     }
-                    Err(_) => {
+                    let img = image::open(&file).ok()?;
+                    let rgba = image::imageops::resize(
+                        &img,
+                        w,
+                        h,
+                        image::imageops::FilterType::Triangle,
+                    );
+                    let mut lines = Vec::new();
+                    for y in (0..h).step_by(2) {
+                        let mut spans = Vec::new();
+                        for x in 0..w {
+                            let t = rgba.get_pixel(x, y).0;
+                            let b = if y + 1 < h {
+                                rgba.get_pixel(x, y + 1).0
+                            } else {
+                                [0, 0, 0, 0]
+                            };
+                            spans.push(Span::styled(
+                                "\u{2580}",
+                                Style::default()
+                                    .fg(Color::Rgb(t[0], t[1], t[2]))
+                                    .bg(Color::Rgb(b[0], b[1], b[2])),
+                            ));
+                        }
+                        lines.push(Line::from(spans));
+                    }
+                    let lines = std::rc::Rc::new(lines);
+                    self.image_cache.insert(cache_key, (mtime, lines.clone()));
+                    Some(lines)
+                })();
+                match lines {
+                    Some(lines) => {
+                        frame.render_widget(Paragraph::new((*lines).clone()), area);
+                    }
+                    None => {
                         frame.render_widget(
                             Paragraph::new(format!("image: {src}"))
                                 .style(Style::default().fg(Color::DarkGray)),

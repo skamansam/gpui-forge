@@ -151,6 +151,9 @@ pub struct ForgeView {
     /// guise requires `Theme::init` before any component paints — done lazily
     /// on first render, the first place a `&mut App` exists.
     theme_ready: bool,
+    /// Whether the document may use capabilities that run host code or touch
+    /// paths outside `base_dir` — `forge.Preview` children never inherit it.
+    trusted: bool,
 }
 
 impl ForgeView {
@@ -173,6 +176,7 @@ impl ForgeView {
             empty_text: None,
             views: HashMap::new(),
             subscriptions: Vec::new(),
+            trusted: false,
             theme_ready: false,
         }
     }
@@ -308,6 +312,50 @@ impl ForgeView {
             return base.join(path);
         }
         path.to_path_buf()
+    }
+
+    /// `resolve_path` plus containment for document-driven loads. An
+    /// untrusted document's `src` must be relative and must canonicalize to
+    /// a regular file under `base_dir` — absolute paths, `..` escapes,
+    /// FIFOs and device nodes are rejected. A trusted document
+    /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
+    /// `None` when `base_dir` is unset on an untrusted view.
+    pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
+        if std::path::Path::new(src).is_absolute() && !self.trusted {
+            return None;
+        }
+        let path = self.resolve_path(src).canonicalize().ok()?;
+        if !self.trusted {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            if !path.starts_with(base) {
+                return None;
+            }
+        }
+        path.is_file().then_some(path)
+    }
+
+    /// `resolve_contained` plus a size cap — for loaders that buffer the
+    /// whole file, so a huge file in the project dir cannot exhaust memory.
+    pub fn resolve_contained_sized(
+        &self,
+        src: &str,
+        max_bytes: u64,
+    ) -> Option<std::path::PathBuf> {
+        let path = self.resolve_contained(src)?;
+        let len = path.metadata().ok()?.len();
+        (len <= max_bytes).then_some(path)
+    }
+
+    /// Marks this view's document as host-trusted. Trusted documents may
+    /// pass absolute paths and escape `base_dir` in `resolve_contained`.
+    /// `forge.Preview` children stay untrusted.
+    pub fn set_trusted(&mut self, trusted: bool) {
+        self.trusted = trusted;
+    }
+
+    /// Whether this view's document may use capabilities that run host code.
+    pub fn is_trusted(&self) -> bool {
+        self.trusted
     }
 
     /// Element-picker mode — rendered nodes report `document.selected` (staged).
@@ -1371,7 +1419,10 @@ impl ForgeView {
                 let mut img = if src.starts_with("http://") || src.starts_with("https://") {
                     guise::Image::new(src.clone())
                 } else {
-                    guise::Image::new(self.resolve_path(&src))
+                    let Some(path) = self.resolve_contained(&src) else {
+                        return placeholder(format!("Image — `{src}` is outside the document dir"));
+                    };
+                    guise::Image::new(path)
                 };
                 let w = self.num(node, "width", 0.0) as f32;
                 let h = self.num(node, "height", 0.0) as f32;

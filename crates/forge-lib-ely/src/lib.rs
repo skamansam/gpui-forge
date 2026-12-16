@@ -220,7 +220,7 @@ impl Ely {
                 let cols = prop_num(node, "cols").unwrap_or(80.0) as usize;
                 let rows = prop_num(node, "rows").unwrap_or(24.0) as usize;
                 ely_terminal::Terminal::replay(output.as_bytes(), cols, rows, cx)
-            } else {
+            } else if view.is_trusted() {
                 let launch = launch_of(node);
                 match ely_terminal::Terminal::spawn(launch, cx) {
                     Ok(t) => t,
@@ -231,6 +231,15 @@ impl Ely {
                         cx,
                     ),
                 }
+            } else {
+                // A pty runs host code, so spawning needs a trusted document.
+                // Untrusted docs get an inert replay grid instead.
+                ely_terminal::Terminal::replay(
+                    b"terminal disabled: document is not trusted\r\n",
+                    80,
+                    3,
+                    cx,
+                )
             }
         });
         let exits = calls_for(view, node, "exit");
@@ -719,6 +728,14 @@ fn launch_of(node: &Node) -> ely_terminal::Launch {
         launch.cwd = Some(cwd.into());
     }
     launch
+}
+
+/// The schemes `ExternalLink` may open — web and mail only.
+fn link_scheme_allowed(url: &str) -> bool {
+    matches!(
+        url.split(':').next().map(str::to_ascii_lowercase).as_deref(),
+        Some("http" | "https" | "mailto")
+    )
 }
 
 /// Build a `TreeNode` forest from `/`-separated paths (`src/lib.rs` …).
@@ -1284,8 +1301,11 @@ impl ForgeLibrary for Ely {
             }
             "UserChip" => {
                 let mut c = UserChip::new(key.to_string(), prop_str(node, "name"));
-                if let Some(src) = prop_str_opt(node, "image") {
-                    c = c.image(std::path::PathBuf::from(src));
+                // A blocked path keeps the initials fallback.
+                if let Some(src) = prop_str_opt(node, "image")
+                    && let Some(path) = view.resolve_contained(&src)
+                {
+                    c = c.image(path);
                 }
                 Some(c.into_any_element())
             }
@@ -3668,10 +3688,14 @@ impl ForgeLibrary for Ely {
                     let mut p = e.splitn(2, '|');
                     let source = p.next()?.trim().to_owned();
                     let caption = p.next().unwrap_or("").trim().to_owned();
-                    Some(Slide::new(
-                        ImageSource::from(std::path::PathBuf::from(source)),
-                        caption,
-                    ))
+                    // Contained files read as `Path`; URIs and embedded asset
+                    // names stay `ImageSource`s — a `..` or absolute path
+                    // becomes an asset-key miss, not a file read.
+                    let image = match view.resolve_contained(&source) {
+                        Some(path) => ImageSource::Resource(gpui::Resource::Path(path.into())),
+                        None => ImageSource::from(source),
+                    };
+                    Some(Slide::new(image, caption))
                 });
                 let on_close = {
                     let h = handler(view, node, "close", cx);
@@ -4332,14 +4356,28 @@ impl ForgeLibrary for Ely {
                         .into_any_element(),
                 )
             }
-            "ExternalLink" => Some(
-                ExternalLink::new(
-                    key.to_string(),
-                    prop_str(node, "label"),
-                    prop_str(node, "url"),
-                )
-                .into_any_element(),
-            ),
+            "ExternalLink" => {
+                let url = prop_str(node, "url");
+                if link_scheme_allowed(&url) {
+                    Some(
+                        ExternalLink::new(key.to_string(), prop_str(node, "label"), url)
+                            .into_any_element(),
+                    )
+                } else {
+                    // `open_url` hands the string to the OS — a document must
+                    // not reach `file:` or handler schemes that run programs.
+                    let weak = cx.entity().downgrade();
+                    let message = format!("ely.ExternalLink `{key}`: blocked url `{url}`");
+                    cx.defer(move |cx| {
+                        weak.update(cx, |view, cx| {
+                            view.report(message);
+                            cx.notify();
+                        })
+                        .ok();
+                    });
+                    Some(div().child(prop_str(node, "label")).into_any_element())
+                }
+            }
             "AnimatedNumber" => {
                 let mut n =
                     AnimatedNumber::new(key.to_string(), prop_num(node, "value").unwrap_or(0.0));
@@ -4661,12 +4699,14 @@ impl ForgeLibrary for Ely {
             }
             "Image" => {
                 let src = prop_str(node, "source");
-                let mut img = Image::new(
-                    key.to_string(),
-                    gpui::ImageSource::Resource(gpui::Resource::Path(
-                        std::path::PathBuf::from(&src).into(),
-                    )),
-                );
+                // A contained file reads as `Path`; anything else stays a
+                // URI/embedded asset name — never a `..` or absolute path
+                // straight to the filesystem.
+                let source = match view.resolve_contained(&src) {
+                    Some(path) => gpui::ImageSource::Resource(gpui::Resource::Path(path.into())),
+                    None => gpui::ImageSource::from(src.clone()),
+                };
+                let mut img = Image::new(key.to_string(), source);
                 if prop_bool(node, "cover") {
                     img = img.fit(gpui::ObjectFit::Cover);
                 }

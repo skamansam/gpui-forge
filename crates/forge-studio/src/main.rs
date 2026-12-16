@@ -415,6 +415,10 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     view.register_library(forge_lib_flow::Flow::new());
     view.register_library(forge_lib_adabraka::Adabraka::new());
     view.set_base_dir(env!("CARGO_MANIFEST_DIR"));
+    // The shell doc ships with Studio — adapters may use capabilities that
+    // run host code (ely.Terminal ptys). Opened and previewed docs stay
+    // untrusted.
+    view.set_trusted(true);
     let dark = Theme::global(cx).is_dark();
     // Load every embedded theme JSON — `default-theme.json` is only
     // light+dark. The catalog ships inside the binary so installed
@@ -742,8 +746,16 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         let weak = shell.clone();
         let shared = shared.clone();
         preview.set_sinks(
-            Rc::new(move |call, _, cx| {
+            Rc::new(move |call, preview, cx| {
                 let (name, args) = parse_call(call);
+                // Handler names are document input — a previewed doc must not
+                // reach the shell's command set (`quit`, `install_update`, …).
+                // Trusted docs (welcome, starters, generated) keep full
+                // access; opened docs get the pane-control names only.
+                if !preview.is_trusted() && !PREVIEW_CALLS.contains(&name.as_str()) {
+                    preview.report(format!("preview call `{name}` dropped: untrusted document"));
+                    return;
+                }
                 let weak = weak.clone();
                 let shared = shared.clone();
                 // Defer — a preview event fires while the preview entity is leased.
@@ -780,6 +792,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         &src,
         Some(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))),
         &shared,
+        true,
         cx,
     );
     // `forge-studio <doc.forge.yaml>` opens straight into the document.
@@ -1837,6 +1850,7 @@ fn start_from(
         &src,
         full.parent(),
         shared,
+        true,
         cx,
     );
     view.update_state(&parse_path("studio.tab").unwrap(), Json::from(2), cx);
@@ -1850,6 +1864,11 @@ fn start_from(
         preview_in_host(view, shared.clone(), cx);
     }
 }
+
+/// The hook names an untrusted previewed document may fire onto Studio's
+/// command set — the pane-control calls the canvas preview produces for
+/// selection, drag/drop and keys. A doc's own `on:` names are dropped.
+const PREVIEW_CALLS: &[&str] = &["select_node", "pane_drop_at", "pane_key", "pane_mouse"];
 
 /// `open_document()` → "open_document", `apply_theme(true)` → ("apply_theme", ["true"]).
 fn parse_call(call: &str) -> (String, Vec<String>) {
@@ -1956,7 +1975,7 @@ fn create_project(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Fo
     );
     shared.borrow_mut().file = None;
     shared.borrow_mut().dir = None;
-    load_source(view, &format!("{name}.forge.yaml"), &doc, None, &shared, cx);
+    load_source(view, &format!("{name}.forge.yaml"), &doc, None, &shared, true, cx);
     view.update_state(
         &parse_path("studio.project").unwrap(),
         Json::String(String::new()),
@@ -5335,7 +5354,7 @@ fn load_file(
                 .unwrap_or_else(|| path.display().to_string());
             let dir = path.parent().map(|p| p.to_path_buf());
             shared.borrow_mut().file = Some(path.clone());
-            load_source(view, &name, &src, dir.as_deref(), &shared, cx);
+            load_source(view, &name, &src, dir.as_deref(), &shared, false, cx);
             mark_active_app(view, &path, cx);
             let recents = record_recent(&path);
             refresh_recent_menu(view, &recents, cx);
@@ -6126,7 +6145,7 @@ fn watch_file(path: PathBuf, shared: SharedState, cx: &mut Context<ForgeView>) {
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_else(|| path.display().to_string());
                     let dir = path.parent().map(|p| p.to_path_buf());
-                    load_source(view, &name, &src, dir.as_deref(), &shared, cx);
+                    load_source(view, &name, &src, dir.as_deref(), &shared, false, cx);
                     status(view, "reloaded — file changed on disk", cx);
                     // A reload that dropped `meta.watch` ends the watch.
                     file_watches(view, &shared)
@@ -6277,6 +6296,7 @@ fn load_source(
     src: &str,
     dir: Option<&std::path::Path>,
     shared: &SharedState,
+    trusted: bool,
     cx: &mut Context<ForgeView>,
 ) {
     // A different document invalidates the mutation history.
@@ -6363,6 +6383,7 @@ fn load_source(
         };
         let root = dir.map(assets_root);
         view.preview("canvas", cx).update(cx, |p, _| {
+            p.set_trusted(trusted);
             p.set_project_iconset(iconset);
             if let Some(dir) = dir {
                 p.set_base_dir(dir.to_path_buf());

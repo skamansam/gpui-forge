@@ -157,6 +157,10 @@ impl Render for DragGhost {
 /// `take_errors` on the next paint.
 static PENDING_ERRORS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+/// Byte cap for `forge.Preview doc:` reads — matches the YAML parser's input
+/// cap so any loadable document previews.
+const DOC_FILE_MAX: u64 = 16 * 1024 * 1024;
+
 /// `weak.update` wrapped in `catch_unwind` — a reentrant entity update panics
 /// inside gpui, and this converts it into a reported error instead of a crash.
 fn try_update<F, R>(weak: &WeakEntity<ForgeView>, cx: &mut App, what: &str, f: F) -> Result<R, ()>
@@ -402,13 +406,22 @@ fn parse_tui_call(call: &str) -> (String, Vec<String>) {
 /// mirror `document.selected`/`studio.drop_target` back like the preview
 /// entity's `on_state` sink does.
 #[cfg(feature = "ratatui-embed")]
+const TUI_PANE_CALLS: &[&str] = &["select_node", "pane_drop_at", "pane_key", "pane_mouse"];
+
+#[cfg(feature = "ratatui-embed")]
 fn drain_tui_outbox(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     let out = std::mem::take(&mut *view.tui_outbox.borrow_mut());
     for item in out {
         match item {
             TuiOut::Call(call) => {
                 let (name, args) = parse_tui_call(&call);
-                view.fire_call(&name, args, cx);
+                // Handler names are document input — a previewed doc must not
+                // reach the shell's command set (`quit`, `install_update`, …).
+                if TUI_PANE_CALLS.contains(&name.as_str()) {
+                    view.fire_call(&name, args, cx);
+                } else {
+                    view.report(format!("pane call `{name}` dropped: not a pane-control hook"));
+                }
             }
             TuiOut::State(state) => {
                 for key in ["document.selected", "studio.drop_target"] {
@@ -704,6 +717,11 @@ pub struct ForgeView {
     /// truth. Expansion and `bake_scope` have already run, so recorded
     /// events carry resolved row args.
     rendered_nodes: Vec<(String, crate::rendered::RenderedNode)>,
+    /// Whether the document may use capabilities that run host code —
+    /// `ely.Terminal` pty spawns. `forge.Preview` children and linked
+    /// dialogs never inherit it; the host sets it only on documents it
+    /// ships.
+    trusted: bool,
 }
 
 type PickZones = Rc<std::cell::RefCell<Vec<(Bounds<Pixels>, String)>>>;
@@ -890,6 +908,7 @@ impl ForgeView {
             owns_menus: true,
             drive: false,
             rendered_nodes: Vec::new(),
+            trusted: false,
             subscriptions: Vec::new(),
             errors: Vec::new(),
             base_dir: None,
@@ -5094,6 +5113,18 @@ impl ForgeView {
         self.base_dir = Some(dir.into());
     }
 
+    /// Marks this view's document as host-trusted. Capabilities that run
+    /// host code — `ely.Terminal` pty spawns — check `is_trusted` at render
+    /// time. `forge.Preview` children and linked dialogs stay untrusted.
+    pub fn set_trusted(&mut self, trusted: bool) {
+        self.trusted = trusted;
+    }
+
+    /// Whether this view's document may use capabilities that run host code.
+    pub fn is_trusted(&self) -> bool {
+        self.trusted
+    }
+
     /// Element-picker mode — while on, every rendered node is clickable and
     /// selects itself via `document.selected` before the mode clears.
     pub fn set_pick(&mut self, pick: bool, cx: &mut Context<Self>) {
@@ -5363,6 +5394,38 @@ impl ForgeView {
             return base.join(path);
         }
         path.to_path_buf()
+    }
+
+    /// `resolve_path` plus containment for document-driven loads. An
+    /// untrusted document's `src` must be relative and must canonicalize to
+    /// a regular file under `base_dir` — absolute paths, `..` escapes,
+    /// FIFOs and device nodes are rejected. A trusted document
+    /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
+    /// `None` when `base_dir` is unset on an untrusted view.
+    pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
+        if std::path::Path::new(src).is_absolute() && !self.trusted {
+            return None;
+        }
+        let path = self.resolve_path(src).canonicalize().ok()?;
+        if !self.trusted {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            if !path.starts_with(base) {
+                return None;
+            }
+        }
+        path.is_file().then_some(path)
+    }
+
+    /// `resolve_contained` plus a size cap — for loaders that buffer the
+    /// whole file, so a huge file in the project dir cannot exhaust memory.
+    pub fn resolve_contained_sized(
+        &self,
+        src: &str,
+        max_bytes: u64,
+    ) -> Option<std::path::PathBuf> {
+        let path = self.resolve_contained(src)?;
+        let len = path.metadata().ok()?.len();
+        (len <= max_bytes).then_some(path)
     }
 
     /// Drains accumulated errors — the host captures them to display or handle.
@@ -6608,9 +6671,8 @@ impl ForgeView {
                                 doc.root = body;
                                 Some(doc)
                             } else {
-                                let path = self.resolve_path(&spec);
-                                std::fs::read_to_string(&path)
-                                    .ok()
+                                self.resolve_contained_sized(&spec, DOC_FILE_MAX)
+                                    .and_then(|path| std::fs::read_to_string(path).ok())
                                     .and_then(|src| yaml::from_str(&src).ok())
                                     // Installed builds lack the checkout —
                                     // probe `AssetSource` for the embedded
@@ -7497,9 +7559,11 @@ impl ForgeView {
                 let src = self.prop_text(node, "src").unwrap_or_default();
                 // `img()` keeps a multicolor image's colors — `svg()` is a
                 // single-color mask tinted with `text_color` for theme icons.
-                // A `Path` source reads the file directly. A URL or a bare name
-                // falls through as `ImageSource` (uri / embedded asset key).
-                let path = self.resolve_path(&src);
+                // A `Path` source reads the file directly — the document's
+                // `src` must stay contained under `base_dir`. A URL or a bare
+                // name falls through as `ImageSource` (uri / embedded asset
+                // key).
+                let path = self.resolve_contained(&src);
                 let color = self.prop(node, "color").and_then(|v| color(v, cx));
                 let fit = match self.prop_text(node, "object-fit").as_deref() {
                     Some("Cover") => ObjectFit::Cover,
@@ -7515,7 +7579,8 @@ impl ForgeView {
                 // `color:` on an `.svg` source paints it as a single-color
                 // mask like `Icon` — line art then follows the text color
                 // instead of staying black. Rasters keep their colors.
-                if path.extension().and_then(|e| e.to_str()) == Some("svg")
+                if let Some(path) = &path
+                    && path.extension().and_then(|e| e.to_str()) == Some("svg")
                     && let Some(tint) = color
                 {
                     let element = svg().path(path.to_string_lossy().to_string());
@@ -7526,10 +7591,12 @@ impl ForgeView {
                     .text_color(tint)
                     .into_any_element()
                 } else {
-                    let element = if path.is_file() {
-                        img(path)
-                    } else {
-                        img(src.as_str())
+                    let element = match &path {
+                        Some(path) => img(path.clone()),
+                        // Blocked paths and unresolved names land here — a
+                        // `file:` URI or `..` escape is an asset-key miss,
+                        // not a file read.
+                        None => img(src.as_str()),
                     };
                     let element = element.object_fit(fit);
                     match size {

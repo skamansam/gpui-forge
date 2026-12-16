@@ -39,11 +39,9 @@ impl VideoPlayer {
     }
 
     /// The `src`'s cached pipeline, creating or replacing it on change.
-    /// `src` may be an absolute URL or a doc-relative file path.
+    /// `src` may be an `http`/`https` URL or a doc-relative file path.
     fn player(&self, key: &str, src: &str, view: &ForgeView) -> Option<gpui_video_player::Video> {
-        let url = url::Url::parse(src)
-            .ok()
-            .or_else(|| url::Url::from_file_path(view.resolve_path(src)).ok())?;
+        let url = src_url(src, view)?;
         let mut players = self.players.borrow_mut();
         match players.entry(key.to_owned()) {
             std::collections::hash_map::Entry::Occupied(mut entry) => {
@@ -146,6 +144,20 @@ fn use_bundled_plugins() {
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn use_bundled_plugins() {}
+
+/// `src` → the `Url` GStreamer may open. `http`/`https` pass through and a
+/// bare path resolves against the document dir. Other schemes are rejected —
+/// a document choosing `src` must not reach `rtsp:`/`smb:` sources, `file:`
+/// URIs or cloud metadata endpoints through the pipeline.
+fn src_url(src: &str, view: &ForgeView) -> Option<url::Url> {
+    if let Ok(url) = url::Url::parse(src) {
+        return match url.scheme() {
+            "http" | "https" if !url.as_str().contains('"') => Some(url),
+            _ => None,
+        };
+    }
+    url::Url::from_file_path(view.resolve_contained(src)?).ok()
+}
 
 fn prop<'a>(node: &'a Node, name: &str) -> Option<&'a Value> {
     node.props.iter().find(|(k, _)| k == name).map(|(_, v)| v)

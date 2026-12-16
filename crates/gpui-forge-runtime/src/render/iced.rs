@@ -19,6 +19,9 @@ use serde_json::Value as Json;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+/// Byte cap for `src:` file reads — `asset_bytes` buffers the whole file.
+const ASSET_FILE_MAX: u64 = 4 * 1024 * 1024;
+
 /// Widget events routed back through `update` — built per-node in `view`.
 #[derive(Clone, Debug)]
 pub enum Message {
@@ -117,6 +120,13 @@ pub struct ForgeView {
     /// Stateful widgets (combo_box, text_editor, pane_grid, markdown) —
     /// iced borrows their state in `view`, so it lives here, not in the tree.
     widgets: HashMap<String, IcedWidget>,
+    /// Whether the document may use capabilities that run host code or touch
+    /// paths outside `base_dir` — `forge.Preview` children never inherit it.
+    trusted: bool,
+    /// `src → (mtime, bytes)` — `view()` runs every frame, so file reads
+    /// cache on the file's mtime. iced borrows `self` in `view`, hence
+    /// `RefCell`.
+    asset_cache: std::cell::RefCell<HashMap<String, (std::time::SystemTime, std::rc::Rc<Vec<u8>>)>>,
     empty_text: Option<String>,
 }
 
@@ -136,6 +146,8 @@ impl ForgeView {
             errors: Vec::new(),
             widgets: HashMap::new(),
             base_dir: None,
+            trusted: false,
+            asset_cache: std::cell::RefCell::new(HashMap::new()),
             pick: false,
             placing: false,
             dnd: false,
@@ -285,6 +297,61 @@ impl ForgeView {
 
     pub fn set_base_dir(&mut self, dir: impl Into<std::path::PathBuf>) {
         self.base_dir = Some(dir.into());
+    }
+
+    /// Resolves `src` against `base_dir` when relative.
+    fn resolve_path(&self, src: &str) -> std::path::PathBuf {
+        let path = std::path::Path::new(src);
+        if path.is_relative()
+            && let Some(base) = &self.base_dir
+        {
+            return base.join(path);
+        }
+        path.to_path_buf()
+    }
+
+    /// `resolve_path` plus containment for document-driven loads. An
+    /// untrusted document's `src` must be relative and must canonicalize to
+    /// a regular file under `base_dir` — absolute paths, `..` escapes,
+    /// FIFOs and device nodes are rejected. A trusted document
+    /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
+    /// `None` when `base_dir` is unset on an untrusted view.
+    pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
+        if std::path::Path::new(src).is_absolute() && !self.trusted {
+            return None;
+        }
+        let path = self.resolve_path(src).canonicalize().ok()?;
+        if !self.trusted {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            if !path.starts_with(base) {
+                return None;
+            }
+        }
+        path.is_file().then_some(path)
+    }
+
+    /// `resolve_contained` plus a size cap — for loaders that buffer the
+    /// whole file, so a huge file in the project dir cannot exhaust memory.
+    pub fn resolve_contained_sized(
+        &self,
+        src: &str,
+        max_bytes: u64,
+    ) -> Option<std::path::PathBuf> {
+        let path = self.resolve_contained(src)?;
+        let len = path.metadata().ok()?.len();
+        (len <= max_bytes).then_some(path)
+    }
+
+    /// Marks this view's document as host-trusted. Trusted documents may
+    /// pass absolute paths and escape `base_dir` in `resolve_contained`.
+    /// `forge.Preview` children stay untrusted.
+    pub fn set_trusted(&mut self, trusted: bool) {
+        self.trusted = trusted;
+    }
+
+    /// Whether this view's document may use capabilities that run host code.
+    pub fn is_trusted(&self) -> bool {
+        self.trusted
     }
 
     /// Protocol-parity no-ops.
@@ -914,7 +981,7 @@ impl ForgeView {
             "Image" => {
                 let src = self.prop_text(node, "src");
                 match self.asset_bytes(&src) {
-                    Some(bytes) => iced::widget::image(image::Handle::from_bytes(bytes))
+                    Some(bytes) => iced::widget::image(image::Handle::from_bytes((*bytes).clone()))
                         .content_fit(match self.prop_text(node, "fit").as_str() {
                             "cover" => iced::ContentFit::Cover,
                             "fill" => iced::ContentFit::Fill,
@@ -929,7 +996,7 @@ impl ForgeView {
             "Svg" => {
                 let src = self.prop_text(node, "src");
                 match self.asset_bytes(&src) {
-                    Some(bytes) => svg(svg::Handle::from_memory(bytes)).into(),
+                    Some(bytes) => svg(svg::Handle::from_memory((*bytes).clone())).into(),
                     None => self.asset_placeholder(node, "Svg", &src),
                 }
             }
@@ -940,21 +1007,33 @@ impl ForgeView {
         }
     }
 
-    /// `src:` → bytes — `data:` URIs inline, or a file under `base_dir`
-    /// (native preview). Remote URLs are not fetched by this renderer.
-    fn asset_bytes(&self, src: &str) -> Option<Vec<u8>> {
+    /// `src:` → bytes — `data:` URIs inline, or a contained file under
+    /// `base_dir` (native preview). Remote URLs are not fetched by this
+    /// renderer. File reads cache on `(src, mtime)` — `view()` runs every
+    /// frame, so the disk read happens only when the file changes.
+    fn asset_bytes(&self, src: &str) -> Option<Rc<Vec<u8>>> {
         if let Some(rest) = src.strip_prefix("data:") {
             let (meta, data) = rest.split_once(',')?;
             if meta.ends_with(";base64") {
-                return decode_base64(data);
+                return decode_base64(data).map(Rc::new);
             }
-            return Some(data.as_bytes().to_vec());
+            return Some(Rc::new(data.as_bytes().to_vec()));
         }
         if src.starts_with("http://") || src.starts_with("https://") {
             return None;
         }
-        let path = self.base_dir.as_ref()?.join(src);
-        std::fs::read(path).ok()
+        let path = self.resolve_contained_sized(src, ASSET_FILE_MAX)?;
+        let mtime = path.metadata().ok()?.modified().ok()?;
+        if let Some((seen, bytes)) = self.asset_cache.borrow().get(src)
+            && *seen == mtime
+        {
+            return Some(bytes.clone());
+        }
+        let bytes = Rc::new(std::fs::read(&path).ok()?);
+        self.asset_cache
+            .borrow_mut()
+            .insert(src.to_owned(), (mtime, bytes.clone()));
+        Some(bytes)
     }
 
     fn asset_placeholder<'a>(
