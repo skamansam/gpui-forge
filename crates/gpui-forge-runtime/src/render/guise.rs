@@ -6,7 +6,7 @@
 //! where their API is stable and gpui primitives elsewhere — `forge.*`
 //! intrinsics and two-way input widgets are stubs until the adapter port.
 
-use crate::render::{doc_meta, lookup_path, set_path, style_edit_value};
+use crate::render::{KeyedCache, bind_salt, doc_meta, lookup_path, set_path, style_edit_value};
 use forge_spec::catalog::Catalog;
 use forge_spec::{Document, Entries, Node, Path, Segment, Unit, Value};
 use gpui::prelude::*;
@@ -111,6 +111,13 @@ pub trait ForgeLibrary {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement>;
+    /// `view` (`ForgeView::id`) begins a render pass — sweep keyed caches,
+    /// dropping entities whose nodes left the tree. Stateless libraries
+    /// ignore it.
+    fn end_frame(&self, _view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {}
+    /// `view`'s document or state was replaced — drop every cached entity
+    /// for it. Stateless libraries ignore it.
+    fn reset_view(&self, _view: u64) {}
 }
 
 // A fixed dark palette — guise's Theme installs a global, but primitive divs
@@ -126,7 +133,7 @@ pub struct ForgeView {
     meta: Json,
     pub catalogs: Vec<Catalog>,
     state: Json,
-    previews: HashMap<String, Entity<ForgeView>>,
+    previews: KeyedCache<Entity<ForgeView>>,
     pub libraries: Vec<Rc<dyn ForgeLibrary>>,
     hooks: HashMap<String, HookHandler>,
     on_hook: Option<HookSink>,
@@ -146,8 +153,12 @@ pub struct ForgeView {
     empty_text: Option<String>,
     /// Per-key stateful widget views — a doc's nodes re-render but the
     /// widget state persists between paints (same contract as the kit base).
-    views: HashMap<String, AnyView>,
-    subscriptions: Vec<Subscription>,
+    views: KeyedCache<AnyView>,
+    /// Widget subscriptions under the entity's cache key — a rebuild
+    /// replaces them, a `set_state` clears them (the L1 leak fix).
+    subscriptions: HashMap<String, Vec<Subscription>>,
+    /// This view's process-unique id — partitions `KeyedCache` entries.
+    view_id: u64,
     /// guise requires `Theme::init` before any component paints — done lazily
     /// on first render, the first place a `&mut App` exists.
     theme_ready: bool,
@@ -163,7 +174,7 @@ impl ForgeView {
             catalogs,
             meta: Json::Object(Default::default()),
             state: Json::Object(Default::default()),
-            previews: HashMap::new(),
+            previews: KeyedCache::default(),
             libraries: Vec::new(),
             hooks: HashMap::new(),
             on_hook: None,
@@ -174,8 +185,9 @@ impl ForgeView {
             placing: false,
             dnd: false,
             empty_text: None,
-            views: HashMap::new(),
-            subscriptions: Vec::new(),
+            views: KeyedCache::default(),
+            subscriptions: HashMap::new(),
+            view_id: crate::render::next_view_id(),
             trusted: false,
             theme_ready: false,
         }
@@ -184,12 +196,53 @@ impl ForgeView {
     pub fn set_document(&mut self, doc: Document, cx: &mut Context<Self>) {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
+        self.reset_widget_caches();
         cx.notify();
     }
 
     pub fn set_state(&mut self, state: Json, cx: &mut Context<Self>) {
         self.state = state;
+        self.reset_widget_caches();
         cx.notify();
+    }
+
+    /// This view's id — adapter caches partition by it.
+    pub fn id(&self) -> u64 {
+        self.view_id
+    }
+
+    /// Clears every keyed widget cache with its subscriptions — a reload
+    /// must not keep entities bound to stale paths or `on:` handlers an
+    /// edit removed.
+    fn reset_widget_caches(&mut self) {
+        self.views.reset(self.view_id);
+        self.previews.reset(self.view_id);
+        self.subscriptions.clear();
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
+    }
+
+    /// Pushes a widget subscription under its entity's cache key, so a
+    /// rebuild replaces it instead of accumulating.
+    fn push_sub(&mut self, key: &str, sub: Subscription) {
+        self.subscriptions
+            .entry(key.to_owned())
+            .or_default()
+            .push(sub);
+    }
+
+    /// Frame-start sweep — keyed caches (this view's and the libraries')
+    /// drop entities whose nodes left the tree last pass, with the
+    /// subscriptions that watched them.
+    fn sweep_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.previews.sweep(self.view_id);
+        self.views.sweep_with(self.view_id, |k, _| {
+            self.subscriptions.remove(k);
+        });
+        for lib in &self.libraries {
+            lib.end_frame(self.view_id, window, cx);
+        }
     }
 
     /// The view state that bindings read from and write to.
@@ -202,9 +255,12 @@ impl ForgeView {
         self.doc.as_ref()
     }
 
-    /// Drops a cached input so the next render rebuilds it from bound state —
-    /// a no-op until input widgets land in the adapter port.
-    pub fn reset_inputs(&mut self, _key: &str) {}
+    /// Drops a cached widget so the next render rebuilds it from bound state.
+    /// Its subscriptions drop with it.
+    pub fn reset_inputs(&mut self, key: &str) {
+        self.views.remove(self.view_id, key);
+        self.subscriptions.remove(key);
+    }
 
     /// Writes `value` at `path` in the view state.
     pub fn update_state(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
@@ -245,8 +301,7 @@ impl ForgeView {
         let catalogs = self.catalogs.clone();
         let libraries = self.libraries.clone();
         self.previews
-            .entry(id.to_owned())
-            .or_insert_with(|| {
+            .get_or_insert(self.view_id, id, || {
                 cx.new(|_| {
                     let mut view = ForgeView::new(catalogs);
                     view.libraries = libraries;
@@ -527,6 +582,12 @@ impl ForgeView {
         }
     }
 
+    /// `num` for counts — clamps to `[0, max]` before the `usize` cast so a
+    /// negative or huge document value cannot request absurd widget sizes.
+    fn num_usize(&self, node: &Node, name: &str, fallback: f64, max: f64) -> usize {
+        self.num(node, name, fallback).clamp(0.0, max) as usize
+    }
+
     fn num(&self, node: &Node, name: &str, fallback: f64) -> f64 {
         match node.props.iter().find(|(k, _)| k == name).map(|(_, v)| v) {
             Some(Value::Number { value, .. }) => *value,
@@ -708,7 +769,7 @@ impl ForgeView {
     /// `#RRGGBB` / `#RRGGBBAA` hex → `Hsla` — the ColorInput value prop.
     fn hsla_of(s: &str) -> Option<Hsla> {
         let h = s.trim().trim_start_matches('#');
-        if h.len() != 6 && h.len() != 8 {
+        if h.len() != 6 && h.len() != 8 || !h.is_ascii() {
             return None;
         }
         let rgb = u32::from_str_radix(&h[..6], 16).ok()?;
@@ -970,6 +1031,11 @@ impl ForgeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // Salt the positional key with element name and bound paths — a
+        // reused slot can never serve a widget of another kind bound to a
+        // different path (the stale-key fix).
+        let salted = format!("{key}|{}|{}", node.element.name, bind_salt(node));
+        let key = salted.as_str();
         if let Some(ns) = node.element.namespace.as_deref() {
             if ns == "forge" {
                 // `forge.Preview` hosts a nested document — `set_preview_document`
@@ -1122,7 +1188,7 @@ impl ForgeView {
                 btn.into_any_element()
             }
             "TextInput" | "Input" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let value = self.prop_text(node, "value");
                     let placeholder = self.prop_text(node, "placeholder");
                     let label = self.prop_text(node, "label");
@@ -1143,7 +1209,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _input, event: &guise::input::TextInputEvent, cx| {
                             let text = match event {
@@ -1158,14 +1224,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Select" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let options: Vec<String> = self
                         .prop_text(node, "options")
                         .split(',')
@@ -1190,7 +1256,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _select, event: &guise::input::SelectEvent, cx| {
                             let value = options.get(event.0).cloned().unwrap_or_default();
@@ -1202,10 +1268,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Checkbox" | "Switch" => {
@@ -1483,21 +1549,21 @@ impl ForgeView {
                 s.into_any_element()
             }
             "CopyButton" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let mut b = guise::CopyButton::new(self.prop_text(node, "text"));
                     let label = self.prop_text(node, "label");
                     if !label.is_empty() {
                         b = b.label(label);
                     }
                     let entity = cx.new(|_| b);
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Slider" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w = guise::input::Slider::new(cx)
                             .value(self.num(node, "value", 0.0))
@@ -1514,7 +1580,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::SliderEvent, cx| {
                             for (name, args) in &calls {
@@ -1525,14 +1591,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "RangeSlider" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let parts: Vec<f64> = self
                         .prop_text(node, "value")
                         .split(',')
@@ -1557,7 +1623,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::RangeSliderEvent, cx| {
                             for (name, args) in &calls {
@@ -1572,14 +1638,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "NumberInput" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w = guise::input::NumberInput::new(cx)
                             .value(self.num(node, "value", 0.0))
@@ -1607,7 +1673,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::NumberInputEvent, cx| {
                             for (name, args) in &calls {
@@ -1618,14 +1684,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "PasswordInput" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w =
                             guise::input::PasswordInput::new(cx).size(self.size_of(node, "size"));
@@ -1654,7 +1720,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::PasswordInputEvent, cx| {
                             let text = match e {
@@ -1669,17 +1735,17 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "PinInput" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w = guise::input::PinInput::new(cx)
-                            .length(self.num(node, "length", 4.0) as usize)
+                            .length(self.num_usize(node, "length", 4.0, 64.0))
                             .size(self.size_of(node, "size"));
                         let v = self.prop_text(node, "value");
                         if !v.is_empty() {
@@ -1695,7 +1761,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::PinInputEvent, cx| {
                             let text = match e {
@@ -1710,14 +1776,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "TextArea" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w =
                             guise::input::TextArea::new(cx).size(self.size_of(node, "size"));
@@ -1757,7 +1823,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::TextAreaEvent, cx| {
                             for (name, args) in &calls {
@@ -1768,14 +1834,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "TagsInput" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let tags = self.options_of(node, "options");
                     let entity = cx.new(|cx| {
                         let mut w =
@@ -1812,7 +1878,7 @@ impl ForgeView {
                     }
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::TagsInputEvent, cx| {
                             for (name, args) in &calls {
@@ -1829,14 +1895,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Combobox" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let options = self.options_of(node, "options");
                     let strings: Vec<String> = options.iter().map(|s| s.to_string()).collect();
                     let entity = cx.new(|cx| {
@@ -1867,7 +1933,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::ComboboxEvent, cx| {
                             let value = strings.get(e.0).cloned().unwrap_or_default();
@@ -1879,14 +1945,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Autocomplete" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let suggestions = self.options_of(node, "options");
                     let entity = cx.new(|cx| {
                         let mut w = guise::input::Autocomplete::new(cx)
@@ -1917,7 +1983,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::AutocompleteEvent, cx| {
                             let text = match e {
@@ -1932,14 +1998,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "ColorInput" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w =
                             guise::input::ColorInput::new(cx).size(self.size_of(node, "size"));
@@ -1967,7 +2033,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::ColorInputEvent, cx| {
                             for (name, args) in &calls {
@@ -1978,14 +2044,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "DatePicker" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w =
                             guise::input::DatePicker::new(cx).size(self.size_of(node, "size"));
@@ -2019,7 +2085,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::DatePickerEvent, cx| {
                             let value = match e {
@@ -2039,14 +2105,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "TimePicker" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w =
                             guise::input::TimePicker::new(cx).size(self.size_of(node, "size"));
@@ -2077,7 +2143,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::TimePickerEvent, cx| {
                             for (name, args) in &calls {
@@ -2088,14 +2154,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "FileInput" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut w =
                             guise::input::FileInput::new(cx).size(self.size_of(node, "size"));
@@ -2122,7 +2188,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::FileInputEvent, cx| {
                             let joined =
@@ -2138,14 +2204,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "SegmentedControl" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let options = self.options_of(node, "options");
                     let strings: Vec<String> = options.iter().map(|s| s.to_string()).collect();
                     let entity = cx.new(|cx| {
@@ -2160,7 +2226,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::SegmentedControlEvent, cx| {
                             let value = strings.get(e.0).cloned().unwrap_or_default();
@@ -2172,14 +2238,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Transfer" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let items = self.options_of(node, "options");
                     let strings: Vec<String> = items.iter().map(|s| s.to_string()).collect();
                     let entity = cx.new(|cx| {
@@ -2204,7 +2270,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::input::TransferEvent, cx| {
                             let names: Vec<Json> = e
@@ -2224,17 +2290,17 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Rating" => {
                 let mut r = guise::input::Rating::new(SharedString::from(key.to_owned()))
                     .value(self.num(node, "value", 0.0) as f32)
                     .size(self.size_of(node, "size"));
-                let count = self.num(node, "count", 0.0) as usize;
+                let count = self.num_usize(node, "count", 0.0, 64.0);
                 if count > 0 {
                     r = r.count(count);
                 }
@@ -2505,7 +2571,7 @@ impl ForgeView {
                 f.child(inner).into_any_element()
             }
             "Accordion" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let weak = cx.entity().downgrade();
                     let mut items: Vec<(String, AnyView)> = Vec::new();
                     for (i, child) in node.children.iter().enumerate() {
@@ -2538,14 +2604,14 @@ impl ForgeView {
                         }
                         a
                     });
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Tabs" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let weak = cx.entity().downgrade();
                     let mut items: Vec<(String, AnyView)> = Vec::new();
                     for (i, child) in node.children.iter().enumerate() {
@@ -2566,14 +2632,14 @@ impl ForgeView {
                         }
                         t.active(active)
                     });
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "TabBar" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let options = self.options_of(node, "options");
                     let strings: Vec<String> = options.iter().map(|s| s.to_string()).collect();
                     let active = self.num(node, "active", 0.0) as usize;
@@ -2589,7 +2655,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::data::TabBarEvent, cx| {
                             let value = match e {
@@ -2607,10 +2673,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Table" => {
@@ -2646,7 +2712,7 @@ impl ForgeView {
                 t.into_any_element()
             }
             "TableView" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let heads: Vec<String> = {
                         let h = self.options_of(node, "head");
                         if h.is_empty() {
@@ -2695,7 +2761,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::data::TableViewEvent, cx| {
                             for (name, args) in &calls {
@@ -2712,10 +2778,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "List" => {
@@ -2747,7 +2813,7 @@ impl ForgeView {
                 .into_any_element()
             }
             "TreeView" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let paths: Vec<String> = self
                         .options_of(node, "options")
                         .iter()
@@ -2768,7 +2834,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::data::TreeViewEvent, cx| {
                             let value = match e {
@@ -2785,14 +2851,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "DataView" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let items: Vec<String> = self
                         .options_of(node, "options")
                         .iter()
@@ -2816,7 +2882,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::data::DataViewEvent, cx| {
                             let value = match e {
@@ -2832,10 +2898,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Avatar" => {
@@ -2900,7 +2966,7 @@ impl ForgeView {
                 b.into_any_element()
             }
             "Pagination" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let total = self.num(node, "total", 1.0).max(1.0) as usize;
                     let active = self.num(node, "active", 0.0) as usize;
                     let entity = cx.new(|cx| {
@@ -2912,7 +2978,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::nav::PaginationEvent, cx| {
                             for (name, args) in &calls {
@@ -2923,10 +2989,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Stepper" => {
@@ -2977,7 +3043,7 @@ impl ForgeView {
                 l.into_any_element()
             }
             "NavigationMenu" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entries: Vec<(String, String)> = self
                         .prop_text(node, "options")
                         .split(',')
@@ -3007,7 +3073,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::nav::NavigationMenuEvent, cx| {
                             for (name, args) in &calls {
@@ -3018,10 +3084,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "StatusBar" => {
@@ -3107,7 +3173,7 @@ impl ForgeView {
                 r.into_any_element()
             }
             "ToastStack" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|_| guise::feedback::ToastStack::new());
                     let toasts: Vec<String> = self
                         .options_of(node, "options")
@@ -3121,10 +3187,10 @@ impl ForgeView {
                             }
                         });
                     }
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Modal" => {
@@ -3216,7 +3282,7 @@ impl ForgeView {
                 d.into_any_element()
             }
             "Popover" | "HoverCard" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let weak = cx.entity().downgrade();
                     let mut proxies = Vec::new();
                     for (i, child) in node.children.iter().enumerate().take(2) {
@@ -3314,14 +3380,14 @@ impl ForgeView {
                         })
                         .into()
                     };
-                    self.views.insert(key.to_owned(), entity);
+                    self.views.insert(self.view_id, key, entity);
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Tooltip" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let label = self.prop_text(node, "label");
                     let label = if label.is_empty() {
                         self.node_text(node)
@@ -3329,14 +3395,14 @@ impl ForgeView {
                         label
                     };
                     let entity = cx.new(|_| guise::overlay::Tooltip::new(label));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "ContextMenu" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let items: Vec<String> = self
                         .options_of(node, "options")
                         .iter()
@@ -3378,14 +3444,14 @@ impl ForgeView {
                         }
                         m
                     });
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Menu" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let items: Vec<String> = self
                         .options_of(node, "options")
                         .iter()
@@ -3429,14 +3495,14 @@ impl ForgeView {
                         }
                         m
                     });
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "MenuBar" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     // "File:New,Open.Edit:Copy,Paste"
                     let menus: Vec<(String, Vec<String>)> = self
                         .prop_text(node, "menus")
@@ -3500,14 +3566,14 @@ impl ForgeView {
                         }
                         bar
                     });
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Spotlight" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let items: Vec<(String, String)> = self
                         .prop_text(node, "options")
                         .split(',')
@@ -3574,10 +3640,10 @@ impl ForgeView {
                         }
                         s
                     });
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "LoadingOverlay" => {
@@ -3592,7 +3658,7 @@ impl ForgeView {
                 o.into_any_element()
             }
             "Tour" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let steps: Vec<(String, String)> = self
                         .prop_text(node, "options")
                         .split(',')
@@ -3620,7 +3686,7 @@ impl ForgeView {
                     }
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::overlay::TourEvent, cx| {
                             let v = match e {
@@ -3635,10 +3701,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "LineChart" => {
@@ -3928,7 +3994,7 @@ impl ForgeView {
                 l.into_any_element()
             }
             "SplitPanel" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let weak = cx.entity().downgrade();
                     let mut proxies = Vec::new();
                     for (i, child) in node.children.iter().enumerate().take(2) {
@@ -3957,7 +4023,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::SplitPanelEvent, cx| {
                             let v = match e {
@@ -3971,14 +4037,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Carousel" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let weak = cx.entity().downgrade();
                     let mut proxies = Vec::new();
                     for (i, child) in node.children.iter().enumerate() {
@@ -4002,7 +4068,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::CarouselEvent, cx| {
                             for (name, args) in &calls {
@@ -4013,14 +4079,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "MarkdownEditor" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut e = guise::markdown::MarkdownEditor::new(cx);
                         let v = self.prop_text(node, "value");
@@ -4042,7 +4108,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::markdown::MarkdownEditorEvent, cx| {
                             let text = match e {
@@ -4057,14 +4123,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "Editor" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut e = guise::editor::Editor::new(cx);
                         let v = self.prop_text(node, "value");
@@ -4096,7 +4162,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::editor::EditorEvent, cx| {
                             let text = match e {
@@ -4111,14 +4177,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "VideoView" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut v = guise::video::VideoView::new(cx);
                         v = match self.prop_text(node, "fit").as_str() {
@@ -4144,14 +4210,14 @@ impl ForgeView {
                         }
                         v
                     });
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "WebView" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut v = guise::WebView::new(cx)
                             .radius(self.size_of(node, "radius"))
@@ -4173,7 +4239,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::WebViewEvent, cx| {
                             let text = match e {
@@ -4190,10 +4256,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "AIThinking" => {
@@ -4391,7 +4457,7 @@ impl ForgeView {
                 m.into_any_element()
             }
             "AIComposer" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut c = guise::AIComposer::new(cx)
                             .attachments(self.prop_bool(node, "attachments", false))
@@ -4413,7 +4479,7 @@ impl ForgeView {
                             .map(|e| (e.to_string(), self.events_for(node, e)))
                             .collect();
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::AIComposerEvent, cx| {
                             let (event, text) = match e {
@@ -4436,14 +4502,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "AIModelPicker" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let mut models = Vec::new();
                     for entry in self.prop_text(node, "models").split(';') {
                         let mut parts = entry.splitn(2, ':');
@@ -4469,7 +4535,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::AIModelPickerEvent, cx| {
                             for (name, args) in &calls {
@@ -4480,14 +4546,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "AIChatView" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let mut turns = Vec::new();
                     for entry in self.prop_text(node, "turns").split(';') {
                         let mut parts = entry.splitn(2, '|');
@@ -4518,7 +4584,7 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "open");
                     let binding = Self::binding_of(node, "value");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::AIChatViewEvent, cx| {
                             let guise::AIChatViewEvent::OpenSource(turn, source) = *e;
@@ -4537,14 +4603,14 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "AISettings" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let entity = cx.new(|cx| {
                         let mut s = guise::AISettings::new(cx)
                             .temperature(self.num(node, "temperature", 1.0), cx)
@@ -4558,7 +4624,7 @@ impl ForgeView {
                     let calls = self.events_for(node, "change");
                     let temp_binding = Self::binding_of(node, "temperature");
                     let tokens_binding = Self::binding_of(node, "max_tokens");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::AISettingsEvent, cx| {
                             for (name, args) in &calls {
@@ -4578,10 +4644,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "SettingsSection" => {
@@ -4619,7 +4685,7 @@ impl ForgeView {
                 r.into_any_element()
             }
             "SettingsView" => {
-                if !self.views.contains_key(key) {
+                if !self.views.contains_key(self.view_id, key) {
                     let weak = cx.entity().downgrade();
                     let mut pages = Vec::new();
                     for entry in self.prop_text(node, "pages").split(';') {
@@ -4678,7 +4744,7 @@ impl ForgeView {
                     let search_calls = self.events_for(node, "search");
                     let binding = Self::binding_of(node, "value");
                     let search_binding = Self::binding_of(node, "query");
-                    self.subscriptions.push(cx.subscribe(
+                    self.push_sub(key, cx.subscribe(
                         &entity,
                         move |view, _w, e: &guise::settings::SettingsViewEvent, cx| match e {
                             guise::settings::SettingsViewEvent::PageChanged(id) => {
@@ -4699,10 +4765,10 @@ impl ForgeView {
                             }
                         },
                     ));
-                    self.views.insert(key.to_owned(), entity.into());
+                    self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
-                    .child(self.views.get(key).unwrap().clone())
+                    .child(self.views.get(self.view_id, key).unwrap().clone())
                     .into_any_element()
             }
             "ThemePicker" => {
@@ -4791,7 +4857,8 @@ impl Render for DragGhost {
 }
 
 impl Render for ForgeView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sweep_frame(window, cx);
         if !self.theme_ready {
             guise::theme::Theme::dark().init(cx);
             self.theme_ready = true;
@@ -4802,7 +4869,7 @@ impl Render for ForgeView {
             .bg(rgb(BG))
             .text_color(rgb(FG));
         if let Some(doc) = self.doc.clone() {
-            root = root.child(self.render_node(&doc.root, "0", _window, cx));
+            root = root.child(self.render_node(&doc.root, "0", window, cx));
         } else if let Some(text) = self.empty_text.clone() {
             root = root.child(
                 div()

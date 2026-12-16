@@ -96,10 +96,9 @@ use base_gpui::tooltip::{
 use gpui_forge_runtime::base::kit::*;
 use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::{Node, Path, Value};
-use gpui_forge_runtime::render::{ForgeLibrary, ForgeView};
+use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache};
 use serde_json::Value as Json;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -118,7 +117,10 @@ const WHITE: u32 = 0xffffff;
 /// `App`, once.
 pub struct Base {
     inited: Cell<bool>,
-    views: RefCell<HashMap<String, AnyView>>,
+    /// The `ForgeView::id` of the view currently rendering — the
+    /// `KeyedCache` partition key (the render shims see it, helpers do not).
+    active: Cell<u64>,
+    views: RefCell<KeyedCache<AnyView>>,
 }
 
 /// Renders a doc node in a later pass. Compound components hand these to
@@ -144,14 +146,16 @@ impl Base {
     pub fn new() -> Self {
         Self {
             inited: Cell::new(false),
-            views: RefCell::new(HashMap::new()),
+            active: Cell::new(0),
+            views: RefCell::new(KeyedCache::default()),
         }
     }
 
     /// A proxy view rendering `child` in a later pass.
     fn child_view(&self, child: &Node, key: &str, cx: &mut Context<ForgeView>) -> AnyView {
         let mut views = self.views.borrow_mut();
-        if let Some(v) = views.get(key) {
+        let vid = self.active.get();
+        if let Some(v) = views.get(vid, key) {
             return v.clone();
         }
         let node = child.clone();
@@ -164,7 +168,7 @@ impl Base {
                 key: k,
             })
             .into();
-        views.insert(key.to_owned(), v.clone());
+        views.insert(vid, key, v.clone());
         v
     }
 
@@ -218,6 +222,7 @@ impl ForgeLibrary for Base {
         _window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement> {
+        self.active.set(view.id());
         if !self.inited.replace(true) {
             base_gpui::init(cx);
         }
@@ -2176,6 +2181,15 @@ impl ForgeLibrary for Base {
             "Submenu" => Some(self.submenu(view, node, key, cx).into_any_element()),
             _ => None,
         }
+    }
+
+    /// A proxy of a node that left the tree drops with the sweep.
+    fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+        self.views.borrow_mut().sweep(view);
+    }
+
+    fn reset_view(&self, view: u64) {
+        self.views.borrow_mut().reset(view);
     }
 }
 

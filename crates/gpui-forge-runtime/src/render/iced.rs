@@ -159,6 +159,8 @@ impl ForgeView {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
         self.seed_widgets();
+        self.previews.clear();
+        self.asset_cache.borrow_mut().clear();
     }
 
     /// Recurses the tree recording which nodes need live widget state.
@@ -227,6 +229,8 @@ impl ForgeView {
 
     pub fn set_state(&mut self, state: Json) {
         self.state = state;
+        // Widgets keep values seeded from the old state — rebuild them.
+        self.seed_widgets();
     }
 
     pub fn state(&self) -> &Json {

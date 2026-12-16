@@ -78,13 +78,13 @@ Findings: scan 1 M1, L1, L2, L4.
 The `FORGE_DRIVE` socket trusts the shared `/tmp/forge-drive` dir, compares the
 token in non-constant time and caps nothing. One pass fixes all four findings.
 
-- [ ] Check that `drive_dir()` is a real directory owned by the uid with mode `0700`. Fall back to `forge-drive-<uid>` otherwise.
-- [ ] Open the discovery file with `create_new` plus `O_NOFOLLOW`.
-- [ ] Skip discovery files the uid does not own in `targets()`.
-- [ ] Replace `parse().unwrap()` and the `as u16` cast with `u16::try_from` and a direct `SocketAddr`.
-- [ ] Add `.take(LIMIT)` before `read_line` on client replies.
-- [ ] Cap active listener connections, for example 16, with an `AtomicUsize`. Add a total deadline per connection.
-- [ ] Compare the token with `subtle`. Make the token 128 bits or larger from `getrandom`. Back off after repeated failures.
+- [x] Check that `drive_dir()` is a real directory owned by the uid with mode `0700`. Fall back to `forge-drive-<uid>` otherwise. The crate forbids `unsafe`, so ownership uses a probe file's uid, not `getuid`.
+- [x] Open the discovery file with `create_new` plus `O_NOFOLLOW`.
+- [x] Skip discovery files the uid does not own in `targets()`. Files compare against the verified dir's uid.
+- [x] Replace `parse().unwrap()` and the `as u16` cast with `u16::try_from` and a direct `SocketAddr`.
+- [x] Add `.take(LIMIT)` before `read_line` on client replies.
+- [x] Cap active listener connections, for example 16, with an `AtomicUsize`. Add a total deadline per connection. Read and write timeouts bound every phase.
+- [x] Compare the token with `subtle`. Make the token 128 bits or larger from `getrandom`. Back off after repeated failures.
 
 File: `crates/gpui-forge-runtime/src/drive.rs`.
 
@@ -95,11 +95,11 @@ Findings: scan 1 M3, M4.
 `tree::parse` has no depth, size or alias-byte budget. A small crafted document
 can overflow the stack or exhaust memory.
 
-- [ ] Cap `src.len()`, for example 16 MB, in `tree::parse`.
-- [ ] Count nesting depth with a custom event receiver. Emit a `Diagnostic` above `MAX_DEPTH`, for example 256.
-- [ ] Lower `alias_limit` to a few thousand.
-- [ ] Add a byte budget for cloned alias text, for example 4× the input size.
-- [ ] Convert by reference to remove the extra `doc.clone()`.
+- [x] Cap `src.len()`, for example 16 MB, in `tree::parse`.
+- [x] Count nesting depth with a custom event receiver. Emit a `Diagnostic` above `MAX_DEPTH`, for example 256. `convert_at` enforces it again — aliases splice deeper than events show.
+- [x] Lower `alias_limit` to a few thousand. `studio.forge.yaml` needs over 6k, so the cap is 16_384 — still 6× under saphyr's 100_000 default.
+- [x] Add a byte budget for cloned alias text, for example 4× the input size.
+- [x] Convert by reference to remove the extra `doc.clone()`.
 
 File: `crates/forge-spec/src/yaml/tree.rs`.
 
@@ -108,9 +108,9 @@ File: `crates/forge-spec/src/yaml/tree.rs`.
 Findings: scan 1 L5 (`sfind-c369`, same as scan 3 `sfind-cb36`), scan 2 L2
 (`sfind-de26`, same as scan 3 `sfind-888c`).
 
-- [ ] Read response bodies through `reader.take(MAX + 1)`, about 64 MiB for sets, less for metadata.
-- [ ] Reject responses with an oversized `Content-Length`.
-- [ ] Remove the download-progress entry after the stale-set refresh, on success and on error. A drop guard or a route through `queue_fetch` works.
+- [x] Read response bodies through `reader.take(MAX + 1)`, about 64 MiB for sets, less for metadata. `get_body_capped` carries the cap — 64 MiB sets, 16 MiB metadata.
+- [x] Reject responses with an oversized `Content-Length`.
+- [x] Remove the download-progress entry after the stale-set refresh, on success and on error. A `ProgressGuard` inside `get_body_tracked` owns the entry for every caller.
 
 File: `crates/gpui-forge-runtime/src/iconify.rs`.
 
@@ -119,12 +119,12 @@ File: `crates/gpui-forge-runtime/src/iconify.rs`.
 Findings: scan 1 M5 and L3, scan 2 H2 (`sfind-883a`), scan 2 M5 (`sfind-5559`),
 scan 3 medium `sfind-80a5` (`math.Tex`).
 
-- [ ] Add `if !hex.is_ascii() { return None; }` or use `hex.get(i..i+2)?` in the gpui-kit `parse_hex`. You can reuse `forge_spec::Color::parse_hex`.
-- [ ] Apply the same guard in guise `hsla_of`.
-- [ ] Parse each Vars row path once with `let Ok(p) = parse_path(&path) else { continue }`. Skip the row or make it read-only.
-- [ ] In the Vars add handler, show the parse error. Do not `unwrap`.
-- [ ] Add a shared `num_usize(node, name, fallback, max)` helper. Clamp `PinInput.length` and `Rating.count` before the `usize` cast in guise.
-- [ ] Clamp `math.Tex` `size` to a range such as 4–256. Cap the `src` length. Enforce a pixel budget. Cache the output by `(src, size, scale, color)`.
+- [x] Add `if !hex.is_ascii() { return None; }` or use `hex.get(i..i+2)?` in the gpui-kit `parse_hex`. You can reuse `forge_spec::Color::parse_hex`.
+- [x] Apply the same guard in guise `hsla_of`.
+- [x] Parse each Vars row path once with `let Ok(p) = parse_path(&path) else { continue }`. Skip the row or make it read-only.
+- [x] In the Vars add handler, show the parse error. Do not `unwrap`.
+- [x] Add a shared `num_usize(node, name, fallback, max)` helper. Clamp `PinInput.length` and `Rating.count` before the `usize` cast in guise.
+- [x] Clamp `math.Tex` `size` to a range such as 4–256. Cap the `src` length. Enforce a pixel budget. Cache the output by `(src, size, scale, color)`.
 
 Files: `render/gpui_kit.rs`, `render/guise.rs`, `crates/forge-lib-zorite/src/lib.rs`.
 
@@ -136,18 +136,18 @@ Findings: scan 2 M1–M4 and L1, scan 2 H1 (`sfind-574c`, same code site as scan
 This is the largest workstream. Each base clears its caches in its own way, and
 no base does it fully. Two shared mechanisms cover all findings.
 
-- [ ] Add a per-`ForgeView` `reset_widget_caches()` that clears every keyed entity cache with its subscriptions. Call it from `set_document` and `set_state`.
-- [ ] Store each `Subscription` with its entity, so removal drops the subscription.
-- [ ] Add a `KeyedCache<T>` with seen-key tracking and a `ForgeLibrary::end_frame`/`retain_keys` hook. Call it after each render pass and on `set_document`.
-- [ ] Adopt the sweep in every `forge-lib-*` adapter.
-- [ ] In guise, clear `views`, `subscriptions` and doc-scoped `previews` in `set_document` and `set_state`. Salt keys with element name and bind path.
-- [ ] In gpui-kit, also clear `resizables` and set `theme_select = None` on `set_state`. Key `reset_inputs` subscriptions by cache key.
-- [ ] In bezel, clear `inputs` and `subscriptions` in both calls. Implement `reset_inputs`.
-- [ ] In bezel `Input`, subscribe and seed content only inside `or_insert_with`. Seed only when `field.content() != text`. Skip `notify` in `write` when the value did not change.
-- [ ] In ely, stop orphaned ptys and child shells when their node leaves the tree.
-- [ ] In video, stop GStreamer players when their node leaves the tree.
-- [ ] In zorite, call `release()` on dropped PDF viewers.
-- [ ] In hig, move the thread-local `VIEWS`/`INPUTS` caches into the `Hig` struct.
+- [x] Add a per-`ForgeView` `reset_widget_caches()` that clears every keyed entity cache with its subscriptions. Call it from `set_document` and `set_state`.
+- [x] Store each `Subscription` with its entity, so removal drops the subscription.
+- [x] Add a `KeyedCache<T>` with seen-key tracking and a `ForgeLibrary::end_frame`/`retain_keys` hook. Call it after each render pass and on `set_document`.
+- [x] Adopt the sweep in every `forge-lib-*` adapter.
+- [x] In guise, clear `views`, `subscriptions` and doc-scoped `previews` in `set_document` and `set_state`. Salt keys with element name and bind path.
+- [x] In gpui-kit, also clear `resizables` and set `theme_select = None` on `set_state`. Key `reset_inputs` subscriptions by cache key.
+- [x] In bezel, clear `inputs` and `subscriptions` in both calls. Implement `reset_inputs`.
+- [x] In bezel `Input`, subscribe and seed content only inside `or_insert_with`. Seed only when `field.content() != text`. Skip `notify` in `write` when the value did not change.
+- [x] In ely, stop orphaned ptys and child shells when their node leaves the tree.
+- [x] In video, stop GStreamer players when their node leaves the tree.
+- [x] In zorite, call `release()` on dropped PDF viewers.
+- [x] In hig, move the thread-local `VIEWS`/`INPUTS` caches into the `Hig` struct.
 
 Files: `crates/gpui-forge-runtime/src/render/{gpui_kit,guise,bezel}.rs`, the
 `crates/forge-lib-*` crates, `forge-web-canvas/src/gpui_kit_impl.rs`.

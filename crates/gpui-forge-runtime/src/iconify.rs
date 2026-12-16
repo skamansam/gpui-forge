@@ -621,9 +621,19 @@ pub fn retry(set: &str, cx: &mut App) {
     ensure_set(set, cx);
 }
 
-/// One blocking request → response bytes. Errors on non-2xx.
+/// Cap on metadata responses — the catalog index and `lastModified`. The
+/// catalog lists every set; generous room with a hard stop.
 #[cfg(not(target_arch = "wasm32"))]
-fn get_body(uri: &str) -> io::Result<Vec<u8>> {
+const META_MAX: u64 = 16 * 1024 * 1024;
+/// Cap on one set's `IconifyJSON` — the largest sets run ~10 MB today.
+#[cfg(not(target_arch = "wasm32"))]
+const SET_MAX: u64 = 64 * 1024 * 1024;
+
+/// One blocking request → response bytes, capped. Errors on non-2xx and on
+/// a body past `max` — by `Content-Length` up front and by a bounded read
+/// when the header lies or is absent.
+#[cfg(not(target_arch = "wasm32"))]
+fn get_body_capped(uri: &str, max: u64) -> io::Result<Vec<u8>> {
     let mut response = ureq::get(uri).call().map_err(io::Error::other)?;
     if !response.status().is_success() {
         return Err(io::Error::other(format!(
@@ -631,18 +641,53 @@ fn get_body(uri: &str) -> io::Result<Vec<u8>> {
             response.status()
         )));
     }
+    let declared = response
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    if declared.is_some_and(|len| len > max) {
+        return Err(io::Error::other(format!(
+            "{uri}: body exceeds the {max} byte limit"
+        )));
+    }
     let mut body = Vec::new();
     response
         .body_mut()
         .as_reader()
+        .take(max + 1)
         .read_to_end(&mut body)
         .map_err(io::Error::other)?;
+    if body.len() as u64 > max {
+        return Err(io::Error::other(format!(
+            "{uri}: body exceeds the {max} byte limit"
+        )));
+    }
     Ok(body)
 }
 
-/// `get_body` with byte tracking — publishes `(done, total)` under `set` in
-/// the progress map so the browser can render a live bar. Callers own the
-/// entry's lifecycle (inserted lazily here, removed after the await).
+/// `get_body_capped` at the metadata limit.
+#[cfg(not(target_arch = "wasm32"))]
+fn get_body(uri: &str) -> io::Result<Vec<u8>> {
+    get_body_capped(uri, META_MAX)
+}
+
+/// Removes a set's progress entry when the fetch scope ends — success,
+/// error and mirror fallback all run `Drop`. Without it a refresh path
+/// that skips `queue_fetch` leaks the entry and the bar never clears.
+#[cfg(not(target_arch = "wasm32"))]
+struct ProgressGuard(String);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for ProgressGuard {
+    fn drop(&mut self) {
+        progress().lock().unwrap().remove(&self.0);
+    }
+}
+
+/// `get_body_capped` at the set limit with byte tracking — publishes
+/// `(done, total)` under `set` in the progress map so the browser can
+/// render a live bar. The `ProgressGuard` owns the entry's lifecycle.
 #[cfg(not(target_arch = "wasm32"))]
 fn get_body_tracked(uri: &str, set: &str) -> io::Result<Vec<u8>> {
     let mut response = ureq::get(uri).call().map_err(io::Error::other)?;
@@ -658,13 +703,19 @@ fn get_body_tracked(uri: &str, set: &str) -> io::Result<Vec<u8>> {
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u64>().ok())
         .unwrap_or(0);
+    if total > SET_MAX {
+        return Err(io::Error::other(format!(
+            "{uri}: body exceeds the {SET_MAX} byte limit"
+        )));
+    }
     progress()
         .lock()
         .unwrap()
         .insert(set.to_string(), (0, total));
+    let _guard = ProgressGuard(set.to_string());
     let mut body = Vec::new();
     let mut buf = [0u8; 64 * 1024];
-    let mut reader = response.body_mut().as_reader();
+    let mut reader = response.body_mut().as_reader().take(SET_MAX + 1);
     loop {
         let n = reader.read(&mut buf).map_err(io::Error::other)?;
         if n == 0 {
@@ -675,6 +726,11 @@ fn get_body_tracked(uri: &str, set: &str) -> io::Result<Vec<u8>> {
             .lock()
             .unwrap()
             .insert(set.to_string(), (body.len() as u64, total));
+    }
+    if body.len() as u64 > SET_MAX {
+        return Err(io::Error::other(format!(
+            "{uri}: body exceeds the {SET_MAX} byte limit"
+        )));
     }
     Ok(body)
 }

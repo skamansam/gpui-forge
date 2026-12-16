@@ -101,7 +101,7 @@ use web_time::Instant;
 use gpui_forge_runtime::base::kit::*;
 use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::{Node, Path, Value};
-use gpui_forge_runtime::render::{ForgeLibrary, ForgeView};
+use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -117,23 +117,29 @@ pub struct Ely {
     /// `&Entity<TextInput>` fields keyed by element key — inputs carry their
     /// state in the entity, so it must persist across renders. The view's own
     /// entity maps are private to the base.
-    texts: RefCell<HashMap<String, Entity<ely_core::forms::TextInput>>>,
-    tocs: RefCell<HashMap<String, Entity<TocSections>>>,
+    /// The `ForgeView::id` of the view currently rendering — the
+    /// `KeyedCache` partition key (the render shims see it, helpers do not).
+    active: Cell<u64>,
+    texts: RefCell<KeyedCache<Entity<ely_core::forms::TextInput>>>,
+    tocs: RefCell<KeyedCache<Entity<TocSections>>>,
     /// Lazy child-content proxies keyed `{key}/{i}` — children render in the
     /// proxy's own pass, not inside ForgeView's (which would double-borrow).
-    views: RefCell<HashMap<String, AnyView>>,
+    views: RefCell<KeyedCache<AnyView>>,
     /// One `Entity<Toaster>` per `ToastViewport` element key.
-    toasters: RefCell<HashMap<String, Entity<Toaster>>>,
+    toasters: RefCell<KeyedCache<Entity<Toaster>>>,
     /// Shared scroll handles — `handle:` props link `ScrollArea` to
     /// `ScrollShadow`/`ScrollToTop`/`StickyHeader`.
-    handles: RefCell<HashMap<String, ScrollHandle>>,
+    handles: RefCell<KeyedCache<ScrollHandle>>,
     /// `Entity<PaneGroup>` and `Entity<Dock>` per element key.
-    panes: RefCell<HashMap<String, Entity<PaneGroup>>>,
-    docks: RefCell<HashMap<String, Entity<Dock>>>,
+    panes: RefCell<KeyedCache<Entity<PaneGroup>>>,
+    docks: RefCell<KeyedCache<Entity<Dock>>>,
     /// `Entity<ely_terminal::Terminal>` per `Terminal` key — the pty lives in
     /// the entity, so it must persist across renders.
     #[cfg(not(target_family = "wasm"))]
-    terminals: RefCell<HashMap<String, Entity<ely_terminal::Terminal>>>,
+    terminals: RefCell<KeyedCache<Entity<ely_terminal::Terminal>>>,
+    /// Widget subscriptions under `(view, key)` — dropped when the keyed
+    /// entity is swept or the view resets. `.detach()` was the leak.
+    subs: RefCell<HashMap<(u64, String), Vec<gpui::Subscription>>>,
 }
 
 /// Renders one Forge child in its own entity update. The ely widgets'
@@ -159,16 +165,37 @@ impl Ely {
     pub fn new() -> Self {
         Self {
             inited: Cell::new(false),
-            texts: RefCell::new(HashMap::new()),
-            tocs: RefCell::new(HashMap::new()),
-            views: RefCell::new(HashMap::new()),
-            toasters: RefCell::new(HashMap::new()),
-            handles: RefCell::new(HashMap::new()),
-            panes: RefCell::new(HashMap::new()),
-            docks: RefCell::new(HashMap::new()),
+            active: Cell::new(0),
+            texts: RefCell::new(KeyedCache::default()),
+            tocs: RefCell::new(KeyedCache::default()),
+            views: RefCell::new(KeyedCache::default()),
+            toasters: RefCell::new(KeyedCache::default()),
+            handles: RefCell::new(KeyedCache::default()),
+            panes: RefCell::new(KeyedCache::default()),
+            docks: RefCell::new(KeyedCache::default()),
             #[cfg(not(target_family = "wasm"))]
-            terminals: RefCell::new(HashMap::new()),
+            terminals: RefCell::new(KeyedCache::default()),
+            subs: RefCell::new(HashMap::new()),
         }
+    }
+
+    /// The active view's `KeyedCache` partition — set at `render` entry.
+    fn view_id(&self) -> u64 {
+        self.active.get()
+    }
+
+    /// Holds `sub` under the entity's `(view, key)` — dropped together.
+    fn push_sub(&self, key: &str, sub: gpui::Subscription) {
+        self.subs
+            .borrow_mut()
+            .entry((self.view_id(), key.to_owned()))
+            .or_default()
+            .push(sub);
+    }
+
+    /// Drops the subscriptions of a swept entity key.
+    fn drop_subs(&self, view: u64, key: &str) {
+        self.subs.borrow_mut().remove(&(view, key.to_owned()));
     }
 
     /// The shared `Entity<TextInput>` behind `Input`/`SearchInput`/`MaskedInput`
@@ -180,11 +207,12 @@ impl Ely {
         cx: &mut Context<ForgeView>,
     ) -> Entity<TextInput> {
         let mut texts = self.texts.borrow_mut();
-        if let Some(t) = texts.get(key) {
+        let vid = self.view_id();
+        if let Some(t) = texts.get(vid, key) {
             return t.clone();
         }
         let t = cx.new(|cx| TextInput::new(window, cx));
-        texts.insert(key.to_owned(), t.clone());
+        texts.insert(vid, key, t.clone());
         t
     }
 
@@ -192,11 +220,12 @@ impl Ely {
     /// `toc` props name which one siblings share (default: the node's own key).
     fn toc(&self, name: &str, cx: &mut Context<ForgeView>) -> Entity<TocSections> {
         let mut tocs = self.tocs.borrow_mut();
-        if let Some(t) = tocs.get(name) {
+        let vid = self.view_id();
+        if let Some(t) = tocs.get(vid, name) {
             return t.clone();
         }
         let t = cx.new(|_| TocSections::new(ScrollHandle::new()));
-        tocs.insert(name.to_owned(), t.clone());
+        tocs.insert(vid, name, t.clone());
         t
     }
 
@@ -211,7 +240,7 @@ impl Ely {
         view: &ForgeView,
         cx: &mut Context<ForgeView>,
     ) -> Entity<ely_terminal::Terminal> {
-        if let Some(t) = self.terminals.borrow().get(key) {
+        if let Some(t) = self.terminals.borrow_mut().get(self.view_id(), key) {
             return t.clone();
         }
         let t = cx.new(|cx| {
@@ -246,7 +275,7 @@ impl Ely {
         let bells = calls_for(view, node, "bell");
         let titles = calls_for(view, node, "title");
         if !(exits.is_empty() && bells.is_empty() && titles.is_empty()) {
-            cx.subscribe(&t, move |view, _term, ev, cx| match ev {
+            let sub = cx.subscribe(&t, move |view, _term, ev, cx| match ev {
                 ely_terminal::TerminalEvent::Exited(status) => {
                     for (name, args) in &exits {
                         let mut a = args.clone();
@@ -267,12 +296,12 @@ impl Ely {
                     }
                 }
                 _ => {}
-            })
-            .detach();
+            });
+            self.push_sub(key, sub);
         }
         self.terminals
             .borrow_mut()
-            .insert(key.to_owned(), t.clone());
+            .insert(self.view_id(), key, t.clone());
         t
     }
 
@@ -286,7 +315,7 @@ impl Ely {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Entity<TextInput> {
-        let fresh = !self.texts.borrow().contains_key(key);
+        let fresh = !self.texts.borrow_mut().contains_key(self.view_id(), key);
         let state = self.text_input(key, window, cx);
         if fresh {
             let placeholder = prop_str_opt(node, "placeholder");
@@ -311,7 +340,7 @@ impl Ely {
             let changes = calls_for(view, node, "change");
             let submits = calls_for(view, node, "submit");
             if path.is_some() || !changes.is_empty() || !submits.is_empty() {
-                cx.subscribe(
+                let sub = cx.subscribe(
                     &state,
                     move |view, entity, event: &InputEvent, cx| match event {
                         InputEvent::Changed => {
@@ -335,8 +364,8 @@ impl Ely {
                         }
                         _ => {}
                     },
-                )
-                .detach();
+                );
+                self.push_sub(key, sub);
             }
         }
         state
@@ -346,7 +375,8 @@ impl Ely {
     /// content slots.
     fn child_view(&self, child: &Node, key: &str, cx: &mut Context<ForgeView>) -> AnyView {
         let mut views = self.views.borrow_mut();
-        if let Some(v) = views.get(key) {
+        let vid = self.view_id();
+        if let Some(v) = views.get(vid, key) {
             return v.clone();
         }
         let node = child.clone();
@@ -359,18 +389,19 @@ impl Ely {
                 key: k,
             })
             .into();
-        views.insert(key.to_owned(), v.clone());
+        views.insert(vid, key, v.clone());
         v
     }
 
     /// The shared `Entity<Toaster>` for a `ToastViewport` key.
     fn toaster(&self, key: &str, cx: &mut Context<ForgeView>) -> Entity<Toaster> {
         let mut toasters = self.toasters.borrow_mut();
-        if let Some(t) = toasters.get(key) {
+        let vid = self.view_id();
+        if let Some(t) = toasters.get(vid, key) {
             return t.clone();
         }
         let t = cx.new(|_| Toaster::default());
-        toasters.insert(key.to_owned(), t.clone());
+        toasters.insert(vid, key, t.clone());
         t
     }
 
@@ -379,8 +410,7 @@ impl Ely {
     fn handle(&self, name: &str) -> ScrollHandle {
         self.handles
             .borrow_mut()
-            .entry(name.to_owned())
-            .or_default()
+            .get_or_insert(self.view_id(), name, ScrollHandle::default)
             .clone()
     }
 
@@ -965,6 +995,7 @@ impl ForgeLibrary for Ely {
         _window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement> {
+        self.active.set(view.id());
         if !self.inited.replace(true) {
             ely_core::theme::Theme::init(cx);
             #[cfg(not(target_family = "wasm"))]
@@ -1859,7 +1890,7 @@ impl ForgeLibrary for Ely {
                 Some(ConnectionStatus::new(key.to_string(), state).into_any_element())
             }
             "ToastViewport" => {
-                let fresh = !self.toasters.borrow().contains_key(key);
+                let fresh = !self.toasters.borrow_mut().contains_key(self.view_id(), key);
                 let toaster = self.toaster(key, cx);
                 if fresh {
                     // Seed once — pushing on every render would duplicate.
@@ -1983,12 +2014,11 @@ impl ForgeLibrary for Ely {
                 )
             }
             "PaneGroup" => {
-                let fresh = !self.panes.borrow().contains_key(key);
+                let fresh = !self.panes.borrow_mut().contains_key(self.view_id(), key);
                 let group = {
                     let mut panes = self.panes.borrow_mut();
                     panes
-                        .entry(key.to_owned())
-                        .or_insert_with(|| {
+                        .get_or_insert(self.view_id(), key, || {
                             let views = self.child_views(node, key, cx);
                             cx.new(|_| {
                                 PaneGroup::new(move |id: PaneId, _, _| {
@@ -2019,12 +2049,11 @@ impl ForgeLibrary for Ely {
                 Some(group.into_any_element())
             }
             "Dock" => {
-                let fresh = !self.docks.borrow().contains_key(key);
+                let fresh = !self.docks.borrow_mut().contains_key(self.view_id(), key);
                 let dock = {
                     let mut docks = self.docks.borrow_mut();
                     docks
-                        .entry(key.to_owned())
-                        .or_insert_with(|| {
+                        .get_or_insert(self.view_id(), key, || {
                             let center_view = node
                                 .children
                                 .first()
@@ -4862,6 +4891,41 @@ impl ForgeLibrary for Ely {
             _ => None,
         }
     }
+
+    fn end_frame(
+        &self,
+        view: u64,
+        _window: &mut Window,
+        _cx: &mut Context<ForgeView>,
+    ) {
+        self.texts
+            .borrow_mut()
+            .sweep_with(view, |k, _| self.drop_subs(view, k));
+        self.tocs.borrow_mut().sweep(view);
+        self.views.borrow_mut().sweep(view);
+        self.toasters.borrow_mut().sweep(view);
+        self.handles.borrow_mut().sweep(view);
+        self.panes.borrow_mut().sweep(view);
+        self.docks.borrow_mut().sweep(view);
+        #[cfg(not(target_family = "wasm"))]
+        self.terminals
+            .borrow_mut()
+            .sweep_with(view, |k, _| self.drop_subs(view, k));
+    }
+
+    fn reset_view(&self, view: u64) {
+        self.texts.borrow_mut().reset(view);
+        self.tocs.borrow_mut().reset(view);
+        self.views.borrow_mut().reset(view);
+        self.toasters.borrow_mut().reset(view);
+        self.handles.borrow_mut().reset(view);
+        self.panes.borrow_mut().reset(view);
+        self.docks.borrow_mut().reset(view);
+        #[cfg(not(target_family = "wasm"))]
+        self.terminals.borrow_mut().reset(view);
+        self.subs.borrow_mut().retain(|(v, _), _| *v != view);
+    }
+
 }
 
 fn choices(node: &Node) -> Vec<Choice> {

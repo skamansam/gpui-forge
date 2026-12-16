@@ -79,7 +79,7 @@ fn main() {
                         view.register_library(forge_lib_zorite::Pdf::new());
                         view.register_library(forge_lib_zorite::Whiteboard::new());
                         view.register_library(forge_lib_zorite::Math::new());
-                        view.register_library(forge_lib_hig::Hig);
+                        view.register_library(forge_lib_hig::Hig::new());
                         view.register_library(forge_lib_base::Base::new());
                         view.register_library(forge_lib_flow::Flow::new());
                         view.register_library(forge_lib_adabraka::Adabraka::new());

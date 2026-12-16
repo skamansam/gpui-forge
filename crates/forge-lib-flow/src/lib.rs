@@ -13,15 +13,14 @@ use gpui_flow::{
 use gpui_forge_runtime::base::kit::*;
 use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::{Node, Value};
-use gpui_forge_runtime::render::{ForgeLibrary, ForgeView};
+use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache};
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// `gflow.*` adapter — register with `view.register_library(Flow::new())`.
 #[derive(Default)]
 pub struct Flow {
-    graphs: RefCell<HashMap<String, FlowEntities>>,
+    graphs: RefCell<KeyedCache<FlowEntities>>,
 }
 
 struct FlowEntities {
@@ -53,7 +52,7 @@ impl ForgeLibrary for Flow {
         &self,
         node: &Node,
         key: &str,
-        _view: &ForgeView,
+        view: &ForgeView,
         _window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement> {
@@ -61,7 +60,7 @@ impl ForgeLibrary for Flow {
             "Canvas" => {
                 let (graph, controls, minimap) = {
                     let mut graphs = self.graphs.borrow_mut();
-                    let flow = graphs.entry(key.to_owned()).or_insert_with(|| {
+                    let flow = graphs.get_or_insert(view.id(), key, || {
                         let (nodes, edges) = parse_graph(node);
                         let state = cx.new(|_| FlowState::new(nodes, edges));
                         FlowEntities {
@@ -107,6 +106,15 @@ impl ForgeLibrary for Flow {
             }
             _ => None,
         }
+    }
+
+    /// A `Canvas` node that left the tree drops its entities on the sweep.
+    fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+        self.graphs.borrow_mut().sweep(view);
+    }
+
+    fn reset_view(&self, view: u64) {
+        self.graphs.borrow_mut().reset(view);
     }
 }
 

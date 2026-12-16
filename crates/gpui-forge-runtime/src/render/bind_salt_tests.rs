@@ -2,7 +2,7 @@
 //! `style.gap-x` must salt their entity cache keys differently or a
 //! reordered row inherits a subscription that writes the other field.
 
-use super::gpui_kit::bind_salt;
+use super::bind_salt;
 use forge_spec::model::{BindingMode, ElementRef, Node, Path, PathSegment, Value};
 
 fn node_with(path: &str) -> Node {

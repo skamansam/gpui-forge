@@ -70,6 +70,163 @@ pub use iced::*;
 
 use forge_spec::{Color, Path, PathSegment, Value};
 use serde_json::Value as Json;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// A process-unique `ForgeView` id — adapter caches partition by it so a
+/// keyed entity from one view can never serve another.
+pub fn next_view_id() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// A keyed entity cache with a frame-end sweep. Lookups mark the key live;
+/// `sweep` drops every entry its view's render pass did not touch. Keys are
+/// `(view, node-key)` pairs — `ForgeView` ids partition one shared map so a
+/// key reused across views never collides.
+pub struct KeyedCache<T> {
+    entries: HashMap<(u64, String), T>,
+    touched: HashSet<(u64, String)>,
+}
+
+impl<T> Default for KeyedCache<T> {
+    fn default() -> Self {
+        Self {
+            entries: HashMap::new(),
+            touched: HashSet::new(),
+        }
+    }
+}
+
+impl<T> KeyedCache<T> {
+    /// Marks `key` live for this pass and returns its entry — inserting
+    /// `f`'s value when absent.
+    pub fn get_or_insert(&mut self, view: u64, key: &str, f: impl FnOnce() -> T) -> &mut T {
+        self.touched.insert((view, key.to_owned()));
+        self.entries.entry((view, key.to_owned())).or_insert_with(f)
+    }
+
+    /// Marks `key` live and returns the shared entry.
+    pub fn get(&mut self, view: u64, key: &str) -> Option<&T> {
+        if self.entries.contains_key(&(view, key.to_owned())) {
+            self.touched.insert((view, key.to_owned()));
+        }
+        self.entries.get(&(view, key.to_owned()))
+    }
+
+    /// Marks `key` live and returns the mutable entry.
+    pub fn get_mut(&mut self, view: u64, key: &str) -> Option<&mut T> {
+        if self.entries.contains_key(&(view, key.to_owned())) {
+            self.touched.insert((view, key.to_owned()));
+        }
+        self.entries.get_mut(&(view, key.to_owned()))
+    }
+
+    /// `true` when `key` has an entry — also marks it live.
+    pub fn contains_key(&mut self, view: u64, key: &str) -> bool {
+        if self.entries.contains_key(&(view, key.to_owned())) {
+            self.touched.insert((view, key.to_owned()));
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Inserts or replaces `key`'s entry and marks it live.
+    pub fn insert(&mut self, view: u64, key: impl Into<String>, value: T) -> Option<T> {
+        let key = key.into();
+        self.touched.insert((view, key.clone()));
+        self.entries.insert((view, key), value)
+    }
+
+    /// Removes `key`'s entry, returning it for teardown.
+    pub fn remove(&mut self, view: u64, key: &str) -> Option<T> {
+        self.touched.remove(&(view, key.to_owned()));
+        self.entries.remove(&(view, key.to_owned()))
+    }
+
+    /// Drops every entry of `view` the last pass did not touch, handing each
+    /// to `f` — a pty kill, a player stop, a `release()`.
+    pub fn sweep_with(&mut self, view: u64, mut f: impl FnMut(&str, T)) {
+        let dead: Vec<String> = self
+            .entries
+            .keys()
+            .filter(|(v, k)| *v == view && !self.touched.contains(&(*v, k.clone())))
+            .map(|(_, k)| k.clone())
+            .collect();
+        for k in dead {
+            if let Some(v) = self.entries.remove(&(view, k.clone())) {
+                f(&k, v);
+            }
+        }
+        self.touched.retain(|(v, _)| *v != view);
+    }
+
+    /// `sweep_with` without teardown.
+    pub fn sweep(&mut self, view: u64) {
+        self.sweep_with(view, |_, _| {});
+    }
+
+    /// Drops every entry of `view` — the document or state was replaced, so
+    /// nothing from before is valid. Returns the dropped values.
+    pub fn reset(&mut self, view: u64) -> Vec<T> {
+        self.touched.retain(|(v, _)| *v != view);
+        let keys: Vec<String> = self
+            .entries
+            .keys()
+            .filter(|(v, _)| *v == view)
+            .map(|(_, k)| k.clone())
+            .collect();
+        keys.into_iter()
+            .filter_map(|k| self.entries.remove(&(view, k)))
+            .collect()
+    }
+
+    /// Drops the whole map.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.touched.clear();
+    }
+
+    /// Live entry count — tests and bounds checks.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// `true` when the map is empty.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+/// A node's bound props as a salt string — cache keys append it so a sibling
+/// reuse of the positional key can never serve a widget bound to a different
+/// path. Sorted so prop order does not matter.
+#[cfg(any(
+    feature = "base-gpui-kit",
+    all(feature = "base-guise", not(feature = "base-gpui-kit")),
+    all(
+        feature = "base-bezel",
+        not(feature = "base-gpui-kit"),
+        not(feature = "base-guise"),
+        not(feature = "base-adabraka")
+    )
+))]
+pub(crate) fn bind_salt(node: &forge_spec::Node) -> String {
+    let mut bound = node
+        .props
+        .iter()
+        .filter_map(|(name, value)| match value {
+            forge_spec::Value::Binding { path, .. } => Some(format!("{name}={path}")),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    if let Some(forge_spec::Value::Binding { path, .. }) = &node.content {
+        bound.push(format!("*={path}"));
+    }
+    bound.sort();
+    bound.join("&")
+}
 
 /// Reads `path` out of a JSON state tree — `a.b` walks objects, `a.0` indexes
 /// arrays (the binding path syntax the document writes).

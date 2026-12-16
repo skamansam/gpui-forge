@@ -19,17 +19,18 @@
 // from, on both variants.
 use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::{Node, Value};
-use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, get_path};
+use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache, get_path};
 use gpui_video_player::gpui::*;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// `video.*` adapter — register with `view.register_library(VideoPlayer::new())`.
 #[derive(Default)]
 pub struct VideoPlayer {
-    /// `key → (src, Video)` — the pipeline is rebuilt only when `src` changes.
-    players: RefCell<HashMap<String, (String, gpui_video_player::Video)>>,
+    /// `(view, key) → (src, Video)` — the pipeline is rebuilt only when
+    /// `src` changes and dropped when the node leaves the tree or the view
+    /// resets (`end_frame`/`reset_view`).
+    players: RefCell<KeyedCache<(String, gpui_video_player::Video)>>,
 }
 
 impl VideoPlayer {
@@ -43,20 +44,14 @@ impl VideoPlayer {
     fn player(&self, key: &str, src: &str, view: &ForgeView) -> Option<gpui_video_player::Video> {
         let url = src_url(src, view)?;
         let mut players = self.players.borrow_mut();
-        match players.entry(key.to_owned()) {
-            std::collections::hash_map::Entry::Occupied(mut entry) => {
-                if entry.get().0 != src {
-                    entry.insert((src.to_owned(), gpui_video_player::Video::new(&url).ok()?));
-                }
-                Some(entry.into_mut().1.clone())
-            }
-            std::collections::hash_map::Entry::Vacant(entry) => Some(
-                entry
-                    .insert((src.to_owned(), gpui_video_player::Video::new(&url).ok()?))
-                    .1
-                    .clone(),
-            ),
+        if players.get(view.id(), key).map(|(s, _)| s.as_str()) != Some(src) {
+            players.insert(
+                view.id(),
+                key,
+                (src.to_owned(), gpui_video_player::Video::new(&url).ok()?),
+            );
         }
+        players.get(view.id(), key).map(|(_, v)| v.clone())
     }
 }
 
@@ -105,6 +100,15 @@ impl ForgeLibrary for VideoPlayer {
             }
             _ => None,
         }
+    }
+
+    /// A `Player` node that left the tree drops its pipeline on the sweep.
+    fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+        self.players.borrow_mut().sweep(view);
+    }
+
+    fn reset_view(&self, view: u64) {
+        self.players.borrow_mut().reset(view);
     }
 }
 

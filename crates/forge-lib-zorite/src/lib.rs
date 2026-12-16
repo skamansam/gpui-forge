@@ -17,7 +17,7 @@
 use gpui_forge_runtime::base::kit::*;
 use gpui_forge_runtime::forge_spec::{Node, Value};
 use gpui_forge_runtime::render::{ForgeView, get_path};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 #[cfg(feature = "math")]
@@ -31,7 +31,7 @@ pub use whiteboard::Whiteboard;
 mod pdf {
     use super::*;
     use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
-    use gpui_forge_runtime::render::ForgeLibrary;
+    use gpui_forge_runtime::render::{ForgeLibrary, KeyedCache};
     use std::sync::OnceLock;
 
     /// `pdf.*` adapter — register with `view.register_library(Pdf::new())`.
@@ -42,7 +42,11 @@ mod pdf {
     /// old viewer's atlas textures (`PdfView::release`) before rebuilding.
     #[derive(Default)]
     pub struct Pdf {
-        viewers: RefCell<HashMap<String, (std::path::PathBuf, Entity<gpui_pdf::PdfView>)>>,
+        /// `ForgeView::id` of the view currently rendering — partition key.
+        active: Cell<u64>,
+        viewers: RefCell<
+            KeyedCache<(std::path::PathBuf, Entity<gpui_pdf::PdfView>)>,
+        >,
         assets: Option<AssetResolver>,
     }
 
@@ -86,20 +90,16 @@ mod pdf {
                 }
             };
             let mut viewers = self.viewers.borrow_mut();
-            match viewers.entry(key.to_owned()) {
-                std::collections::hash_map::Entry::Occupied(mut entry) => {
-                    if entry.get().0 != path {
-                        let old = entry.get().1.clone();
-                        old.update(cx, |v, cx| v.release(window, cx));
-                        entry.insert((path.clone(), make(&path, &bytes, cx)));
-                    }
-                    entry.into_mut().1.clone()
+            let vid = self.active.get();
+            if let Some((cached, entity)) = viewers.get(vid, key) {
+                if cached == &path {
+                    return entity.clone();
                 }
-                std::collections::hash_map::Entry::Vacant(entry) => entry
-                    .insert((path.clone(), make(&path, &bytes, cx)))
-                    .1
-                    .clone(),
+                let old = entity.clone();
+                old.update(cx, |v, cx| v.release(window, cx));
             }
+            viewers.insert(vid, key, (path.clone(), make(&path, &bytes, cx)));
+            viewers.get(vid, key).unwrap().1.clone()
         }
     }
 
@@ -124,6 +124,7 @@ mod pdf {
             window: &mut Window,
             cx: &mut Context<ForgeView>,
         ) -> Option<AnyElement> {
+            self.active.set(view.id());
             match node.element.name.as_str() {
                 "Viewer" => {
                     let src = prop_str(node, "src", view)?;
@@ -141,6 +142,18 @@ mod pdf {
                 _ => None,
             }
         }
+
+        /// A `Viewer` node that left the tree gets `release()` before the
+        /// entity drops — the atlas textures are not freed otherwise.
+        fn end_frame(&self, view: u64, window: &mut Window, cx: &mut Context<ForgeView>) {
+            self.viewers.borrow_mut().sweep_with(view, |_, (_, entity)| {
+                entity.update(cx, |v, cx| v.release(window, cx));
+            });
+        }
+
+        fn reset_view(&self, view: u64) {
+            self.viewers.borrow_mut().reset(view);
+        }
     }
 }
 
@@ -148,18 +161,21 @@ mod pdf {
 mod whiteboard {
     use super::*;
     use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
-    use gpui_forge_runtime::render::ForgeLibrary;
+    use gpui_forge_runtime::render::{ForgeLibrary, KeyedCache};
     use std::sync::OnceLock;
 
     /// `wb.*` adapter — register with `view.register_library(Whiteboard::new())`.
     /// `WhiteboardView` entities are cached per node key and rebuilt when
     /// `scene`/`read_only` change.
-    /// `key → (scene_json, read_only, board)` — rebuilt when either prop changes.
+    /// `(view, key) → (scene_json, read_only, board)` — rebuilt when either
+    /// prop changes, dropped when the node leaves the tree or the view resets.
     type BoardCache =
-        RefCell<HashMap<String, (String, bool, Entity<gpui_whiteboard::WhiteboardView>)>>;
+        RefCell<KeyedCache<(String, bool, Entity<gpui_whiteboard::WhiteboardView>)>>;
 
     #[derive(Default)]
     pub struct Whiteboard {
+        /// `ForgeView::id` of the view currently rendering — partition key.
+        active: Cell<u64>,
         boards: BoardCache,
     }
 
@@ -212,59 +228,45 @@ mod whiteboard {
             _window: &mut Window,
             cx: &mut Context<ForgeView>,
         ) -> Option<AnyElement> {
+            self.active.set(view.id());
             match node.element.name.as_str() {
                 "Board" => {
                     let scene_json = prop_str(node, "scene", view).unwrap_or_default();
                     let read_only = prop_bool(node, "read_only", view, false);
                     let mut boards = self.boards.borrow_mut();
-                    let board = match boards.entry(key.to_owned()) {
-                        std::collections::hash_map::Entry::Occupied(mut entry) => {
-                            if entry.get().0 != scene_json || entry.get().1 != read_only {
-                                let scene = gpui_whiteboard::Scene::from_json(&scene_json);
-                                entry.insert((
-                                    scene_json.clone(),
-                                    read_only,
-                                    cx.new(|cx| {
-                                        if read_only {
-                                            gpui_whiteboard::WhiteboardView::new_read_only(
-                                                scene,
-                                                style(),
-                                                cx,
-                                            )
-                                        } else {
-                                            gpui_whiteboard::WhiteboardView::new(scene, style(), cx)
-                                        }
-                                    }),
-                                ));
+                    let vid = self.active.get();
+                    let current = boards
+                        .get(vid, key)
+                        .map(|(scene, ro, _)| (scene.clone(), *ro));
+                    if current != Some((scene_json.clone(), read_only)) {
+                        let scene = gpui_whiteboard::Scene::from_json(&scene_json);
+                        let board = cx.new(|cx| {
+                            if read_only {
+                                gpui_whiteboard::WhiteboardView::new_read_only(
+                                    scene,
+                                    style(),
+                                    cx,
+                                )
+                            } else {
+                                gpui_whiteboard::WhiteboardView::new(scene, style(), cx)
                             }
-                            entry.into_mut().2.clone()
-                        }
-                        std::collections::hash_map::Entry::Vacant(entry) => {
-                            let scene = gpui_whiteboard::Scene::from_json(&scene_json);
-                            entry
-                                .insert((
-                                    scene_json.clone(),
-                                    read_only,
-                                    cx.new(|cx| {
-                                        if read_only {
-                                            gpui_whiteboard::WhiteboardView::new_read_only(
-                                                scene,
-                                                style(),
-                                                cx,
-                                            )
-                                        } else {
-                                            gpui_whiteboard::WhiteboardView::new(scene, style(), cx)
-                                        }
-                                    }),
-                                ))
-                                .2
-                                .clone()
-                        }
-                    };
+                        });
+                        boards.insert(vid, key, (scene_json.clone(), read_only, board));
+                    }
+                    let board = boards.get(vid, key).unwrap().2.clone();
                     Some(board.into_any_element())
                 }
                 _ => None,
             }
+        }
+
+        /// A `Board` node that left the tree drops its entity on the sweep.
+        fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+            self.boards.borrow_mut().sweep(view);
+        }
+
+        fn reset_view(&self, view: u64) {
+            self.boards.borrow_mut().reset(view);
         }
     }
 }
@@ -273,15 +275,32 @@ mod whiteboard {
 mod math {
     use super::*;
     use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
-    use gpui_forge_runtime::render::ForgeLibrary;
+    use gpui_forge_runtime::render::{ForgeLibrary, KeyedCache};
     use std::sync::OnceLock;
 
     /// `math.*` adapter — register with `view.register_library(Math::new())`.
-    /// `math.Tex` rasterizes LaTeX to an image. `math.Editor` is the
-    /// MathQuill-style structural editor (entity-cached per node key).
+    /// Bounds for `math.Tex` props — a document drives each one, so each is
+    /// capped before it can spend memory or raster time.
+    const TEX_SIZE_MIN: f64 = 4.0;
+    const TEX_SIZE_MAX: f64 = 256.0;
+    const TEX_SRC_MAX: usize = 4 * 1024;
+    /// Post-raster pixel cap — a rendered formula bigger than this is
+    /// dropped rather than kept in the cache.
+    const TEX_PIXEL_BUDGET: f64 = 16.0 * 1024.0 * 1024.0;
+    /// Rendered-formula cache entries. A document varying `size` or `src`
+    /// per frame clears and refills rather than growing without bound.
+    const TEX_CACHE_MAX: usize = 64;
+
+    /// `math.Tex` rasterizes LaTeX to an image, memoized on
+    /// `(src, size, scale, color)` — painting calls it every frame.
+    /// `math.Editor` is the MathQuill-style structural editor (entity-cached
+    /// per node key).
     #[derive(Default)]
     pub struct Math {
-        editors: RefCell<HashMap<String, Entity<ratex_gpui::MathEditor>>>,
+        /// `ForgeView::id` of the view currently rendering — partition key.
+        active: Cell<u64>,
+        editors: RefCell<KeyedCache<Entity<ratex_gpui::MathEditor>>>,
+        tex_cache: RefCell<HashMap<(String, u32, u32, u32), ratex_gpui::render::Rendered>>,
     }
 
     impl Math {
@@ -311,24 +330,52 @@ mod math {
             window: &mut Window,
             cx: &mut Context<ForgeView>,
         ) -> Option<AnyElement> {
+            self.active.set(view.id());
             match node.element.name.as_str() {
                 "Tex" => {
                     let src = prop_str(node, "src", view)
                         .or_else(|| node_text(node, view))
                         .unwrap_or_default();
-                    if src.trim().is_empty() {
+                    if src.trim().is_empty() || src.len() > TEX_SRC_MAX {
                         return None;
                     }
-                    let size = prop_num(node, "size", view).unwrap_or(16.0) as f32;
+                    let size = prop_num(node, "size", view)
+                        .unwrap_or(16.0)
+                        .clamp(TEX_SIZE_MIN, TEX_SIZE_MAX) as f32;
                     let color = prop_str(node, "color", view)
                         .and_then(|c| hex_color(&c))
                         .unwrap_or_else(|| hsla(0.0, 0.0, 0.95, 1.0));
-                    let rendered =
-                        ratex_gpui::render::render_latex(&src, size, window.scale_factor(), color)?;
+                    let scale = window.scale_factor();
+                    let color_key = u32::from_be_bytes([
+                        (color.h.clamp(0.0, 1.0) * 255.0) as u8,
+                        (color.s.clamp(0.0, 1.0) * 255.0) as u8,
+                        (color.l.clamp(0.0, 1.0) * 255.0) as u8,
+                        (color.a.clamp(0.0, 1.0) * 255.0) as u8,
+                    ]);
+                    let key = (src.clone(), size.to_bits(), scale.to_bits(), color_key);
+                    let hit = self
+                        .tex_cache
+                        .borrow()
+                        .get(&key)
+                        .map(|r| (r.image.clone(), r.width, r.height));
+                    let (image, width, height) = hit.or_else(|| {
+                        let r =
+                            ratex_gpui::render::render_latex(&src, size, scale, color)?;
+                        if (r.width * r.height) as f64 > TEX_PIXEL_BUDGET {
+                            return None;
+                        }
+                        let mut cache = self.tex_cache.borrow_mut();
+                        if cache.len() >= TEX_CACHE_MAX {
+                            cache.clear();
+                        }
+                        let out = (r.image.clone(), r.width, r.height);
+                        cache.insert(key, r);
+                        Some(out)
+                    })?;
                     Some(
-                        img(rendered.image)
-                            .w(px(rendered.width))
-                            .h(px(rendered.height))
+                        img(image)
+                            .w(px(width))
+                            .h(px(height))
                             .into_any_element(),
                     )
                 }
@@ -336,8 +383,9 @@ mod math {
                     let editor = self
                         .editors
                         .borrow_mut()
-                        .entry(key.to_owned())
-                        .or_insert_with(|| cx.new(ratex_gpui::MathEditor::new))
+                        .get_or_insert(self.active.get(), key, || {
+                            cx.new(ratex_gpui::MathEditor::new)
+                        })
                         .clone();
                     // The editor chrome is a light scheme. Its labels inherit
                     // the ambient text color, so scope a dark one or they
@@ -351,6 +399,15 @@ mod math {
                 }
                 _ => None,
             }
+        }
+
+        /// An `Editor` node that left the tree drops its entity on the sweep.
+        fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+            self.editors.borrow_mut().sweep(view);
+        }
+
+        fn reset_view(&self, view: u64) {
+            self.editors.borrow_mut().reset(view);
         }
     }
 

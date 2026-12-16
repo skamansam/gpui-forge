@@ -68,6 +68,10 @@ pub type StateSink = Rc<dyn Fn(&Json, &mut ForgeView)>;
 pub type HookHandler = Rc<dyn Fn(&[String], &mut ForgeView)>;
 
 /// Byte cap for `src:` image reads — the decode buffers the file's pixels.
+/// `(doc path, src, w, h) → (mtime, raster)` for the `Image` decode cache.
+type ImageCache =
+    HashMap<(String, String, u32, u32), (std::time::SystemTime, std::rc::Rc<Vec<Line<'static>>>)>;
+
 const ASSET_FILE_MAX: u64 = 16 * 1024 * 1024;
 
 /// An external element library plugged into the runtime — alias + catalog +
@@ -177,8 +181,7 @@ pub struct ForgeView {
     trusted: bool,
     /// `(doc path, src, w, h) → (mtime, raster)` — an Image's decode caches
     /// so `render` does not re-open and re-raster the file every frame.
-    image_cache:
-        HashMap<(String, String, u32, u32), (std::time::SystemTime, std::rc::Rc<Vec<Line<'static>>>)>,
+    image_cache: ImageCache,
     /// Shown while there is no document.
     empty_text: Option<String>,
 }
@@ -228,11 +231,18 @@ impl ForgeView {
     pub fn set_document(&mut self, doc: Document) {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
-        // A new document invalidates retained widgets — caches hold text,
-        // scroll and expansion keyed by paths that may now point at
-        // different nodes.
+        self.reset_widget_caches();
+    }
+
+    /// Drops retained widget state — caches hold text, scroll and expansion
+    /// keyed by paths that a new document or state may point at different
+    /// nodes, and nested previews that rendered a doc which no longer exists.
+    fn reset_widget_caches(&mut self) {
         self.trees.clear();
         self.textareas.clear();
+        self.dialog_sel.clear();
+        self.image_cache.clear();
+        self.previews.clear();
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.editors.clear();
@@ -243,6 +253,7 @@ impl ForgeView {
 
     pub fn set_state(&mut self, state: Json) {
         self.state = state;
+        self.reset_widget_caches();
     }
 
     pub fn state(&self) -> &Json {

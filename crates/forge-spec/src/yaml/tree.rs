@@ -6,10 +6,26 @@
 //! keys, and rejects YAML features Forge does not support (tags).
 
 use saphyr::{MarkedYamlOwned, ScalarStyle, YamlDataOwned, YamlLoader};
-use saphyr_parser::{BufferedInput, Parser};
+use saphyr_parser::{BufferedInput, Event, Parser, Span, SpannedEventReceiver};
 
 use crate::diagnostic::{Diagnostic, Pos};
 use crate::value::Quoting;
+
+/// Largest accepted document. A Forge file is a UI spec — anything past
+/// this is not a document, it is a payload.
+const MAX_SRC_LEN: usize = 16 * 1024 * 1024;
+/// Deepest container nesting. Real documents sit under a dozen levels.
+const MAX_DEPTH: usize = 256;
+/// Nodes alias expansion may produce across the whole load. saphyr's
+/// default is 100_000. `studio.forge.yaml` needs over 6k through nested
+/// merge anchors, so the cap keeps roughly 2× headroom.
+const ALIAS_LIMIT: usize = 16_384;
+/// Alias clones copy text the input never wrote. The materialized tree may
+/// hold at most this factor of the input's bytes.
+const EXPAND_FACTOR: usize = 4;
+/// Byte budget when no source size is known (`convert_marked` re-parses a
+/// node) — the same factor applied to `MAX_SRC_LEN`.
+const MAX_EXPANDED: usize = EXPAND_FACTOR * MAX_SRC_LEN;
 
 #[derive(Clone)]
 pub(crate) struct Scalar {
@@ -48,10 +64,45 @@ fn pos(span: &saphyr_parser::Span) -> Pos {
     }
 }
 
+/// Wraps the document loader to count container nesting as events stream
+/// past. Past `MAX_DEPTH` it records the first offending span — the parse
+/// finishes, then the caller reports the depth as a `Diagnostic`.
+struct DepthGuard<'a, R> {
+    inner: &'a mut R,
+    depth: usize,
+    overshoot: Option<Span>,
+}
+
+impl<'input, R: SpannedEventReceiver<'input>> SpannedEventReceiver<'input>
+    for DepthGuard<'_, R>
+{
+    fn on_event(&mut self, ev: Event<'input>, span: Span) {
+        match ev {
+            Event::SequenceStart(..) | Event::MappingStart(..) => {
+                self.depth += 1;
+                if self.depth > MAX_DEPTH && self.overshoot.is_none() {
+                    self.overshoot = Some(span);
+                }
+            }
+            Event::SequenceEnd | Event::MappingEnd => {
+                self.depth = self.depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+        self.inner.on_event(ev, span);
+    }
+}
+
 /// Parses a single YAML document. `None` when the input is empty. Returns the
 /// `YNode` tree plus the marked root, which keeps source spans for the
 /// lossless writer.
 pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagnostic> {
+    if src.len() > MAX_SRC_LEN {
+        return Err(Diagnostic::new(
+            Pos { line: 1, col: 1 },
+            format!("document exceeds the {} MiB limit", MAX_SRC_LEN / (1024 * 1024)),
+        ));
+    }
     let map_err = |e: saphyr_parser::ScanError| {
         Diagnostic::new(
             Pos {
@@ -66,7 +117,22 @@ pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagn
     let mut parser = Parser::new(BufferedInput::new(src.chars()));
     let mut loader = YamlLoader::<MarkedYamlOwned>::default();
     loader.early_parse(false);
-    parser.load(&mut loader, true).map_err(map_err)?;
+    loader.alias_limit(ALIAS_LIMIT);
+    let overshoot = {
+        let mut guard = DepthGuard {
+            inner: &mut loader,
+            depth: 0,
+            overshoot: None,
+        };
+        parser.load(&mut guard, true).map_err(map_err)?;
+        guard.overshoot
+    };
+    if let Some(span) = overshoot {
+        return Err(Diagnostic::new(
+            pos(&span),
+            format!("document nests deeper than {MAX_DEPTH} levels"),
+        ));
+    }
     if let Some(e) = loader.error() {
         return Err(map_err(e.clone()));
     }
@@ -82,14 +148,15 @@ pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagn
                 "a Forge file holds exactly one YAML document",
             ));
         }
-        root = Some((convert(doc.clone())?, doc));
+        let node = convert(&doc, EXPAND_FACTOR * src.len())?;
+        root = Some((node, doc));
     }
     Ok(root)
 }
 
 /// Re-parses a raw marked node into a `YNode`, resolving merges like `convert`.
 pub(crate) fn convert_marked(node: &MarkedYamlOwned) -> Result<YNode, Diagnostic> {
-    convert(node.clone())
+    convert(node, MAX_EXPANDED)
 }
 
 /// `<<` merge alias names by map position — `<<: *name` and `<<: [*a, *b]`.
@@ -255,32 +322,57 @@ fn is_empty_document(node: &MarkedYamlOwned) -> bool {
     }
 }
 
-fn convert(node: MarkedYamlOwned) -> Result<YNode, Diagnostic> {
+/// `MarkedYamlOwned` → `YNode`, bounded. `depth` caps recursion — aliases
+/// splice deeper than the event stream shows. `budget` caps the bytes
+/// scalar clones may total, so alias expansion cannot multiply input text
+/// without limit.
+fn convert(node: &MarkedYamlOwned, mut budget: usize) -> Result<YNode, Diagnostic> {
+    convert_at(node, 0, &mut budget)
+}
+
+fn convert_at(
+    node: &MarkedYamlOwned,
+    depth: usize,
+    budget: &mut usize,
+) -> Result<YNode, Diagnostic> {
     let at = pos(&node.span);
-    match node.data {
+    if depth > MAX_DEPTH {
+        return Err(Diagnostic::new(
+            at,
+            format!("document nests deeper than {MAX_DEPTH} levels"),
+        ));
+    }
+    let mut scalar = |text: String, quoting: Quoting| -> Result<YNode, Diagnostic> {
+        if text.len() > *budget {
+            return Err(Diagnostic::new(
+                at,
+                "alias expansion exceeds the document byte budget".to_owned(),
+            ));
+        }
+        *budget -= text.len();
+        Ok(YNode::Scalar(Scalar { text, quoting, pos: at }))
+    };
+    match &node.data {
         YamlDataOwned::Representation(text, style, tag) => {
             reject_tag(at, tag.is_some())?;
-            Ok(YNode::Scalar(Scalar {
-                text,
-                quoting: quoting(style),
-                pos: at,
-            }))
+            scalar(text.clone(), quoting(*style))
         }
-        YamlDataOwned::Value(scalar) => Ok(YNode::Scalar(Scalar {
-            text: value_text(scalar),
+        YamlDataOwned::Value(v) => {
             // Resolved values have no quoting distinction left.
-            quoting: Quoting::Plain,
-            pos: at,
-        })),
+            scalar(value_text(v.clone()), Quoting::Plain)
+        }
         YamlDataOwned::Sequence(items) => Ok(YNode::Seq(
-            items.into_iter().map(convert).collect::<Result<_, _>>()?,
+            items
+                .iter()
+                .map(|item| convert_at(item, depth + 1, budget))
+                .collect::<Result<_, _>>()?,
             at,
         )),
         YamlDataOwned::Mapping(map) => {
             let mut entries = Vec::new();
             let mut merged = Vec::new();
             for (key, value) in map {
-                let key = match convert(key)? {
+                let key = match convert_at(key, depth + 1, budget)? {
                     YNode::Scalar(key) => key,
                     other => {
                         return Err(Diagnostic::new(
@@ -289,7 +381,7 @@ fn convert(node: MarkedYamlOwned) -> Result<YNode, Diagnostic> {
                         ));
                     }
                 };
-                let value = convert(value)?;
+                let value = convert_at(value, depth + 1, budget)?;
                 // `<<` merge key — splice the aliased mapping's entries in.
                 if key.quoting == Quoting::Plain && key.text == "<<" {
                     collect_merge(value, &key, &mut merged)?;

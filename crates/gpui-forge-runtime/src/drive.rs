@@ -20,10 +20,18 @@
 
 use serde_json::{Value as Json, json};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
+
+/// The wire cap — one request or reply line.
+const MAX_LINE: u64 = 64 * 1024;
+/// Live connections at once. The socket is loopback but a same-user process
+/// can still connect — the cap keeps it from spending the app's threads.
+const MAX_CONNS: usize = 16;
 
 /// One command on the wire — `forge drive` maps subcommands 1:1.
 #[derive(Debug, Clone, PartialEq)]
@@ -157,11 +165,15 @@ pub fn drive_dir() -> PathBuf {
     std::env::temp_dir().join("forge-drive")
 }
 
-/// The auth token — secret enough that only a process that can read the
-/// 0600 discovery file can drive the app. `std` has no RNG, so this mixes
-/// time, pid and an address. The threat model is a same-user process, not a
-/// remote attacker.
+/// The auth token — 128 bits from the OS RNG. Only a process that can read
+/// the 0600 discovery file can drive the app. `getrandom` failure falls back
+/// to a time/pid/address mix — the threat model is a same-user process, not
+/// a remote attacker.
 fn token() -> String {
+    let mut b = [0u8; 16];
+    if getrandom::fill(&mut b).is_ok() {
+        return b.iter().map(|x| format!("{x:02x}")).collect();
+    }
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
     let mut h = RandomState::new().build_hasher();
@@ -176,6 +188,85 @@ fn token() -> String {
     format!("{:016x}", h.finish())
 }
 
+/// Our uid without `getuid` — `std` offers no call and the crate forbids
+/// `unsafe`. A file we create carries our uid, so a throwaway probe in a
+/// writable dir is the oracle.
+#[cfg(unix)]
+fn our_uid() -> Option<u32> {
+    use std::os::unix::fs::MetadataExt;
+    let parent = drive_dir().parent()?.to_owned();
+    let probe = parent.join(format!(".forge-uid-{}", std::process::id()));
+    let uid = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .and_then(|_| probe.metadata().map(|m| m.uid()))
+        .ok();
+    let _ = std::fs::remove_file(&probe);
+    uid
+}
+
+/// Whether the dir is ours: a probe file inside carries our uid — it either
+/// fails to create (a 0700 dir another user owns) or compares to the dir's
+/// owner.
+#[cfg(unix)]
+fn dir_is_ours(dir: &Path, dir_uid: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let probe = dir.join(format!(".probe-{}", std::process::id()));
+    let ours = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+        .and_then(|_| probe.metadata().map(|p| p.uid() == dir_uid))
+        .unwrap_or(false);
+    let _ = std::fs::remove_file(&probe);
+    ours
+}
+
+/// A directory we can trust with discovery files: a real directory we own
+/// with mode 0700. Returns false on any check failing — the caller falls
+/// back or refuses to listen.
+fn dir_ok(dir: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+        if std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)
+            .is_err()
+        {
+            return false;
+        }
+        let Ok(m) = dir.metadata() else {
+            return false;
+        };
+        m.is_dir() && m.mode() & 0o777 == 0o700 && dir_is_ours(dir, m.uid())
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::create_dir_all(dir).is_ok() && dir.is_dir()
+    }
+}
+
+/// The verified discovery dir — `drive_dir()` checked, else a uid-tagged
+/// sibling, else `None` and the host declines to listen.
+fn secure_dir() -> Option<PathBuf> {
+    let dir = drive_dir();
+    if dir_ok(&dir) {
+        return Some(dir);
+    }
+    #[cfg(unix)]
+    {
+        let tag = our_uid().unwrap_or_else(std::process::id);
+        let alt = dir.with_file_name(format!("forge-drive-{tag}"));
+        if dir_ok(&alt) {
+            return Some(alt);
+        }
+    }
+    None
+}
+
 /// Bind the socket and publish the discovery file. `None` when `FORGE_DRIVE`
 /// is unset — the default build has no listener at all.
 pub fn listen(app: &str) -> Option<Drive> {
@@ -184,20 +275,9 @@ pub fn listen(app: &str) -> Option<Drive> {
     let listener = TcpListener::bind("127.0.0.1:0").ok()?;
     let port = listener.local_addr().ok()?.port();
     let token = token();
-    let dir = drive_dir();
-    // A fresh discovery dir is born 0700 — the default under a shared temp
-    // root must not be writable by other users.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(&dir)
-            .ok()?;
-    }
-    #[cfg(not(unix))]
-    std::fs::create_dir_all(&dir).ok()?;
+    // The dir must be a real one we own at 0700 — another user's pre-created
+    // `/tmp/forge-drive` makes us fall back to a uid-tagged name.
+    let dir = secure_dir()?;
     let file = dir.join(format!("{app}-{}.json", std::process::id()));
     let doc = json!({
         "app": app,
@@ -208,15 +288,18 @@ pub fn listen(app: &str) -> Option<Drive> {
     });
     // Other users must not read the token — the file is born 0600, not
     // chmodded after the fact, so no window exists where it is readable.
+    // `create_new` plus `O_NOFOLLOW` keep a planted link from redirecting
+    // the write at a path the caller did not choose.
     #[cfg(unix)]
     {
         use std::io::Write;
         use std::os::unix::fs::OpenOptionsExt;
+        let _ = std::fs::remove_file(&file);
         std::fs::OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
             .open(&file)
             .and_then(|mut f| f.write_all(doc.to_string().as_bytes()))
             .ok()?;
@@ -224,20 +307,47 @@ pub fn listen(app: &str) -> Option<Drive> {
     #[cfg(not(unix))]
     std::fs::write(&file, doc.to_string()).ok()?;
     let (tx, rx) = mpsc::channel::<DriveReq>();
+    let conns = Arc::new(AtomicUsize::new(0));
+    let fails = Arc::new(AtomicUsize::new(0));
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
+            if conns.fetch_add(1, Ordering::Relaxed) >= MAX_CONNS {
+                conns.fetch_sub(1, Ordering::Relaxed);
+                continue;
+            }
             let tx = tx.clone();
             let token = token.clone();
-            std::thread::spawn(move || conn(stream, tx, &token));
+            let conns = conns.clone();
+            let fails = fails.clone();
+            std::thread::spawn(move || {
+                conn(stream, tx, &token, &fails);
+                conns.fetch_sub(1, Ordering::Relaxed);
+            });
         }
     });
     Some(Drive { rx, writable, file })
 }
 
-/// One connection — one JSON line in, one reply line out. Read times out so
-/// a connect-and-hang probe cannot leak threads.
-fn conn(stream: TcpStream, tx: mpsc::Sender<DriveReq>, token: &str) {
+/// The token compare — constant time so a same-user probe cannot shave the
+/// guess space down one byte at a time through timing.
+fn auth_ok(v: &Json, token: &str) -> bool {
+    use subtle::ConstantTimeEq;
+    v["auth"]
+        .as_str()
+        .is_some_and(|s| s.as_bytes().ct_eq(token.as_bytes()).into())
+}
+
+/// One connection — one JSON line in, one reply line out. Read and write
+/// time out so a connect-and-hang probe cannot leak threads. Bad auth backs
+/// off harder with each failure across the process.
+fn conn(
+    stream: TcpStream,
+    tx: mpsc::Sender<DriveReq>,
+    token: &str,
+    fails: &AtomicUsize,
+) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let mut writer = match stream.try_clone() {
         Ok(w) => w,
         Err(_) => return,
@@ -245,16 +355,18 @@ fn conn(stream: TcpStream, tx: mpsc::Sender<DriveReq>, token: &str) {
     // The token check rides on the request line itself, so the line read
     // caps at 64 KiB — an unauthenticated client cannot grow the buffer.
     let mut line = String::new();
-    let reply = match BufReader::new(stream.take(64 * 1024)).read_line(&mut line) {
+    let reply = match BufReader::new(stream.take(MAX_LINE)).read_line(&mut line) {
         Ok(0) | Err(_) => return,
-        Ok(_) if line.len() == 64 * 1024 && !line.ends_with('\n') => {
+        Ok(_) if line.len() as u64 == MAX_LINE && !line.ends_with('\n') => {
             json!({"ok": false, "error": "request exceeds the 64 KiB limit"})
         }
         Ok(_) => {
             let v = serde_json::from_str::<Json>(&line);
             match v {
                 Err(_) => json!({"ok": false, "error": "not JSON"}),
-                Ok(v) if v["auth"].as_str() != Some(token) => {
+                Ok(v) if !auth_ok(&v, token) => {
+                    let n = fails.fetch_add(1, Ordering::Relaxed) + 1;
+                    std::thread::sleep(Duration::from_millis(200 * n.min(10) as u64));
                     json!({"ok": false, "error": "bad auth"})
                 }
                 Ok(v) => match parse(&v) {
@@ -291,7 +403,15 @@ pub struct Target {
 /// longer accept a connection are pruned, not listed.
 pub fn targets() -> Vec<Target> {
     let mut out = Vec::new();
-    let Ok(entries) = std::fs::read_dir(drive_dir()) else {
+    let Some(dir) = secure_dir() else {
+        return out;
+    };
+    #[cfg(unix)]
+    let dir_uid = {
+        use std::os::unix::fs::MetadataExt;
+        dir.metadata().map(|m| m.uid()).unwrap_or(u32::MAX)
+    };
+    let Ok(entries) = std::fs::read_dir(&dir) else {
         return out;
     };
     for entry in entries.flatten() {
@@ -299,28 +419,35 @@ pub fn targets() -> Vec<Target> {
         if file.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
+        // A file another user dropped into the dir is untrusted — skip it.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if file.metadata().map(|m| m.uid()).ok() != Some(dir_uid) {
+                continue;
+            }
+        }
         let Ok(v) = std::fs::read_to_string(&file)
             .and_then(|s| serde_json::from_str::<Json>(&s).map_err(|e| e.into()))
         else {
             continue;
         };
-        let (Some(port), Some(token)) = (v["port"].as_u64(), v["token"].as_str()) else {
+        let (Some(port), Some(token)) = (
+            v["port"].as_u64().and_then(|p| u16::try_from(p).ok()),
+            v["token"].as_str(),
+        ) else {
             continue;
         };
         // A dead app's file lingers when it was killed — prune by probing.
-        if TcpStream::connect_timeout(
-            &format!("127.0.0.1:{port}").parse().unwrap(),
-            Duration::from_millis(200),
-        )
-        .is_err()
-        {
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_err() {
             let _ = std::fs::remove_file(&file);
             continue;
         }
         out.push(Target {
             app: v["app"].as_str().unwrap_or_default().to_owned(),
             pid: v["pid"].as_u64().unwrap_or(0) as u32,
-            port: port as u16,
+            port,
             token: token.to_owned(),
             writable: v["writable"].as_bool().unwrap_or(true),
             file,
@@ -331,11 +458,8 @@ pub fn targets() -> Vec<Target> {
 
 /// Client half — send one command, read one reply line.
 pub fn send(target: &Target, cmd: Json) -> Result<Json, String> {
-    let addr = format!("127.0.0.1:{}", target.port);
-    let mut stream = TcpStream::connect_timeout(
-        &addr.parse().map_err(|_| "bad address".to_owned())?,
-        Duration::from_secs(2),
-    )
+    let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), target.port);
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(2))
     .map_err(|e| {
         // Connection refused means the file outlived the app — clean it.
         let _ = std::fs::remove_file(&target.file);
@@ -346,9 +470,12 @@ pub fn send(target: &Target, cmd: Json) -> Result<Json, String> {
     writeln!(stream, "{cmd}").map_err(|e| e.to_string())?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(35)));
     let mut line = String::new();
-    BufReader::new(stream)
+    BufReader::new(stream.take(MAX_LINE))
         .read_line(&mut line)
         .map_err(|e| e.to_string())?;
+    if line.len() as u64 == MAX_LINE && !line.ends_with('\n') {
+        return Err("reply exceeds the 64 KiB limit".into());
+    }
     serde_json::from_str(&line).map_err(|e| format!("bad reply: {e}"))
 }
 
