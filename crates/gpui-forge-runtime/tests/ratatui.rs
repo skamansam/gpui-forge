@@ -526,3 +526,44 @@ root:
     let text = text_of(&buf);
     assert!(text.contains("xline one"), "typed char painted: {text:?}");
 }
+
+/// `style: { width: $w }` must size the child through state — before the fix
+/// a bound value fell back to `Constraint::Fill(1)` (#156).
+#[test]
+fn bound_style_numbers_size_children() {
+    let mut view = view_of(
+        r##"forge: "1.0"
+base: ratatui
+root:
+  HStack:
+  children:
+    - Fill:
+      symbol: "#"
+      style:
+        width: $a
+    - Fill:
+      symbol: "="
+      style:
+        width: $b
+    - Fill:
+      symbol: "."
+      style:
+        width: "{$c}%"
+"##,
+    );
+    view.update_state(&parse_path("a").unwrap(), json!(4));
+    view.update_state(&parse_path("b").unwrap(), json!("30%"));
+    view.update_state(&parse_path("c").unwrap(), json!(25));
+    let buf = buffer_of(&mut view, 20, 3);
+    assert_eq!(buf[(3, 0)].symbol(), "#", "bound number: Length(4)");
+    assert_eq!(buf[(4, 0)].symbol(), "=", "bound string: 30% of 20 = 6");
+    assert_eq!(buf[(9, 0)].symbol(), "=", "bound string ends at col 9");
+    assert_eq!(buf[(10, 0)].symbol(), ".", "interpolated: 25% of 20 = 5");
+    assert_eq!(buf[(15, 0)].symbol(), " ", "constraints stop at col 15");
+
+    // A state write relayouts — no doc reload.
+    view.update_state(&parse_path("a").unwrap(), json!(8));
+    let buf = buffer_of(&mut view, 20, 3);
+    assert_eq!(buf[(7, 0)].symbol(), "#", "width 8 paints to col 7");
+    assert_eq!(buf[(8, 0)].symbol(), "=", "sibling moved to col 8");
+}

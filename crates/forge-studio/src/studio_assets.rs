@@ -186,12 +186,19 @@ impl AssetSource for StudioAssets {
             return Ok(Some(Cow::Borrowed(*bytes)));
         }
         if let Ok(roots) = ICON_ROOTS.read() {
-            for root in roots.iter() {
-                let file = root.join(path);
-                if file.is_file()
-                    && let Ok(bytes) = std::fs::read(&file)
-                {
-                    return Ok(Some(Cow::Owned(bytes)));
+            // `path` is an asset key — only plain relative names stay under
+            // the root. An absolute key or a `..` step escapes it.
+            let key_is_relative = std::path::Path::new(path)
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)));
+            if key_is_relative {
+                for root in roots.iter() {
+                    let file = root.join(path);
+                    if file.is_file()
+                        && let Ok(bytes) = std::fs::read(&file)
+                    {
+                        return Ok(Some(Cow::Owned(bytes)));
+                    }
                 }
             }
         }
@@ -223,7 +230,11 @@ impl AssetSource for StudioAssets {
                 .filter(|(p, _)| p.starts_with(path))
                 .map(|(p, _)| (*p).into()),
         );
-        if let Ok(roots) = ICON_ROOTS.read() {
+        if let Ok(roots) = ICON_ROOTS.read()
+            && std::path::Path::new(path)
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)))
+        {
             for root in roots.iter() {
                 list_dir(root, path, &mut out);
             }

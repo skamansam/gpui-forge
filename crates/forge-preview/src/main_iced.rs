@@ -122,7 +122,7 @@ impl Host {
                             self.theme = iced::Theme::custom("forge".to_owned(), p);
                         }
                         HostMsg::Raise => {
-                            return iced::window::get_latest().then(|id| {
+                            return iced::window::latest().then(|id| {
                                 id.map(|id| iced::window::gain_focus(id))
                                     .unwrap_or(Task::none())
                             });
@@ -130,7 +130,7 @@ impl Host {
                         HostMsg::FrameRect { x, y, w, h, .. } => {
                             // #120 Phase 1 — iced can do the full frame_rect:
                             // `winit` position + size.
-                            return iced::window::get_latest().then(move |id| {
+                            return iced::window::latest().then(move |id| {
                                 id.map(|id| {
                                     Task::batch([
                                         iced::window::move_to(
@@ -157,6 +157,9 @@ impl Host {
                         // windowed hosts get input from the window system.
                         HostMsg::Key(_) | HostMsg::Mouse { .. } => {}
 
+                        // `open-window` is a gpui mechanism — iced draws
+                        // one surface like the terminal host.
+                        HostMsg::OpenWindow { .. } => {}
                         HostMsg::Quit => return Task::done(Message::Quit),
                     }
                 }
@@ -165,7 +168,7 @@ impl Host {
                     // #120 Phase 2 — stream real pixels: screenshot →
                     // frame_rgba (base64) for Studio's embedded card.
                     return Task::batch([
-                        iced::window::get_latest().then(|id| {
+                        iced::window::latest().then(|id| {
                             id.map(|id| iced::window::screenshot(id).map(Message::Screenshot))
                                 .unwrap_or(Task::none())
                         }),
@@ -231,15 +234,25 @@ fn main() -> iced::Result {
     gpui_forge_runtime::ensure_main_stack();
     let (tx, rx) = mpsc::channel::<HostMsg>();
     spawn_reader(tx);
-    iced::application("Forge Preview · iced", Host::update, Host::view)
-        .theme(|host: &Host| host.theme.clone())
-        .run_with(|| {
+    // iced 0.14 — `application(boot, update, view)` takes the
+    // `(state, task)` initializer up front. `.title()` sets the window name.
+    // `BootFn` wants `Fn`, not `FnOnce` — the receiver moves in through a
+    // take-once cell because boot runs exactly once.
+    let rx = std::cell::RefCell::new(Some(rx));
+    iced::application(
+        move || {
             (
-                Host::new(rx),
+                Host::new(rx.borrow_mut().take().expect("boot runs once")),
                 Task::perform(
                     async { std::thread::sleep(Duration::from_millis(50)) },
                     |_| Message::Tick,
                 ),
             )
-        })
+        },
+        Host::update,
+        Host::view,
+    )
+    .title("Forge Preview · iced")
+    .theme(|host: &Host| host.theme.clone())
+    .run()
 }

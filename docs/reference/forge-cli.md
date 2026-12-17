@@ -39,6 +39,35 @@ up from the doc path, or from the current directory) supplies
 | `forge hooks <doc>` | The hook manifest a document requires — every `on <event>: name()` the app must implement, as JSON. |
 | `forge license <doc>` | License report for the document's base and imported libraries. |
 
+## Automation
+
+`forge drive` talks to a running app's automation socket. Agents, scripts
+and test harnesses use it to inspect and drive a Forge UI without a human
+at the keyboard. A host opts in with `FORGE_DRIVE=1`
+(read/write) or `FORGE_DRIVE=ro` (reads only). Studio and the preview
+hosts honor it.
+
+The socket binds loopback TCP and publishes a discovery file under
+`$XDG_RUNTIME_DIR/forge-drive/` (`$FORGE_DRIVE_DIR` overrides). The file
+carries a 0600-scoped auth token, so a guessed port is not enough.
+
+| Command | What it does |
+|---|---|
+| `forge drive list` | The driven apps — name, pid, mode, discovery file. |
+| `forge drive ping` | Liveness plus the document's `meta.title`. |
+| `forge drive tree` | The document tree as JSON — element, `id`, event names and drawn bounds per node. Paths follow the `0.2.1` convention. |
+| `forge drive query <path>` | The resolved value at a state path. |
+| `forge drive set <path> <json>` | One state write — bindings repaint. |
+| `forge drive key <name>` | A logical key (`Ctrl-s`, `Tab`) through the document's `keymap:`/`menus:`. |
+| `forge drive fire <id> <event>` | Fire a node's `on <event>:` binding — `id:` or positional path. |
+| `forge drive call <name> [args…]` | Call a hook or built-in by name. |
+| `forge drive open-window [name]` | Open `windows:` profiles — all or one. |
+| `forge drive screenshot [path]` | A capture. ratatui answers with the grid as text. gpui reports that live windows cannot be captured through gpui. |
+| `forge drive quit` | Quit the app. |
+
+`--pid <n>` or `--app <name>` picks a target when several run. The reply
+prints as JSON — every command returns `ok: true|false` plus payload.
+
 ## Maintenance
 
 | Command | What it does |

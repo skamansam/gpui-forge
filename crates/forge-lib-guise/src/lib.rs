@@ -23,16 +23,15 @@ mod ferrum {
     use gpui_forge_runtime::base::kit::gpui::*;
     use gpui_forge_runtime::forge_spec::Node;
     use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
-    use gpui_forge_runtime::render::{ForgeLibrary, ForgeView};
+    use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache};
     use std::cell::RefCell;
-    use std::collections::HashMap;
     use std::sync::OnceLock;
 
     /// `flow.*` adapter — `flow.Canvas` is a `FlowCanvas` entity cached per
     /// node key. Its `Graph` starts empty (a `scene` prop may follow).
     #[derive(Default)]
     pub struct Ferrum {
-        canvases: RefCell<HashMap<String, Entity<ferrum_flow::FlowCanvas>>>,
+        canvases: RefCell<KeyedCache<Entity<ferrum_flow::FlowCanvas>>>,
     }
 
     impl Ferrum {
@@ -58,7 +57,7 @@ mod ferrum {
             &self,
             node: &Node,
             key: &str,
-            _view: &ForgeView,
+            view: &ForgeView,
             window: &mut Window,
             cx: &mut Context<ForgeView>,
         ) -> Option<AnyElement> {
@@ -67,8 +66,7 @@ mod ferrum {
                     let canvas = self
                         .canvases
                         .borrow_mut()
-                        .entry(key.to_owned())
-                        .or_insert_with(|| {
+                        .get_or_insert(view.id(), key, || {
                             cx.new(|cx| {
                                 ferrum_flow::FlowCanvas::builder(
                                     ferrum_flow::Graph::new(),
@@ -84,6 +82,15 @@ mod ferrum {
                 }
                 _ => None,
             }
+        }
+
+        /// A `Canvas` node that left the tree drops its entity on the sweep.
+        fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+            self.canvases.borrow_mut().sweep(view);
+        }
+
+        fn reset_view(&self, view: u64) {
+            self.canvases.borrow_mut().reset(view);
         }
     }
 }

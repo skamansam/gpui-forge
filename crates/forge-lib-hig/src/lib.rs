@@ -52,22 +52,11 @@ use gpui_forge_runtime::base::kit::component::input::InputState;
 use gpui_forge_runtime::base::kit::*;
 use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::{Node, Path, Value};
-use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, get_path};
+use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache, get_path};
 use serde_json::Value as Json;
-use std::cell::RefCell;
-use std::collections::HashMap;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
-
-thread_local! {
-    /// `hig.*` element key → proxy view for children rendered through slots
-    /// (`.child()`, `.control()`, `.leading()` …) — same lazy-proxy pattern as
-    /// the Ely adapter, kept in a thread-local so `Hig` stays a unit struct.
-    static VIEWS: RefCell<HashMap<String, AnyView>> = RefCell::new(HashMap::new());
-    /// `hig.*` element key → `InputState` entity for the Mac text fields.
-    static INPUTS: RefCell<HashMap<String, Entity<InputState>>> =
-        RefCell::new(HashMap::new());
-}
 
 /// A `ForgeView`-hosted entity that re-renders one doc child inside an
 /// adapter slot — avoids re-entering `ForgeView` mid-render.
@@ -88,8 +77,24 @@ impl Render for HigProxy {
     }
 }
 
-/// `hig.*` adapter — register with `view.register_library(Hig)`.
-pub struct Hig;
+/// `hig.*` adapter — register with `view.register_library(Hig::new())`.
+/// `hig.*` element key → proxy view for children rendered through slots
+/// (`.child()`, `.control()`, `.leading()` …) and `InputState` entities for
+/// the Mac text fields, partitioned by `ForgeView` id and swept per frame.
+#[derive(Default)]
+pub struct Hig {
+    /// `ForgeView::id` of the view currently rendering — partition key.
+    active: Cell<u64>,
+    views: RefCell<KeyedCache<AnyView>>,
+    inputs: RefCell<KeyedCache<Entity<InputState>>>,
+}
+
+impl Hig {
+    /// An adapter with per-view keyed caches.
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
 
 impl ForgeLibrary for Hig {
     fn alias(&self) -> &'static str {
@@ -112,6 +117,7 @@ impl ForgeLibrary for Hig {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement> {
+        self.active.set(view.id());
         match node.element.name.as_str() {
             "Button" => {
                 let mut b = MacButton::new(key.to_string()).label(prop_str(node, "label", view));
@@ -923,12 +929,23 @@ impl ForgeLibrary for Hig {
             _ => None,
         }
     }
+
+    /// Proxies and input states of nodes that left the tree drop here.
+    fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+        self.views.borrow_mut().sweep(view);
+        self.inputs.borrow_mut().sweep(view);
+    }
+
+    fn reset_view(&self, view: u64) {
+        self.views.borrow_mut().reset(view);
+        self.inputs.borrow_mut().reset(view);
+    }
 }
 
 impl Hig {
     fn child_view(&self, child: &Node, key: &str, cx: &mut Context<ForgeView>) -> AnyView {
-        if let Some(v) = VIEWS.with(|views| views.borrow().get(key).cloned()) {
-            return v;
+        if let Some(v) = self.views.borrow_mut().get(self.active.get(), key) {
+            return v.clone();
         }
         let node = child.clone();
         let k = key.to_owned();
@@ -940,7 +957,9 @@ impl Hig {
                 key: k,
             })
             .into();
-        VIEWS.with(|views| views.borrow_mut().insert(key.to_owned(), v.clone()));
+        self.views
+            .borrow_mut()
+            .insert(self.active.get(), key, v.clone());
         v
     }
 
@@ -974,8 +993,8 @@ impl Hig {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Entity<InputState> {
-        if let Some(e) = INPUTS.with(|i| i.borrow().get(key).cloned()) {
-            return e;
+        if let Some(e) = self.inputs.borrow_mut().get(self.active.get(), key) {
+            return e.clone();
         }
         let value = prop_str(node, "value", view);
         let state = cx.new(|cx| {
@@ -985,7 +1004,9 @@ impl Hig {
             }
             s
         });
-        INPUTS.with(|i| i.borrow_mut().insert(key.to_owned(), state.clone()));
+        self.inputs
+            .borrow_mut()
+            .insert(self.active.get(), key, state.clone());
         state
     }
 }
