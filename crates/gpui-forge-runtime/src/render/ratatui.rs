@@ -2833,7 +2833,8 @@ impl ForgeView {
                 let mut heights: Vec<u16> = Vec::new();
                 let mut y = area.y;
                 for (i, kid) in kids.iter().enumerate() {
-                    let h = Self::style_num(&kid.style, "height")
+                    let h = self
+                        .style_num(&kid.style, "height")
                         .map(|(v, _)| v.clamp(1.0, MAX_VIRTUAL_DIM) as u16)
                         .unwrap_or(3);
                     let zstart = self.zones.len();
@@ -3413,34 +3414,45 @@ impl ForgeView {
     }
 
     /// A style entry's numeric value and unit — `"40px"`, `30%`, `2fr` or a
-    /// bare number all parse. The unit picks the `Constraint` kind.
-    fn style_num(entries: &forge_spec::Entries, name: &str) -> Option<(f64, Option<Unit>)> {
+    /// bare number all parse. Bound and interpolated values resolve through
+    /// `lookup` first, so a bound string still picks up its unit. The unit
+    /// picks the `Constraint` kind.
+    fn style_num(&self, entries: &forge_spec::Entries, name: &str) -> Option<(f64, Option<Unit>)> {
         entries
             .iter()
             .find(|(k, _)| k == name)
             .and_then(|(_, v)| match v {
                 Value::Number { value, unit } => Some((*value, *unit)),
-                Value::String(s) => {
-                    let s = s.trim();
-                    let (num, unit) = if let Some(n) = s.strip_suffix("px") {
-                        (n, Some(Unit::Px))
-                    } else if let Some(n) = s.strip_suffix('%') {
-                        (n, Some(Unit::Percent))
-                    } else if let Some(n) = s.strip_suffix("fr") {
-                        (n, Some(Unit::Fr))
-                    } else {
-                        (s, None)
-                    };
-                    num.trim().parse::<f64>().ok().map(|v| (v, unit))
-                }
+                Value::String(s) => Self::num_unit(s),
+                Value::Binding { path, .. } => match self.lookup(path) {
+                    Some(Json::Number(n)) => n.as_f64().map(|v| (v, None)),
+                    Some(Json::String(s)) => Self::num_unit(s),
+                    _ => None,
+                },
+                Value::Interpolated(_) => Self::num_unit(&self.text_of(v)),
                 _ => None,
             })
+    }
+
+    /// `"40px"`, `"30%"`, `"2fr"` or a bare number string → value and unit.
+    fn num_unit(s: &str) -> Option<(f64, Option<Unit>)> {
+        let s = s.trim();
+        let (num, unit) = if let Some(n) = s.strip_suffix("px") {
+            (n, Some(Unit::Px))
+        } else if let Some(n) = s.strip_suffix('%') {
+            (n, Some(Unit::Percent))
+        } else if let Some(n) = s.strip_suffix("fr") {
+            (n, Some(Unit::Fr))
+        } else {
+            (s, None)
+        };
+        num.trim().parse::<f64>().ok().map(|v| (v, unit))
     }
 
     /// The `Constraint` one child earns along `dir`: an explicit `width` or
     /// `height` fixes it. `min`/`max` bound it and `flex` shares the
     /// leftover. A child with none of them takes an equal `Fill` share.
-    fn child_constraint(node: &Node, dir: Direction) -> Constraint {
+    fn child_constraint(&self, node: &Node, dir: Direction) -> Constraint {
         let (size, min, max) = if dir == Direction::Horizontal {
             ("width", "min-width", "max-width")
         } else {
@@ -3454,20 +3466,20 @@ impl ForgeView {
         {
             return Constraint::Length((*value).max(0.0) as u16);
         }
-        if let Some((v, unit)) = Self::style_num(&node.style, size) {
+        if let Some((v, unit)) = self.style_num(&node.style, size) {
             return match unit {
                 Some(Unit::Percent) => Constraint::Percentage(v as u16),
                 Some(Unit::Fr) => fill(v),
                 _ => Constraint::Length(v as u16),
             };
         }
-        if let Some((v, _)) = Self::style_num(&node.style, min) {
+        if let Some((v, _)) = self.style_num(&node.style, min) {
             return Constraint::Min(v as u16);
         }
-        if let Some((v, _)) = Self::style_num(&node.style, max) {
+        if let Some((v, _)) = self.style_num(&node.style, max) {
             return Constraint::Max(v as u16);
         }
-        if let Some((v, _)) = Self::style_num(&node.style, "flex") {
+        if let Some((v, _)) = self.style_num(&node.style, "flex") {
             return fill(v);
         }
         Constraint::Fill(1)
@@ -3487,7 +3499,7 @@ impl ForgeView {
         let expanded = self.expand_kids(&node.children);
         let constraints: Vec<Constraint> = expanded
             .iter()
-            .map(|c| Self::child_constraint(c, dir))
+            .map(|c| self.child_constraint(c, dir))
             .collect();
         let chunks = Layout::default()
             .direction(dir)
