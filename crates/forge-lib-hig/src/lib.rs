@@ -58,8 +58,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
-
-
 /// A `ForgeView`-hosted entity that re-renders one doc child inside an
 /// adapter slot — avoids re-entering `ForgeView` mid-render.
 pub struct HigProxy {

@@ -44,9 +44,7 @@ mod pdf {
     pub struct Pdf {
         /// `ForgeView::id` of the view currently rendering — partition key.
         active: Cell<u64>,
-        viewers: RefCell<
-            KeyedCache<(std::path::PathBuf, Entity<gpui_pdf::PdfView>)>,
-        >,
+        viewers: RefCell<KeyedCache<(std::path::PathBuf, Entity<gpui_pdf::PdfView>)>>,
         assets: Option<AssetResolver>,
     }
 
@@ -146,9 +144,11 @@ mod pdf {
         /// A `Viewer` node that left the tree gets `release()` before the
         /// entity drops — the atlas textures are not freed otherwise.
         fn end_frame(&self, view: u64, window: &mut Window, cx: &mut Context<ForgeView>) {
-            self.viewers.borrow_mut().sweep_with(view, |_, (_, entity)| {
-                entity.update(cx, |v, cx| v.release(window, cx));
-            });
+            self.viewers
+                .borrow_mut()
+                .sweep_with(view, |_, (_, entity)| {
+                    entity.update(cx, |v, cx| v.release(window, cx));
+                });
         }
 
         fn reset_view(&self, view: u64) {
@@ -169,8 +169,7 @@ mod whiteboard {
     /// `scene`/`read_only` change.
     /// `(view, key) → (scene_json, read_only, board)` — rebuilt when either
     /// prop changes, dropped when the node leaves the tree or the view resets.
-    type BoardCache =
-        RefCell<KeyedCache<(String, bool, Entity<gpui_whiteboard::WhiteboardView>)>>;
+    type BoardCache = RefCell<KeyedCache<(String, bool, Entity<gpui_whiteboard::WhiteboardView>)>>;
 
     #[derive(Default)]
     pub struct Whiteboard {
@@ -242,11 +241,7 @@ mod whiteboard {
                         let scene = gpui_whiteboard::Scene::from_json(&scene_json);
                         let board = cx.new(|cx| {
                             if read_only {
-                                gpui_whiteboard::WhiteboardView::new_read_only(
-                                    scene,
-                                    style(),
-                                    cx,
-                                )
+                                gpui_whiteboard::WhiteboardView::new_read_only(scene, style(), cx)
                             } else {
                                 gpui_whiteboard::WhiteboardView::new(scene, style(), cx)
                             }
@@ -359,8 +354,7 @@ mod math {
                         .get(&key)
                         .map(|r| (r.image.clone(), r.width, r.height));
                     let (image, width, height) = hit.or_else(|| {
-                        let r =
-                            ratex_gpui::render::render_latex(&src, size, scale, color)?;
+                        let r = ratex_gpui::render::render_latex(&src, size, scale, color)?;
                         if (r.width * r.height) as f64 > TEX_PIXEL_BUDGET {
                             return None;
                         }
@@ -372,12 +366,7 @@ mod math {
                         cache.insert(key, r);
                         Some(out)
                     })?;
-                    Some(
-                        img(image)
-                            .w(px(width))
-                            .h(px(height))
-                            .into_any_element(),
-                    )
+                    Some(img(image).w(px(width)).h(px(height)).into_any_element())
                 }
                 "Editor" => {
                     let editor = self

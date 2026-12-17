@@ -391,11 +391,7 @@ impl ForgeView {
 
     /// `resolve_contained` plus a size cap — for loaders that buffer the
     /// whole file, so a huge file in the project dir cannot exhaust memory.
-    pub fn resolve_contained_sized(
-        &self,
-        src: &str,
-        max_bytes: u64,
-    ) -> Option<std::path::PathBuf> {
+    pub fn resolve_contained_sized(&self, src: &str, max_bytes: u64) -> Option<std::path::PathBuf> {
         let path = self.resolve_contained(src)?;
         let len = path.metadata().ok()?.len();
         (len <= max_bytes).then_some(path)
@@ -1209,21 +1205,24 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _input, event: &guise::input::TextInputEvent, cx| {
-                            let text = match event {
-                                guise::input::TextInputEvent::Change(t) => t.clone(),
-                                _ => return,
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(path) = &binding {
-                                view.write(path, Json::String(text.clone()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _input, event: &guise::input::TextInputEvent, cx| {
+                                let text = match event {
+                                    guise::input::TextInputEvent::Change(t) => t.clone(),
+                                    _ => return,
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(path) = &binding {
+                                    view.write(path, Json::String(text.clone()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1256,18 +1255,21 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _select, event: &guise::input::SelectEvent, cx| {
-                            let value = options.get(event.0).cloned().unwrap_or_default();
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(path) = &binding {
-                                view.write(path, Json::String(value.clone()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _select, event: &guise::input::SelectEvent, cx| {
+                                let value = options.get(event.0).cloned().unwrap_or_default();
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(path) = &binding {
+                                    view.write(path, Json::String(value.clone()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1580,17 +1582,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::SliderEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::from(e.0), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::SliderEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::from(e.0), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1623,21 +1628,24 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::RangeSliderEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(
-                                    p,
-                                    Json::Array(vec![Json::from(e.0.0), Json::from(e.0.1)]),
-                                    cx,
-                                );
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::RangeSliderEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(
+                                        p,
+                                        Json::Array(vec![Json::from(e.0.0), Json::from(e.0.1)]),
+                                        cx,
+                                    );
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1673,17 +1681,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::NumberInputEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::from(e.0), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::NumberInputEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::from(e.0), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1720,21 +1731,24 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::PasswordInputEvent, cx| {
-                            let text = match e {
-                                guise::input::PasswordInputEvent::Change(t)
-                                | guise::input::PasswordInputEvent::Submit(t) => t.clone(),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(text), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::PasswordInputEvent, cx| {
+                                let text = match e {
+                                    guise::input::PasswordInputEvent::Change(t)
+                                    | guise::input::PasswordInputEvent::Submit(t) => t.clone(),
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(text), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1761,21 +1775,24 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::PinInputEvent, cx| {
-                            let text = match e {
-                                guise::input::PinInputEvent::Change(t)
-                                | guise::input::PinInputEvent::Complete(t) => t.clone(),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(text), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::PinInputEvent, cx| {
+                                let text = match e {
+                                    guise::input::PinInputEvent::Change(t)
+                                    | guise::input::PinInputEvent::Complete(t) => t.clone(),
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(text), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1823,17 +1840,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::TextAreaEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(e.0.clone()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::TextAreaEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(e.0.clone()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1878,23 +1898,26 @@ impl ForgeView {
                     }
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::TagsInputEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(
-                                    p,
-                                    Json::Array(
-                                        e.0.iter().map(|s| Json::String(s.clone())).collect(),
-                                    ),
-                                    cx,
-                                );
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::TagsInputEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(
+                                        p,
+                                        Json::Array(
+                                            e.0.iter().map(|s| Json::String(s.clone())).collect(),
+                                        ),
+                                        cx,
+                                    );
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1933,18 +1956,21 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::ComboboxEvent, cx| {
-                            let value = strings.get(e.0).cloned().unwrap_or_default();
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(value), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::ComboboxEvent, cx| {
+                                let value = strings.get(e.0).cloned().unwrap_or_default();
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(value), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -1983,21 +2009,24 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::AutocompleteEvent, cx| {
-                            let text = match e {
-                                guise::input::AutocompleteEvent::Change(t)
-                                | guise::input::AutocompleteEvent::Commit(t) => t.clone(),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(text), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::AutocompleteEvent, cx| {
+                                let text = match e {
+                                    guise::input::AutocompleteEvent::Change(t)
+                                    | guise::input::AutocompleteEvent::Commit(t) => t.clone(),
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(text), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2033,17 +2062,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::ColorInputEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(e.0.to_string()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::ColorInputEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(e.0.to_string()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2085,26 +2117,31 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::DatePickerEvent, cx| {
-                            let value = match e {
-                                guise::input::DatePickerEvent::Selected(d) => {
-                                    Json::String(format!("{}", d))
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::DatePickerEvent, cx| {
+                                let value = match e {
+                                    guise::input::DatePickerEvent::Selected(d) => {
+                                        Json::String(format!("{}", d))
+                                    }
+                                    guise::input::DatePickerEvent::Range(a, b) => {
+                                        Json::Array(vec![
+                                            Json::String(format!("{}", a)),
+                                            Json::String(format!("{}", b)),
+                                        ])
+                                    }
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
                                 }
-                                guise::input::DatePickerEvent::Range(a, b) => Json::Array(vec![
-                                    Json::String(format!("{}", a)),
-                                    Json::String(format!("{}", b)),
-                                ]),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, value, cx);
-                            }
-                        },
-                    ));
+                                if let Some(p) = &binding {
+                                    view.write(p, value, cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2143,17 +2180,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::TimePickerEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(e.0.format_24()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::TimePickerEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(e.0.format_24()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2188,22 +2228,25 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::FileInputEvent, cx| {
-                            let joined =
-                                e.0.iter()
-                                    .map(|p| p.display().to_string())
-                                    .collect::<Vec<_>>()
-                                    .join(";");
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(joined), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::FileInputEvent, cx| {
+                                let joined =
+                                    e.0.iter()
+                                        .map(|p| p.display().to_string())
+                                        .collect::<Vec<_>>()
+                                        .join(";");
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(joined), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2226,18 +2269,21 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::SegmentedControlEvent, cx| {
-                            let value = strings.get(e.0).cloned().unwrap_or_default();
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(value), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::SegmentedControlEvent, cx| {
+                                let value = strings.get(e.0).cloned().unwrap_or_default();
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(value), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2270,26 +2316,31 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::input::TransferEvent, cx| {
-                            let names: Vec<Json> = e
-                                .0
-                                .iter()
-                                .map(|i| {
-                                    Json::String(
-                                        strings.get(*i).cloned().unwrap_or_else(|| i.to_string()),
-                                    )
-                                })
-                                .collect();
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::Array(names), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::input::TransferEvent, cx| {
+                                let names: Vec<Json> =
+                                    e.0.iter()
+                                        .map(|i| {
+                                            Json::String(
+                                                strings
+                                                    .get(*i)
+                                                    .cloned()
+                                                    .unwrap_or_else(|| i.to_string()),
+                                            )
+                                        })
+                                        .collect();
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::Array(names), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2655,24 +2706,27 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::data::TabBarEvent, cx| {
-                            let value = match e {
-                                guise::data::TabBarEvent::Select(i)
-                                | guise::data::TabBarEvent::Close(i) => {
-                                    strings.get(*i).cloned().unwrap_or_default()
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::data::TabBarEvent, cx| {
+                                let value = match e {
+                                    guise::data::TabBarEvent::Select(i)
+                                    | guise::data::TabBarEvent::Close(i) => {
+                                        strings.get(*i).cloned().unwrap_or_default()
+                                    }
+                                    guise::data::TabBarEvent::Add => String::new(),
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
                                 }
-                                guise::data::TabBarEvent::Add => String::new(),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(value.clone()), cx);
-                            }
-                        },
-                    ));
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(value.clone()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2761,23 +2815,26 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::data::TableViewEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                let sel = match e {
-                                    guise::data::TableViewEvent::SelectionChanged(ix) => {
-                                        ix.iter().map(|i| Json::from(*i)).collect::<Vec<Json>>()
-                                    }
-                                    _ => Vec::new(),
-                                };
-                                view.write(p, Json::Array(sel), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::data::TableViewEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    let sel = match e {
+                                        guise::data::TableViewEvent::SelectionChanged(ix) => {
+                                            ix.iter().map(|i| Json::from(*i)).collect::<Vec<Json>>()
+                                        }
+                                        _ => Vec::new(),
+                                    };
+                                    view.write(p, Json::Array(sel), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2834,23 +2891,28 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::data::TreeViewEvent, cx| {
-                            let value = match e {
-                                guise::data::TreeViewEvent::Selected(id)
-                                | guise::data::TreeViewEvent::Activated(id)
-                                | guise::data::TreeViewEvent::Toggled(id, _)
-                                | guise::data::TreeViewEvent::ContextMenu(id, _) => id.to_string(),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(value.clone()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::data::TreeViewEvent, cx| {
+                                let value = match e {
+                                    guise::data::TreeViewEvent::Selected(id)
+                                    | guise::data::TreeViewEvent::Activated(id)
+                                    | guise::data::TreeViewEvent::Toggled(id, _)
+                                    | guise::data::TreeViewEvent::ContextMenu(id, _) => {
+                                        id.to_string()
+                                    }
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(value.clone()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2882,22 +2944,25 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::data::DataViewEvent, cx| {
-                            let value = match e {
-                                guise::data::DataViewEvent::Selected(i) => {
-                                    strings.get(*i).cloned().unwrap_or_default()
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::data::DataViewEvent, cx| {
+                                let value = match e {
+                                    guise::data::DataViewEvent::Selected(i) => {
+                                        strings.get(*i).cloned().unwrap_or_default()
+                                    }
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
                                 }
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(value.clone()), cx);
-                            }
-                        },
-                    ));
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(value.clone()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -2978,17 +3043,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::nav::PaginationEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::from(e.0), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::nav::PaginationEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::from(e.0), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -3073,17 +3141,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::nav::NavigationMenuEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(e.0.to_string()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::nav::NavigationMenuEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(e.0.to_string()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -3686,21 +3757,24 @@ impl ForgeView {
                     }
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::overlay::TourEvent, cx| {
-                            let v = match e {
-                                guise::overlay::TourEvent::Step(i) => *i as i64,
-                                _ => -1,
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::from(v), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::overlay::TourEvent, cx| {
+                                let v = match e {
+                                    guise::overlay::TourEvent::Step(i) => *i as i64,
+                                    _ => -1,
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::from(v), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4023,9 +4097,9 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::SplitPanelEvent, cx| {
+                    self.push_sub(
+                        key,
+                        cx.subscribe(&entity, move |view, _w, e: &guise::SplitPanelEvent, cx| {
                             let v = match e {
                                 guise::SplitPanelEvent::Resized(r) => *r as f64,
                             };
@@ -4035,8 +4109,8 @@ impl ForgeView {
                             if let Some(p) = &binding {
                                 view.write(p, Json::from(v), cx);
                             }
-                        },
-                    ));
+                        }),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4068,17 +4142,17 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::CarouselEvent, cx| {
+                    self.push_sub(
+                        key,
+                        cx.subscribe(&entity, move |view, _w, e: &guise::CarouselEvent, cx| {
                             for (name, args) in &calls {
                                 view.fire_call(name, args.clone(), cx);
                             }
                             if let Some(p) = &binding {
                                 view.write(p, Json::from(e.0), cx);
                             }
-                        },
-                    ));
+                        }),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4108,21 +4182,26 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::markdown::MarkdownEditorEvent, cx| {
-                            let text = match e {
-                                guise::markdown::MarkdownEditorEvent::Change(t)
-                                | guise::markdown::MarkdownEditorEvent::LinkClick(t) => t.clone(),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(text), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::markdown::MarkdownEditorEvent, cx| {
+                                let text = match e {
+                                    guise::markdown::MarkdownEditorEvent::Change(t)
+                                    | guise::markdown::MarkdownEditorEvent::LinkClick(t) => {
+                                        t.clone()
+                                    }
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(text), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4162,21 +4241,24 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::editor::EditorEvent, cx| {
-                            let text = match e {
-                                guise::editor::EditorEvent::Change(t)
-                                | guise::editor::EditorEvent::Run(t) => t.clone(),
-                            };
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(text), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::editor::EditorEvent, cx| {
+                                let text = match e {
+                                    guise::editor::EditorEvent::Change(t)
+                                    | guise::editor::EditorEvent::Run(t) => t.clone(),
+                                };
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(text), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4239,9 +4321,9 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::WebViewEvent, cx| {
+                    self.push_sub(
+                        key,
+                        cx.subscribe(&entity, move |view, _w, e: &guise::WebViewEvent, cx| {
                             let text = match e {
                                 guise::WebViewEvent::TitleChanged(t)
                                 | guise::WebViewEvent::UrlChanged(t)
@@ -4254,8 +4336,8 @@ impl ForgeView {
                             if let Some(p) = &binding {
                                 view.write(p, Json::String(text.clone()), cx);
                             }
-                        },
-                    ));
+                        }),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4479,9 +4561,9 @@ impl ForgeView {
                             .map(|e| (e.to_string(), self.events_for(node, e)))
                             .collect();
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::AIComposerEvent, cx| {
+                    self.push_sub(
+                        key,
+                        cx.subscribe(&entity, move |view, _w, e: &guise::AIComposerEvent, cx| {
                             let (event, text) = match e {
                                 guise::AIComposerEvent::Submit(t) => ("submit", t.clone()),
                                 guise::AIComposerEvent::Change(t) => ("change", t.clone()),
@@ -4500,8 +4582,8 @@ impl ForgeView {
                                     view.write(p, Json::String(text), cx);
                                 }
                             }
-                        },
-                    ));
+                        }),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4535,17 +4617,20 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "change");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::AIModelPickerEvent, cx| {
-                            for (name, args) in &calls {
-                                view.fire_call(name, args.clone(), cx);
-                            }
-                            if let Some(p) = &binding {
-                                view.write(p, Json::String(e.0.id.clone()), cx);
-                            }
-                        },
-                    ));
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::AIModelPickerEvent, cx| {
+                                for (name, args) in &calls {
+                                    view.fire_call(name, args.clone(), cx);
+                                }
+                                if let Some(p) = &binding {
+                                    view.write(p, Json::String(e.0.id.clone()), cx);
+                                }
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4584,9 +4669,9 @@ impl ForgeView {
                     });
                     let calls = self.events_for(node, "open");
                     let binding = Self::binding_of(node, "value");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::AIChatViewEvent, cx| {
+                    self.push_sub(
+                        key,
+                        cx.subscribe(&entity, move |view, _w, e: &guise::AIChatViewEvent, cx| {
                             let guise::AIChatViewEvent::OpenSource(turn, source) = *e;
                             for (name, args) in &calls {
                                 view.fire_call(name, args.clone(), cx);
@@ -4601,8 +4686,8 @@ impl ForgeView {
                                     cx,
                                 );
                             }
-                        },
-                    ));
+                        }),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4624,9 +4709,9 @@ impl ForgeView {
                     let calls = self.events_for(node, "change");
                     let temp_binding = Self::binding_of(node, "temperature");
                     let tokens_binding = Self::binding_of(node, "max_tokens");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::AISettingsEvent, cx| {
+                    self.push_sub(
+                        key,
+                        cx.subscribe(&entity, move |view, _w, e: &guise::AISettingsEvent, cx| {
                             for (name, args) in &calls {
                                 view.fire_call(name, args.clone(), cx);
                             }
@@ -4642,8 +4727,8 @@ impl ForgeView {
                                     }
                                 }
                             }
-                        },
-                    ));
+                        }),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()
@@ -4744,27 +4829,30 @@ impl ForgeView {
                     let search_calls = self.events_for(node, "search");
                     let binding = Self::binding_of(node, "value");
                     let search_binding = Self::binding_of(node, "query");
-                    self.push_sub(key, cx.subscribe(
-                        &entity,
-                        move |view, _w, e: &guise::settings::SettingsViewEvent, cx| match e {
-                            guise::settings::SettingsViewEvent::PageChanged(id) => {
-                                for (name, args) in &calls {
-                                    view.fire_call(name, args.clone(), cx);
+                    self.push_sub(
+                        key,
+                        cx.subscribe(
+                            &entity,
+                            move |view, _w, e: &guise::settings::SettingsViewEvent, cx| match e {
+                                guise::settings::SettingsViewEvent::PageChanged(id) => {
+                                    for (name, args) in &calls {
+                                        view.fire_call(name, args.clone(), cx);
+                                    }
+                                    if let Some(p) = &binding {
+                                        view.write(p, Json::String(id.to_string()), cx);
+                                    }
                                 }
-                                if let Some(p) = &binding {
-                                    view.write(p, Json::String(id.to_string()), cx);
+                                guise::settings::SettingsViewEvent::Search(q) => {
+                                    for (name, args) in &search_calls {
+                                        view.fire_call(name, args.clone(), cx);
+                                    }
+                                    if let Some(p) = &search_binding {
+                                        view.write(p, Json::String(q.to_string()), cx);
+                                    }
                                 }
-                            }
-                            guise::settings::SettingsViewEvent::Search(q) => {
-                                for (name, args) in &search_calls {
-                                    view.fire_call(name, args.clone(), cx);
-                                }
-                                if let Some(p) = &search_binding {
-                                    view.write(p, Json::String(q.to_string()), cx);
-                                }
-                            }
-                        },
-                    ));
+                            },
+                        ),
+                    );
                     self.views.insert(self.view_id, key, entity.into());
                 }
                 div()

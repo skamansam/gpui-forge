@@ -1975,7 +1975,15 @@ fn create_project(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Fo
     );
     shared.borrow_mut().file = None;
     shared.borrow_mut().dir = None;
-    load_source(view, &format!("{name}.forge.yaml"), &doc, None, &shared, true, cx);
+    load_source(
+        view,
+        &format!("{name}.forge.yaml"),
+        &doc,
+        None,
+        &shared,
+        true,
+        cx,
+    );
     view.update_state(
         &parse_path("studio.project").unwrap(),
         Json::String(String::new()),

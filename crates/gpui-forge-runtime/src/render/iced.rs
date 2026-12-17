@@ -336,11 +336,7 @@ impl ForgeView {
 
     /// `resolve_contained` plus a size cap — for loaders that buffer the
     /// whole file, so a huge file in the project dir cannot exhaust memory.
-    pub fn resolve_contained_sized(
-        &self,
-        src: &str,
-        max_bytes: u64,
-    ) -> Option<std::path::PathBuf> {
+    pub fn resolve_contained_sized(&self, src: &str, max_bytes: u64) -> Option<std::path::PathBuf> {
         let path = self.resolve_contained(src)?;
         let len = path.metadata().ok()?.len();
         (len <= max_bytes).then_some(path)

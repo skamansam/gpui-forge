@@ -73,9 +73,7 @@ struct DepthGuard<'a, R> {
     overshoot: Option<Span>,
 }
 
-impl<'input, R: SpannedEventReceiver<'input>> SpannedEventReceiver<'input>
-    for DepthGuard<'_, R>
-{
+impl<'input, R: SpannedEventReceiver<'input>> SpannedEventReceiver<'input> for DepthGuard<'_, R> {
     fn on_event(&mut self, ev: Event<'input>, span: Span) {
         match ev {
             Event::SequenceStart(..) | Event::MappingStart(..) => {
@@ -100,7 +98,10 @@ pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagn
     if src.len() > MAX_SRC_LEN {
         return Err(Diagnostic::new(
             Pos { line: 1, col: 1 },
-            format!("document exceeds the {} MiB limit", MAX_SRC_LEN / (1024 * 1024)),
+            format!(
+                "document exceeds the {} MiB limit",
+                MAX_SRC_LEN / (1024 * 1024)
+            ),
         ));
     }
     let map_err = |e: saphyr_parser::ScanError| {
@@ -350,7 +351,11 @@ fn convert_at(
             ));
         }
         *budget -= text.len();
-        Ok(YNode::Scalar(Scalar { text, quoting, pos: at }))
+        Ok(YNode::Scalar(Scalar {
+            text,
+            quoting,
+            pos: at,
+        }))
     };
     match &node.data {
         YamlDataOwned::Representation(text, style, tag) => {

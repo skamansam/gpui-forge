@@ -818,7 +818,12 @@ impl ForgeView {
             "Input" => {
                 let binding = Self::binding_of(node, "value");
                 if self.inputs.contains_key(self.view_id, key) {
-                    return self.inputs.get(self.view_id, key).unwrap().clone().into_any_element();
+                    return self
+                        .inputs
+                        .get(self.view_id, key)
+                        .unwrap()
+                        .clone()
+                        .into_any_element();
                 }
                 let field = cx.new(::bezel::ui::input::TextField::new);
                 if let Some(path) = binding {

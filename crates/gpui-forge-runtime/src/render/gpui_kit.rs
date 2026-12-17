@@ -420,7 +420,9 @@ fn drain_tui_outbox(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
                 if TUI_PANE_CALLS.contains(&name.as_str()) {
                     view.fire_call(&name, args, cx);
                 } else {
-                    view.report(format!("pane call `{name}` dropped: not a pane-control hook"));
+                    view.report(format!(
+                        "pane call `{name}` dropped: not a pane-control hook"
+                    ));
                 }
             }
             TuiOut::State(state) => {
@@ -2099,10 +2101,9 @@ impl ForgeView {
             .with_size(size("small"))
             .on_click(move |_, _, cx| {
                 preview.update(cx, |view, cx| {
-                    let (Ok(p_path), Ok(p_val)) = (
-                        parse_path("vars_add.path"),
-                        parse_path("vars_add.value"),
-                    ) else {
+                    let (Ok(p_path), Ok(p_val)) =
+                        (parse_path("vars_add.path"), parse_path("vars_add.value"))
+                    else {
                         return;
                     };
                     let path = get_path(view.state(), &p_path)
@@ -2118,8 +2119,7 @@ impl ForgeView {
                     }
                     match parse_path(&path) {
                         Ok(p) => {
-                            let parsed =
-                                serde_json::from_str(&val).unwrap_or(Json::String(val));
+                            let parsed = serde_json::from_str(&val).unwrap_or(Json::String(val));
                             view.update_state(&p, parsed, cx);
                         }
                         Err(e) => view.report(format!("vars add: {e}")),
@@ -5508,11 +5508,7 @@ impl ForgeView {
 
     /// `resolve_contained` plus a size cap — for loaders that buffer the
     /// whole file, so a huge file in the project dir cannot exhaust memory.
-    pub fn resolve_contained_sized(
-        &self,
-        src: &str,
-        max_bytes: u64,
-    ) -> Option<std::path::PathBuf> {
+    pub fn resolve_contained_sized(&self, src: &str, max_bytes: u64) -> Option<std::path::PathBuf> {
         let path = self.resolve_contained(src)?;
         let len = path.metadata().ok()?.len();
         (len <= max_bytes).then_some(path)
@@ -8298,23 +8294,26 @@ impl ForgeView {
                                 cx,
                             )
                         });
-                        self.push_sub("theme_select", cx.subscribe(
-                            &state,
-                            |_this, _state, event: &SelectEvent<Options>, cx| {
-                                use gpui_kit::component::theme::{Theme, ThemeMode};
-                                if let SelectEvent::Confirm(Some(value)) = event {
-                                    Theme::change(
-                                        if value.as_ref() == "Dark" {
-                                            ThemeMode::Dark
-                                        } else {
-                                            ThemeMode::Light
-                                        },
-                                        None,
-                                        cx,
-                                    );
-                                }
-                            },
-                        ));
+                        self.push_sub(
+                            "theme_select",
+                            cx.subscribe(
+                                &state,
+                                |_this, _state, event: &SelectEvent<Options>, cx| {
+                                    use gpui_kit::component::theme::{Theme, ThemeMode};
+                                    if let SelectEvent::Confirm(Some(value)) = event {
+                                        Theme::change(
+                                            if value.as_ref() == "Dark" {
+                                                ThemeMode::Dark
+                                            } else {
+                                                ThemeMode::Light
+                                            },
+                                            None,
+                                            cx,
+                                        );
+                                    }
+                                },
+                            ),
+                        );
                         self.theme_select = Some(state.clone());
                         state
                     }

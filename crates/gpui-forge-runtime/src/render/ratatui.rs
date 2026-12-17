@@ -360,11 +360,7 @@ impl ForgeView {
 
     /// `resolve_contained` plus a size cap — for loaders that buffer or
     /// decode the whole file, so a huge file cannot exhaust memory.
-    pub fn resolve_contained_sized(
-        &self,
-        src: &str,
-        max_bytes: u64,
-    ) -> Option<std::path::PathBuf> {
+    pub fn resolve_contained_sized(&self, src: &str, max_bytes: u64) -> Option<std::path::PathBuf> {
         let path = self.resolve_contained(src)?;
         let len = path.metadata().ok()?.len();
         (len <= max_bytes).then_some(path)
@@ -3082,12 +3078,8 @@ impl ForgeView {
                         return Some(lines.clone());
                     }
                     let img = image::open(&file).ok()?;
-                    let rgba = image::imageops::resize(
-                        &img,
-                        w,
-                        h,
-                        image::imageops::FilterType::Triangle,
-                    );
+                    let rgba =
+                        image::imageops::resize(&img, w, h, image::imageops::FilterType::Triangle);
                     let mut lines = Vec::new();
                     for y in (0..h).step_by(2) {
                         let mut spans = Vec::new();

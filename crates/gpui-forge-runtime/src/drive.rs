@@ -340,12 +340,7 @@ fn auth_ok(v: &Json, token: &str) -> bool {
 /// One connection — one JSON line in, one reply line out. Read and write
 /// time out so a connect-and-hang probe cannot leak threads. Bad auth backs
 /// off harder with each failure across the process.
-fn conn(
-    stream: TcpStream,
-    tx: mpsc::Sender<DriveReq>,
-    token: &str,
-    fails: &AtomicUsize,
-) {
+fn conn(stream: TcpStream, tx: mpsc::Sender<DriveReq>, token: &str, fails: &AtomicUsize) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let mut writer = match stream.try_clone() {
@@ -459,8 +454,7 @@ pub fn targets() -> Vec<Target> {
 /// Client half — send one command, read one reply line.
 pub fn send(target: &Target, cmd: Json) -> Result<Json, String> {
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), target.port);
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(2))
-    .map_err(|e| {
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(2)).map_err(|e| {
         // Connection refused means the file outlived the app — clean it.
         let _ = std::fs::remove_file(&target.file);
         format!("cannot reach {}: {e}", target.app)

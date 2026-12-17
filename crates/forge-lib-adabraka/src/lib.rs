@@ -3975,7 +3975,6 @@ impl ForgeLibrary for Adabraka {
         self.toasted.borrow_mut().reset(view);
         self.subs.borrow_mut().retain(|(v, _), _| *v != view);
     }
-
 }
 
 // A fixed dark palette matching the host's scheme — primitive divs need

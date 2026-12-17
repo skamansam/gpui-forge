@@ -340,31 +340,32 @@ impl Ely {
             let changes = calls_for(view, node, "change");
             let submits = calls_for(view, node, "submit");
             if path.is_some() || !changes.is_empty() || !submits.is_empty() {
-                let sub = cx.subscribe(
-                    &state,
-                    move |view, entity, event: &InputEvent, cx| match event {
-                        InputEvent::Changed => {
-                            let text = entity.read(cx).text().to_string();
-                            if let Some(path) = &path {
-                                view.update_state(path, Json::String(text.clone()), cx);
+                let sub =
+                    cx.subscribe(
+                        &state,
+                        move |view, entity, event: &InputEvent, cx| match event {
+                            InputEvent::Changed => {
+                                let text = entity.read(cx).text().to_string();
+                                if let Some(path) = &path {
+                                    view.update_state(path, Json::String(text.clone()), cx);
+                                }
+                                for (name, args) in &changes {
+                                    let mut a = args.clone();
+                                    a.push(text.clone());
+                                    view.fire_call(name, a, cx);
+                                }
                             }
-                            for (name, args) in &changes {
-                                let mut a = args.clone();
-                                a.push(text.clone());
-                                view.fire_call(name, a, cx);
+                            InputEvent::Submit => {
+                                let text = entity.read(cx).text().to_string();
+                                for (name, args) in &submits {
+                                    let mut a = args.clone();
+                                    a.push(text.clone());
+                                    view.fire_call(name, a, cx);
+                                }
                             }
-                        }
-                        InputEvent::Submit => {
-                            let text = entity.read(cx).text().to_string();
-                            for (name, args) in &submits {
-                                let mut a = args.clone();
-                                a.push(text.clone());
-                                view.fire_call(name, a, cx);
-                            }
-                        }
-                        _ => {}
-                    },
-                );
+                            _ => {}
+                        },
+                    );
                 self.push_sub(key, sub);
             }
         }
@@ -763,7 +764,10 @@ fn launch_of(node: &Node) -> ely_terminal::Launch {
 /// The schemes `ExternalLink` may open — web and mail only.
 fn link_scheme_allowed(url: &str) -> bool {
     matches!(
-        url.split(':').next().map(str::to_ascii_lowercase).as_deref(),
+        url.split(':')
+            .next()
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
         Some("http" | "https" | "mailto")
     )
 }
@@ -4892,12 +4896,7 @@ impl ForgeLibrary for Ely {
         }
     }
 
-    fn end_frame(
-        &self,
-        view: u64,
-        _window: &mut Window,
-        _cx: &mut Context<ForgeView>,
-    ) {
+    fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
         self.texts
             .borrow_mut()
             .sweep_with(view, |k, _| self.drop_subs(view, k));
@@ -4925,7 +4924,6 @@ impl ForgeLibrary for Ely {
         self.terminals.borrow_mut().reset(view);
         self.subs.borrow_mut().retain(|(v, _), _| *v != view);
     }
-
 }
 
 fn choices(node: &Node) -> Vec<Choice> {
