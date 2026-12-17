@@ -92,9 +92,21 @@ jobs:
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         uses: ./.github/actions/linux-deps
+      # Homebrew ships no Intel bottles past Ventura — on macos-15-intel
+      # `brew install gstreamer` compiles LLVM from source and hits the
+      # 6h job limit. The upstream universal pkg installs in minutes and
+      # matches the Windows leg's 1.26 pin.
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
-        run: brew install gstreamer
+        run: |
+          set -euo pipefail
+          base=https://gstreamer.freedesktop.org/data/pkg/osx/1.26.11
+          curl -fsSLO "$base/gstreamer-1.0-1.26.11-universal.pkg"
+          curl -fsSLO "$base/gstreamer-1.0-devel-1.26.11-universal.pkg"
+          sudo installer -pkg gstreamer-1.0-1.26.11-universal.pkg -target /
+          sudo installer -pkg gstreamer-1.0-devel-1.26.11-universal.pkg -target /
+          echo "PKG_CONFIG_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "/Library/Frameworks/GStreamer.framework/Versions/1.0/bin" >> "$GITHUB_PATH"
       - name: Install GStreamer (Windows)
         if: runner.os == 'Windows'
         uses: blinemedical/setup-gstreamer@v1
@@ -193,15 +205,20 @@ jobs:
           cp dist/* "$APP/Contents/MacOS/"
           cp LICENSE NOTICE "$APP/Contents/Resources/"
 
-          # The gpui exes link Homebrew dylibs, and the gstreamer plugins
-          # the app dlopens link the same brew tree. Bundle the dep
-          # closure into Frameworks and rewrite every brew-absolute ref
+          # The gpui exes link absolute dylib paths, and the gstreamer
+          # plugins the app dlopens link the same tree. Bundle the dep
+          # closure into Frameworks and rewrite every absolute ref
           # bundle-relative: exes use @executable_path/../Frameworks,
           # Frameworks libs @loader_path, plugins @loader_path/...
           # otool + install_name_tool does dylibbundler's job in seconds —
           # a per-file dylibbundler loop costs ~an hour on 150 plugins.
-          for plugin in "$(brew --prefix gstreamer)/lib/gstreamer-1.0/"*.dylib; do
-            # Keg plugin symlinks dangle when their formula is absent —
+          # Refs are either Homebrew (/usr/local, /opt/homebrew) or the
+          # upstream pkg (/Library/Frameworks/GStreamer.framework).
+          GST_PREFIX=/Library/Frameworks/GStreamer.framework/Versions/1.0
+          [ -d "$GST_PREFIX/lib" ] || GST_PREFIX="$(brew --prefix gstreamer)"
+          for plugin in "$GST_PREFIX/lib/gstreamer-1.0/"*.dylib \
+                        "$GST_PREFIX/lib/gstreamer-1.0/"*.so; do
+            # Plugin symlinks dangle when their dep is absent —
             # libgstnice links into libnice, which is not installed.
             [ -e "$plugin" ] || continue
             # gstpython needs libpython, which nothing ships.
@@ -217,9 +234,9 @@ jobs:
                 cp "$ref" "$APP/Contents/Frameworks/" && missing=1
               fi
             done < <(otool -L "$APP/Contents/MacOS/"* \
-                "$APP/Contents/Frameworks/gstreamer-1.0/"*.dylib \
+                "$APP/Contents/Frameworks/gstreamer-1.0/"* \
                 "$APP/Contents/Frameworks/"*.dylib 2>/dev/null \
-              | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}' | sort -u)
+              | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}' | sort -u)
             [ "$missing" -eq 0 ] && break
           done
 
@@ -228,20 +245,20 @@ jobs:
               [ "${ref##*/}" = "${f##*/}" ] && continue
               install_name_tool -change "$ref" \
                 "@executable_path/../Frameworks/${ref##*/}" "$f"
-            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}')
+            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}')
           done
-          for f in "$APP/Contents/Frameworks/gstreamer-1.0/"*.dylib; do
+          for f in "$APP/Contents/Frameworks/gstreamer-1.0/"*; do
             while IFS= read -r ref; do
               [ "${ref##*/}" = "${f##*/}" ] && continue
               install_name_tool -change "$ref" "@loader_path/../${ref##*/}" "$f"
-            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}')
+            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}')
           done
           for f in "$APP/Contents/Frameworks/"*.dylib; do
             install_name_tool -id "@loader_path/${f##*/}" "$f"
             while IFS= read -r ref; do
               [ "${ref##*/}" = "${f##*/}" ] && continue
               install_name_tool -change "$ref" "@loader_path/${ref##*/}" "$f"
-            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew)\// {print $1}')
+            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}')
           done
 
           ICONSET=forge-studio.iconset
