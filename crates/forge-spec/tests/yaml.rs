@@ -741,3 +741,24 @@ root:
     ));
     assert_eq!(yaml::to_string(&doc, &Default::default()), src);
 }
+
+#[test]
+fn alias_cannot_cross_a_document_boundary() {
+    // `Parser::load` resets the anchor table per document — a leading empty
+    // document must not supply anchors for the real one.
+    let err =
+        yaml::from_str("--- &blank ''\n---\nforge: \"1.0\"\nroot: {Text: *blank}\n").unwrap_err();
+    assert!(
+        err.0
+            .iter()
+            .any(|d| d.message.contains("anchor outside its document")),
+        "{:?}",
+        err.0
+    );
+}
+
+#[test]
+fn leading_empty_document_is_still_allowed() {
+    let doc = yaml::from_str("--- ''\n---\nforge: \"1.0\"\nroot:\n  Text: hi\n");
+    assert!(doc.is_ok(), "{:?}", doc.err());
+}

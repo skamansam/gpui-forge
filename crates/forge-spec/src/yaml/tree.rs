@@ -67,23 +67,42 @@ fn pos(span: &saphyr_parser::Span) -> Pos {
 /// Wraps the document loader to count container nesting as events stream
 /// past. Past `MAX_DEPTH` it records the first offending span — the caller
 /// stops feeding events there, so the over-depth tree never materializes.
+/// It also tracks anchors per document. Feeding events by hand skips the
+/// per-document anchor reset `Parser::load` performs. An `Alias` that
+/// reaches across a document boundary would then resolve against the
+/// loader's retained table without a diagnostic.
 struct DepthGuard<'a, R> {
     inner: &'a mut R,
     depth: usize,
     overshoot: Option<Span>,
+    /// Anchor ids declared in the current document — cleared at each
+    /// `DocumentStart` like the parser's own table.
+    anchors: std::collections::HashSet<usize>,
+    /// First `Alias` that names an anchor outside its document.
+    bad_alias: Option<Span>,
 }
 
 impl<'input, R: SpannedEventReceiver<'input>> SpannedEventReceiver<'input> for DepthGuard<'_, R> {
     fn on_event(&mut self, ev: Event<'input>, span: Span) {
         match ev {
-            Event::SequenceStart(..) | Event::MappingStart(..) => {
+            Event::SequenceStart(id, _) | Event::MappingStart(id, _) => {
                 self.depth += 1;
                 if self.depth > MAX_DEPTH && self.overshoot.is_none() {
                     self.overshoot = Some(span);
                 }
+                if id != 0 {
+                    self.anchors.insert(id);
+                }
             }
             Event::SequenceEnd | Event::MappingEnd => {
                 self.depth = self.depth.saturating_sub(1);
+            }
+            Event::DocumentStart(_) => self.anchors.clear(),
+            Event::Scalar(_, _, id, _) if id != 0 => {
+                self.anchors.insert(id);
+            }
+            Event::Alias(id) if !self.anchors.contains(&id) && self.bad_alias.is_none() => {
+                self.bad_alias = Some(span);
             }
             _ => {}
         }
@@ -119,11 +138,13 @@ pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagn
     let mut loader = YamlLoader::<MarkedYamlOwned>::default();
     loader.early_parse(false);
     loader.alias_limit(ALIAS_LIMIT);
-    let overshoot = {
+    let (overshoot, bad_alias) = {
         let mut guard = DepthGuard {
             inner: &mut loader,
             depth: 0,
             overshoot: None,
+            anchors: std::collections::HashSet::new(),
+            bad_alias: None,
         };
         // Feed events by hand so the over-depth cut is real — `load` would
         // materialize the whole tree before we could reject it.
@@ -134,12 +155,18 @@ pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagn
                 break;
             }
         }
-        guard.overshoot
+        (guard.overshoot, guard.bad_alias)
     };
     if let Some(span) = overshoot {
         return Err(Diagnostic::new(
             pos(&span),
             format!("document nests deeper than {MAX_DEPTH} levels"),
+        ));
+    }
+    if let Some(span) = bad_alias {
+        return Err(Diagnostic::new(
+            pos(&span),
+            "alias names an anchor outside its document",
         ));
     }
     if let Some(e) = loader.error() {
