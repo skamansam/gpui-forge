@@ -23,7 +23,7 @@ Crates on `gpui 0.2` go through the Vanilla GPUI 0.2 base (#96). Crates on
 | iced | — | landed — own base + Elm host (#113) | shipped |
 
 **Porting means** a fork or upstream PR moving the crate's `gpui` dep to
-`gpui-pre 0.3.10` (the gpui-kit base pin) or confirming it on `gpui 0.2`
+`gpui-pre 0.3.10` (the gpui-kit base pin) or checking it on `gpui 0.2`
 (for the Vanilla base). A landed port then follows the adapter checklist
 in `docs/how-to/adapters.md`.
 
@@ -41,3 +41,15 @@ Two bases hit published-crate bugs that Forge patches locally via
 
 Both upstream repos aren't publicly reachable via `gh` — the fixes should be
 upstreamed when the repos resolve.
+
+## Watching for releases that retire a patch
+
+`drift.toml` gives each published vendored crate a `watch` package and a
+`watch_seen` version. The drift check compares `watch_seen` against
+crates.io's newest release. A newer release fails `cargo xtask
+components --check`. Check the release by hand. Then remove the patch or
+bump `watch_seen` to record the verdict.
+
+`watch` can name a depender when its req is what keeps the patch needed:
+`taffy` for `grid`, `zed-async-tar` for `xattr`. Vendored crates absent
+from crates.io get no watch. Issue #132 tracks their retirement.

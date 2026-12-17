@@ -67,6 +67,21 @@ pub type StateSink = Rc<dyn Fn(&Json, &mut ForgeView)>;
 /// Rust logic behind `on <event>: name(args)` — the hook registry.
 pub type HookHandler = Rc<dyn Fn(&[String], &mut ForgeView)>;
 
+/// Byte cap for `src:` image reads — the decode buffers the file's pixels.
+/// `(doc path, src) → (mtime, w, h, raster)` for the `Image` decode cache —
+/// one raster per node, so a resize replaces the old one in place.
+type ImageCache = HashMap<
+    (String, String),
+    (
+        std::time::SystemTime,
+        u32,
+        u32,
+        std::rc::Rc<Vec<Line<'static>>>,
+    ),
+>;
+
+const ASSET_FILE_MAX: u64 = 16 * 1024 * 1024;
+
 /// An external element library plugged into the runtime — alias + catalog +
 /// render shim for `alias.Name` elements (the adapter contract).
 pub trait ForgeLibrary {
@@ -169,6 +184,12 @@ pub struct ForgeView {
     /// The canvas flag — a `dnd` view paints `document.selected` as an accent
     /// frame over the node's zone (the gpui canvas's selection outline).
     dnd: bool,
+    /// Whether the document may use capabilities that run host code or touch
+    /// paths outside `base_dir` — `forge.Preview` children never inherit it.
+    trusted: bool,
+    /// `(doc path, src, w, h) → (mtime, raster)` — an Image's decode caches
+    /// so `render` does not re-open and re-raster the file every frame.
+    image_cache: ImageCache,
     /// Shown while there is no document.
     empty_text: Option<String>,
 }
@@ -205,6 +226,8 @@ impl ForgeView {
             editor_offsets: HashMap::new(),
             scopes: Vec::new(),
             theme: HashMap::new(),
+            trusted: false,
+            image_cache: HashMap::new(),
             dark: false,
             pick: false,
             placing: false,
@@ -216,11 +239,19 @@ impl ForgeView {
     pub fn set_document(&mut self, doc: Document) {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
-        // A new document invalidates retained widgets — caches hold text,
-        // scroll and expansion keyed by paths that may now point at
-        // different nodes.
+        self.reset_widget_caches();
+    }
+
+    /// Drops retained widget state. Caches hold text, scroll and expansion
+    /// keyed by paths that a new document or state may point at different
+    /// nodes. Also drops nested previews that rendered a doc which no longer
+    /// exists.
+    fn reset_widget_caches(&mut self) {
         self.trees.clear();
         self.textareas.clear();
+        self.dialog_sel.clear();
+        self.image_cache.clear();
+        self.previews.clear();
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.editors.clear();
@@ -231,6 +262,7 @@ impl ForgeView {
 
     pub fn set_state(&mut self, state: Json) {
         self.state = state;
+        self.reset_widget_caches();
     }
 
     pub fn state(&self) -> &Json {
@@ -302,6 +334,57 @@ impl ForgeView {
 
     pub fn set_base_dir(&mut self, dir: impl Into<std::path::PathBuf>) {
         self.base_dir = Some(dir.into());
+    }
+
+    /// Resolves `src` against `base_dir` when relative.
+    fn resolve_path(&self, src: &str) -> std::path::PathBuf {
+        let path = std::path::Path::new(src);
+        if path.is_relative()
+            && let Some(base) = &self.base_dir
+        {
+            return base.join(path);
+        }
+        path.to_path_buf()
+    }
+
+    /// `resolve_path` plus containment for document-driven loads. An
+    /// untrusted document's `src` must be relative and must canonicalize to
+    /// a regular file under `base_dir` — absolute paths, `..` escapes,
+    /// FIFOs and device nodes are rejected. A trusted document
+    /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
+    /// `None` when `base_dir` is unset on an untrusted view.
+    pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
+        if std::path::Path::new(src).is_absolute() && !self.trusted {
+            return None;
+        }
+        let path = self.resolve_path(src).canonicalize().ok()?;
+        if !self.trusted {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            if !path.starts_with(base) {
+                return None;
+            }
+        }
+        path.is_file().then_some(path)
+    }
+
+    /// `resolve_contained` plus a size cap — for loaders that buffer or
+    /// decode the whole file, so a huge file cannot exhaust memory.
+    pub fn resolve_contained_sized(&self, src: &str, max_bytes: u64) -> Option<std::path::PathBuf> {
+        let path = self.resolve_contained(src)?;
+        let len = path.metadata().ok()?.len();
+        (len <= max_bytes).then_some(path)
+    }
+
+    /// Marks this view's document as host-trusted. Trusted documents may
+    /// pass absolute paths and escape `base_dir` in `resolve_contained`.
+    /// `forge.Preview` children stay untrusted.
+    pub fn set_trusted(&mut self, trusted: bool) {
+        self.trusted = trusted;
+    }
+
+    /// Whether this view's document may use capabilities that run host code.
+    pub fn is_trusted(&self) -> bool {
+        self.trusted
     }
 
     /// `HostMsg::Theme` — the sender's resolved palette lands as the
@@ -2755,7 +2838,8 @@ impl ForgeView {
                 let mut heights: Vec<u16> = Vec::new();
                 let mut y = area.y;
                 for (i, kid) in kids.iter().enumerate() {
-                    let h = Self::style_num(&kid.style, "height")
+                    let h = self
+                        .style_num(&kid.style, "height")
                         .map(|(v, _)| v.clamp(1.0, MAX_VIRTUAL_DIM) as u16)
                         .unwrap_or(3);
                     let zstart = self.zones.len();
@@ -2989,43 +3073,54 @@ impl ForgeView {
                         s
                     }
                 };
-                let path = self
-                    .base_dir
-                    .as_ref()
-                    .map(|d| d.join(&src))
-                    .unwrap_or_else(|| std::path::PathBuf::from(&src));
-                match image::open(&path) {
-                    Ok(img) => {
-                        let w = u32::from(area.width.max(1));
-                        let h = u32::from(area.height.max(1)) * 2;
-                        let rgba = image::imageops::resize(
-                            &img,
-                            w,
-                            h,
-                            image::imageops::FilterType::Triangle,
-                        );
-                        let mut lines = Vec::new();
-                        for y in (0..h).step_by(2) {
-                            let mut spans = Vec::new();
-                            for x in 0..w {
-                                let t = rgba.get_pixel(x, y).0;
-                                let b = if y + 1 < h {
-                                    rgba.get_pixel(x, y + 1).0
-                                } else {
-                                    [0, 0, 0, 0]
-                                };
-                                spans.push(Span::styled(
-                                    "\u{2580}",
-                                    Style::default()
-                                        .fg(Color::Rgb(t[0], t[1], t[2]))
-                                        .bg(Color::Rgb(b[0], b[1], b[2])),
-                                ));
-                            }
-                            lines.push(Line::from(spans));
-                        }
-                        frame.render_widget(Paragraph::new(lines), area);
+                let w = u32::from(area.width.max(1));
+                let h = u32::from(area.height.max(1)) * 2;
+                // Decode + raster once per `(node, src, size, mtime)` — the
+                // frame loop must not re-open the file every paint. A resize
+                // replaces the entry rather than growing the map.
+                let cache_key = (path.to_owned(), src.clone());
+                let lines: Option<std::rc::Rc<Vec<Line>>> = (|| {
+                    let file = self.resolve_contained_sized(&src, ASSET_FILE_MAX)?;
+                    let mtime = file.metadata().ok()?.modified().ok()?;
+                    if let Some((seen, cw, ch, lines)) = self.image_cache.get(&cache_key)
+                        && *seen == mtime
+                        && *cw == w
+                        && *ch == h
+                    {
+                        return Some(lines.clone());
                     }
-                    Err(_) => {
+                    let img = image::open(&file).ok()?;
+                    let rgba =
+                        image::imageops::resize(&img, w, h, image::imageops::FilterType::Triangle);
+                    let mut lines = Vec::new();
+                    for y in (0..h).step_by(2) {
+                        let mut spans = Vec::new();
+                        for x in 0..w {
+                            let t = rgba.get_pixel(x, y).0;
+                            let b = if y + 1 < h {
+                                rgba.get_pixel(x, y + 1).0
+                            } else {
+                                [0, 0, 0, 0]
+                            };
+                            spans.push(Span::styled(
+                                "\u{2580}",
+                                Style::default()
+                                    .fg(Color::Rgb(t[0], t[1], t[2]))
+                                    .bg(Color::Rgb(b[0], b[1], b[2])),
+                            ));
+                        }
+                        lines.push(Line::from(spans));
+                    }
+                    let lines = std::rc::Rc::new(lines);
+                    self.image_cache
+                        .insert(cache_key, (mtime, w, h, lines.clone()));
+                    Some(lines)
+                })();
+                match lines {
+                    Some(lines) => {
+                        frame.render_widget(Paragraph::new((*lines).clone()), area);
+                    }
+                    None => {
                         frame.render_widget(
                             Paragraph::new(format!("image: {src}"))
                                 .style(Style::default().fg(Color::DarkGray)),
@@ -3324,34 +3419,45 @@ impl ForgeView {
     }
 
     /// A style entry's numeric value and unit — `"40px"`, `30%`, `2fr` or a
-    /// bare number all parse. The unit picks the `Constraint` kind.
-    fn style_num(entries: &forge_spec::Entries, name: &str) -> Option<(f64, Option<Unit>)> {
+    /// bare number all parse. Bound and interpolated values resolve through
+    /// `lookup` first, so a bound string still picks up its unit. The unit
+    /// picks the `Constraint` kind.
+    fn style_num(&self, entries: &forge_spec::Entries, name: &str) -> Option<(f64, Option<Unit>)> {
         entries
             .iter()
             .find(|(k, _)| k == name)
             .and_then(|(_, v)| match v {
                 Value::Number { value, unit } => Some((*value, *unit)),
-                Value::String(s) => {
-                    let s = s.trim();
-                    let (num, unit) = if let Some(n) = s.strip_suffix("px") {
-                        (n, Some(Unit::Px))
-                    } else if let Some(n) = s.strip_suffix('%') {
-                        (n, Some(Unit::Percent))
-                    } else if let Some(n) = s.strip_suffix("fr") {
-                        (n, Some(Unit::Fr))
-                    } else {
-                        (s, None)
-                    };
-                    num.trim().parse::<f64>().ok().map(|v| (v, unit))
-                }
+                Value::String(s) => Self::num_unit(s),
+                Value::Binding { path, .. } => match self.lookup(path) {
+                    Some(Json::Number(n)) => n.as_f64().map(|v| (v, None)),
+                    Some(Json::String(s)) => Self::num_unit(s),
+                    _ => None,
+                },
+                Value::Interpolated(_) => Self::num_unit(&self.text_of(v)),
                 _ => None,
             })
+    }
+
+    /// `"40px"`, `"30%"`, `"2fr"` or a bare number string → value and unit.
+    fn num_unit(s: &str) -> Option<(f64, Option<Unit>)> {
+        let s = s.trim();
+        let (num, unit) = if let Some(n) = s.strip_suffix("px") {
+            (n, Some(Unit::Px))
+        } else if let Some(n) = s.strip_suffix('%') {
+            (n, Some(Unit::Percent))
+        } else if let Some(n) = s.strip_suffix("fr") {
+            (n, Some(Unit::Fr))
+        } else {
+            (s, None)
+        };
+        num.trim().parse::<f64>().ok().map(|v| (v, unit))
     }
 
     /// The `Constraint` one child earns along `dir`: an explicit `width` or
     /// `height` fixes it. `min`/`max` bound it and `flex` shares the
     /// leftover. A child with none of them takes an equal `Fill` share.
-    fn child_constraint(node: &Node, dir: Direction) -> Constraint {
+    fn child_constraint(&self, node: &Node, dir: Direction) -> Constraint {
         let (size, min, max) = if dir == Direction::Horizontal {
             ("width", "min-width", "max-width")
         } else {
@@ -3365,20 +3471,20 @@ impl ForgeView {
         {
             return Constraint::Length((*value).max(0.0) as u16);
         }
-        if let Some((v, unit)) = Self::style_num(&node.style, size) {
+        if let Some((v, unit)) = self.style_num(&node.style, size) {
             return match unit {
                 Some(Unit::Percent) => Constraint::Percentage(v as u16),
                 Some(Unit::Fr) => fill(v),
                 _ => Constraint::Length(v as u16),
             };
         }
-        if let Some((v, _)) = Self::style_num(&node.style, min) {
+        if let Some((v, _)) = self.style_num(&node.style, min) {
             return Constraint::Min(v as u16);
         }
-        if let Some((v, _)) = Self::style_num(&node.style, max) {
+        if let Some((v, _)) = self.style_num(&node.style, max) {
             return Constraint::Max(v as u16);
         }
-        if let Some((v, _)) = Self::style_num(&node.style, "flex") {
+        if let Some((v, _)) = self.style_num(&node.style, "flex") {
             return fill(v);
         }
         Constraint::Fill(1)
@@ -3398,7 +3504,7 @@ impl ForgeView {
         let expanded = self.expand_kids(&node.children);
         let constraints: Vec<Constraint> = expanded
             .iter()
-            .map(|c| Self::child_constraint(c, dir))
+            .map(|c| self.child_constraint(c, dir))
             .collect();
         let chunks = Layout::default()
             .direction(dir)

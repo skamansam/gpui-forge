@@ -2305,7 +2305,7 @@ fn lib_wiring(library: &str, root: &Path, base_id: &str) -> Option<(String, Stri
                 r("crates/forge-lib-hig")
             ),
             "use forge_lib_hig::Hig;".to_string(),
-            "    view.register_library(Hig);".to_string(),
+            "    view.register_library(Hig::new());".to_string(),
         ),
         "ferrum-flow" => (
             format!(

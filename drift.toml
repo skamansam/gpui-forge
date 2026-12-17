@@ -2,9 +2,15 @@
 # name* used in catalog `component:` paths to where that crate's source and
 # version come from.
 #
-# Fields per `[crates.<lib-name>]`:
-#   package   crates.io package (default: the lib name with `_` → `-`)
-#   vendored  source tree under the repo (for crates not on crates.io)
+# Fields per `[crates.<lib-name>]`.
+#   package   crates.io package (default: the lib name with `_` → `-`).
+#   vendored  source tree under the repo (for crates not on crates.io).
+#   watch     crates.io package whose releases may retire the vendored
+#             patch. Name a depender when its req is what keeps us
+#             pinned. No watch: vendored crates skip crates.io.
+#   watch_seen  newest watch release already checked by hand. A newer
+#             one fails --check: check the release, then unvendor or
+#             bump watch_seen.
 #   local     workspace crate. Component paths check against its own src
 #   skip      don't check this crate at all (the reason, for the report)
 #   pin       intentional non-latest version. Reported, not a failure
@@ -23,6 +29,9 @@ exclude = ["gpui"]
 # the "not cataloged" report. Their own widget exports still report.
 [crates.adabraka_ui]
 exclude = ["adabraka-gpui"]
+vendored = "vendor/adabraka-ui"
+watch = "adabraka-ui"
+watch_seen = "0.3.9"
 
 [crates.bezel]
 exclude = ["bezel-gpui"]
@@ -49,6 +58,9 @@ pin = "0.8.1"
 
 [crates.gpui_video_player]
 exclude = ["gpui", "gstreamer", "glib"]
+vendored = "vendor/gpui-video-player"
+watch = "gpui-video-player"
+watch_seen = "0.1.3"
 
 [crates.bezel_motion]
 exclude = ["bezel-gpui"]
@@ -59,8 +71,13 @@ pin = "0.2.24"
 [crates.gpui_component]
 pin = "0.8.1"
 
+# Vendored: adapts `secondary()` to gpui-pre 0.3.10's `&App` arg (#78).
+# 0.8.x retargeted gpui-pre =0.3.12 itself — unvendor once the gpui-pre
+# graph moves past =0.3.10.
 [crates.gpui_pdf]
-pin = "0.7.0"
+vendored = "vendor/gpui-pdf"
+watch = "gpui-pdf"
+watch_seen = "0.8.3"
 
 [crates.gpui_pre]
 pin = "0.3.10"
@@ -68,7 +85,8 @@ pin = "0.3.10"
 [crates.gpui_whiteboard]
 pin = "0.5.4"
 
-# Vendored upstreams — not on crates.io.
+# Vendored upstreams — not on crates.io, so no watch exists. Retirement
+# is tracked manually in issue #132.
 [crates.base_gpui]
 vendored = "vendor/base-gpui"
 
@@ -78,6 +96,59 @@ exclude = ["gpui-kit"]
 
 [crates.gpui_flow]
 vendored = "vendor/gpui-flow"
+
+# Vendored [patch.crates-io] fixes on published crates. `watch` flags
+# each new upstream release so the patch can be retired when upstream
+# ships the fix.
+[crates.gpui_symbols]
+# Non-macOS stub predates the weight/scale/mode args the call site
+# passes (#88).
+vendored = "vendor/gpui-symbols"
+watch = "gpui-symbols"
+watch_seen = "0.6.1"
+
+[crates.gpui_pre_windows]
+# Upstream ignores `window_decorations`. Checked 0.3.16: still absent.
+vendored = "vendor/gpui-pre-windows"
+watch = "gpui-pre-windows"
+watch_seen = "0.3.16"
+
+[crates.bezel_gpui_web]
+# dispatcher.rs uses `wasm_thread` without declaring the dep (#99).
+# Checked 0.3.34+zed.e4a373: still missing.
+vendored = "vendor/bezel-gpui-web"
+watch = "bezel-gpui-web"
+watch_seen = "0.3.34+zed.e4a373"
+
+[crates.xattr]
+# 0.2.3 reads libc::ENOATTR, which glibc lacks. xattr is at 1.x already
+# — zed-async-tar's 0.2 req is what keeps the patch needed, so watch
+# the depender.
+vendored = "vendor/xattr"
+watch = "zed-async-tar"
+watch_seen = "0.5.0-zed"
+
+[crates.grid]
+# 0.18.x lacks the expand_rows/expand_cols overflow guards shipped in
+# 1.0.x. taffy 0.9's req is what pins us — watch the depender.
+vendored = "vendor/grid"
+watch = "taffy"
+watch_seen = "0.16.1"
+
+[crates.adabraka_gpui]
+# 0.5.1 calls xcb.setup() without importing x11rb's Connection trait
+# (#95).
+vendored = "hosts/adabraka/vendor/adabraka-gpui"
+watch = "adabraka-gpui"
+watch_seen = "0.5.1"
+
+[crates.adabraka_http_client]
+# 0.5.1 pins async-tar ^0.5.1 — the PAX desync fix only shipped in
+# async-tar 0.6.1. Watch for a release that loosens the req.
+vendored = "hosts/adabraka/vendor/adabraka_http_client"
+watch = "adabraka_http_client"
+watch_seen = "0.5.1"
+
 
 # Forge's own crates — component paths into them are checked against the
 # workspace source directly (no crates.io lookup, no version check).
@@ -101,6 +172,8 @@ surface = "ratatui::widgets"
 [crates.tui_nodes]
 # Vendored: guards out-of-bounds edge cells in `buf.cell_mut()`.
 vendored = "vendor/tui-nodes"
+watch = "tui-nodes"
+watch_seen = "0.10.0"
 
 [crates.tui_slider]
 # 0.4.10 wants a newer rustc than the workspace resolver's floor.

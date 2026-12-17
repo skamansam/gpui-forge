@@ -148,6 +148,9 @@ struct Shared {
     /// mutation, so a step back restores the editor text exactly.
     undo: Vec<(Document, String)>,
     redo: Vec<(Document, String)>,
+    /// Trust level of the source last passed to `load_source`, recorded
+    /// before the parse so a failed load still updates `reload`'s flag.
+    doc_trusted: bool,
 }
 
 /// #150 — a persisted window placement. `maximized` restores as
@@ -377,6 +380,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         project_toml: None,
         undo: Vec::new(),
         redo: Vec::new(),
+        doc_trusted: false,
     }));
 
     let mut view = ForgeView::new(shared.borrow().catalogs.clone());
@@ -410,11 +414,15 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     view.register_library(forge_lib_zorite::Pdf::new());
     view.register_library(forge_lib_zorite::Whiteboard::new());
     view.register_library(forge_lib_zorite::Math::new());
-    view.register_library(forge_lib_hig::Hig);
+    view.register_library(forge_lib_hig::Hig::new());
     view.register_library(forge_lib_base::Base::new());
     view.register_library(forge_lib_flow::Flow::new());
     view.register_library(forge_lib_adabraka::Adabraka::new());
     view.set_base_dir(env!("CARGO_MANIFEST_DIR"));
+    // The shell doc ships with Studio — adapters may use capabilities that
+    // run host code (ely.Terminal ptys). Opened and previewed docs stay
+    // untrusted.
+    view.set_trusted(true);
     let dark = Theme::global(cx).is_dark();
     // Load every embedded theme JSON — `default-theme.json` is only
     // light+dark. The catalog ships inside the binary so installed
@@ -742,8 +750,16 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         let weak = shell.clone();
         let shared = shared.clone();
         preview.set_sinks(
-            Rc::new(move |call, _, cx| {
+            Rc::new(move |call, preview, cx| {
                 let (name, args) = parse_call(call);
+                // Handler names are document input — a previewed doc must not
+                // reach the shell's command set (`quit`, `install_update`, …).
+                // Trusted docs (welcome, starters, generated) keep full
+                // access. Opened docs get the pane-control names only.
+                if !preview.is_trusted() && !PREVIEW_CALLS.contains(&name.as_str()) {
+                    preview.report(format!("preview call `{name}` dropped: untrusted document"));
+                    return;
+                }
                 let weak = weak.clone();
                 let shared = shared.clone();
                 // Defer — a preview event fires while the preview entity is leased.
@@ -780,6 +796,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         &src,
         Some(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))),
         &shared,
+        true,
         cx,
     );
     // `forge-studio <doc.forge.yaml>` opens straight into the document.
@@ -1837,6 +1854,7 @@ fn start_from(
         &src,
         full.parent(),
         shared,
+        true,
         cx,
     );
     view.update_state(&parse_path("studio.tab").unwrap(), Json::from(2), cx);
@@ -1850,6 +1868,23 @@ fn start_from(
         preview_in_host(view, shared.clone(), cx);
     }
 }
+
+/// The hook names an untrusted previewed document may fire onto Studio's
+/// command set — the pane-control calls the canvas preview produces for
+/// selection, drag/drop and keys. A doc's own `on:` names are dropped.
+/// Calls an untrusted previewed document may fire at the shell. The pane
+/// names forward TUI input. The canvas-edit names only mutate the preview's
+/// own document — an untrusted doc cannot reach past itself with them.
+const PREVIEW_CALLS: &[&str] = &[
+    "select_node",
+    "pane_drop_at",
+    "pane_key",
+    "pane_mouse",
+    "drop_component",
+    "move_node",
+    "place_component",
+    "cancel_place",
+];
 
 /// `open_document()` → "open_document", `apply_theme(true)` → ("apply_theme", ["true"]).
 fn parse_call(call: &str) -> (String, Vec<String>) {
@@ -1956,7 +1991,15 @@ fn create_project(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Fo
     );
     shared.borrow_mut().file = None;
     shared.borrow_mut().dir = None;
-    load_source(view, &format!("{name}.forge.yaml"), &doc, None, &shared, cx);
+    load_source(
+        view,
+        &format!("{name}.forge.yaml"),
+        &doc,
+        None,
+        &shared,
+        true,
+        cx,
+    );
     view.update_state(
         &parse_path("studio.project").unwrap(),
         Json::String(String::new()),
@@ -5335,7 +5378,7 @@ fn load_file(
                 .unwrap_or_else(|| path.display().to_string());
             let dir = path.parent().map(|p| p.to_path_buf());
             shared.borrow_mut().file = Some(path.clone());
-            load_source(view, &name, &src, dir.as_deref(), &shared, cx);
+            load_source(view, &name, &src, dir.as_deref(), &shared, false, cx);
             mark_active_app(view, &path, cx);
             let recents = record_recent(&path);
             refresh_recent_menu(view, &recents, cx);
@@ -5484,7 +5527,7 @@ fn save_prefs(view: &ForgeView) {
             "native_decorations = {}\n",
             bool_pref(&files("native_decorations"))
         );
-        // #150 — last observed geometry, when the poll task has seen any.
+        // #150 — last observed geometry, when the poll task saw any.
         if let Some(w) = *LAST_WINDOW.lock().unwrap() {
             body += &format!(
                 "window_x = {}\nwindow_y = {}\nwindow_w = {}\nwindow_h = {}\nwindow_maximized = {}\n",
@@ -6126,7 +6169,7 @@ fn watch_file(path: PathBuf, shared: SharedState, cx: &mut Context<ForgeView>) {
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_else(|| path.display().to_string());
                     let dir = path.parent().map(|p| p.to_path_buf());
-                    load_source(view, &name, &src, dir.as_deref(), &shared, cx);
+                    load_source(view, &name, &src, dir.as_deref(), &shared, false, cx);
                     status(view, "reloaded — file changed on disk", cx);
                     // A reload that dropped `meta.watch` ends the watch.
                     file_watches(view, &shared)
@@ -6277,11 +6320,15 @@ fn load_source(
     src: &str,
     dir: Option<&std::path::Path>,
     shared: &SharedState,
+    trusted: bool,
     cx: &mut Context<ForgeView>,
 ) {
     // A different document invalidates the mutation history.
     shared.borrow_mut().undo.clear();
     shared.borrow_mut().redo.clear();
+    // Trust belongs to the source, not the parse — record it even when the
+    // doc fails to load, or `reload` installs the fix under a stale flag.
+    shared.borrow_mut().doc_trusted = trusted;
     let catalogs = shared.borrow().catalogs.clone();
     let (doc, diagnostics) = check::check(src, &doc_base(src, BASE_ID), &catalogs);
     let mut state = view.state().clone();
@@ -6363,6 +6410,7 @@ fn load_source(
         };
         let root = dir.map(assets_root);
         view.preview("canvas", cx).update(cx, |p, _| {
+            p.set_trusted(trusted);
             p.set_project_iconset(iconset);
             if let Some(dir) = dir {
                 p.set_base_dir(dir.to_path_buf());
@@ -7013,6 +7061,9 @@ fn reload(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView
         cx,
     );
     if let Some(doc) = doc {
+        let trusted = shared.borrow().doc_trusted;
+        view.preview("canvas", cx)
+            .update(cx, |p, _| p.set_trusted(trusted));
         view.set_preview_document("canvas", doc, cx);
     }
     host_send_source(view, shared);
