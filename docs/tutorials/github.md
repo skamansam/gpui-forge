@@ -21,17 +21,18 @@ exactly that — these workflows are its own.
 
 - `pre-commit` — the fast gate. The STE prose lint checks every staged
   `.md` file, so a doc edit can never land dirty.
-- `pre-push` — CI parity. `scripts/ci-local.sh` runs workspace tests,
-  schema freshness, base guards and the wasm canvas checks, so a push
-  that would fail CI never reaches the remote.
+- `pre-push` — CI parity, fast mode. `scripts/ci-local.sh` runs
+  workspace tests, schema freshness and base guards. `--full` adds the
+  foreign hosts and the wasm canvas checks, which CI always covers.
 
 Run everything without committing: `prek run --all-files`.
 
 ## Step 2: CI on every push and PR
 
-`.github/workflows/ci.yml` fans out into small jobs — `fmt` for rustfmt,
-`prose` for the STE gate, `spec` and friends for the test suites. Every
-job is cheap and named, so a red check points at one problem.
+`.github/workflows/ci.yml` fans out into small jobs — `lints` for
+rustfmt, prose and the spec guard, `test` for the three-OS suite and the
+xvfb smoke, `base-guards` for the feature matrix. Every job is cheap and
+named, so a red check points at one problem.
 
 Keep CI honest with two habits:
 
@@ -51,9 +52,9 @@ release pipeline:
 - `release.yml` builds the five-OS binary matrix and publishes a GitHub
   Release. A `v*` tag push or a `mode: create` dispatch starts it.
   `mode: update` re-uploads assets to an existing release.
-- `release-preview.yml` runs on every non-main push and cuts a
-  `v<base>-preview.<branch>.<n>` prerelease, so any branch produces a
-  downloadable build.
+- `release-preview.yml` runs when a PR leaves draft, or on manual
+  dispatch, and cuts a `v<base>-preview.<branch>.<n>` prerelease, so a
+  ready branch produces a downloadable build.
 
 One subtlety: a tag pushed by `GITHUB_TOKEN` never starts a workflow.
 The bot paths dispatch `release.yml` instead, and the publish step

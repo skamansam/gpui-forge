@@ -184,6 +184,19 @@ fn main() {
                                         // `key`/`mouse` commands are for terminal hosts —
                                         // windowed hosts get input from the window system.
                                         HostMsg::Key(_) | HostMsg::Mouse { .. } => {}
+                                        HostMsg::StateBatch(writes) => {
+                                            use gpui_forge_runtime::forge_spec::value::parse_path;
+                                            let writes: Vec<_> = writes
+                                                .iter()
+                                                .filter_map(|(k, v)| {
+                                                    parse_path(k).ok().map(|p| (p, v.clone()))
+                                                })
+                                                .collect();
+                                            view.update_state_batch(&writes, cx);
+                                        }
+                                        // `open-window` is gpui-kit-only — the
+                                        // gpui 0.2 host has no window factory.
+                                        HostMsg::OpenWindow { .. } => {}
                                         HostMsg::Quit => quit = true,
                                     }
                                 }

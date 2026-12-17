@@ -137,8 +137,16 @@ iced = { version = "0.14", optional = true, default-features = false, features =
 # crate's `wasm` feature swaps in `web-time` — wasm32 panics without it.
 tachyonfx = { version = "0.25", optional = true, features = ["wasm"] }
 
+[target.'cfg(unix)'.dependencies]
+# `forge drive` — O_NOFOLLOW and uid ownership on the discovery dir.
+libc = "0.2"
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 iced = { version = "0.14", optional = true, features = ["canvas", "image", "svg", "markdown"] }
+# `forge drive` — constant-time token compare and a real RNG for the
+# discovery-file auth token.
+subtle = "2"
+getrandom = "0.3"
 # Iconify fetches are blocking — native-only. `ureq`→`rustls`→`ring`→
 # `getrandom 0.2` can't compile for `wasm32-unknown-unknown`.
 ureq = "3"

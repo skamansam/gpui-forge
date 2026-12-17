@@ -3,7 +3,7 @@
 use gpui_forge_runtime::base::kit::*;
 use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::{Node, Path, Value};
-use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, get_path};
+use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache, get_path};
 use serde_json::Value as Json;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -109,6 +109,8 @@ use adabraka_ui::overlays::toast::{ToastItem, ToastManager, ToastPosition, Toast
 /// component inits `adabraka_ui::init` runs.
 pub struct Adabraka {
     inited: Cell<bool>,
+    /// `ForgeView::id` of the view currently rendering — partition key.
+    active: Cell<u64>,
     /// `Entity<InputState>` per `Input` key — the input keeps its text in the
     /// entity, so it must persist across renders. The `Rc` cell carries the
     /// current binding/handlers — a doc swap reusing a key must not keep
@@ -118,15 +120,18 @@ pub struct Adabraka {
     selects: RefCell<SelectCache>,
     /// Lazy child-content proxies keyed `{key}/{i}` — children render in the
     /// proxy's own pass, not inside ForgeView's (which would double-borrow).
-    views: RefCell<HashMap<String, Entity<LibProxy>>>,
+    views: RefCell<KeyedCache<Entity<LibProxy>>>,
     /// Type-erased `Entity<…State>` cache for the smaller stateful widgets —
     /// Slider, Rating, Stepper, ExpandableCard, FAB, CopyButton. The String
     /// is a shape signature. A changed signature drops and recreates the
     /// entity so a doc edit cannot leave stale widget state behind.
-    states: RefCell<HashMap<String, (AnyEntity, String)>>,
+    states: RefCell<KeyedCache<(AnyEntity, String)>>,
     /// `Toast` reconcile — `(dedupe key, toast id)` per node key. A toast
     /// fires once when its `ToastItem` child appears and never re-fires.
-    toasted: RefCell<HashMap<String, Vec<(String, u64)>>>,
+    toasted: RefCell<KeyedCache<Vec<(String, u64)>>>,
+    /// Widget subscriptions under `(view, key)` — dropped with the entity
+    /// (the `.detach()` leak fix).
+    subs: RefCell<HashMap<(u64, String), Vec<Subscription>>>,
     /// Toast id source — ids must not collide while a toast is live.
     toast_seq: Cell<u64>,
 }
@@ -141,10 +146,10 @@ type Live = (
 
 /// A cached `Select` entity plus the shape signature from its creation —
 /// a rebuild only happens when the signature changes.
-type SelectCache = HashMap<String, (Entity<Select<String>>, String)>;
+type SelectCache = KeyedCache<(Entity<Select<String>>, String)>;
 
 /// A cached `InputState` plus its live binding cell.
-type InputCache = HashMap<String, (Entity<InputState>, Rc<RefCell<Live>>)>;
+type InputCache = KeyedCache<(Entity<InputState>, Rc<RefCell<Live>>)>;
 
 /// Renders one Forge child in its own entity update. Container slots hand
 /// the proxy to the widget, which draws it in a later pass.
@@ -168,13 +173,34 @@ impl Adabraka {
     pub fn new() -> Self {
         Self {
             inited: Cell::new(false),
-            inputs: RefCell::new(HashMap::new()),
-            selects: RefCell::new(HashMap::new()),
-            views: RefCell::new(HashMap::new()),
-            states: RefCell::new(HashMap::new()),
-            toasted: RefCell::new(HashMap::new()),
+            active: Cell::new(0),
+            inputs: RefCell::new(KeyedCache::default()),
+            selects: RefCell::new(KeyedCache::default()),
+            views: RefCell::new(KeyedCache::default()),
+            states: RefCell::new(KeyedCache::default()),
+            toasted: RefCell::new(KeyedCache::default()),
+            subs: RefCell::new(HashMap::new()),
             toast_seq: Cell::new(0),
         }
+    }
+
+    /// The active view's `KeyedCache` partition — set at `render` entry.
+    fn view_id(&self) -> u64 {
+        self.active.get()
+    }
+
+    /// Holds `sub` under the entity's `(view, key)` — dropped together.
+    fn push_sub(&self, key: &str, sub: Subscription) {
+        self.subs
+            .borrow_mut()
+            .entry((self.view_id(), key.to_owned()))
+            .or_default()
+            .push(sub);
+    }
+
+    /// Drops the subscriptions of a swept entity key.
+    fn drop_subs(&self, view: u64, key: &str) {
+        self.subs.borrow_mut().remove(&(view, key.to_owned()));
     }
 
     /// Cached `Entity<T>` per key — `sig` describes the widget's static
@@ -189,14 +215,15 @@ impl Adabraka {
         init: impl FnOnce(&mut Context<T>) -> T,
     ) -> Entity<T> {
         let mut states = self.states.borrow_mut();
-        if let Some((e, old)) = states.get(key)
+        let vid = self.view_id();
+        if let Some((e, old)) = states.get(vid, key)
             && *old == sig
             && let Ok(e) = e.clone().downcast()
         {
             return e;
         }
         let e = cx.new(init);
-        states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
+        states.insert(vid, key, (e.clone().into_any(), sig.to_owned()));
         e
     }
 
@@ -211,14 +238,15 @@ impl Adabraka {
         init: impl FnOnce(&mut Window, &mut Context<T>) -> T,
     ) -> Entity<T> {
         let mut states = self.states.borrow_mut();
-        if let Some((e, old)) = states.get(key)
+        let vid = self.view_id();
+        if let Some((e, old)) = states.get(vid, key)
             && *old == sig
             && let Ok(e) = e.clone().downcast()
         {
             return e;
         }
         let e = cx.new(|cx| init(window, cx));
-        states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
+        states.insert(vid, key, (e.clone().into_any(), sig.to_owned()));
         e
     }
 
@@ -232,24 +260,27 @@ impl Adabraka {
         init: impl FnOnce(&mut App) -> Entity<T>,
     ) -> Entity<T> {
         let mut states = self.states.borrow_mut();
-        if let Some((e, old)) = states.get(key)
+        let vid = self.view_id();
+        if let Some((e, old)) = states.get(vid, key)
             && *old == sig
             && let Ok(e) = e.clone().downcast()
         {
             return e;
         }
         let e = init(cx);
-        states.insert(key.to_owned(), (e.clone().into_any(), sig.to_owned()));
+        states.insert(vid, key, (e.clone().into_any(), sig.to_owned()));
         e
     }
 
     /// A proxy view rendering `child` in a later pass.
     fn child_view(&self, child: &Node, key: &str, cx: &mut Context<ForgeView>) -> AnyView {
         let mut views = self.views.borrow_mut();
-        if let Some(v) = views.get(key) {
+        let vid = self.view_id();
+        if let Some(v) = views.get(vid, key) {
             // Refresh the node — the doc may have swapped under a reused key.
+            let v = v.clone();
             v.update(cx, |p, _| p.node = child.clone());
-            return v.clone().into();
+            return v.into();
         }
         let node = child.clone();
         let weak = cx.entity().downgrade();
@@ -258,7 +289,7 @@ impl Adabraka {
             node,
             key: key.to_owned(),
         });
-        views.insert(key.to_owned(), v.clone());
+        views.insert(vid, key, v.clone());
         v.into()
     }
 
@@ -295,10 +326,10 @@ impl Adabraka {
         let path = binding_of(node, "value");
         let changes = calls_for(view, node, "change");
         let enters = calls_for(view, node, "enter");
-        let fresh = !self.inputs.borrow().contains_key(key);
+        let fresh = !self.inputs.borrow_mut().contains_key(self.view_id(), key);
         let (state, live) = {
             let mut inputs = self.inputs.borrow_mut();
-            let entry = inputs.entry(key.to_owned()).or_insert_with(|| {
+            let entry = inputs.get_or_insert(self.view_id(), key, || {
                 (
                     cx.new(InputState::new),
                     Rc::new(RefCell::new((None, Vec::new(), Vec::new()))),
@@ -333,7 +364,7 @@ impl Adabraka {
                 }
             });
             if path.is_some() || !live.borrow().1.is_empty() || !live.borrow().2.is_empty() {
-                cx.subscribe(&state, move |view, entity, event: &InputEvent, cx| {
+                let sub = cx.subscribe(&state, move |view, entity, event: &InputEvent, cx| {
                     let (path, changes, enters) = live.borrow().clone();
                     match event {
                         InputEvent::Change => {
@@ -370,8 +401,8 @@ impl Adabraka {
                         }
                         _ => {}
                     }
-                })
-                .detach();
+                });
+                self.push_sub(key, sub);
             }
         }
         state
@@ -448,7 +479,8 @@ impl Adabraka {
         let build: SelectBuild = Rc::new(build);
         let state = {
             let mut selects = self.selects.borrow_mut();
-            match selects.get_mut(key) {
+            let vid = self.view_id();
+            match selects.get_mut(vid, key) {
                 Some((entity, old)) if *old == sig => return entity.clone(),
                 Some((entity, old)) => {
                     *old = sig;
@@ -457,7 +489,7 @@ impl Adabraka {
                 None => {
                     let b = build.clone();
                     let entity = cx.new(move |cx| b(cx));
-                    selects.insert(key.to_owned(), (entity.clone(), sig));
+                    selects.insert(vid, key, (entity.clone(), sig));
                     return entity;
                 }
             }
@@ -494,6 +526,7 @@ impl ForgeLibrary for Adabraka {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement> {
+        self.active.set(view.id());
         if !self.inited.replace(true) {
             adabraka_ui::theme::install_theme(cx, adabraka_ui::theme::Theme::dark());
             adabraka_ui::init(cx);
@@ -1080,9 +1113,9 @@ impl ForgeLibrary for Adabraka {
                 let max = prop_num(node, "max").unwrap_or(5.0) as usize;
                 let sig = format!("{pos}|{max}");
                 let tkey = format!("{key}/toasts");
-                let fresh = !matches!(self.states.borrow().get(&tkey), Some((_, s)) if *s == sig);
+                let fresh = !matches!(self.states.borrow_mut().get(self.view_id(), &tkey), Some((_, s)) if *s == sig);
                 if fresh {
-                    self.toasted.borrow_mut().remove(key);
+                    self.toasted.borrow_mut().remove(self.view_id(), key);
                 }
                 let mgr = self.entity(&tkey, &sig, cx, move |cx| {
                     ToastManager::new(cx)
@@ -1097,7 +1130,7 @@ impl ForgeLibrary for Adabraka {
                         .max_toasts(max)
                 });
                 let mut added = self.toasted.borrow_mut();
-                let entry = added.entry(key.to_owned()).or_default();
+                let entry = added.get_or_insert(self.view_id(), key, Vec::new);
                 let mut seen: Vec<String> = Vec::new();
                 for (i, c) in node.children.iter().enumerate() {
                     if c.element.name != "ToastItem" {
@@ -3920,6 +3953,27 @@ impl ForgeLibrary for Adabraka {
             | "SegmentedItem" | "DropdownItem" => Some(self.stack(node, key, cx, false)),
             _ => None,
         }
+    }
+
+    /// Entities of nodes that left the tree drop on the sweep, with the
+    /// subscriptions that watched them.
+    fn end_frame(&self, view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {
+        self.inputs
+            .borrow_mut()
+            .sweep_with(view, |k, _| self.drop_subs(view, k));
+        self.selects.borrow_mut().sweep(view);
+        self.views.borrow_mut().sweep(view);
+        self.states.borrow_mut().sweep(view);
+        self.toasted.borrow_mut().sweep(view);
+    }
+
+    fn reset_view(&self, view: u64) {
+        self.inputs.borrow_mut().reset(view);
+        self.selects.borrow_mut().reset(view);
+        self.views.borrow_mut().reset(view);
+        self.states.borrow_mut().reset(view);
+        self.toasted.borrow_mut().reset(view);
+        self.subs.borrow_mut().retain(|(v, _), _| *v != view);
     }
 }
 

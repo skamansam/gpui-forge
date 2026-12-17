@@ -6,7 +6,9 @@
 //! where their API is stable and gpui primitives elsewhere — `forge.*`
 //! intrinsics and two-way input widgets are stubs until the adapter port.
 
-use crate::render::{doc_meta, lookup_path, set_path, style_edit_value};
+use crate::render::{
+    KeyedCache, bind_salt, doc_meta, get_path, lookup_path, set_path, style_edit_value,
+};
 use ::bezel::gpui;
 use ::bezel::gpui::prelude::*;
 use ::bezel::gpui::*;
@@ -89,6 +91,13 @@ pub trait ForgeLibrary {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement>;
+    /// `view` (`ForgeView::id`) starts a render pass — sweep keyed caches,
+    /// dropping entities whose nodes left the tree. Stateless libraries
+    /// ignore it.
+    fn end_frame(&self, _view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {}
+    /// `view`'s document or state was replaced — drop every cached entity
+    /// for it. Stateless libraries ignore it.
+    fn reset_view(&self, _view: u64) {}
 }
 
 // A fixed dark palette — guise's Theme installs a global, but primitive divs
@@ -105,7 +114,7 @@ pub struct ForgeView {
     meta: Json,
     pub catalogs: Vec<Catalog>,
     state: Json,
-    previews: HashMap<String, Entity<ForgeView>>,
+    previews: KeyedCache<Entity<ForgeView>>,
     pub libraries: Vec<Rc<dyn ForgeLibrary>>,
     hooks: HashMap<String, HookHandler>,
     on_hook: Option<HookSink>,
@@ -125,10 +134,12 @@ pub struct ForgeView {
     empty_text: Option<String>,
     /// Per-key `TextField` entities — the doc re-renders but input state
     /// persists between paints (the kit base's `inputs` contract).
-    inputs: HashMap<String, Entity<::bezel::ui::input::TextField>>,
-    /// Subscriptions keep the caches' event wiring alive across renders.
-    #[allow(dead_code)]
-    subscriptions: Vec<Subscription>,
+    inputs: KeyedCache<Entity<::bezel::ui::input::TextField>>,
+    /// Widget subscriptions under the entity's cache key — a rebuild
+    /// replaces them, a `set_state` clears them (the L1 leak fix).
+    subscriptions: HashMap<String, Vec<Subscription>>,
+    /// This view's process-unique id — partitions `KeyedCache` entries.
+    view_id: u64,
     /// guise requires `Theme::init` before any component paints — done lazily
     /// on first render, the first place a `&mut App` exists.
     theme_ready: bool,
@@ -141,7 +152,7 @@ impl ForgeView {
             catalogs,
             meta: Json::Object(Default::default()),
             state: Json::Object(Default::default()),
-            previews: HashMap::new(),
+            previews: KeyedCache::default(),
             libraries: Vec::new(),
             hooks: HashMap::new(),
             on_hook: None,
@@ -152,8 +163,9 @@ impl ForgeView {
             placing: false,
             dnd: false,
             empty_text: None,
-            inputs: HashMap::new(),
-            subscriptions: Vec::new(),
+            inputs: KeyedCache::default(),
+            subscriptions: HashMap::new(),
+            view_id: crate::render::next_view_id(),
             theme_ready: false,
         }
     }
@@ -161,12 +173,56 @@ impl ForgeView {
     pub fn set_document(&mut self, doc: Document, cx: &mut Context<Self>) {
         self.meta = doc_meta(&doc);
         self.doc = Some(doc);
+        self.reset_widget_caches();
         cx.notify();
     }
 
     pub fn set_state(&mut self, state: Json, cx: &mut Context<Self>) {
         self.state = state;
+        self.reset_widget_caches();
         cx.notify();
+    }
+
+    /// This view's id — adapter caches partition by it.
+    pub fn id(&self) -> u64 {
+        self.view_id
+    }
+
+    /// Clears every keyed widget cache with its subscriptions — a reload
+    /// must not keep entities bound to stale paths or `on:` handlers an
+    /// edit removed.
+    fn reset_widget_caches(&mut self) {
+        self.inputs.reset(self.view_id);
+        self.previews.reset(self.view_id);
+        self.subscriptions.clear();
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
+    }
+
+    /// Pushes a widget subscription under its entity's cache key, so a
+    /// rebuild replaces it instead of accumulating.
+    fn push_sub(&mut self, key: &str, sub: Subscription) {
+        self.subscriptions
+            .entry(key.to_owned())
+            .or_default()
+            .push(sub);
+    }
+
+    /// Frame-start sweep — keyed caches (this view's and the libraries')
+    /// drop entities whose nodes left the tree last pass, with the
+    /// subscriptions that watched them.
+    fn sweep_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A preview holding a document survives its node leaving the
+        // tree — the host owns the reload. Empty views still evict.
+        self.previews
+            .sweep_keep(self.view_id, |p| p.read(cx).doc.is_some(), |_, _| {});
+        self.inputs.sweep_with(self.view_id, |k, _| {
+            self.subscriptions.remove(k);
+        });
+        for lib in &self.libraries {
+            lib.end_frame(self.view_id, window, cx);
+        }
     }
 
     /// The view state that bindings read from and write to.
@@ -179,9 +235,12 @@ impl ForgeView {
         self.doc.as_ref()
     }
 
-    /// Drops a cached input so the next render rebuilds it from bound state —
-    /// a no-op until input widgets land in the adapter port.
-    pub fn reset_inputs(&mut self, _key: &str) {}
+    /// Drops a cached input so the next render rebuilds it from bound state.
+    /// Its subscriptions drop with it.
+    pub fn reset_inputs(&mut self, key: &str) {
+        self.inputs.remove(self.view_id, key);
+        self.subscriptions.remove(key);
+    }
 
     /// Writes `value` at `path` in the view state.
     pub fn update_state(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
@@ -222,8 +281,7 @@ impl ForgeView {
         let catalogs = self.catalogs.clone();
         let libraries = self.libraries.clone();
         self.previews
-            .entry(id.to_owned())
-            .or_insert_with(|| {
+            .get_or_insert(self.view_id, id, || {
                 cx.new(|_| {
                     let mut view = ForgeView::new(catalogs);
                     view.libraries = libraries;
@@ -371,6 +429,11 @@ impl ForgeView {
     // ── state + value helpers ────────────────────────────────────────────────
 
     fn write(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
+        // A write that lands the same value notifies nothing — the Input
+        // seed echo used to spin a render loop otherwise.
+        if get_path(&self.state, path) == Some(&value) {
+            return;
+        }
         set_path(&mut self.state, path, value);
         if let Some(sink) = self.on_state.clone() {
             let state = self.state.clone();
@@ -623,6 +686,11 @@ impl ForgeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // Salt the positional key with element name and bound paths. A
+        // reused slot can never serve a widget of another kind bound to a
+        // different path (the stale-key fix).
+        let salted = format!("{key}|{}|{}", node.element.name, bind_salt(node));
+        let key = salted.as_str();
         if let Some(ns) = node.element.namespace.as_deref() {
             if ns == "forge" {
                 // `forge.Preview` hosts a nested document — `set_preview_document`
@@ -752,28 +820,39 @@ impl ForgeView {
             }
             "Input" => {
                 let binding = Self::binding_of(node, "value");
-                let field = self
-                    .inputs
-                    .entry(key.to_owned())
-                    .or_insert_with(|| cx.new(::bezel::ui::input::TextField::new))
-                    .clone();
+                if let Some(field) = self.inputs.get(self.view_id, key).cloned() {
+                    // A host write (state batch) changes the binding without
+                    // a cache reset — reseed when it disagrees with the
+                    // field. `Changed` echoes the value back, and `write`
+                    // skips same-value updates, so the echo stops there.
+                    if let Some(path) = binding {
+                        let text = self.json_text(&path);
+                        if field.read(cx).content().as_str() != text {
+                            field.update(cx, |f, cx| f.set_content(text, cx));
+                        }
+                    }
+                    return field.into_any_element();
+                }
+                let field = cx.new(::bezel::ui::input::TextField::new);
                 if let Some(path) = binding {
                     let path_for_sub = path.clone();
-                    let sub = cx.subscribe(&field.clone(), move |view, entity, event, cx| {
+                    let sub = cx.subscribe(&field, move |view, entity, event, cx| {
                         if let ::bezel::ui::input::FieldEvent::Changed(_) = event {
                             let value = entity.read(cx).content().to_string();
                             view.update_state(&path_for_sub, value.into(), cx);
                         }
                     });
-                    self.subscriptions.push(sub);
-                    // Initial content from the binding — first paint seeds the
-                    // widget from state. Later writes flow back through the sub.
+                    self.push_sub(key, sub);
+                    // First paint seeds the widget from state — later writes
+                    // flow back through the sub. Seeding every render re-fired
+                    // `Changed`, which wrote state and re-rendered forever.
                     let text = self.json_text(&path);
                     if !text.is_empty() {
                         field.update(cx, |f, cx| f.set_content(text, cx));
                     }
                 }
-                field.clone().into_any_element()
+                self.inputs.insert(self.view_id, key, field.clone());
+                field.into_any_element()
             }
             _ => placeholder(format!("{} — no bezel renderer", node.element.name)),
         }
@@ -827,8 +906,19 @@ impl Render for DragGhost {
     }
 }
 
+impl Drop for ForgeView {
+    fn drop(&mut self) {
+        // A swept preview view never renders again — release its adapter
+        // state (players, viewers, editors) so nothing outlives it.
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
+    }
+}
+
 impl Render for ForgeView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sweep_frame(window, cx);
         if !self.theme_ready {
             ::bezel::theme::appearance::init(::bezel::theme::appearance::AppearanceMode::Dark, cx);
             self.theme_ready = true;
@@ -839,7 +929,7 @@ impl Render for ForgeView {
             .bg(rgb(BG))
             .text_color(rgb(FG));
         if let Some(doc) = self.doc.clone() {
-            root = root.child(self.render_node(&doc.root, "0", _window, cx));
+            root = root.child(self.render_node(&doc.root, "0", window, cx));
         } else if let Some(text) = self.empty_text.clone() {
             root = root.child(
                 div()

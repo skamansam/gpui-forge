@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
-use crate::render::{get_path, set_path, style_edit_value};
+use crate::render::{KeyedCache, bind_salt, get_path, set_path, style_edit_value};
 use forge_spec::catalog::{Catalog, Children, PropType};
 use forge_spec::value::parse_path;
 use forge_spec::yaml;
@@ -110,6 +110,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{prelude::*, *};
 use serde_json::Value as Json;
+#[cfg(not(target_arch = "wasm32"))]
+use serde_json::json;
 
 /// Called with `hook(args)` when an event fires and no hook is registered for its name.
 pub type HookSink = Rc<dyn Fn(&str, &mut ForgeView, &mut Context<ForgeView>)>;
@@ -154,6 +156,10 @@ impl Render for DragGhost {
 /// double-leased entity can't be updated to report its own error. Drained by
 /// `take_errors` on the next paint.
 static PENDING_ERRORS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Byte cap for `forge.Preview doc:` reads — matches the YAML parser's input
+/// cap so any loadable document previews.
+const DOC_FILE_MAX: u64 = 16 * 1024 * 1024;
 
 /// `weak.update` wrapped in `catch_unwind` — a reentrant entity update panics
 /// inside gpui, and this converts it into a reported error instead of a crash.
@@ -400,13 +406,24 @@ fn parse_tui_call(call: &str) -> (String, Vec<String>) {
 /// mirror `document.selected`/`studio.drop_target` back like the preview
 /// entity's `on_state` sink does.
 #[cfg(feature = "ratatui-embed")]
+const TUI_PANE_CALLS: &[&str] = &["select_node", "pane_drop_at", "pane_key", "pane_mouse"];
+
+#[cfg(feature = "ratatui-embed")]
 fn drain_tui_outbox(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     let out = std::mem::take(&mut *view.tui_outbox.borrow_mut());
     for item in out {
         match item {
             TuiOut::Call(call) => {
                 let (name, args) = parse_tui_call(&call);
-                view.fire_call(&name, args, cx);
+                // Handler names are document input — a previewed doc must not
+                // reach the shell's command set (`quit`, `install_update`, …).
+                if TUI_PANE_CALLS.contains(&name.as_str()) {
+                    view.fire_call(&name, args, cx);
+                } else {
+                    view.report(format!(
+                        "pane call `{name}` dropped: not a pane-control hook"
+                    ));
+                }
             }
             TuiOut::State(state) => {
                 for key in ["document.selected", "studio.drop_target"] {
@@ -494,7 +511,7 @@ fn buffer_rows(buf: &::ratatui::buffer::Buffer) -> Vec<Vec<forge_term::CellSnaps
 
 /// The card's frame size in cells — the painted rect over the real cell
 /// metrics, same formula Studio sizes remote pane frames with. `None` until
-/// the card has painted once.
+/// the card paints once.
 #[cfg(feature = "ratatui-embed")]
 fn tui_frame_size(view: &ForgeView, id: &str) -> Option<(u16, u16)> {
     let bounds = (*view.term_bounds.get(id)?.borrow())?;
@@ -541,6 +558,13 @@ pub trait ForgeLibrary {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement>;
+    /// `view` (`ForgeView::id`) starts a render pass — sweep keyed caches,
+    /// dropping entities whose nodes left the tree. Stateless libraries
+    /// ignore it.
+    fn end_frame(&self, _view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {}
+    /// `view`'s document or state was replaced — drop every cached entity
+    /// for it. Stateless libraries ignore it.
+    fn reset_view(&self, _view: u64) {}
 }
 
 pub struct ForgeView {
@@ -597,20 +621,23 @@ pub struct ForgeView {
     menu_calls: Vec<(String, Vec<String>)>,
     /// The shared `ThemeSwitcher` select — one Light/Dark state per view.
     theme_select: Option<Entity<SelectState<Options>>>,
-    comboboxes: HashMap<String, Entity<ComboboxState<Vec<SharedString>>>>,
-    carousels: HashMap<String, Entity<CarouselState>>,
-    commands: HashMap<String, Entity<CommandState>>,
-    questionnaires: HashMap<String, Entity<QuestionnaireState>>,
+    comboboxes: KeyedCache<Entity<ComboboxState<Vec<SharedString>>>>,
+    carousels: KeyedCache<Entity<CarouselState>>,
+    commands: KeyedCache<Entity<CommandState>>,
+    questionnaires: KeyedCache<Entity<QuestionnaireState>>,
     /// `Diff` state per element key, with the patch text it was built from —
     /// `set_files` is only re-parsed when the `patch:` input changes.
-    diffs: HashMap<String, (String, Entity<DiffState>)>,
-    tabs: HashMap<String, usize>,
-    previews: HashMap<String, Entity<ForgeView>>,
-    /// `forge.Preview` id → the `doc:` src it has loaded — skips re-parsing
-    /// unchanged preview documents each render.
+    diffs: KeyedCache<(String, Entity<DiffState>)>,
+    tabs: KeyedCache<usize>,
+    /// `forge.Preview` id → the nested view. Swept each frame — an id whose
+    /// node left the tree drops its whole nested view with it.
+    previews: KeyedCache<Entity<ForgeView>>,
+    /// `forge.Preview` id → the `doc:` src it loaded — skips re-parsing
+    /// unchanged preview documents each render. Torn down with `previews`.
     preview_srcs: HashMap<String, String>,
     /// `forge.Preview` bounds cells — `id` → the card's window-space rect,
     /// populated by `BoundsTracker` each paint (Studio's `frame_rect`).
+    /// Torn down with `previews`.
     preview_bounds: HashMap<String, std::rc::Rc<std::cell::RefCell<Option<Bounds<Pixels>>>>>,
     /// `forge.Preview` remote panes with `mode: stream` — the pane's
     /// terminal emulator (fed ANSI bytes from `preview.panes.<id>.frame`
@@ -654,7 +681,10 @@ pub struct ForgeView {
     hooks: HashMap<String, HookHandler>,
     on_hook: Option<HookSink>,
     on_state: Option<StateSink>,
-    subscriptions: Vec<Subscription>,
+    /// Widget subscriptions keyed by the owning entity's cache key —
+    /// `reset_inputs` drops them with the entity instead of leaking one per
+    /// rebuild.
+    subscriptions: HashMap<String, Vec<Subscription>>,
     /// Render-time problems surfaced for the host — `take_errors` drains them.
     errors: Vec<String>,
     /// The directory of the document this view renders — `src` paths on
@@ -693,6 +723,20 @@ pub struct ForgeView {
     /// and window views own it. Embedded previews and temporary dialog
     /// views must not clobber the host's menus (or global key bindings).
     pub owns_menus: bool,
+    /// A host bound the `forge drive` socket (#191) — zone recording runs so
+    /// `tree` replies can report screen-space bounds per node.
+    pub drive: bool,
+    /// What painted last frame, per path — the `tree`/`fire` source of
+    /// truth. Expansion and `bake_scope` have already run, so recorded
+    /// events carry resolved row args.
+    rendered_nodes: Vec<(String, crate::rendered::RenderedNode)>,
+    /// Whether the document may use capabilities that run host code —
+    /// `ely.Terminal` pty spawns. `forge.Preview` children and linked
+    /// dialogs never inherit it. The host sets it only on documents it
+    /// ships.
+    trusted: bool,
+    /// Process-unique id — `ForgeLibrary` keyed caches partition by it.
+    view_id: u64,
 }
 
 type PickZones = Rc<std::cell::RefCell<Vec<(Bounds<Pixels>, String)>>>;
@@ -848,12 +892,12 @@ impl ForgeView {
             dock_panels: HashMap::new(),
             menu_calls: Vec::new(),
             theme_select: None,
-            comboboxes: HashMap::new(),
-            carousels: HashMap::new(),
-            commands: HashMap::new(),
-            questionnaires: HashMap::new(),
-            diffs: HashMap::new(),
-            tabs: HashMap::new(),
+            comboboxes: KeyedCache::default(),
+            carousels: KeyedCache::default(),
+            commands: KeyedCache::default(),
+            questionnaires: KeyedCache::default(),
+            diffs: KeyedCache::default(),
+            tabs: KeyedCache::default(),
             preview_bounds: HashMap::new(),
             term_panes: HashMap::new(),
             term_bounds: HashMap::new(),
@@ -869,14 +913,18 @@ impl ForgeView {
             tui_outbox: std::rc::Rc::new(std::cell::RefCell::new(Vec::new())),
             preview_srcs: HashMap::new(),
             scroll_handles: HashMap::new(),
-            previews: HashMap::new(),
+            previews: KeyedCache::default(),
             libraries: Vec::new(),
             hooks: HashMap::new(),
             on_hook: None,
             on_state: None,
             linked: None,
             owns_menus: true,
-            subscriptions: Vec::new(),
+            drive: false,
+            rendered_nodes: Vec::new(),
+            trusted: false,
+            view_id: crate::render::next_view_id(),
+            subscriptions: HashMap::new(),
             errors: Vec::new(),
             base_dir: None,
             pick: false,
@@ -903,6 +951,10 @@ impl ForgeView {
             }
         }
         self.doc = Some(doc);
+        self.reset_widget_caches();
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
         self.install_menus(cx);
         cx.notify();
     }
@@ -982,9 +1034,15 @@ impl ForgeView {
         }
     }
 
-    pub fn set_state(&mut self, state: Json, cx: &mut Context<Self>) {
-        self.state = state;
-        // Inputs and selects copy their value once. Rebuild them from the new state.
+    /// This view's id — adapter caches partition by it.
+    pub fn id(&self) -> u64 {
+        self.view_id
+    }
+
+    /// Clears every keyed widget cache with its subscriptions. `set_document`
+    /// and `set_state` route through here — a reload must not keep entities
+    /// bound to stale paths or `on:` handlers an edit removed.
+    fn reset_widget_caches(&mut self) {
         self.inputs.clear();
         self.textareas.clear();
         self.editors.clear();
@@ -1002,8 +1060,25 @@ impl ForgeView {
         self.commands.clear();
         self.questionnaires.clear();
         self.diffs.clear();
+        self.resizables.clear();
+        self.theme_select = None;
         self.subscriptions.clear();
+    }
+
+    pub fn set_state(&mut self, state: Json, cx: &mut Context<Self>) {
+        self.state = state;
+        // Inputs and selects copy their value once. Rebuild them from the new state.
+        self.reset_widget_caches();
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
         cx.notify();
+    }
+
+    fn drop_adapter_state(&mut self) {
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
     }
 
     /// The view state that bindings read from and write to.
@@ -1025,10 +1100,49 @@ impl ForgeView {
 
     /// Drops a cached input/editor state so the next render rebuilds it from bound
     /// state — pushes generated text into the source pane after a model edit.
+    /// Its subscriptions drop with it.
     pub fn reset_inputs(&mut self, key: &str) {
         self.inputs.remove(key);
         self.textareas.remove(key);
         self.editors.remove(key);
+        self.subscriptions.remove(key);
+    }
+
+    /// Pushes a widget subscription under its entity's cache key, so cache
+    /// removal drops it — the L1 leak was one orphaned sub per rebuild.
+    fn push_sub(&mut self, key: &str, sub: Subscription) {
+        self.subscriptions
+            .entry(key.to_owned())
+            .or_default()
+            .push(sub);
+    }
+
+    /// Frame-start sweep — keyed caches (this view's and the libraries')
+    /// drop entities whose nodes left the tree last pass. Runs at the start
+    /// so marks made during prepaint (bounds trackers) still count.
+    fn sweep_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A preview holding a document survives its node leaving the tree.
+        // Studio's canvas tab does exactly that on every switch. The host
+        // owns the reload. Empty views still evict.
+        let preview_srcs = &mut self.preview_srcs;
+        let preview_bounds = &mut self.preview_bounds;
+        self.previews.sweep_keep(
+            0,
+            |p| p.read(cx).doc.is_some(),
+            |k, _| {
+                preview_srcs.remove(k);
+                preview_bounds.remove(k);
+            },
+        );
+        self.tabs.sweep(0);
+        self.comboboxes.sweep(0);
+        self.carousels.sweep(0);
+        self.commands.sweep(0);
+        self.questionnaires.sweep(0);
+        self.diffs.sweep(0);
+        for lib in &self.libraries {
+            lib.end_frame(self.view_id, window, cx);
+        }
     }
 
     pub fn update_state(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
@@ -1206,7 +1320,7 @@ impl ForgeView {
         // `{$theme.*}` bindings resolve off the shell's resolved palette.
         tui.set_theme(dark, &colors);
 
-        // Draw — 80×24 until the card has painted once.
+        // Draw — 80×24 until the card paints once.
         let mut term = ::ratatui::Terminal::new(::ratatui::backend::TestBackend::new(cols, rows))
             .expect("test backend");
         term.draw(|frame| tui.render(frame)).ok();
@@ -1485,8 +1599,7 @@ impl ForgeView {
         let catalogs = self.catalogs.clone();
         let libraries = self.libraries.clone();
         self.previews
-            .entry(id.to_owned())
-            .or_insert_with(|| {
+            .get_or_insert(0, id, || {
                 cx.new(|_| {
                     let mut view = ForgeView::new(catalogs);
                     view.libraries = libraries;
@@ -1660,6 +1773,11 @@ impl ForgeView {
                 ),
         );
         for (path, value) in rows {
+            // State keys are document-controlled — a path `parse_path`
+            // rejects skips the row instead of panicking the panel.
+            let Ok(row_path) = parse_path(&path) else {
+                continue;
+            };
             let state_key = format!("vars-{key}-{path}");
             let display = match &value {
                 Json::String(s) => s.clone(),
@@ -1673,7 +1791,7 @@ impl ForgeView {
                     // Click writes the new value into the preview's state —
                     // `checked` alone made a display-only box that ignored
                     // clicks entirely.
-                    let cb_path = parse_path(&path).unwrap();
+                    let cb_path = row_path.clone();
                     let pv = preview.clone();
                     Some(
                         Checkbox::new(SharedString::from(format!("vars-bool-{key}-{path}")))
@@ -1696,7 +1814,7 @@ impl ForgeView {
                             let s = cx.new(|cx| {
                                 InputState::new(window, cx).default_value(display.clone())
                             });
-                            let path = parse_path(&path).unwrap();
+                            let path = row_path.clone();
                             let preview = preview.clone();
                             let sub = cx.subscribe(&s, move |_this, s, event, cx| {
                                 if matches!(event, InputEvent::Change) {
@@ -1711,7 +1829,7 @@ impl ForgeView {
                                     }
                                 }
                             });
-                            self.subscriptions.push(sub);
+                            self.push_sub(&state_key, sub);
                             self.inputs.insert(state_key.clone(), s.clone());
                             s
                         }
@@ -1726,7 +1844,7 @@ impl ForgeView {
                                 SliderState::new()
                                     .default_value(value.as_f64().unwrap_or_default() as f32)
                             });
-                            let path = parse_path(&path).unwrap();
+                            let path = row_path.clone();
                             let preview = preview.clone();
                             let sub = cx.subscribe(&s, move |_this, _s, event, cx| {
                                 let SliderEvent::Change(value) = event else {
@@ -1738,7 +1856,7 @@ impl ForgeView {
                                     });
                                 }
                             });
-                            self.subscriptions.push(sub);
+                            self.push_sub(&state_key, sub);
                             self.sliders.insert(state_key.clone(), s.clone());
                             s
                         }
@@ -1776,7 +1894,7 @@ impl ForgeView {
                         Some(s) => s.clone(),
                         None => {
                             let s = cx.new(|cx| SelectState::new(options, selected, window, cx));
-                            let path = parse_path(&path).unwrap();
+                            let path = row_path.clone();
                             let preview = preview.clone();
                             let sub = cx.subscribe(
                                 &s,
@@ -1792,7 +1910,7 @@ impl ForgeView {
                                     }
                                 },
                             );
-                            self.subscriptions.push(sub);
+                            self.push_sub(key, sub);
                             self.selects.insert(state_key.clone(), s.clone());
                             s
                         }
@@ -1821,7 +1939,7 @@ impl ForgeView {
                                 let s = cx.new(|cx| {
                                     InputState::new(window, cx).default_value(display.clone())
                                 });
-                                let path = parse_path(&path).unwrap();
+                                let path = row_path.clone();
                                 let preview = preview.clone();
                                 let sub = cx.subscribe(&s, move |_this, s, event, cx| {
                                     if matches!(event, InputEvent::Change) {
@@ -1832,7 +1950,7 @@ impl ForgeView {
                                             .update(cx, |v, cx| v.update_state(&path, parsed, cx));
                                     }
                                 });
-                                self.subscriptions.push(sub);
+                                self.push_sub(key, sub);
                                 self.inputs.insert(state_key.clone(), s.clone());
                                 s
                             }
@@ -1846,6 +1964,11 @@ impl ForgeView {
                     }
                     _ => {
                         let edit_path_str = format!("vars_edit.{}", path.replace('.', "_"));
+                        // The mangled key may still fail `is_path_ident`
+                        // (state keys are arbitrary text) — skip the row.
+                        let Ok(edit_path) = parse_path(&edit_path_str) else {
+                            continue;
+                        };
                         let state = match self.textareas.get(&state_key) {
                             Some(s) => s.clone(),
                             None => {
@@ -1854,7 +1977,7 @@ impl ForgeView {
                                         .default_value(display.clone())
                                         .rows(3)
                                 });
-                                let edit_path = parse_path(&edit_path_str).unwrap();
+                                let edit_path = edit_path.clone();
                                 let preview = preview.clone();
                                 let sub = cx.subscribe(&s, move |_this, s, event, cx| {
                                     if matches!(event, InputEvent::Change) {
@@ -1864,14 +1987,13 @@ impl ForgeView {
                                         });
                                     }
                                 });
-                                self.subscriptions.push(sub);
+                                self.push_sub(key, sub);
                                 self.textareas.insert(state_key.clone(), s.clone());
                                 s
                             }
                         };
                         let preview = preview.clone();
-                        let path_for_set = parse_path(&path).unwrap();
-                        let edit_path = parse_path(&edit_path_str).unwrap();
+                        let path_for_set = row_path.clone();
                         div()
                             .flex()
                             .flex_col()
@@ -1961,7 +2083,7 @@ impl ForgeView {
                     });
                 }
             });
-            self.subscriptions.push(sub);
+            self.push_sub(&add_path_key, sub);
             self.inputs.insert(add_path_key.clone(), s.clone());
             s
         });
@@ -1981,7 +2103,7 @@ impl ForgeView {
                     });
                 }
             });
-            self.subscriptions.push(sub);
+            self.push_sub(&add_val_key, sub);
             self.inputs.insert(add_val_key.clone(), s.clone());
             s
         });
@@ -1991,17 +2113,28 @@ impl ForgeView {
             .with_size(size("small"))
             .on_click(move |_, _, cx| {
                 preview.update(cx, |view, cx| {
-                    let path = get_path(view.state(), &parse_path("vars_add.path").unwrap())
+                    let (Ok(p_path), Ok(p_val)) =
+                        (parse_path("vars_add.path"), parse_path("vars_add.value"))
+                    else {
+                        return;
+                    };
+                    let path = get_path(view.state(), &p_path)
                         .and_then(|j| j.as_str())
                         .unwrap_or_default()
                         .to_owned();
-                    let val = get_path(view.state(), &parse_path("vars_add.value").unwrap())
+                    let val = get_path(view.state(), &p_val)
                         .and_then(|j| j.as_str())
                         .unwrap_or_default()
                         .to_owned();
-                    if !path.is_empty() {
-                        let parsed = serde_json::from_str(&val).unwrap_or(Json::String(val));
-                        view.update_state(&parse_path(&path).unwrap(), parsed, cx);
+                    if path.is_empty() {
+                        return;
+                    }
+                    match parse_path(&path) {
+                        Ok(p) => {
+                            let parsed = serde_json::from_str(&val).unwrap_or(Json::String(val));
+                            view.update_state(&p, parsed, cx);
+                        }
+                        Err(e) => view.report(format!("vars add: {e}")),
                     }
                 });
             });
@@ -2258,7 +2391,7 @@ impl ForgeView {
                         );
                     }
                 });
-                self.subscriptions.push(subscription);
+                self.push_sub(key, subscription);
                 self.inputs
                     .insert(format!("{key}-pal-search"), state.clone());
                 state
@@ -2584,6 +2717,7 @@ impl ForgeView {
                     });
                     let path = query_path.clone();
                     let state_key = key.to_owned();
+                    let sub_key = state_key.clone();
                     let subscription = cx.subscribe(&state, move |this, state, event, cx| {
                         if let InputEvent::Change = event {
                             let value = state.read(cx).value().to_string();
@@ -2594,7 +2728,7 @@ impl ForgeView {
                             cx.notify();
                         }
                     });
-                    self.subscriptions.push(subscription);
+                    self.push_sub(&sub_key, subscription);
                     self.inputs.insert(search_key, state.clone());
                     state
                 }
@@ -3572,6 +3706,7 @@ impl ForgeView {
                     });
                     let path = query_path.clone();
                     let state_key = key.to_owned();
+                    let sub_key = state_key.clone();
                     let subscription = cx.subscribe(&state, move |this, state, event, cx| {
                         if let InputEvent::Change = event {
                             let value = state.read(cx).value().to_string();
@@ -3582,7 +3717,7 @@ impl ForgeView {
                             cx.notify();
                         }
                     });
-                    self.subscriptions.push(subscription);
+                    self.push_sub(&sub_key, subscription);
                     self.inputs.insert(search_key, state.clone());
                     state
                 }
@@ -4146,6 +4281,12 @@ impl ForgeView {
             args.insert(0, token);
         }
         let name = binding.handler.name.clone();
+        self.dispatch_call(name, args, cx);
+    }
+
+    /// The dispatch half of `fire` — panic boundary plus `fire_call`, shared
+    /// by the interactive path and `drive`'s baked-node path.
+    fn dispatch_call(&mut self, name: String, args: Vec<String>, cx: &mut Context<Self>) {
         // Hook handlers may `entity.update` — possibly reentrantly — so a panic is
         // caught and reported to the host instead of killing the window.
         // Dispatch runs through `fire_call` so built-ins like `open_window`
@@ -4162,6 +4303,26 @@ impl ForgeView {
             self.report(format!("hook `{name}` failed: {detail}"));
             cx.notify();
         }
+    }
+
+    /// `fire` against a `rendered_nodes` entry — the baked clone whose args
+    /// already resolved `for:`/`with:` scope vars. `forge drive` (#191).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn fire_rendered(
+        &mut self,
+        node: &crate::rendered::RenderedNode,
+        event: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(binding) = node.events.iter().find(|e| e.event == event) else {
+            return;
+        };
+        let mut args: Vec<String> = binding.handler.args.iter().map(|a| self.text(a)).collect();
+        if !node.token.is_empty() {
+            args.insert(0, node.token.clone());
+        }
+        let name = binding.handler.name.clone();
+        self.dispatch_call(name, args, cx);
     }
 
     fn write(&mut self, path: &Path, value: Json, cx: &mut Context<Self>) {
@@ -5054,6 +5215,18 @@ impl ForgeView {
         self.base_dir = Some(dir.into());
     }
 
+    /// Marks this view's document as host-trusted. Capabilities that run
+    /// host code — `ely.Terminal` pty spawns — check `is_trusted` at render
+    /// time. `forge.Preview` children and linked dialogs stay untrusted.
+    pub fn set_trusted(&mut self, trusted: bool) {
+        self.trusted = trusted;
+    }
+
+    /// Whether this view's document may use capabilities that run host code.
+    pub fn is_trusted(&self) -> bool {
+        self.trusted
+    }
+
     /// Element-picker mode — while on, every rendered node is clickable and
     /// selects itself via `document.selected` before the mode clears.
     pub fn set_pick(&mut self, pick: bool, cx: &mut Context<Self>) {
@@ -5135,6 +5308,147 @@ impl ForgeView {
         }
     }
 
+    /// `forge drive` (#191) — one socket command → its reply JSON. Runs on
+    /// the render thread, so it sees resolved state and may touch `cx`.
+    /// `writable` is the session mode: read-only sessions get an error for
+    /// anything `is_write`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn drive_request(
+        &mut self,
+        msg: crate::drive::DriveMsg,
+        writable: bool,
+        cx: &mut Context<Self>,
+    ) -> Json {
+        use crate::drive::DriveMsg;
+        if !writable && msg.is_write() {
+            return json!({"ok": false, "error": "read-only drive session"});
+        }
+        match msg {
+            DriveMsg::Ping => json!({
+                "ok": true,
+                "pong": true,
+                "pid": std::process::id(),
+                "title": self.meta.get("title").cloned().unwrap_or(Json::Null),
+                "doc": self.doc.is_some(),
+            }),
+            DriveMsg::Tree => {
+                let zones = self.pick_zones.borrow();
+                let tree = crate::rendered::assemble_tree(&self.rendered_nodes, &|p: &str| {
+                    zones
+                        .iter()
+                        .find(|(_, zp)| zp == p)
+                        .map(|(b, _)| {
+                            json!({
+                                "x": f64::from(b.origin.x),
+                                "y": f64::from(b.origin.y),
+                                "w": f64::from(b.size.width),
+                                "h": f64::from(b.size.height),
+                            })
+                        })
+                        .unwrap_or(Json::Null)
+                });
+                json!({"ok": true, "tree": tree})
+            }
+            DriveMsg::Query { path } => match parse_path(&path) {
+                Ok(path) => json!({
+                    "ok": true,
+                    "value": get_path(&self.state, &path)
+                        .cloned()
+                        .unwrap_or(Json::Null),
+                }),
+                Err(e) => json!({"ok": false, "error": format!("bad path: {e}")}),
+            },
+            DriveMsg::Set { path, value } => match parse_path(&path) {
+                Ok(path) => {
+                    self.update_state(&path, value, cx);
+                    json!({"ok": true})
+                }
+                Err(e) => json!({"ok": false, "error": format!("bad path: {e}")}),
+            },
+            DriveMsg::State { writes } => {
+                let writes: Vec<(Path, Json)> = writes
+                    .iter()
+                    .filter_map(|(k, v)| parse_path(k).ok().map(|p| (p, v.clone())))
+                    .collect();
+                if writes.is_empty() {
+                    return json!({"ok": false, "error": "no valid `path` keys in writes"});
+                }
+                self.update_state_batch(&writes, cx);
+                json!({"ok": true})
+            }
+            DriveMsg::Key { key } => {
+                // Same precedence as a keystroke: `keymap:` first, then
+                // `menus:` accelerators. Widget-level handling is bypassed —
+                // a driven key aims at the document, not the focus.
+                if let Some((name, args)) =
+                    self.keymap_call(&key).or_else(|| self.menu_key_call(&key))
+                {
+                    self.fire_call(&name, args, cx);
+                    json!({"ok": true, "fired": name})
+                } else {
+                    json!({"ok": false, "error": format!("no binding for `{key}`")})
+                }
+            }
+            DriveMsg::Fire { id, event } => {
+                match crate::rendered::find(&self.rendered_nodes, &id).cloned() {
+                    Some(node) if node.events.iter().any(|e| e.event == event) => {
+                        self.fire_rendered(&node, &event, cx);
+                        json!({"ok": true, "fired": event})
+                    }
+                    Some(_) => {
+                        json!({"ok": false, "error": format!("node `{id}` has no `on {event}`")})
+                    }
+                    None => json!({"ok": false, "error": format!("no node `{id}`")}),
+                }
+            }
+            DriveMsg::Call { name, args } => {
+                self.fire_call(&name, args, cx);
+                json!({"ok": true, "fired": name})
+            }
+            DriveMsg::OpenWindow { name } => {
+                self.open_doc_windows(name.as_deref(), cx);
+                json!({"ok": true})
+            }
+            DriveMsg::Screenshot { .. } => json!({
+                "ok": false,
+                "error": "gpui cannot capture a live window — use `tree` for \
+                          bounds, or grab the window with OS tooling",
+            }),
+            DriveMsg::Quit => {
+                cx.defer(|cx| cx.quit());
+                json!({"ok": true})
+            }
+        }
+    }
+
+    /// A `menus:` accelerator's `(call, args)` — the drive half of
+    /// `MenuFire`, for sessions where gpui key bindings are not the channel.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn menu_key_call(&self, key: &str) -> Option<(String, Vec<String>)> {
+        fn find<'a>(entries: &'a [MenuEntry], key: &str) -> Option<&'a HandlerRef> {
+            for entry in entries {
+                match entry {
+                    MenuEntry::Item {
+                        key: k, handler, ..
+                    } if k.as_deref() == Some(key) => {
+                        return Some(handler);
+                    }
+                    MenuEntry::Submenu { items, .. } => {
+                        if let Some(h) = find(items, key) {
+                            return Some(h);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            None
+        }
+        let doc = self.doc.as_ref()?;
+        let handler = doc.menus.iter().find_map(|m| find(&m.items, key))?;
+        let args = handler.args.iter().map(|a| self.text(a)).collect();
+        Some((handler.name.clone(), args))
+    }
+
     /// Registers a namespaced-element library: its catalog is merged for
     /// validation/props and `alias.<name>` elements render through it.
     pub fn register_library(&mut self, lib: impl ForgeLibrary + 'static) {
@@ -5182,6 +5496,34 @@ impl ForgeView {
             return base.join(path);
         }
         path.to_path_buf()
+    }
+
+    /// `resolve_path` plus containment for document-driven loads. An
+    /// untrusted document's `src` must be relative and must canonicalize to
+    /// a regular file under `base_dir` — absolute paths, `..` escapes,
+    /// FIFOs and device nodes are rejected. A trusted document
+    /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
+    /// `None` when `base_dir` is unset on an untrusted view.
+    pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
+        if std::path::Path::new(src).is_absolute() && !self.trusted {
+            return None;
+        }
+        let path = self.resolve_path(src).canonicalize().ok()?;
+        if !self.trusted {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            if !path.starts_with(base) {
+                return None;
+            }
+        }
+        path.is_file().then_some(path)
+    }
+
+    /// `resolve_contained` plus a size cap — for loaders that buffer the
+    /// whole file, so a huge file in the project dir cannot exhaust memory.
+    pub fn resolve_contained_sized(&self, src: &str, max_bytes: u64) -> Option<std::path::PathBuf> {
+        let path = self.resolve_contained(src)?;
+        let len = path.metadata().ok()?.len();
+        (len <= max_bytes).then_some(path)
     }
 
     /// Drains accumulated errors — the host captures them to display or handle.
@@ -5892,7 +6234,7 @@ impl ForgeView {
             InputEvent::PressEnter { .. } => this.fire(&changed, "submit", cx),
             _ => {}
         });
-        self.subscriptions.push(subscription);
+        self.push_sub(&state_key, subscription);
         self.inputs.insert(state_key, state.clone());
         state
     }
@@ -5935,7 +6277,7 @@ impl ForgeView {
                 this.fire(&changed, "change", cx);
             }
         });
-        self.subscriptions.push(subscription);
+        self.push_sub(&state_key, subscription);
         self.textareas.insert(state_key, state.clone());
         state
     }
@@ -5992,6 +6334,25 @@ impl ForgeView {
         if node.control.is_some() {
             let kids = self.expand(node, key, window, cx);
             return div().children(kids).into_any_element();
+        }
+        // Segments split in key space — a `for:` row key may contain dots
+        // (`guide.md`) and the display path cannot re-split it (#192).
+        let segments: Vec<String> = key
+            .replacen("root", "0", 1)
+            .split('/')
+            .map(str::to_owned)
+            .collect();
+        let path = segments.join(".");
+        // `forge drive` reads the painted node from `rendered_nodes` — `fire`
+        // needs its baked event args, which the declared doc tree does not
+        // carry. Recorded before the adapter and intrinsic arms below, which
+        // return early and would otherwise leave their widgets unfindable.
+        if self.pick || self.drive {
+            let token = self.prop_text(node, "token").unwrap_or_default();
+            self.rendered_nodes.push((
+                path.clone(),
+                crate::rendered::RenderedNode::of(node, token, segments),
+            ));
         }
         if let Some(namespace) = &node.element.namespace {
             let library = self
@@ -6378,8 +6739,7 @@ impl ForgeView {
                         let libraries = self.libraries.clone();
                         let preview = self
                             .previews
-                            .entry(id.clone())
-                            .or_insert_with(|| {
+                            .get_or_insert(0, &id, || {
                                 cx.new(|_| {
                                     let mut view = ForgeView::new(catalogs);
                                     view.libraries = libraries;
@@ -6404,9 +6764,8 @@ impl ForgeView {
                                 doc.root = body;
                                 Some(doc)
                             } else {
-                                let path = self.resolve_path(&spec);
-                                std::fs::read_to_string(&path)
-                                    .ok()
+                                self.resolve_contained_sized(&spec, DOC_FILE_MAX)
+                                    .and_then(|path| std::fs::read_to_string(path).ok())
                                     .and_then(|src| yaml::from_str(&src).ok())
                                     // Installed builds lack the checkout —
                                     // probe `AssetSource` for the embedded
@@ -6478,7 +6837,7 @@ impl ForgeView {
                         .unwrap_or_else(|| "no document".into());
                     let doc = self
                         .previews
-                        .get(&of)
+                        .get(0, &of)
                         .and_then(|preview| preview.read(cx).doc.clone());
                     match doc {
                         Some(doc) => self.outline(node, key, &doc, cx),
@@ -6493,7 +6852,7 @@ impl ForgeView {
                         .unwrap_or_else(|| "nothing selected".into());
                     let target = self
                         .previews
-                        .get(&of)
+                        .get(0, &of)
                         .and_then(|preview| preview.read(cx).doc.clone())
                         .and_then(|doc| doc.node_at(&path).cloned());
                     match target {
@@ -6808,7 +7167,7 @@ impl ForgeView {
                                 this.fire(&changed, "change", cx);
                             }
                         });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&state_key, subscription);
                         self.inputs.insert(state_key.clone(), state.clone());
                         state
                     }
@@ -6869,7 +7228,7 @@ impl ForgeView {
                                 this.fire(&changed, "change", cx);
                             }
                         });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&state_key, subscription);
                         self.editors.insert(state_key, state.clone());
                         state
                     }
@@ -7067,7 +7426,7 @@ impl ForgeView {
                                 this.fire(&changed, "change", cx);
                             },
                         );
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&state_key, subscription);
                         self.selects.insert(state_key, state.clone());
                         state
                     }
@@ -7097,7 +7456,7 @@ impl ForgeView {
                     .and_then(|(_, v)| self.number(v));
                 let selected = bound
                     .map(|n| n as usize)
-                    .or_else(|| self.tabs.get(key).copied())
+                    .or_else(|| self.tabs.get(0, key).copied())
                     .unwrap_or(0)
                     .min(node.children.len().saturating_sub(1));
                 let path = self.two_way(node, "selected");
@@ -7133,7 +7492,7 @@ impl ForgeView {
                     .on_click(move |index: &usize, _, cx| {
                         let index = *index;
                         let _ = try_update(&weak, cx, "tab click", |this, cx| {
-                            this.tabs.insert(tab_key.clone(), index);
+                            this.tabs.insert(0, tab_key.clone(), index);
                             if let Some(path) = &path {
                                 this.write(path, Json::from(index), cx);
                             }
@@ -7293,9 +7652,11 @@ impl ForgeView {
                 let src = self.prop_text(node, "src").unwrap_or_default();
                 // `img()` keeps a multicolor image's colors — `svg()` is a
                 // single-color mask tinted with `text_color` for theme icons.
-                // A `Path` source reads the file directly. A URL or a bare name
-                // falls through as `ImageSource` (uri / embedded asset key).
-                let path = self.resolve_path(&src);
+                // A `Path` source reads the file directly — the document's
+                // `src` must stay contained under `base_dir`. A URL or a bare
+                // name falls through as `ImageSource` (uri / embedded asset
+                // key).
+                let path = self.resolve_contained(&src);
                 let color = self.prop(node, "color").and_then(|v| color(v, cx));
                 let fit = match self.prop_text(node, "object-fit").as_deref() {
                     Some("Cover") => ObjectFit::Cover,
@@ -7311,7 +7672,8 @@ impl ForgeView {
                 // `color:` on an `.svg` source paints it as a single-color
                 // mask like `Icon` — line art then follows the text color
                 // instead of staying black. Rasters keep their colors.
-                if path.extension().and_then(|e| e.to_str()) == Some("svg")
+                if let Some(path) = &path
+                    && path.extension().and_then(|e| e.to_str()) == Some("svg")
                     && let Some(tint) = color
                 {
                     let element = svg().path(path.to_string_lossy().to_string());
@@ -7322,10 +7684,12 @@ impl ForgeView {
                     .text_color(tint)
                     .into_any_element()
                 } else {
-                    let element = if path.is_file() {
-                        img(path)
-                    } else {
-                        img(src.as_str())
+                    let element = match &path {
+                        Some(path) => img(path.clone()),
+                        // Blocked paths and unresolved names land here — a
+                        // `file:` URI or `..` escape is an asset-key miss,
+                        // not a file read.
+                        None => img(src.as_str()),
                     };
                     let element = element.object_fit(fit);
                     match size {
@@ -7662,7 +8026,7 @@ impl ForgeView {
                                 this.fire(&changed, "change", cx);
                             }
                         });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&state_key, subscription);
                         self.sliders.insert(state_key.clone(), state.clone());
                         state
                     }
@@ -7798,7 +8162,7 @@ impl ForgeView {
                             }
                             this.fire(&changed, "change", cx);
                         });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&skey, subscription);
                         self.color_pickers.insert(skey.clone(), state.clone());
                         state
                     }
@@ -7857,7 +8221,7 @@ impl ForgeView {
                                 }
                                 _ => {}
                             });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&skey, subscription);
                         self.otps.insert(skey.clone(), state.clone());
                         state
                     }
@@ -7880,7 +8244,7 @@ impl ForgeView {
                             }
                             this.fire(&changed, "change", cx);
                         });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&skey, subscription);
                         self.date_pickers.insert(skey.clone(), state.clone());
                         state
                     }
@@ -7911,7 +8275,7 @@ impl ForgeView {
                         let subscription = cx.subscribe(&state, move |this, _state, _event, cx| {
                             this.fire(&changed, "change", cx);
                         });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&skey, subscription);
                         self.time_fields.insert(skey.clone(), state.clone());
                         state
                     }
@@ -7938,23 +8302,26 @@ impl ForgeView {
                                 cx,
                             )
                         });
-                        self.subscriptions.push(cx.subscribe(
-                            &state,
-                            |_this, _state, event: &SelectEvent<Options>, cx| {
-                                use gpui_kit::component::theme::{Theme, ThemeMode};
-                                if let SelectEvent::Confirm(Some(value)) = event {
-                                    Theme::change(
-                                        if value.as_ref() == "Dark" {
-                                            ThemeMode::Dark
-                                        } else {
-                                            ThemeMode::Light
-                                        },
-                                        None,
-                                        cx,
-                                    );
-                                }
-                            },
-                        ));
+                        self.push_sub(
+                            "theme_select",
+                            cx.subscribe(
+                                &state,
+                                |_this, _state, event: &SelectEvent<Options>, cx| {
+                                    use gpui_kit::component::theme::{Theme, ThemeMode};
+                                    if let SelectEvent::Confirm(Some(value)) = event {
+                                        Theme::change(
+                                            if value.as_ref() == "Dark" {
+                                                ThemeMode::Dark
+                                            } else {
+                                                ThemeMode::Light
+                                            },
+                                            None,
+                                            cx,
+                                        );
+                                    }
+                                },
+                            ),
+                        );
                         self.theme_select = Some(state.clone());
                         state
                     }
@@ -8138,8 +8505,7 @@ impl ForgeView {
                 let skey = format!("{key}|{}", bind_salt(node));
                 if !self.resizables.contains_key(&skey) {
                     let state = cx.new(|_| ResizableState::default());
-                    self.subscriptions
-                        .push(cx.observe(&state, |_, _, cx| cx.notify()));
+                    self.push_sub(&skey, cx.observe(&state, |_, _, cx| cx.notify()));
                     self.resizables.insert(skey.clone(), state);
                 }
                 let state = self.resizables[&skey].clone();
@@ -8250,7 +8616,7 @@ impl ForgeView {
                                 }
                                 _ => {}
                             });
-                        self.subscriptions.push(subscription);
+                        self.push_sub(&skey, subscription);
                         self.lists.insert(skey.clone(), state.clone());
                         state
                     }
@@ -8633,7 +8999,7 @@ impl ForgeView {
                     .unwrap_or_default();
                 let placeholder = self.prop_text(node, "placeholder");
                 let skey = format!("{key}|{}", bind_salt(node));
-                let state = match self.comboboxes.get(&skey) {
+                let state = match self.comboboxes.get(0, &skey) {
                     Some(state) => state.clone(),
                     None => {
                         let state = cx
@@ -8660,8 +9026,8 @@ impl ForgeView {
                             }
                             this.fire(&changed, "change", cx);
                         });
-                        self.subscriptions.push(subscription);
-                        self.comboboxes.insert(skey.clone(), state.clone());
+                        self.push_sub(&skey, subscription);
+                        self.comboboxes.insert(0, skey.clone(), state.clone());
                         state
                     }
                 };
@@ -8677,7 +9043,7 @@ impl ForgeView {
                     .and_then(|v| self.number(v))
                     .map(|n| px(n as f32));
                 let skey = format!("{key}|{}", bind_salt(node));
-                let state = match self.carousels.get(&skey) {
+                let state = match self.carousels.get(0, &skey) {
                     Some(state) => state.clone(),
                     None => {
                         let state = cx.new(|_| {
@@ -8687,7 +9053,7 @@ impl ForgeView {
                                 Axis::Horizontal
                             })
                         });
-                        self.carousels.insert(skey.clone(), state.clone());
+                        self.carousels.insert(0, skey.clone(), state.clone());
                         state
                     }
                 };
@@ -8721,7 +9087,7 @@ impl ForgeView {
                     .prop_text(node, "patch")
                     .or_else(|| node.content.as_ref().map(|v| self.text(v)))
                     .unwrap_or_default();
-                let entry = self.diffs.entry(key.to_owned()).or_insert_with(|| {
+                let entry = self.diffs.get_or_insert(0, key, || {
                     (String::new(), cx.new(|cx| DiffState::new(Vec::new(), cx)))
                 });
                 if entry.0 != patch {
@@ -8740,11 +9106,11 @@ impl ForgeView {
             }
             "Command" => {
                 let skey = format!("{key}|{}", bind_salt(node));
-                let state = match self.commands.get(&skey) {
+                let state = match self.commands.get(0, &skey) {
                     Some(state) => state.clone(),
                     None => {
                         let state = cx.new(|cx| CommandState::new(window, cx));
-                        self.commands.insert(skey.clone(), state.clone());
+                        self.commands.insert(0, skey.clone(), state.clone());
                         state
                     }
                 };
@@ -8843,7 +9209,7 @@ impl ForgeView {
                     })
                     .collect();
                 let skey = format!("{key}|{}", bind_salt(node));
-                let state = match self.questionnaires.get(&skey) {
+                let state = match self.questionnaires.get(0, &skey) {
                     Some(state) => state.clone(),
                     None => {
                         let state = cx.new(|cx| {
@@ -8855,7 +9221,7 @@ impl ForgeView {
                                 .unwrap_or_else(|_| unreachable!())
                             })
                         });
-                        self.questionnaires.insert(skey.clone(), state.clone());
+                        self.questionnaires.insert(0, skey.clone(), state.clone());
                         state
                     }
                 };
@@ -9135,8 +9501,9 @@ impl ForgeView {
         } else {
             element
         };
-        let path = key.replacen("root", "0", 1).replace('/', ".");
-        let element = if self.pick {
+        // Pick mode and `forge drive` both need per-node rects — the same
+        // zone recording feeds the picker's hit-test and `tree` bounds.
+        let element = if self.pick || self.drive {
             // Element-picker. Each node records its rect into `pick_zones`.
             // The single top-level pick overlay can then resolve the deepest
             // node under the pointer. Per-node click overlays cannot — the
@@ -9549,8 +9916,23 @@ fn component_tag(node: &Node) -> Option<String> {
         })
 }
 
+impl Drop for ForgeView {
+    fn drop(&mut self) {
+        // A swept preview view never renders again — release its adapter
+        // state (players, viewers, editors) so nothing outlives it.
+        self.drop_adapter_state();
+    }
+}
+
 impl Render for ForgeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sweep_frame(window, cx);
+        // The maps rebuild per frame — a hidden node's old bounds must not
+        // survive into `tree` replies or the picker's hit-test.
+        if self.pick || self.drive {
+            self.rendered_nodes.clear();
+            self.pick_zones.borrow_mut().clear();
+        }
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let content = self
@@ -10388,7 +10770,7 @@ fn parse_hex(hex: &str) -> Option<Rgba> {
         3 | 4 => hex.chars().map(|c| format!("{c}{c}")).collect::<String>(),
         _ => hex.to_owned(),
     };
-    if hex.len() != 6 && hex.len() != 8 {
+    if hex.len() != 6 && hex.len() != 8 || !hex.is_ascii() {
         return None;
     }
     let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
@@ -11068,26 +11450,6 @@ impl IntoElement for BoundsTracker {
     fn into_element(self) -> Self::Element {
         self
     }
-}
-
-/// Positional `key`s collide when generated rows reorder (`for:` shifts,
-/// conditional branches). Salting a state cache key with the node's bound
-/// paths stops a row inheriting an entity that still displays or writes
-/// another binding's value.
-pub(crate) fn bind_salt(node: &Node) -> String {
-    let mut bound = node
-        .props
-        .iter()
-        .filter_map(|(name, value)| match value {
-            Value::Binding { path, .. } => Some(format!("{name}={path}")),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    if let Some(Value::Binding { path, .. }) = &node.content {
-        bound.push(format!("*={path}"));
-    }
-    bound.sort();
-    bound.join("&")
 }
 
 #[cfg(test)]
