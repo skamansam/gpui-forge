@@ -148,6 +148,9 @@ struct Shared {
     /// mutation, so a step back restores the editor text exactly.
     undo: Vec<(Document, String)>,
     redo: Vec<(Document, String)>,
+    /// Trust level of the source last passed to `load_source`, recorded
+    /// before the parse so a failed load still updates `reload`'s flag.
+    doc_trusted: bool,
 }
 
 /// #150 — a persisted window placement. `maximized` restores as
@@ -377,6 +380,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         project_toml: None,
         undo: Vec::new(),
         redo: Vec::new(),
+        doc_trusted: false,
     }));
 
     let mut view = ForgeView::new(shared.borrow().catalogs.clone());
@@ -1868,7 +1872,19 @@ fn start_from(
 /// The hook names an untrusted previewed document may fire onto Studio's
 /// command set — the pane-control calls the canvas preview produces for
 /// selection, drag/drop and keys. A doc's own `on:` names are dropped.
-const PREVIEW_CALLS: &[&str] = &["select_node", "pane_drop_at", "pane_key", "pane_mouse"];
+/// Calls an untrusted previewed document may fire at the shell. The pane
+/// names forward TUI input. The canvas-edit names only mutate the preview's
+/// own document — an untrusted doc cannot reach past itself with them.
+const PREVIEW_CALLS: &[&str] = &[
+    "select_node",
+    "pane_drop_at",
+    "pane_key",
+    "pane_mouse",
+    "drop_component",
+    "move_node",
+    "place_component",
+    "cancel_place",
+];
 
 /// `open_document()` → "open_document", `apply_theme(true)` → ("apply_theme", ["true"]).
 fn parse_call(call: &str) -> (String, Vec<String>) {
@@ -6310,6 +6326,9 @@ fn load_source(
     // A different document invalidates the mutation history.
     shared.borrow_mut().undo.clear();
     shared.borrow_mut().redo.clear();
+    // Trust belongs to the source, not the parse — record it even when the
+    // doc fails to load, or `reload` installs the fix under a stale flag.
+    shared.borrow_mut().doc_trusted = trusted;
     let catalogs = shared.borrow().catalogs.clone();
     let (doc, diagnostics) = check::check(src, &doc_base(src, BASE_ID), &catalogs);
     let mut state = view.state().clone();
@@ -7042,6 +7061,9 @@ fn reload(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView
         cx,
     );
     if let Some(doc) = doc {
+        let trusted = shared.borrow().doc_trusted;
+        view.preview("canvas", cx)
+            .update(cx, |p, _| p.set_trusted(trusted));
         view.set_preview_document("canvas", doc, cx);
     }
     host_send_source(view, shared);

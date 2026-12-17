@@ -213,7 +213,10 @@ impl ForgeView {
     /// drop entities whose nodes left the tree last pass, with the
     /// subscriptions that watched them.
     fn sweep_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.previews.sweep(self.view_id);
+        // A preview holding a document survives its node leaving the
+        // tree — the host owns the reload. Empty views still evict.
+        self.previews
+            .sweep_keep(self.view_id, |p| p.read(cx).doc.is_some(), |_, _| {});
         self.inputs.sweep_with(self.view_id, |k, _| {
             self.subscriptions.remove(k);
         });
@@ -817,13 +820,18 @@ impl ForgeView {
             }
             "Input" => {
                 let binding = Self::binding_of(node, "value");
-                if self.inputs.contains_key(self.view_id, key) {
-                    return self
-                        .inputs
-                        .get(self.view_id, key)
-                        .unwrap()
-                        .clone()
-                        .into_any_element();
+                if let Some(field) = self.inputs.get(self.view_id, key).cloned() {
+                    // A host write (state batch) changes the binding without
+                    // a cache reset — reseed when it disagrees with the
+                    // field. `Changed` echoes the value back, and `write`
+                    // skips same-value updates, so the echo stops there.
+                    if let Some(path) = binding {
+                        let text = self.json_text(&path);
+                        if field.read(cx).content().as_str() != text {
+                            field.update(cx, |f, cx| f.set_content(text, cx));
+                        }
+                    }
+                    return field.into_any_element();
                 }
                 let field = cx.new(::bezel::ui::input::TextField::new);
                 if let Some(path) = binding {
@@ -895,6 +903,16 @@ impl Render for DragGhost {
             .border_color(rgb(BORDER))
             .text_xs()
             .child(self.0.clone())
+    }
+}
+
+impl Drop for ForgeView {
+    fn drop(&mut self) {
+        // A swept preview view never renders again — release its adapter
+        // state (players, viewers, editors) so nothing outlives it.
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
     }
 }
 

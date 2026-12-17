@@ -236,7 +236,10 @@ impl ForgeView {
     /// drop entities whose nodes left the tree last pass, with the
     /// subscriptions that watched them.
     fn sweep_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.previews.sweep(self.view_id);
+        // A preview holding a document survives its node leaving the
+        // tree — the host owns the reload. Empty views still evict.
+        self.previews
+            .sweep_keep(self.view_id, |p| p.read(cx).doc.is_some(), |_, _| {});
         self.views.sweep_with(self.view_id, |k, _| {
             self.subscriptions.remove(k);
         });
@@ -4941,6 +4944,16 @@ impl Render for DragGhost {
             .border_color(rgb(BORDER))
             .text_xs()
             .child(self.0.clone())
+    }
+}
+
+impl Drop for ForgeView {
+    fn drop(&mut self) {
+        // A swept preview view never renders again — release its adapter
+        // state (players, viewers, editors) so nothing outlives it.
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
     }
 }
 

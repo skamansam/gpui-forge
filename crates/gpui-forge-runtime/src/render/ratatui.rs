@@ -68,9 +68,17 @@ pub type StateSink = Rc<dyn Fn(&Json, &mut ForgeView)>;
 pub type HookHandler = Rc<dyn Fn(&[String], &mut ForgeView)>;
 
 /// Byte cap for `src:` image reads — the decode buffers the file's pixels.
-/// `(doc path, src, w, h) → (mtime, raster)` for the `Image` decode cache.
-type ImageCache =
-    HashMap<(String, String, u32, u32), (std::time::SystemTime, std::rc::Rc<Vec<Line<'static>>>)>;
+/// `(doc path, src) → (mtime, w, h, raster)` for the `Image` decode cache —
+/// one raster per node, so a resize replaces the old one in place.
+type ImageCache = HashMap<
+    (String, String),
+    (
+        std::time::SystemTime,
+        u32,
+        u32,
+        std::rc::Rc<Vec<Line<'static>>>,
+    ),
+>;
 
 const ASSET_FILE_MAX: u64 = 16 * 1024 * 1024;
 
@@ -3068,13 +3076,16 @@ impl ForgeView {
                 let w = u32::from(area.width.max(1));
                 let h = u32::from(area.height.max(1)) * 2;
                 // Decode + raster once per `(node, src, size, mtime)` — the
-                // frame loop must not re-open the file every paint.
-                let cache_key = (path.to_owned(), src.clone(), w, h);
+                // frame loop must not re-open the file every paint. A resize
+                // replaces the entry rather than growing the map.
+                let cache_key = (path.to_owned(), src.clone());
                 let lines: Option<std::rc::Rc<Vec<Line>>> = (|| {
                     let file = self.resolve_contained_sized(&src, ASSET_FILE_MAX)?;
                     let mtime = file.metadata().ok()?.modified().ok()?;
-                    if let Some((seen, lines)) = self.image_cache.get(&cache_key)
+                    if let Some((seen, cw, ch, lines)) = self.image_cache.get(&cache_key)
                         && *seen == mtime
+                        && *cw == w
+                        && *ch == h
                     {
                         return Some(lines.clone());
                     }
@@ -3101,7 +3112,8 @@ impl ForgeView {
                         lines.push(Line::from(spans));
                     }
                     let lines = std::rc::Rc::new(lines);
-                    self.image_cache.insert(cache_key, (mtime, lines.clone()));
+                    self.image_cache
+                        .insert(cache_key, (mtime, w, h, lines.clone()));
                     Some(lines)
                 })();
                 match lines {

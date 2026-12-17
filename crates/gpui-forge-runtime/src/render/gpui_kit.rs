@@ -1078,6 +1078,12 @@ impl ForgeView {
         cx.notify();
     }
 
+    fn drop_adapter_state(&mut self) {
+        for lib in &self.libraries {
+            lib.reset_view(self.view_id);
+        }
+    }
+
     /// The view state that bindings read from and write to.
     pub fn state(&self) -> &Json {
         &self.state
@@ -1118,10 +1124,19 @@ impl ForgeView {
     /// drop entities whose nodes left the tree last pass. Runs at the start
     /// so marks made during prepaint (bounds trackers) still count.
     fn sweep_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.previews.sweep_with(0, |k, _| {
-            self.preview_srcs.remove(k);
-            self.preview_bounds.remove(k);
-        });
+        // A preview holding a document survives its node leaving the tree.
+        // Studio's canvas tab does exactly that on every switch. The host
+        // owns the reload. Empty views still evict.
+        let preview_srcs = &mut self.preview_srcs;
+        let preview_bounds = &mut self.preview_bounds;
+        self.previews.sweep_keep(
+            0,
+            |p| p.read(cx).doc.is_some(),
+            |k, _| {
+                preview_srcs.remove(k);
+                preview_bounds.remove(k);
+            },
+        );
         self.tabs.sweep(0);
         self.comboboxes.sweep(0);
         self.carousels.sweep(0);
@@ -9906,6 +9921,14 @@ fn component_tag(node: &Node) -> Option<String> {
             Value::String(s) => Some(s.clone()),
             _ => None,
         })
+}
+
+impl Drop for ForgeView {
+    fn drop(&mut self) {
+        // A swept preview view never renders again — release its adapter
+        // state (players, viewers, editors) so nothing outlives it.
+        self.drop_adapter_state();
+    }
 }
 
 impl Render for ForgeView {

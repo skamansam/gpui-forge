@@ -65,8 +65,8 @@ fn pos(span: &saphyr_parser::Span) -> Pos {
 }
 
 /// Wraps the document loader to count container nesting as events stream
-/// past. Past `MAX_DEPTH` it records the first offending span — the parse
-/// finishes, then the caller reports the depth as a `Diagnostic`.
+/// past. Past `MAX_DEPTH` it records the first offending span — the caller
+/// stops feeding events there, so the over-depth tree never materializes.
 struct DepthGuard<'a, R> {
     inner: &'a mut R,
     depth: usize,
@@ -125,7 +125,15 @@ pub(crate) fn parse(src: &str) -> Result<Option<(YNode, MarkedYamlOwned)>, Diagn
             depth: 0,
             overshoot: None,
         };
-        parser.load(&mut guard, true).map_err(map_err)?;
+        // Feed events by hand so the over-depth cut is real — `load` would
+        // materialize the whole tree before we could reject it.
+        while let Some(ev) = parser.next_event() {
+            let (ev, span) = ev.map_err(map_err)?;
+            guard.on_event(ev, span);
+            if guard.overshoot.is_some() {
+                break;
+            }
+        }
         guard.overshoot
     };
     if let Some(span) = overshoot {

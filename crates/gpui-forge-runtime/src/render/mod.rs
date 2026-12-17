@@ -167,6 +167,26 @@ impl<T> KeyedCache<T> {
         self.sweep_with(view, |_, _| {});
     }
 
+    /// `sweep_with` but keeps untouched entries `keep` accepts. A preview
+    /// holding a document survives its node leaving the tree — tab switches
+    /// drop the node, not the host-loaded document or its wiring.
+    pub fn sweep_keep(&mut self, view: u64, keep: impl Fn(&T) -> bool, mut f: impl FnMut(&str, T)) {
+        let dead: Vec<String> = self
+            .entries
+            .iter()
+            .filter(|((v, k), val)| {
+                *v == view && !self.touched.contains(&(*v, k.clone())) && !keep(val)
+            })
+            .map(|((_, k), _)| k.clone())
+            .collect();
+        for k in dead {
+            if let Some(v) = self.entries.remove(&(view, k.clone())) {
+                f(&k, v);
+            }
+        }
+        self.touched.retain(|(v, _)| *v != view);
+    }
+
     /// Drops every entry of `view` — the document or state was replaced, so
     /// nothing from before is valid. Returns the dropped values.
     pub fn reset(&mut self, view: u64) -> Vec<T> {

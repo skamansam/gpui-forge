@@ -103,7 +103,7 @@ use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::{Node, Path, Value};
 use gpui_forge_runtime::render::{ForgeLibrary, ForgeView, KeyedCache};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::OnceLock;
 
@@ -140,6 +140,10 @@ pub struct Ely {
     /// Widget subscriptions under `(view, key)` — dropped when the keyed
     /// entity is swept or the view resets. `.detach()` was the leak.
     subs: RefCell<HashMap<(u64, String), Vec<gpui::Subscription>>>,
+    /// Blocked `ExternalLink`s already reported — keyed `(view, key|url)`.
+    /// No frame sweep: re-reporting each pass would loop render → notify →
+    /// render. A doc change (`reset_view`) clears it.
+    blocked: RefCell<HashSet<(u64, String)>>,
 }
 
 /// Renders one Forge child in its own entity update. The ely widgets'
@@ -176,6 +180,7 @@ impl Ely {
             #[cfg(not(target_family = "wasm"))]
             terminals: RefCell::new(KeyedCache::default()),
             subs: RefCell::new(HashMap::new()),
+            blocked: RefCell::new(HashSet::new()),
         }
     }
 
@@ -4399,15 +4404,23 @@ impl ForgeLibrary for Ely {
                 } else {
                     // `open_url` hands the string to the OS — a document must
                     // not reach `file:` or handler schemes that run programs.
-                    let weak = cx.entity().downgrade();
-                    let message = format!("ely.ExternalLink `{key}`: blocked url `{url}`");
-                    cx.defer(move |cx| {
-                        weak.update(cx, |view, cx| {
-                            view.report(message);
-                            cx.notify();
-                        })
-                        .ok();
-                    });
+                    // Report once per link — a notify here re-renders the same
+                    // node, which would report again forever.
+                    let reported = self
+                        .blocked
+                        .borrow_mut()
+                        .insert((self.view_id(), format!("{key}|{url}")));
+                    if reported {
+                        let weak = cx.entity().downgrade();
+                        let message = format!("ely.ExternalLink `{key}`: blocked url `{url}`");
+                        cx.defer(move |cx| {
+                            weak.update(cx, |view, cx| {
+                                view.report(message);
+                                cx.notify();
+                            })
+                            .ok();
+                        });
+                    }
                     Some(div().child(prop_str(node, "label")).into_any_element())
                 }
             }
@@ -4923,6 +4936,7 @@ impl ForgeLibrary for Ely {
         #[cfg(not(target_family = "wasm"))]
         self.terminals.borrow_mut().reset(view);
         self.subs.borrow_mut().retain(|(v, _), _| *v != view);
+        self.blocked.borrow_mut().retain(|(v, _)| *v != view);
     }
 }
 

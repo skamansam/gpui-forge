@@ -27,8 +27,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
-/// The wire cap — one request or reply line.
+/// The request-line cap. Auth rides on the request, so an unauthenticated
+/// client cannot grow the buffer past this.
 const MAX_LINE: u64 = 64 * 1024;
+/// The reply cap, client-side. Replies carry whole trees and state values,
+/// so they get more room than a request. Still bounded — a broken server
+/// cannot stream the client into unbounded memory.
+const REPLY_MAX: u64 = 16 * 1024 * 1024;
 /// Live connections at once. The socket is loopback but a same-user process
 /// can still connect — the cap keeps it from spending the app's threads.
 const MAX_CONNS: usize = 16;
@@ -464,11 +469,11 @@ pub fn send(target: &Target, cmd: Json) -> Result<Json, String> {
     writeln!(stream, "{cmd}").map_err(|e| e.to_string())?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(35)));
     let mut line = String::new();
-    BufReader::new(stream.take(MAX_LINE))
+    BufReader::new(stream.take(REPLY_MAX))
         .read_line(&mut line)
         .map_err(|e| e.to_string())?;
-    if line.len() as u64 == MAX_LINE && !line.ends_with('\n') {
-        return Err("reply exceeds the 64 KiB limit".into());
+    if line.len() as u64 == REPLY_MAX && !line.ends_with('\n') {
+        return Err("reply exceeds the 16 MiB limit".into());
     }
     serde_json::from_str(&line).map_err(|e| format!("bad reply: {e}"))
 }

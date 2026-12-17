@@ -45,6 +45,9 @@ mod pdf {
         /// `ForgeView::id` of the view currently rendering — partition key.
         active: Cell<u64>,
         viewers: RefCell<KeyedCache<(std::path::PathBuf, Entity<gpui_pdf::PdfView>)>>,
+        /// Viewers evicted without window context — `reset_view` and dead
+        /// views land here. `end_frame` has the window `release()` needs.
+        pending_release: RefCell<Vec<Entity<gpui_pdf::PdfView>>>,
         assets: Option<AssetResolver>,
     }
 
@@ -144,6 +147,9 @@ mod pdf {
         /// A `Viewer` node that left the tree gets `release()` before the
         /// entity drops — the atlas textures are not freed otherwise.
         fn end_frame(&self, view: u64, window: &mut Window, cx: &mut Context<ForgeView>) {
+            for entity in self.pending_release.borrow_mut().drain(..) {
+                entity.update(cx, |v, cx| v.release(window, cx));
+            }
             self.viewers
                 .borrow_mut()
                 .sweep_with(view, |_, (_, entity)| {
@@ -152,7 +158,12 @@ mod pdf {
         }
 
         fn reset_view(&self, view: u64) {
-            self.viewers.borrow_mut().reset(view);
+            // No window here — queue the evicted viewers so `end_frame`
+            // releases their atlas textures instead of leaking them.
+            let dropped = self.viewers.borrow_mut().reset(view);
+            self.pending_release
+                .borrow_mut()
+                .extend(dropped.into_iter().map(|(_, entity)| entity));
         }
     }
 }
