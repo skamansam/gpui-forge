@@ -10,9 +10,12 @@
 //!   removed  — does every catalog `component:` path still exist upstream?
 //!   added    — which exported widget types no catalog references yet?
 //!
-//! `removed` and outdated versions fail `--check`. `added` is advisory.
-//! Vendored (`vendor/<dir>`) and workspace (`local`) sources skip crates.io.
-//! Policy lives in `drift.toml`.
+//! `removed`, outdated versions and unacknowledged `watch` releases fail
+//! `--check`. `added` is advisory. Vendored (`vendor/<dir>`) and workspace
+//! (`local`) sources skip crates.io unless `watch` names a package whose
+//! releases may retire the patch — a newer release than `watch_seen`
+//! flags the row until a human checks it and bumps `watch_seen` or
+//! unvendors. Policy lives in `drift.toml`.
 
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,6 +39,13 @@ struct CratePolicy {
     package: Option<String>,
     /// Source tree in the repo for crates not on crates.io.
     vendored: Option<String>,
+    /// crates.io package to watch for releases that may retire the
+    /// vendored patch. Can name a depender when its req is what pins us
+    /// (e.g. `taffy` for `grid`). No `watch` means never check crates.io.
+    watch: Option<String>,
+    /// Newest `watch` release already checked by hand. A newer one fails
+    /// `--check`: check the release, then unvendor or bump this.
+    watch_seen: Option<String>,
     /// Workspace crate — component paths check against its own `src/`.
     local: Option<String>,
     /// Don't check this crate. The string is the reason shown in the report.
@@ -851,6 +861,8 @@ enum VerStatus {
     Ahead,
     NotFound,
     Vendored,
+    /// Vendored and the `watch` package released past `watch_seen`.
+    WatchDrift,
     Local,
     Skipped,
     Unresolved,
@@ -1080,22 +1092,58 @@ pub fn run(args: &[String]) -> ! {
     }
     packages.extend(declared.keys().cloned());
 
+    // Vendored crates with a `watch` join the version check even when no
+    // catalog references them — the watch flags releases that may retire
+    // the patch.
+    for (lib, pol) in &cfg.crates {
+        if pol.vendored.is_some() && pol.watch.is_some() {
+            packages.insert(pol.package.clone().unwrap_or_else(|| lib.replace('_', "-")));
+        }
+    }
+
     // ------------------------------------------------------------------
     // Version check, one report row per package.
     let mut reports: Vec<CrateReport> = Vec::new();
     for pkg in &packages {
-        let used = locks
+        let mut used = locks
             .get(pkg)
             .cloned()
             .or_else(|| declared.get(pkg).cloned());
         let lib = pkg.replace('-', "_");
         let pol = cfg.crates.get(&lib);
+        // A vendored row's `used` is the vendored copy's version — the
+        // lock can hold an unpatched copy for another dep chain.
+        if let Some(v) = pol.and_then(|p| p.vendored.clone()) {
+            used = manifest_version(&root.join(v)).or(used);
+        }
         let (latest, status, note) = if pol.is_some_and(|p| p.vendored.is_some()) {
-            (
-                None,
-                VerStatus::Vendored,
-                pol.and_then(|p| p.vendored.clone()),
-            )
+            match pol.and_then(|p| p.watch.clone()) {
+                Some(watch) => match crates_io_latest(&watch) {
+                    Ok(newest) => {
+                        let seen = pol
+                            .and_then(|p| p.watch_seen.clone())
+                            .or_else(|| used.clone());
+                        let drifted = match &seen {
+                            Some(s) => semver_cmp(&newest, s) == std::cmp::Ordering::Greater,
+                            None => true,
+                        };
+                        let status = if drifted {
+                            VerStatus::WatchDrift
+                        } else {
+                            VerStatus::Vendored
+                        };
+                        let note =
+                            format!("watch {watch} (seen {})", seen.as_deref().unwrap_or("none"));
+                        (Some(newest), status, Some(note))
+                    }
+                    Err(e) => (None, VerStatus::NotFound, Some(e)),
+                },
+                None => (
+                    None,
+                    VerStatus::Vendored,
+                    pol.and_then(|p| p.vendored.clone()),
+                ),
+            }
         } else {
             match crates_io_latest(pkg) {
                 Ok(latest) => {
@@ -1307,7 +1355,20 @@ pub fn run(args: &[String]) -> ! {
             VerStatus::Behind => "**outdated**".into(),
             VerStatus::Ahead => "ahead of crates.io".into(),
             VerStatus::NotFound => "**not on crates.io**".into(),
-            VerStatus::Vendored => "vendored".into(),
+            VerStatus::Vendored | VerStatus::WatchDrift => {
+                let watch = cfg
+                    .crates
+                    .get(&r.lib)
+                    .and_then(|p| p.watch.clone())
+                    .unwrap_or_default();
+                if r.status == VerStatus::WatchDrift {
+                    format!("**vendored — unchecked {watch} release**")
+                } else if watch.is_empty() {
+                    "vendored".into()
+                } else {
+                    format!("vendored — watch {watch}")
+                }
+            }
             VerStatus::Local => "workspace".into(),
             VerStatus::Skipped => "skipped".into(),
             VerStatus::Unresolved => "unresolved".into(),
@@ -1327,7 +1388,11 @@ pub fn run(args: &[String]) -> ! {
         }
 
         failures += r.removed.len();
-        if matches!(r.status, VerStatus::Behind | VerStatus::NotFound) || r.fetch_error.is_some() {
+        if matches!(
+            r.status,
+            VerStatus::Behind | VerStatus::NotFound | VerStatus::WatchDrift
+        ) || r.fetch_error.is_some()
+        {
             failures += 1;
         }
 
@@ -1350,6 +1415,11 @@ pub fn run(args: &[String]) -> ! {
                 ),
                 VerStatus::NotFound => println!(
                     "::error::{} not found on crates.io ({})",
+                    r.package,
+                    r.note.as_deref().unwrap_or("")
+                ),
+                VerStatus::WatchDrift => println!(
+                    "::error::{}: new release may retire the vendored patch ({}) — check it, then unvendor or bump watch_seen in drift.toml",
                     r.package,
                     r.note.as_deref().unwrap_or("")
                 ),
