@@ -132,7 +132,7 @@ iced = { version = "0.14", optional = true, default-features = false, features =
 tachyonfx = { version = "0.25", optional = true, features = ["wasm"] }
 
 [target.'cfg(unix)'.dependencies]
-# `forge drive` — O_NOFOLLOW and a uid check on the discovery dir.
+# `forge drive` — O_NOFOLLOW and uid ownership on the discovery dir.
 libc = "0.2"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

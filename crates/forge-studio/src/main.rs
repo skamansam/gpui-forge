@@ -751,7 +751,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                 // Handler names are document input — a previewed doc must not
                 // reach the shell's command set (`quit`, `install_update`, …).
                 // Trusted docs (welcome, starters, generated) keep full
-                // access; opened docs get the pane-control names only.
+                // access. Opened docs get the pane-control names only.
                 if !preview.is_trusted() && !PREVIEW_CALLS.contains(&name.as_str()) {
                     preview.report(format!("preview call `{name}` dropped: untrusted document"));
                     return;
@@ -5511,7 +5511,7 @@ fn save_prefs(view: &ForgeView) {
             "native_decorations = {}\n",
             bool_pref(&files("native_decorations"))
         );
-        // #150 — last observed geometry, when the poll task has seen any.
+        // #150 — last observed geometry, when the poll task saw any.
         if let Some(w) = *LAST_WINDOW.lock().unwrap() {
             body += &format!(
                 "window_x = {}\nwindow_y = {}\nwindow_w = {}\nwindow_h = {}\nwindow_maximized = {}\n",

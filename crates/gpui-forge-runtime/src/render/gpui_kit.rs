@@ -511,7 +511,7 @@ fn buffer_rows(buf: &::ratatui::buffer::Buffer) -> Vec<Vec<forge_term::CellSnaps
 
 /// The card's frame size in cells — the painted rect over the real cell
 /// metrics, same formula Studio sizes remote pane frames with. `None` until
-/// the card has painted once.
+/// the card paints once.
 #[cfg(feature = "ratatui-embed")]
 fn tui_frame_size(view: &ForgeView, id: &str) -> Option<(u16, u16)> {
     let bounds = (*view.term_bounds.get(id)?.borrow())?;
@@ -558,7 +558,7 @@ pub trait ForgeLibrary {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement>;
-    /// `view` (`ForgeView::id`) begins a render pass — sweep keyed caches,
+    /// `view` (`ForgeView::id`) starts a render pass — sweep keyed caches,
     /// dropping entities whose nodes left the tree. Stateless libraries
     /// ignore it.
     fn end_frame(&self, _view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {}
@@ -632,7 +632,7 @@ pub struct ForgeView {
     /// `forge.Preview` id → the nested view. Swept each frame — an id whose
     /// node left the tree drops its whole nested view with it.
     previews: KeyedCache<Entity<ForgeView>>,
-    /// `forge.Preview` id → the `doc:` src it has loaded — skips re-parsing
+    /// `forge.Preview` id → the `doc:` src it loaded — skips re-parsing
     /// unchanged preview documents each render. Torn down with `previews`.
     preview_srcs: HashMap<String, String>,
     /// `forge.Preview` bounds cells — `id` → the card's window-space rect,
@@ -734,7 +734,7 @@ pub struct ForgeView {
     rendered_nodes: Vec<(String, crate::rendered::RenderedNode)>,
     /// Whether the document may use capabilities that run host code —
     /// `ely.Terminal` pty spawns. `forge.Preview` children and linked
-    /// dialogs never inherit it; the host sets it only on documents it
+    /// dialogs never inherit it. The host sets it only on documents it
     /// ships.
     trusted: bool,
     /// Process-unique id — `ForgeLibrary` keyed caches partition by it.
@@ -1309,7 +1309,7 @@ impl ForgeView {
         // `{$theme.*}` bindings resolve off the shell's resolved palette.
         tui.set_theme(dark, &colors);
 
-        // Draw — 80×24 until the card has painted once.
+        // Draw — 80×24 until the card paints once.
         let mut term = ::ratatui::Terminal::new(::ratatui::backend::TestBackend::new(cols, rows))
             .expect("test backend");
         term.draw(|frame| tui.render(frame)).ok();

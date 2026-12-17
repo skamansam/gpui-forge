@@ -3721,7 +3721,7 @@ impl ForgeLibrary for Ely {
                     let mut p = e.splitn(2, '|');
                     let source = p.next()?.trim().to_owned();
                     let caption = p.next().unwrap_or("").trim().to_owned();
-                    // Contained files read as `Path`; URIs and embedded asset
+                    // Contained files read as `Path`. URIs and embedded asset
                     // names stay `ImageSource`s — a `..` or absolute path
                     // becomes an asset-key miss, not a file read.
                     let image = match view.resolve_contained(&source) {
@@ -4732,7 +4732,7 @@ impl ForgeLibrary for Ely {
             }
             "Image" => {
                 let src = prop_str(node, "source");
-                // A contained file reads as `Path`; anything else stays a
+                // A contained file reads as `Path`. Anything else stays a
                 // URI/embedded asset name — never a `..` or absolute path
                 // straight to the filesystem.
                 let source = match view.resolve_contained(&src) {

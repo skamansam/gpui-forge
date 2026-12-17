@@ -622,7 +622,7 @@ pub fn retry(set: &str, cx: &mut App) {
 }
 
 /// Cap on metadata responses — the catalog index and `lastModified`. The
-/// catalog lists every set; generous room with a hard stop.
+/// catalog lists every set. Generous room with a hard stop.
 #[cfg(not(target_arch = "wasm32"))]
 const META_MAX: u64 = 16 * 1024 * 1024;
 /// Cap on one set's `IconifyJSON` — the largest sets run ~10 MB today.

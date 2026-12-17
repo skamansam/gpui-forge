@@ -80,7 +80,7 @@ pub fn next_view_id() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-/// A keyed entity cache with a frame-end sweep. Lookups mark the key live;
+/// A keyed entity cache with a frame-end sweep. Lookups mark the key live.
 /// `sweep` drops every entry its view's render pass did not touch. Keys are
 /// `(view, node-key)` pairs — `ForgeView` ids partition one shared map so a
 /// key reused across views never collides.
@@ -199,8 +199,8 @@ impl<T> KeyedCache<T> {
     }
 }
 
-/// A node's bound props as a salt string — cache keys append it so a sibling
-/// reuse of the positional key can never serve a widget bound to a different
+/// A node's bound props as a salt string. Cache keys append it so a sibling
+/// reuse of the positional key cannot serve a widget bound to a different
 /// path. Sorted so prop order does not matter.
 #[cfg(any(
     feature = "base-gpui-kit",

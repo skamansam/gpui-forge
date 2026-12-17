@@ -2,9 +2,9 @@
 # name* used in catalog `component:` paths to where that crate's source and
 # version come from.
 #
-# Fields per `[crates.<lib-name>]`:
-#   package   crates.io package (default: the lib name with `_` → `-`)
-#   vendored  source tree under the repo (for crates not on crates.io)
+# Fields per `[crates.<lib-name>]`.
+#   package   crates.io package (default: the lib name with `_` → `-`).
+#   vendored  source tree under the repo (for crates not on crates.io).
 #   watch     crates.io package whose releases may retire the vendored
 #             patch. Name a depender when its req is what keeps us
 #             pinned. No watch: vendored crates skip crates.io.

@@ -234,9 +234,10 @@ impl ForgeView {
         self.reset_widget_caches();
     }
 
-    /// Drops retained widget state — caches hold text, scroll and expansion
+    /// Drops retained widget state. Caches hold text, scroll and expansion
     /// keyed by paths that a new document or state may point at different
-    /// nodes, and nested previews that rendered a doc which no longer exists.
+    /// nodes. Also drops nested previews that rendered a doc which no longer
+    /// exists.
     fn reset_widget_caches(&mut self) {
         self.trees.clear();
         self.textareas.clear();

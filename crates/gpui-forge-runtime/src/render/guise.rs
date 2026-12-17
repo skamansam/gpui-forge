@@ -111,7 +111,7 @@ pub trait ForgeLibrary {
         window: &mut Window,
         cx: &mut Context<ForgeView>,
     ) -> Option<AnyElement>;
-    /// `view` (`ForgeView::id`) begins a render pass — sweep keyed caches,
+    /// `view` (`ForgeView::id`) starts a render pass — sweep keyed caches,
     /// dropping entities whose nodes left the tree. Stateless libraries
     /// ignore it.
     fn end_frame(&self, _view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {}
@@ -1027,7 +1027,7 @@ impl ForgeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        // Salt the positional key with element name and bound paths — a
+        // Salt the positional key with element name and bound paths. A
         // reused slot can never serve a widget of another kind bound to a
         // different path (the stale-key fix).
         let salted = format!("{key}|{}|{}", node.element.name, bind_salt(node));

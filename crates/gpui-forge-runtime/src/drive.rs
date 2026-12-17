@@ -206,7 +206,7 @@ fn our_uid() -> Option<u32> {
     uid
 }
 
-/// Whether the dir is ours: a probe file inside carries our uid — it either
+/// Whether the dir is ours: a probe file inside carries our uid. It either
 /// fails to create (a 0700 dir another user owns) or compares to the dir's
 /// owner.
 #[cfg(unix)]
