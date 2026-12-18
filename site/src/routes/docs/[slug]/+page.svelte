@@ -25,6 +25,7 @@
 						yaml: demo.yaml,
 						bindings: demo.state,
 						height: '100%',
+						term: demo.term,
 						onready: () => slot.classList.add('ready'),
 						onfailed: () => slot.classList.add('failed')
 					}

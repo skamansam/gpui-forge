@@ -18,6 +18,7 @@
 		base = 'gpui-kit',
 		dark = true,
 		themeJson = undefined,
+		term = undefined,
 		ondiagnostics = undefined,
 		onhook = undefined,
 		onstate = undefined,
@@ -30,6 +31,7 @@
 		base?: string;
 		dark?: boolean;
 		themeJson?: string | undefined;
+		term?: { id: string; frames: string[]; cols?: number; rows?: number; interval?: number } | undefined;
 		ondiagnostics?: (d: Diagnostic[]) => void;
 		onhook?: (call: string) => void;
 		onstate?: (state: unknown) => void;
@@ -69,6 +71,27 @@
 	// carries a theme file the editor posts for bases that take one.
 	$effect(() => {
 		if (ready) post({ type: 'forge:theme', dark, json: themeJson });
+	});
+
+	// A canned terminal session replays into a `mode: stream` pane: one
+	// `forge:term_frame` message per frame, on the pane's own clock.
+	$effect(() => {
+		if (!ready || !term) return;
+		const timers = term.frames.map((data, i) =>
+			setTimeout(
+				() =>
+					post({
+						type: 'forge:term_frame',
+						id: term.id,
+						seq: i + 1,
+						cols: term.cols ?? 80,
+						rows: term.rows ?? 24,
+						data
+					}),
+				400 + i * (term.interval ?? 350)
+			)
+		);
+		return () => timers.forEach(clearTimeout);
 	});
 
 	onMount(() => {

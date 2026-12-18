@@ -126,6 +126,12 @@ Studio's own Theme tab uses the same mechanism — `studio.forge.yaml`'s
   Colors, bold, dim, inverse — whatever the TUI emits is what shows.
   The slot's `frame_rect` sizes the grid.
 
+The pane below runs in this page. No host process — the browser
+replays recorded ANSI frames through the same `Emulator` + `TermView`
+path. It demos the renderer, not the wire.
+
+![a streamed terminal pane replaying a build session](../assets/tutorials/term-stream.png)
+
 The Rust side only maintains state and plumbing. The document decides
 which bases exist and which preview is live. Panes are also gated behind
 the Theme tab (`if: $studio.tab / is: 4`), so no host spawns before its

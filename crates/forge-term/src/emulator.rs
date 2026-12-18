@@ -11,12 +11,10 @@ use std::sync::{Arc, Mutex};
 
 use alacritty_terminal::{
     event::{Event, EventListener},
-    grid::Dimensions,
-    index::{Column, Line, Point},
-    term::{Config, Term, cell::Flags},
-    vte::ansi::{
-        Color as AnsiColor, CursorShape as AnsiCursorShape, NamedColor, Processor, Rgb as AnsiRgb,
-    },
+    grid::{Dimensions, Scroll},
+    index::Line,
+    term::{Config, Term},
+    vte::ansi::{Color as AnsiColor, NamedColor, Processor, Rgb as AnsiRgb},
 };
 
 /// Scrollback history kept client-side (lines).
@@ -64,7 +62,7 @@ pub enum CellColor {
     Rgb(u8, u8, u8),
 }
 
-fn map_color(color: AnsiColor) -> CellColor {
+pub(crate) fn map_color(color: AnsiColor) -> CellColor {
     match color {
         AnsiColor::Spec(AnsiRgb { r, g, b }) => CellColor::Rgb(r, g, b),
         AnsiColor::Indexed(ix) => CellColor::Indexed(ix),
@@ -220,27 +218,7 @@ impl Emulator {
         let offset = self.term.grid().display_offset() as i32;
         let line = Line(viewport_row as i32 - offset);
         let grid = self.term.grid();
-        let row = &grid[line];
-        (0..self.cols())
-            .map(|col| {
-                let cell = &row[Column(col)];
-                CellSnapshot {
-                    ch: cell.c,
-                    fg: map_color(cell.fg),
-                    bg: map_color(cell.bg),
-                    bold: cell.flags.intersects(Flags::BOLD),
-                    dim: cell.flags.intersects(Flags::DIM),
-                    italic: cell.flags.intersects(Flags::ITALIC),
-                    underline: cell.flags.intersects(Flags::ALL_UNDERLINES),
-                    inverse: cell.flags.intersects(Flags::INVERSE),
-                    hidden: cell.flags.intersects(Flags::HIDDEN),
-                    wide: cell.flags.intersects(Flags::WIDE_CHAR),
-                    wide_spacer: cell
-                        .flags
-                        .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER),
-                }
-            })
-            .collect()
+        crate::snapshot::row_snapshot(&grid[line], self.cols())
     }
 
     /// All viewport rows, top to bottom.
@@ -250,24 +228,42 @@ impl Emulator {
 
     /// Cursor in viewport coordinates. `None` when hidden or scrolled out.
     pub fn cursor(&self) -> Option<CursorSnapshot> {
-        let content = self.term.renderable_content();
-        let shape = match content.cursor.shape {
-            AnsiCursorShape::Hidden => return None,
-            AnsiCursorShape::Block => CursorShape::Block,
-            AnsiCursorShape::HollowBlock => CursorShape::HollowBlock,
-            AnsiCursorShape::Beam => CursorShape::Beam,
-            AnsiCursorShape::Underline => CursorShape::Underline,
-        };
-        let Point { line, column } = content.cursor.point;
-        let row = line.0 + self.term.grid().display_offset() as i32;
-        if row < 0 || row >= self.rows() as i32 {
-            return None;
-        }
-        Some(CursorSnapshot {
-            row: row as usize,
-            col: column.0,
-            shape,
-        })
+        crate::snapshot::cursor_of(&self.term)
+    }
+
+    /// Point-in-time copy of the grid — same shape `Session` produces.
+    pub fn snapshot(&self) -> crate::snapshot::GridSnapshot {
+        crate::snapshot::snapshot_term(&self.term)
+    }
+
+    /// Scroll the display offset by `delta` lines (positive = into history).
+    pub fn scroll_lines(&mut self, delta: i32) {
+        self.term.scroll_display(Scroll::Delta(delta));
+    }
+
+    /// Current mode flags — mouse reporting, bracketed paste, alt screen.
+    pub fn modes(&self) -> crate::snapshot::ModeFlags {
+        crate::snapshot::ModeFlags::from(*self.term.mode())
+    }
+
+    /// Plain text over a range of grid lines — negatives reach into
+    /// scrollback history.
+    pub fn text_lines(&self, range: std::ops::Range<i32>) -> String {
+        crate::snapshot::term_text(&self.term, range)
+    }
+}
+
+impl crate::snapshot::TerminalModel for std::rc::Rc<std::cell::RefCell<Emulator>> {
+    fn snapshot(&self) -> crate::snapshot::GridSnapshot {
+        self.borrow().snapshot()
+    }
+
+    fn scroll_lines(&self, delta: i32) {
+        self.borrow_mut().scroll_lines(delta);
+    }
+
+    fn modes(&self) -> crate::snapshot::ModeFlags {
+        self.borrow().modes()
     }
 }
 

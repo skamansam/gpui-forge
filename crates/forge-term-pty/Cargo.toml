@@ -1,0 +1,20 @@
+[package]
+name = "forge-term-pty"
+description = "PTY session layer for forge-term: spawn a shell, alacritty EventLoop thread, event drain, agent-readable grid introspection."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+forge-term = { path = "../forge-term", default-features = false }
+alacritty_terminal = "0.26"
+
+[target.'cfg(unix)'.dependencies]
+# Safe tcgetpgrp + Pid for foreground-process lookup (no unsafe in this
+# workspace). Already in the tree as alacritty's polling dep.
+rustix = { version = "1.1.6", features = ["process", "termios"] }
+
+[lints]
+workspace = true

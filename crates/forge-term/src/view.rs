@@ -10,14 +10,15 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    App, Bounds, Font, FontFeatures, FontStyle, FontWeight, Hsla, IntoElement, Pixels, ShapedLine,
-    SharedString, Styled, TextAlign, TextRun, UnderlineStyle, Window, canvas, fill, point, px, rgb,
-    size,
+    App, Bounds, ClipboardItem, Div, FocusHandle, Font, FontFeatures, FontStyle, FontWeight, Hsla,
+    InteractiveElement, IntoElement, ParentElement, Pixels, ScrollDelta, ShapedLine, SharedString,
+    Styled, TextAlign, TextRun, UnderlineStyle, Window, canvas, fill, point, px, rgb, size,
 };
 
 use crate::{
     emulator::{CellSnapshot, CursorShape, CursorSnapshot, Emulator},
-    palette,
+    input, palette,
+    snapshot::{CellPoint, ModeFlags, TerminalModel},
 };
 
 /// Style knobs for [`TermView`] — the theme fills these in.
@@ -31,6 +32,8 @@ pub struct TermStyle {
     pub default_bg: Hsla,
     /// Cursor fill.
     pub cursor: Hsla,
+    /// Selection overlay.
+    pub selection: Hsla,
 }
 
 impl Default for TermStyle {
@@ -41,6 +44,7 @@ impl Default for TermStyle {
             default_fg: rgb(0xd0d0d0).into(),
             default_bg: rgb(0x101018).into(),
             cursor: rgb(0xd0d0d0).into(),
+            selection: rgb(0x2a3f5f).into(),
         }
     }
 }
@@ -163,6 +167,8 @@ pub struct TermPrepaint {
     rows: Vec<RowPaint>,
     cursor: Option<(Bounds<Pixels>, bool)>, // bounds, hollow?
     cell_h: Pixels,
+    cell_w: Pixels,
+    sel_rects: Vec<Bounds<Pixels>>,
 }
 
 impl IntoElement for TermView {
@@ -189,6 +195,7 @@ impl IntoElement for TermView {
                     bounds,
                     &emu.lines(),
                     emu.cursor(),
+                    None,
                     &style,
                     &metrics,
                     &font_base,
@@ -223,7 +230,7 @@ impl IntoElement for GridView {
             move |bounds, window, cx| {
                 let rows = rows.borrow();
                 prepaint_grid(
-                    bounds, &rows, None, &style, &metrics, &font_base, window, cx,
+                    bounds, &rows, None, None, &style, &metrics, &font_base, window, cx,
                 )
             },
             move |bounds, pre, window, cx| paint_grid(bounds, &pre, &paint_style, window, cx),
@@ -239,6 +246,7 @@ fn prepaint_grid(
     bounds: Bounds<Pixels>,
     rows: &[Vec<CellSnapshot>],
     cursor: Option<CursorSnapshot>,
+    sel: Option<(CellPoint, CellPoint)>,
     style: &TermStyle,
     metrics: &Option<CellMetrics>,
     font_base: &dyn Fn(FontWeight, FontStyle) -> Font,
@@ -314,10 +322,33 @@ fn prepaint_grid(
         };
         (bounds, hollow)
     });
+    let sel_rects = sel
+        .map(|(a, b)| {
+            let cols = rows.first().map(|r| r.len()).unwrap_or(0);
+            (a.row..=b.row.min(rows.len().saturating_sub(1)))
+                .filter_map(|r| {
+                    let from = if r == a.row { a.col } else { 0 };
+                    let to = if r == b.row { b.col } else { cols };
+                    if from >= to {
+                        return None;
+                    }
+                    Some(Bounds {
+                        origin: point(
+                            bounds.origin.x + cell_w * from as f32,
+                            bounds.origin.y + cell_h * r as f32,
+                        ),
+                        size: size(cell_w * (to - from) as f32, cell_h),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     TermPrepaint {
         rows: shaped,
         cursor,
         cell_h,
+        cell_w,
+        sel_rects,
     }
 }
 
@@ -335,6 +366,9 @@ fn paint_grid(
         for (b, color) in &row.bgs {
             window.paint_quad(fill(*b, *color));
         }
+    }
+    for b in &pre.sel_rects {
+        window.paint_quad(fill(*b, style.selection));
     }
     for row in &pre.rows {
         for span in &row.spans {
@@ -645,5 +679,338 @@ fn run(len: usize, font: Font, color: Hsla, underline: bool, _font_size: Pixels)
             wavy: false,
         }),
         strikethrough: None,
+    }
+}
+
+/// Interaction state the canvas publishes and the div's input handlers
+/// read — painted bounds and cell pitch turn window px positions into
+/// (col, row) cells.
+#[derive(Default)]
+struct HostState {
+    bounds: Option<Bounds<Pixels>>,
+    cell: Option<(Pixels, Pixels)>,
+    cols: usize,
+    rows: usize,
+    anchor: Option<CellPoint>,
+    head: Option<CellPoint>,
+}
+
+impl HostState {
+    fn cell_at(&self, pos: gpui::Point<Pixels>) -> Option<CellPoint> {
+        let b = self.bounds?;
+        let (cw, ch) = self.cell?;
+        if cw <= px(0.) || ch <= px(0.) {
+            return None;
+        }
+        let col = (pos.x - b.origin.x) / cw;
+        let row = (pos.y - b.origin.y) / ch;
+        let col = (col.floor() as i32).clamp(0, self.cols.saturating_sub(1) as i32);
+        let row = (row.floor() as i32).clamp(0, self.rows.saturating_sub(1) as i32);
+        Some(CellPoint::new(row as usize, col as usize))
+    }
+}
+
+/// A focusable terminal view: paints a [`TerminalModel`]'s grid and wires
+/// keystrokes, wheel-scroll and drag selection into it. Encoded bytes leave
+/// through `sink` — for a real PTY the sink is `Session::write`.
+///
+/// When the child enables mouse reporting, clicks and drags go to the
+/// child as mouse reports instead of driving selection. The caller's
+/// theme sets [`TermStyle::selection`]. `auto_copy` (default on) writes
+/// the selection to the clipboard on mouse-up.
+pub struct TermHost {
+    model: Rc<dyn TerminalModel>,
+    style: TermStyle,
+    sink: Option<Rc<dyn Fn(Vec<u8>)>>,
+    focus: Option<FocusHandle>,
+    metrics: Option<CellMetrics>,
+    wheel_lines: f32,
+    auto_copy: bool,
+}
+
+impl TermHost {
+    pub fn new(model: Rc<dyn TerminalModel>, style: TermStyle) -> Self {
+        Self {
+            model,
+            style,
+            sink: None,
+            focus: None,
+            metrics: None,
+            wheel_lines: 3.0,
+            auto_copy: true,
+        }
+    }
+
+    /// Encoded input bytes go here — `move |b| session.write(b)` for a PTY.
+    pub fn sink(mut self, sink: Rc<dyn Fn(Vec<u8>)>) -> Self {
+        self.sink = Some(sink);
+        self
+    }
+
+    /// Focus handle the view tracks for keystroke dispatch.
+    pub fn focus(mut self, focus: FocusHandle) -> Self {
+        self.focus = Some(focus);
+        self
+    }
+
+    /// Publishes measured (cell_w, cell_h) each prepaint — same contract as
+    /// [`TermView::metrics_sink`].
+    pub fn metrics_sink(mut self, sink: CellMetrics) -> Self {
+        self.metrics = Some(sink);
+        self
+    }
+
+    /// Lines one wheel notch scrolls (default 3).
+    pub fn wheel_lines(mut self, n: f32) -> Self {
+        self.wheel_lines = n;
+        self
+    }
+
+    /// Write the selection to the clipboard on mouse-up (default on).
+    pub fn auto_copy(mut self, on: bool) -> Self {
+        self.auto_copy = on;
+        self
+    }
+}
+
+impl IntoElement for TermHost {
+    type Element = Div;
+
+    fn into_element(self) -> Self::Element {
+        let TermHost {
+            model,
+            style,
+            sink,
+            focus,
+            metrics,
+            wheel_lines,
+            auto_copy,
+        } = self;
+        let state = Rc::new(RefCell::new(HostState::default()));
+
+        let mut root = gpui::div().size_full().key_context("Terminal");
+        if let Some(fh) = &focus {
+            root = root.track_focus(fh);
+        }
+
+        if let Some(sink) = &sink {
+            let model = model.clone();
+            let sink = sink.clone();
+            root = root.on_key_down(move |ev, _w, _cx| {
+                let app_cursor = model.modes().contains(ModeFlags::APP_CURSOR);
+                if let Some(bytes) = input::encode_keystroke(&ev.keystroke, app_cursor) {
+                    sink(bytes);
+                }
+            });
+        }
+
+        {
+            let model = model.clone();
+            let state = state.clone();
+            let sink = sink.clone();
+            root = root.on_scroll(move |ev, window, _cx| {
+                let modes = model.modes();
+                let cell_h = state
+                    .borrow()
+                    .cell
+                    .map(|(_, h)| f32::from(h))
+                    .unwrap_or(16.0);
+                let lines = match ev.delta {
+                    ScrollDelta::Lines(p) => p.y,
+                    ScrollDelta::Pixels(p) => f32::from(p.y) / cell_h,
+                };
+                if modes.contains(ModeFlags::MOUSE_REPORT) {
+                    let Some(sink) = &sink else { return };
+                    let Some(cell) = state.borrow().cell_at(ev.position) else {
+                        return;
+                    };
+                    let dir = if lines > 0.0 {
+                        input::WheelDir::Up
+                    } else {
+                        input::WheelDir::Down
+                    };
+                    let mods = input::mods_of(&ev.modifiers);
+                    let sgr = modes.contains(ModeFlags::SGR_MOUSE);
+                    for _ in 0..(lines.abs().ceil() as usize).min(8) {
+                        sink(input::encode_mouse(
+                            input::MouseKind::Wheel(dir),
+                            cell.col as u16,
+                            cell.row as u16,
+                            &mods,
+                            sgr,
+                        ));
+                    }
+                } else {
+                    model.scroll_lines((-lines * wheel_lines) as i32);
+                    window.refresh();
+                }
+            });
+        }
+
+        {
+            // gpui binds mouse-down per button — one handler registered for
+            // all three so mouse reporting sees every button and selection
+            // still starts on left.
+            for button in [
+                gpui::MouseButton::Left,
+                gpui::MouseButton::Middle,
+                gpui::MouseButton::Right,
+            ] {
+                let model = model.clone();
+                let state = state.clone();
+                let sink = sink.clone();
+                root = root.on_mouse_down(button, move |ev, _w, _cx| {
+                    let modes = model.modes();
+                    let Some(cell) = state.borrow().cell_at(ev.position) else {
+                        return;
+                    };
+                    if modes.contains(ModeFlags::MOUSE_REPORT) {
+                        let Some(sink) = &sink else { return };
+                        let btn = match ev.button {
+                            gpui::MouseButton::Left => input::MouseBtn::Left,
+                            gpui::MouseButton::Middle => input::MouseBtn::Middle,
+                            _ => input::MouseBtn::Right,
+                        };
+                        sink(input::encode_mouse(
+                            input::MouseKind::Press(btn),
+                            cell.col as u16,
+                            cell.row as u16,
+                            &input::mods_of(&ev.modifiers),
+                            modes.contains(ModeFlags::SGR_MOUSE),
+                        ));
+                        return;
+                    }
+                    if ev.button == gpui::MouseButton::Left {
+                        let mut st = state.borrow_mut();
+                        st.anchor = Some(cell);
+                        st.head = Some(cell);
+                    }
+                });
+            }
+        }
+
+        {
+            let model = model.clone();
+            let state = state.clone();
+            let sink = sink.clone();
+            root = root.on_mouse_move(move |ev, window, _cx| {
+                let modes = model.modes();
+                if modes.contains(ModeFlags::MOUSE_REPORT) {
+                    let Some(sink) = &sink else { return };
+                    let Some(cell) = state.borrow().cell_at(ev.position) else {
+                        return;
+                    };
+                    let btn = ev.pressed_button.map(|b| match b {
+                        gpui::MouseButton::Left => input::MouseBtn::Left,
+                        gpui::MouseButton::Middle => input::MouseBtn::Middle,
+                        _ => input::MouseBtn::Right,
+                    });
+                    sink(input::encode_mouse(
+                        input::MouseKind::Motion(btn),
+                        cell.col as u16,
+                        cell.row as u16,
+                        &input::mods_of(&ev.modifiers),
+                        modes.contains(ModeFlags::SGR_MOUSE),
+                    ));
+                    return;
+                }
+                if ev.pressed_button == Some(gpui::MouseButton::Left)
+                    && state.borrow().anchor.is_some()
+                    && let Some(cell) = state.borrow().cell_at(ev.position)
+                {
+                    state.borrow_mut().head = Some(cell);
+                    window.refresh();
+                }
+            });
+        }
+
+        {
+            for button in [
+                gpui::MouseButton::Left,
+                gpui::MouseButton::Middle,
+                gpui::MouseButton::Right,
+            ] {
+                let model = model.clone();
+                let state = state.clone();
+                let sink = sink.clone();
+                root = root.on_mouse_up(button, move |ev, _w, cx| {
+                    let modes = model.modes();
+                    if modes.contains(ModeFlags::MOUSE_REPORT) {
+                        let Some(sink) = &sink else { return };
+                        let Some(cell) = state.borrow().cell_at(ev.position) else {
+                            return;
+                        };
+                        let btn = match ev.button {
+                            gpui::MouseButton::Left => input::MouseBtn::Left,
+                            gpui::MouseButton::Middle => input::MouseBtn::Middle,
+                            _ => input::MouseBtn::Right,
+                        };
+                        sink(input::encode_mouse(
+                            input::MouseKind::Release(btn),
+                            cell.col as u16,
+                            cell.row as u16,
+                            &input::mods_of(&ev.modifiers),
+                            modes.contains(ModeFlags::SGR_MOUSE),
+                        ));
+                        return;
+                    }
+                    let st = state.borrow();
+                    if let (Some(a), Some(h)) = (st.anchor, st.head)
+                        && a != h
+                        && auto_copy
+                        && let Some(text) = model.select_text(a.min(h), a.max(h))
+                    {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    }
+                });
+            }
+        }
+
+        // The canvas paints the model's snapshot and publishes bounds +
+        // cell metrics into `state` for the handlers above.
+        let paint_style = style.clone();
+        let canvas_state = state.clone();
+        let canvas_model = model.clone();
+        let family = style.font_family.clone();
+        let font_base = move |weight, fstyle| Font {
+            family: family.clone(),
+            features: FontFeatures::default(),
+            fallbacks: None,
+            weight,
+            style: fstyle,
+        };
+        root.child(
+            canvas(
+                move |bounds, window, cx| {
+                    let snap = canvas_model.snapshot();
+                    {
+                        let mut st = canvas_state.borrow_mut();
+                        st.bounds = Some(bounds);
+                        st.cols = snap.rows.first().map(|r| r.len()).unwrap_or(0);
+                        st.rows = snap.rows.len();
+                    }
+                    let sel = canvas_state
+                        .borrow()
+                        .anchor
+                        .zip(canvas_state.borrow().head)
+                        .map(|(a, h)| (a.min(h), a.max(h)));
+                    let pre = prepaint_grid(
+                        bounds,
+                        &snap.rows,
+                        snap.cursor,
+                        sel,
+                        &style,
+                        &metrics,
+                        &font_base,
+                        window,
+                        cx,
+                    );
+                    canvas_state.borrow_mut().cell = Some((pre.cell_w, pre.cell_h));
+                    pre
+                },
+                move |bounds, pre, window, cx| paint_grid(bounds, &pre, &paint_style, window, cx),
+            )
+            .size_full(),
+        )
     }
 }

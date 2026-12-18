@@ -1,0 +1,38 @@
+# A `forge.Preview` `mode: stream` card replaying a canned terminal session.
+# No host process runs — the page feeds recorded ANSI frames into
+# `preview.panes.term_demo.frame` through `feed_term_frame`, and the card
+# folds them through forge-term's alacritty emulator into a painted grid.
+# The same bytes the desktop host's CrosstermBackend emits, minus the host.
+$schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
+forge: "1.0"
+base: gpui-kit
+use:
+  forge: forge
+
+meta:
+  title: streamed terminal pane
+
+root:
+  VStack#app-window:
+  style:
+    height: full
+    border: 1px
+    border-color: $theme.border
+    radius: lg
+    padding: 16px
+    gap: 12px
+  children:
+    - Text: "forge.Preview — mode: stream"
+      style:
+        size: xl
+        weight: semibold
+    - Text: ANSI frames replay through forge-term's alacritty emulator — colors, bold and box drawing all render as real terminal cells
+      style:
+        size: sm
+        color: $theme.muted_foreground
+    - forge.Preview#term-demo:
+      remote: recorded
+      mode: stream
+      placeholder: waiting for frames…
+      style:
+        height: 340px

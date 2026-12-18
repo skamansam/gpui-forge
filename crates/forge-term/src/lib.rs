@@ -8,10 +8,14 @@
 //! The split mirrors Zed: emulation is pure state, the view only paints.
 
 pub mod emulator;
+pub mod input;
 pub mod palette;
+pub mod snapshot;
 #[cfg(feature = "gpui")]
 pub mod view;
 
 pub use emulator::{CellColor, CellSnapshot, CursorShape, CursorSnapshot, Emulator, GridSize};
+pub use input::{KeyMods, MouseBtn, MouseKind, WheelDir};
+pub use snapshot::{CellPoint, GridSnapshot, ModeFlags, TerminalModel};
 #[cfg(feature = "gpui")]
-pub use view::{CellMetrics, GridView, TermStyle, TermView};
+pub use view::{CellMetrics, GridView, TermHost, TermStyle, TermView};

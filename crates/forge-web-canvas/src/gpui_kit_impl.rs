@@ -184,6 +184,26 @@ pub fn update_state_batch(json: &str) -> Result<(), JsValue> {
     Ok(())
 }
 
+/// Feeds one ANSI frame into a `mode: stream` preview pane — the desktop
+/// host's pump, mirrored for the wasm canvas. The emulator takes every
+/// frame in seq order, then the frame lands in
+/// `preview.panes.<id>.frame` state so the card renders.
+#[wasm_bindgen]
+pub fn feed_term_frame(id: &str, seq: u32, cols: u16, rows: u16, data: &str) {
+    // `u32`, not `u64` — wasm-bindgen marshals u64 params as BigInt, and
+    // callers posting frames send plain numbers.
+    with_view(|view, cx| {
+        view.update(cx, |view, cx| {
+            view.feed_term_frame(id, u64::from(seq), cols, rows, data.as_bytes());
+            view.update_state(
+                &render::pane_state_path(id, "frame"),
+                serde_json::json!({"seq": seq, "cols": cols, "rows": rows, "data": data}),
+                cx,
+            );
+        });
+    });
+}
+
 /// Pushes a host error into the document — fires `on error:` bindings on
 /// the `token:`-matched node, else the root's (#180).
 #[wasm_bindgen]

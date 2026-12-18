@@ -114,6 +114,12 @@ image = { version = "0.25", optional = true }
 # ratatui-core/ratatui-widgets only, so it stays wasm-safe. `default-features`
 # drops the optional `crossterm` driver — Forge dispatches keys itself.
 ratatui-textarea = { version = "0.9", optional = true, default-features = false }
+# Terminal emulation for `mode: stream` preview panes (#120) — alacritty's
+# vte parser folds host ANSI bytes into a styled cell grid the card paints.
+# wasm-safe through the vendored alacritty_terminal (vendor/alacritty-terminal
+# gates `tty`/`event_loop`/`thread` and their `polling`/`home` deps to
+# non-wasm targets). The PTY session crate stays native-only.
+forge-term = { path = "../forge-term", optional = true }
 serde_json = "1"
 dirs = "6"
 # `render_node` recurses once per document level. `maybe_grow` switches to
@@ -141,11 +147,6 @@ iced = { version = "0.14", optional = true, features = ["canvas", "image", "svg"
 # discovery-file auth token.
 subtle = "2"
 getrandom = "0.3"
-# Terminal emulation for `mode: stream` preview panes (#120) — alacritty's
-# vte parser folds host ANSI bytes into a styled cell grid the card paints.
-# Native-only: alacritty_terminal pulls `polling`, which has no wasm32 impl.
-# the web canvas renders ratatui through its own path instead.
-forge-term = { path = "../forge-term", optional = true }
 # Iconify fetches are blocking — native-only. `ureq`→`rustls`→`ring`→
 # `getrandom 0.2` can't compile for `wasm32-unknown-unknown`.
 ureq = "3"

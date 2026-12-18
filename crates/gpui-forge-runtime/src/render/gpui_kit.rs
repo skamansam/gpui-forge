@@ -777,8 +777,6 @@ pub struct ForgeView {
     /// `forge.Preview` remote panes with `mode: stream` — the pane's
     /// terminal emulator (fed ANSI bytes from `preview.panes.<id>.frame`
     /// chunks, deduped by `seq`) and the seq it last consumed (#120).
-    /// Native-only: `forge_term`/`alacritty_terminal` don't build on wasm.
-    #[cfg(not(target_arch = "wasm32"))]
     term_panes: HashMap<String, (u64, std::rc::Rc<std::cell::RefCell<forge_term::Emulator>>)>,
     /// `forge.Preview` stream cards — the `TermView`'s painted rect, tracked
     /// each paint so pointer events map to (col, row) cells.
@@ -789,7 +787,7 @@ pub struct ForgeView {
     /// `forge.Preview` stream cards — the `TermView`'s measured
     /// (`cell_w`, `cell_h`), published each prepaint so the sender sizes
     /// the host grid by real metrics, not a px-per-cell guess.
-    /// Native-only populated — `forge_term` doesn't build on wasm.
+    /// Populated per paint — `metrics_sink` publishes it each prepaint.
     term_metrics: HashMap<String, CellMetrics>,
     /// `forge.Preview` stream cards — the last cell a pointer event mapped
     /// to. `on_drop` carries no position, so a drop reuses the last hover.
@@ -1038,7 +1036,6 @@ impl ForgeView {
             diffs: KeyedCache::default(),
             tabs: KeyedCache::default(),
             preview_bounds: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
             term_panes: HashMap::new(),
             term_bounds: HashMap::new(),
             term_focus: HashMap::new(),
@@ -1345,7 +1342,6 @@ impl ForgeView {
     /// `preview.panes.<id>.frame` keeps only the LAST event of each drain
     /// batch. Render-time feeding drops every burst frame but the final
     /// diff, so the full first frame is always lost.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn feed_term_frame(&mut self, id: &str, seq: u64, cols: u16, rows: u16, data: &[u8]) {
         let entry = self.term_panes.entry(id.to_owned()).or_insert_with(|| {
             (
@@ -1723,6 +1719,7 @@ impl ForgeView {
                                     default_fg: fg,
                                     default_bg: bg,
                                     cursor: fg,
+                                    selection: gpui::hsla(0.6, 0.5, 0.4, 1.0),
                                 },
                             )
                             .metrics_sink(mcell)
@@ -6572,10 +6569,7 @@ impl ForgeView {
                         // A frame-streaming host's ANSI bytes land in state as
                         // `preview.panes.<id>.frame` ({seq, cols, rows, data}).
                         // The card feeds new chunks through the pane's terminal
-                        // emulator and paints the styled grid — native-only.
-                        // alacritty can't build on wasm, where the web canvas
-                        // renders ratatui through its own path.
-                        #[cfg(not(target_arch = "wasm32"))]
+                        // emulator and paints the styled grid.
                         let term_card = get_path(self.state(), &pane_state_path(&id, "frame"))
                             .and_then(|j| {
                                 Some((
@@ -6631,6 +6625,7 @@ impl ForgeView {
                                                 default_fg: theme.foreground,
                                                 default_bg: theme.background,
                                                 cursor: theme.foreground,
+                                                selection: gpui::hsla(0.6, 0.5, 0.4, 1.0),
                                             },
                                         )
                                         .metrics_sink(mcell)
@@ -6639,8 +6634,6 @@ impl ForgeView {
                                     ))
                                     .into_any_element()
                             });
-                        #[cfg(target_arch = "wasm32")]
-                        let term_card: Option<AnyElement> = None;
                         let streaming = term_card.is_some();
                         let focus = self
                             .term_focus
