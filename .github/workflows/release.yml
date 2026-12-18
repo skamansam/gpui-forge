@@ -45,7 +45,7 @@ jobs:
       # macOS packaging lengthens dylib refs to bundle-relative paths.
       # install_name_tool needs link-time load-command padding for
       # that — the toolchain step's -D warnings stays in place.
-      RUSTFLAGS: ${{ runner.os == 'macOS' && '-D warnings -C link-args=-Wl,-headerpad_max_install_names' || '-D warnings' }}
+      RUSTFLAGS: ${{ contains(matrix.name, 'macos') && '-D warnings -C link-args=-Wl,-headerpad_max_install_names' || '-D warnings' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
