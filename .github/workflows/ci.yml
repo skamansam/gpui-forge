@@ -62,9 +62,22 @@ jobs:
         if: runner.os == 'Linux'
         with:
           xvfb: "true"
+      # Upstream universal pkg, not brew — see release.yml. brew has no
+      # bottles on Intel macOS 15 and builds LLVM from source.
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
-        run: brew install gstreamer
+        run: |
+          set -euo pipefail
+          base=https://gstreamer.freedesktop.org/data/pkg/osx/1.26.11
+          curl -fsSLO "$base/gstreamer-1.0-1.26.11-universal.pkg"
+          curl -fsSLO "$base/gstreamer-1.0-devel-1.26.11-universal.pkg"
+          sudo installer -pkg gstreamer-1.0-1.26.11-universal.pkg -target /
+          sudo installer -pkg gstreamer-1.0-devel-1.26.11-universal.pkg -target /
+          echo "PKG_CONFIG_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/pkgconfig" >> "$GITHUB_ENV"
+          echo "/Library/Frameworks/GStreamer.framework/Versions/1.0/bin" >> "$GITHUB_PATH"
+          # Framework dylibs use @rpath install names. Point the loader's
+          # fallback at them so cargo test resolves the libs.
+          echo "DYLD_FALLBACK_LIBRARY_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib" >> "$GITHUB_ENV"
       - name: Install GStreamer (Windows)
         if: runner.os == 'Windows'
         uses: blinemedical/setup-gstreamer@v1

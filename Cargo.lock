@@ -3938,7 +3938,7 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "forge-cli"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "gpui-forge-runtime",
  "serde",
@@ -3948,14 +3948,14 @@ dependencies = [
 
 [[package]]
 name = "forge-compiler"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "forge-spec",
 ]
 
 [[package]]
 name = "forge-hooks"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "gpui-forge-runtime",
  "inventory",
@@ -3964,7 +3964,7 @@ dependencies = [
 
 [[package]]
 name = "forge-hooks-macros"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3973,7 +3973,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-adabraka"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "adabraka-ui",
  "gpui-forge-runtime",
@@ -3983,7 +3983,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-base"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "base-gpui",
  "gpui-forge-runtime",
@@ -3993,7 +3993,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-ely"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "anyhow",
  "ely-core",
@@ -4006,7 +4006,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-flow"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "gpui-flow",
  "gpui-forge-runtime",
@@ -4014,7 +4014,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-guise"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "ferrum-flow",
  "gpui-forge-runtime",
@@ -4025,7 +4025,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-hig"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "gpui-apple-hig",
  "gpui-forge-runtime",
@@ -4034,14 +4034,14 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-template"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "gpui-forge-runtime",
 ]
 
 [[package]]
 name = "forge-lib-video"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "gpui-forge-runtime",
  "gpui-video-player",
@@ -4051,7 +4051,7 @@ dependencies = [
 
 [[package]]
 name = "forge-lib-zorite"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "gpui-forge-runtime",
  "gpui-pdf",
@@ -4062,7 +4062,7 @@ dependencies = [
 
 [[package]]
 name = "forge-preview"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "bezel",
  "crossterm 0.28.1",
@@ -4089,7 +4089,7 @@ dependencies = [
 
 [[package]]
 name = "forge-spec"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "jsonschema",
  "saphyr",
@@ -4101,7 +4101,7 @@ dependencies = [
 
 [[package]]
 name = "forge-studio"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "forge-hooks",
  "forge-hooks-macros",
@@ -4117,12 +4117,13 @@ dependencies = [
  "jiff",
  "serde_json",
  "toml_edit 0.22.27",
+ "ureq",
  "x11rb 0.14.0",
 ]
 
 [[package]]
 name = "forge-term"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "alacritty_terminal",
  "gpui-pre",
@@ -4139,7 +4140,7 @@ dependencies = [
 
 [[package]]
 name = "forge-web-canvas"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "bezel",
  "bezel-gpui-web",
@@ -5077,7 +5078,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-forge-runtime"
-version = "1.1.4"
+version = "1.1.8"
 dependencies = [
  "ansi-to-tui",
  "bezel",

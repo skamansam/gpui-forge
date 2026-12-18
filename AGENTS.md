@@ -70,5 +70,5 @@ apart.
 
 ## Devin Review
 
-PRs get an automated Devin Review pass. Re-trigger it with a PR comment
+The user has turned off automatic Devin Reviews. Upon request, re-trigger it with a PR comment
 reading `/devin review` — a space, not a dash.
