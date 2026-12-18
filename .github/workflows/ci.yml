@@ -75,6 +75,9 @@ jobs:
           sudo installer -pkg gstreamer-1.0-devel-1.26.11-universal.pkg -target /
           echo "PKG_CONFIG_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "/Library/Frameworks/GStreamer.framework/Versions/1.0/bin" >> "$GITHUB_PATH"
+          # Framework dylibs use @rpath install names. Point the loader's
+          # fallback at them so cargo test resolves the libs.
+          echo "DYLD_FALLBACK_LIBRARY_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib" >> "$GITHUB_ENV"
       - name: Install GStreamer (Windows)
         if: runner.os == 'Windows'
         uses: blinemedical/setup-gstreamer@v1
