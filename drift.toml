@@ -130,10 +130,12 @@ watch_seen = "0.5.0-zed"
 
 [crates.grid]
 # 0.18.x lacks the expand_rows/expand_cols overflow guards shipped in
-# 1.0.x. taffy 0.9's req is what pins us — watch the depender.
+# 1.0.x. taffy 0.9's req is what pins us — watch the depender. Checked
+# 0.17.0: taffy dropped the grid dep entirely, so the patch retires
+# when the gpui graphs move off taffy 0.9.
 vendored = "vendor/grid"
 watch = "taffy"
-watch_seen = "0.16.1"
+watch_seen = "0.17.0"
 
 [crates.adabraka_gpui]
 # 0.5.1 calls xcb.setup() without importing x11rb's Connection trait
