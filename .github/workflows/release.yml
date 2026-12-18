@@ -205,15 +205,15 @@ jobs:
           cp dist/* "$APP/Contents/MacOS/"
           cp LICENSE NOTICE "$APP/Contents/Resources/"
 
-          # The gpui exes link absolute dylib paths, and the gstreamer
-          # plugins the app dlopens link the same tree. Bundle the dep
-          # closure into Frameworks and rewrite every absolute ref
-          # bundle-relative: exes use @executable_path/../Frameworks,
-          # Frameworks libs @loader_path, plugins @loader_path/...
+          # The gpui exes link dep dylibs by @rpath (upstream pkg) or
+          # absolute path (Homebrew), and the gstreamer plugins the app
+          # dlopens link the same tree. Bundle the dep closure into
+          # Frameworks and rewrite every non-system ref bundle-relative:
+          # exes use @executable_path/../Frameworks, Frameworks libs
+          # @loader_path, plugins @loader_path/...
           # otool + install_name_tool does dylibbundler's job in seconds —
           # a per-file dylibbundler loop costs ~an hour on 150 plugins.
-          # Refs are either Homebrew (/usr/local, /opt/homebrew) or the
-          # upstream pkg (/Library/Frameworks/GStreamer.framework).
+          # /System and /usr/lib refs belong to the OS — never touch them.
           GST_PREFIX=/Library/Frameworks/GStreamer.framework/Versions/1.0
           [ -d "$GST_PREFIX/lib" ] || GST_PREFIX="$(brew --prefix gstreamer)"
           for plugin in "$GST_PREFIX/lib/gstreamer-1.0/"*.dylib \
@@ -226,39 +226,54 @@ jobs:
             cp "$plugin" "$APP/Contents/Frameworks/gstreamer-1.0/"
           done
 
+          # Resolve an otool ref to a real file, or nothing for system refs.
+          dep_target() {
+            case "$1" in
+              @rpath/*) [ -f "$GST_PREFIX/lib/${1##*/}" ] \
+                          && echo "$GST_PREFIX/lib/${1##*/}" ;;
+              /Library/Frameworks/*|/usr/local/*|/opt/homebrew/*) \
+                [ -f "$1" ] && echo "$1" ;;
+            esac
+          }
+
           for pass in 1 2 3; do
             missing=0
             while IFS= read -r ref; do
               lib=${ref##*/}
-              if [ ! -f "$APP/Contents/Frameworks/$lib" ]; then
-                cp "$ref" "$APP/Contents/Frameworks/" && missing=1
+              tgt=$(dep_target "$ref" || true)
+              if [ -n "$tgt" ] \
+                  && [ ! -f "$APP/Contents/Frameworks/$lib" ]; then
+                cp "$tgt" "$APP/Contents/Frameworks/" && missing=1
               fi
             done < <(otool -L "$APP/Contents/MacOS/"* \
                 "$APP/Contents/Frameworks/gstreamer-1.0/"* \
                 "$APP/Contents/Frameworks/"*.dylib 2>/dev/null \
-              | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}' | sort -u)
+              | awk 'NR>1 {print $1}' | sort -u)
             [ "$missing" -eq 0 ] && break
           done
 
-          for f in "$APP/Contents/MacOS/"*; do
+          # Rewrite a ref that resolves through dep_target to the
+          # bundle-relative path $2 — skip system refs and self-refs.
+          rewrite() {
+            local f=$1 to=$2 ref
             while IFS= read -r ref; do
               [ "${ref##*/}" = "${f##*/}" ] && continue
-              install_name_tool -change "$ref" \
-                "@executable_path/../Frameworks/${ref##*/}" "$f"
-            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}')
+              [ -n "$(dep_target "$ref")" ] || continue
+              install_name_tool -change "$ref" "$to/${ref##*/}" "$f"
+            done < <(otool -L "$f" | awk 'NR>1 {print $1}')
+          }
+
+          for f in "$APP/Contents/MacOS/"*; do
+            rewrite "$f" "@executable_path/../Frameworks"
           done
           for f in "$APP/Contents/Frameworks/gstreamer-1.0/"*; do
-            while IFS= read -r ref; do
-              [ "${ref##*/}" = "${f##*/}" ] && continue
-              install_name_tool -change "$ref" "@loader_path/../${ref##*/}" "$f"
-            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}')
+            [ -e "$f" ] || continue
+            rewrite "$f" "@loader_path/.."
           done
           for f in "$APP/Contents/Frameworks/"*.dylib; do
+            [ -e "$f" ] || continue
             install_name_tool -id "@loader_path/${f##*/}" "$f"
-            while IFS= read -r ref; do
-              [ "${ref##*/}" = "${f##*/}" ] && continue
-              install_name_tool -change "$ref" "@loader_path/${ref##*/}" "$f"
-            done < <(otool -L "$f" | awk '/\/(usr\/local|opt\/homebrew|Library\/Frameworks)\// {print $1}')
+            rewrite "$f" "@loader_path"
           done
 
           ICONSET=forge-studio.iconset
