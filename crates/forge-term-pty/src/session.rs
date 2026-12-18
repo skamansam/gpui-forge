@@ -192,7 +192,7 @@ impl SessionBuilder {
         #[cfg(unix)]
         let child_pid = pty.child().id();
         #[cfg(windows)]
-        let child_pid = pty.child_watcher().pid().unwrap_or_default();
+        let child_pid = pty.child_watcher().pid().map_or(0, |p| p.get());
 
         let listener2 = PtyListener { tx };
         let event_loop = EventLoop::new(term.clone(), listener2, pty, self.drain_on_exit, false)?;
