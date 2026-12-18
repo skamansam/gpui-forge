@@ -8144,6 +8144,20 @@
                 "maxItems": 0,
                 "type": "array"
               },
+              "multiple": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Picking keeps the popover open and collects a selection array."
+              },
               "on change": {
                 "type": [
                   "string",
@@ -8187,6 +8201,20 @@
                   "null"
                 ]
               },
+              "single": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Bind `value` receives the picked value as a string."
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -8209,7 +8237,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Combobox(#[\\w-]+| \\.[\\w-]+)?|children|on (change)|options|placeholder|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Combobox(#[\\w-]+| \\.[\\w-]+)?|children|multiple|on (change)|options|placeholder|single|style|tooltip|value)$"
             }
           }
         },
@@ -17255,15 +17283,33 @@
               "multiple": {
                 "anyOf": [
                   {
-                    "type": "boolean"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
-                ]
+                ],
+                "description": "Picking keeps the popover open and collects a selection array."
               },
               "name": {
                 "type": [
@@ -17416,6 +17462,20 @@
                   }
                 ]
               },
+              "single": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Bind `value` receives the picked value as a string."
+              },
               "status": {
                 "type": [
                   "string",
@@ -17474,7 +17534,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Combobox(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|clearable|disabled|empty|label|multiple|name|on (change|search|submit|input|open)|options|placeholder|status|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Combobox(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|clearable|disabled|empty|label|multiple|name|on (change|search|submit|input|open)|options|placeholder|single|status|style|tooltip|value)$"
             }
           }
         },

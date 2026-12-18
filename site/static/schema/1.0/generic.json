@@ -21706,8 +21706,22 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
-                ]
+                ],
+                "description": "Picking keeps the popover open and collects a selection array."
               },
               "name": {
                 "type": [
@@ -21876,6 +21890,20 @@
                   }
                 ]
               },
+              "single": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Bind `value` receives the picked value as a string."
+              },
               "size": {
                 "type": [
                   "string",
@@ -21950,7 +21978,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Combobox(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|clearable|disabled|empty|label|multiple|name|on (change|search|submit|input|open)|options|placeholder|size|status|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Combobox(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|clearable|disabled|empty|label|multiple|name|on (change|search|submit|input|open)|options|placeholder|single|size|status|style|tooltip|value)$"
             }
           }
         },
@@ -22147,8 +22175,22 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
-                ]
+                ],
+                "description": "Picking keeps the popover open and collects a selection array."
               },
               "name": {
                 "type": [
@@ -22317,6 +22359,20 @@
                   }
                 ]
               },
+              "single": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Bind `value` receives the picked value as a string."
+              },
               "size": {
                 "type": [
                   "string",
@@ -22391,7 +22447,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Combobox(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|clearable|disabled|empty|label|multiple|name|on (change|search|submit|input|open)|options|placeholder|size|status|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Combobox(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|clearable|disabled|empty|label|multiple|name|on (change|search|submit|input|open)|options|placeholder|single|size|status|style|tooltip|value)$"
             }
           }
         },
