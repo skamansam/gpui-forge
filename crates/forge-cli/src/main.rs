@@ -3118,11 +3118,18 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
 /// `count: 0` seeds `0`).
 fn decl_seed(ty: &str) -> Json {
     match ty {
-        "string" | "color" => Json::String(String::new()),
-        "bool" => Json::Bool(false),
+        "string" | "color" | "multiline" => Json::String(String::new()),
+        "bool" | "boolean" => Json::Bool(false),
         "number" | "int" | "float" => Json::from(0),
         "list" | "array" => Json::Array(vec![]),
         "object" | "map" | "json" => Json::Object(serde_json::Map::new()),
+        t if t.starts_with("enum") => t
+            .strip_prefix("enum")
+            .and_then(|s| s.strip_prefix('('))
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(|s| s.split('|').next())
+            .map(|v| Json::String(v.trim().to_owned()))
+            .unwrap_or(Json::Null),
         _ => ty
             .parse::<f64>()
             .map(Json::from)

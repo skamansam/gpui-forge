@@ -1205,6 +1205,17 @@ impl ForgeView {
 
     pub fn set_state(&mut self, state: Json, cx: &mut Context<Self>) {
         self.state = state;
+        // Re-seed declared vars the snapshot lacks — `set_document`'s rule.
+        // Live values still win. Only absent/null paths take the zero.
+        if let Some(doc) = &self.doc {
+            for (path, ty) in &doc.state {
+                let Ok(p) = parse_path(path) else { continue };
+                let missing = get_path(&self.state, &p).is_none_or(|v| v.is_null());
+                if missing {
+                    set_path(&mut self.state, &p, state_default(ty));
+                }
+            }
+        }
         // Inputs and selects copy their value once. Rebuild them from the new state.
         self.reset_widget_caches();
         for lib in &self.libraries {
@@ -1925,7 +1936,7 @@ impl ForgeView {
             // `state:` types dispatch the editor: bool → Checkbox, number →
             // Slider, enum → Select, color → Input (hex), slider → Slider —
             // undeclared falls back to the Json type below.
-            let typed_edit: Option<AnyElement> = match var_type(&path) {
+            let typed_edit: Option<AnyElement> = match var_type(&path).map(canon_ty) {
                 Some("bool") => {
                     // Click writes the new value into the preview's state —
                     // `checked` alone made a display-only box that ignored
@@ -2073,7 +2084,23 @@ impl ForgeView {
                 div().flex().flex_row().flex_grow(1.0).child(t)
             } else {
                 match &value {
-                    Json::String(_) | Json::Number(_) | Json::Bool(_) => {
+                    // Undeclared bools still deserve the checkbox — a text
+                    // field for `true`/`false` is the worst of both worlds.
+                    Json::Bool(b) => {
+                        let cb_path = row_path.clone();
+                        let pv = preview.clone();
+                        let b = *b;
+                        div().flex().flex_row().flex_grow(1.0).child(
+                            Checkbox::new(SharedString::from(format!("vars-bool-{key}-{path}")))
+                                .checked(b)
+                                .on_click(move |v: &bool, _w, cx| {
+                                    pv.update(cx, |view, cx| {
+                                        view.update_state(&cb_path, Json::Bool(*v), cx)
+                                    });
+                                }),
+                        )
+                    }
+                    Json::String(_) | Json::Number(_) => {
                         let state = match self.inputs.get(&state_key) {
                             Some(s) => s.clone(),
                             None => {
@@ -10057,11 +10084,27 @@ fn style_rows(set: &Entries) -> Vec<(String, Option<Value>)> {
     rows
 }
 
-/// The zero value a `state:` declaration seeds — `string`→`""`, `bool`→
-/// `false`, `number`/`slider`→`0`, `list`→`[]`, `object`/`map`→`{}`,
-/// `color`→`"#000000"`, `enum(a | b)`→first variant, anything else `null`.
-fn state_default(ty: &str) -> Json {
+/// Canonical `state:`/inspector type token — docs spell these types many
+/// ways (`boolean`, `int`, `array`, `multiline`, `json`). The runtime keys
+/// on `bool`/`number`/`list`/`map`/`string`. `enum(...)` and unknown names
+/// pass through untouched.
+fn canon_ty(ty: &str) -> &str {
     match ty {
+        "boolean" => "bool",
+        "int" | "float" => "number",
+        "array" => "list",
+        "json" => "map",
+        "multiline" => "string",
+        t => t,
+    }
+}
+
+/// The zero value a `state:` declaration seeds — `string`/`multiline`→`""`,
+/// `bool`/`boolean`→`false`, `number`/`slider`→`0`, `list`→`[]`,
+/// `object`/`map`→`{}`, `color`→`"#000000"`, `enum(a | b)`→first variant,
+/// anything else `null`.
+fn state_default(ty: &str) -> Json {
+    match canon_ty(ty) {
         "string" => Json::String(String::new()),
         "bool" => Json::Bool(false),
         "number" | "slider" => Json::from(0),
@@ -10139,7 +10182,7 @@ fn inspector_control(kind: &str, name: &str, ty: &str, options: Vec<String>) -> 
     let path = parse_path(&edit_path).ok()?;
     // `kind` picks the edit namespace/event (above). `ty` alone picks the
     // widget so `style` rows get the same typed controls as props.
-    let (element, bind_prop, extra) = match ty {
+    let (element, bind_prop, extra) = match canon_ty(ty) {
         "bool" => ("Switch", "checked", vec![]),
         "enum" => (
             "Select",
@@ -11775,7 +11818,10 @@ impl IntoElement for BoundsTracker {
 
 #[cfg(test)]
 mod tests {
-    use super::{ForgeView, FuzzyOption, IndexPath, fuzzy_match, fuzzy_options, pane_key_name};
+    use super::{
+        ForgeView, FuzzyOption, IndexPath, Json, fuzzy_match, fuzzy_options, pane_key_name,
+        state_default,
+    };
     use crate::render::set_path;
     use forge_spec::value::parse_path;
     use forge_spec::yaml;
@@ -11904,6 +11950,16 @@ mod tests {
             )),
             None
         );
+    }
+
+    #[test]
+    fn state_default_canonicalizes_aliases() {
+        assert_eq!(state_default("boolean"), Json::Bool(false));
+        assert_eq!(state_default("bool"), Json::Bool(false));
+        assert_eq!(state_default("int"), Json::from(0));
+        assert_eq!(state_default("array"), Json::Array(vec![]));
+        assert_eq!(state_default("multiline"), Json::String(String::new()));
+        assert_eq!(state_default("mystery"), Json::Null);
     }
 
     #[test]
