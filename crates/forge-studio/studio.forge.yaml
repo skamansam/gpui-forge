@@ -103,6 +103,7 @@ state:
   studio.markers: list
   editor.source: multiline
   studio.recent_files: list
+  studio.has_recents: boolean
   document.selected: string
   base: string
   bases: list
@@ -149,6 +150,14 @@ appMenu: &appMenu
     - MenuItem: Open…
       icon: folder-open
       on click: open_document()
+    - MenuSeparator:
+      if: $studio.has_recents
+    - for: $studio.recent_files
+      each: r
+      children:
+        - MenuItem: "{$r.label}"
+          icon: file
+          on click: open_recent("{$r.path}")
     - MenuItem: Open Project…
       icon: package-open
       on click: open_project()

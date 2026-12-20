@@ -404,7 +404,6 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     if shell_watched && shell_path.is_file() {
         watch_shell(shell_path, shared.clone(), cx);
     }
-    refresh_recent_menu(&mut view, &load_recents(), cx);
     // Quiet update check on start — Help → Check for Updates… runs the
     // same path with status-bar feedback. Network failures stay silent.
     check_updates(&mut view, &["quiet".into()], cx);
@@ -640,6 +639,8 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         refresh_files(&mut view, &cwd, cx);
         refresh_assets(&mut view, &cwd, cx);
     }
+    // After `set_state` — its replace wipes anything written earlier.
+    refresh_recent_menu(&mut view, &load_recents(), cx);
 
     for name in [
         "new_document",
@@ -6573,77 +6574,32 @@ fn record_recent(path: &PathBuf) -> Vec<PathBuf> {
     recents
 }
 
-/// Path of the first node with `id == needle` — used to find named shell
-/// elements like `file-menu` without hardcoding layout indexes.
-fn find_by_id(node: &Node, path: &str, needle: &str) -> Option<String> {
-    if node.id.as_deref() == Some(needle) {
-        return Some(path.to_string());
-    }
-    for (i, child) in node.children.iter().enumerate() {
-        if let Some(p) = find_by_id(child, &format!("{path}.{i}"), needle) {
-            return Some(p);
-        }
-    }
-    None
-}
-
-/// Rebuilds the "Open Recent" section of the File menu by mutating the
-/// studio's own shell document — dogfooding the same Document mutation the
-/// preview editing uses.
+/// `studio.recent_files`/`has_recents` — `DropdownMenu#file-menu` lists
+/// the rows through a `for:` block, so the menu needs no doc surgery.
 fn refresh_recent_menu(view: &mut ForgeView, recents: &[PathBuf], cx: &mut Context<ForgeView>) {
-    use gpui_forge_runtime::forge_spec::{ElementRef, EventBinding, HandlerRef, Node, Value};
-    let Some(mut doc) = view.document().cloned() else {
-        return;
-    };
-    let Some(menu_path) = find_by_id(&doc.root, "0", "file-menu") else {
-        return;
-    };
-    let Some(menu) = doc.node_at_mut(&menu_path) else {
-        return;
-    };
-    menu.children
-        .retain(|c| !c.id.as_deref().is_some_and(|id| id.starts_with("recent-")));
-    if recents.is_empty() {
-        view.set_document(doc, cx);
-        return;
-    }
-    let sep = Node {
-        element: ElementRef {
-            namespace: None,
-            name: "MenuSeparator".into(),
-        },
-        ..Default::default()
-    };
-    let items: Vec<Node> = recents
+    let rows: Vec<Json> = recents
         .iter()
-        .enumerate()
-        .map(|(i, p)| {
+        .map(|p| {
             let label = p
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| p.display().to_string());
-            Node {
-                element: ElementRef {
-                    namespace: None,
-                    name: "MenuItem".into(),
-                },
-                id: Some(format!("recent-{i}")),
-                content: Some(Value::String(label)),
-                events: vec![EventBinding {
-                    event: "click".into(),
-                    handler: HandlerRef {
-                        name: "open_recent".into(),
-                        args: vec![Value::String(p.display().to_string())],
-                    },
-                }],
-                ..Default::default()
-            }
+            json!({"label": label, "path": p.display().to_string()})
         })
         .collect();
-    // Drop the recent block in right after "Open…" (index 1).
-    menu.children
-        .splice(2..2, std::iter::once(sep).chain(items));
-    view.set_document(doc, cx);
+    view.update_state_batch(
+        &[
+            (
+                parse_path("studio.recent_files").unwrap(),
+                Json::Array(rows),
+            ),
+            (
+                parse_path("studio.has_recents").unwrap(),
+                Json::Bool(!recents.is_empty()),
+            ),
+        ],
+        cx,
+    );
 }
 
 /// Watches `path` for external edits — polls mtime, reloads when the on-disk

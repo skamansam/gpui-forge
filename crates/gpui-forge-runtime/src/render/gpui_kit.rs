@@ -4711,6 +4711,93 @@ impl ForgeView {
         out
     }
 
+    /// `nodes` flattened to plain elements — `for:`/`if:`/`with:`/`match:`
+    /// blocks resolve to their payload nodes with scope vars baked. Menu
+    /// arms consume `children` directly instead of `expand`, so control
+    /// blocks need this node-level pass first.
+    fn menu_children(&mut self, nodes: &[Node]) -> Vec<Node> {
+        let mut out = Vec::new();
+        for node in nodes {
+            match &node.control {
+                Some(Control::If {
+                    when,
+                    test,
+                    otherwise,
+                }) => {
+                    if self.condition(when, test) {
+                        self.menu_target(node, &mut out);
+                    } else {
+                        out.extend(self.menu_children(otherwise));
+                    }
+                }
+                Some(Control::For {
+                    source,
+                    each,
+                    index,
+                    otherwise,
+                    ..
+                }) => {
+                    let items = self.for_items(source);
+                    if items.is_empty() {
+                        out.extend(self.menu_children(otherwise));
+                        continue;
+                    }
+                    for (i, item) in items.into_iter().enumerate() {
+                        let origin = self.index_origin(source, i);
+                        self.scopes.push((each.clone(), item, origin));
+                        if let Some(index) = index {
+                            self.scopes.push((index.clone(), Json::from(i), None));
+                        }
+                        self.menu_target(node, &mut out);
+                        let pop = 1 + usize::from(index.is_some());
+                        self.scopes.truncate(self.scopes.len() - pop);
+                    }
+                }
+                Some(Control::With { source, name }) => {
+                    let value = self.resolve(source);
+                    let origin = self.source_origin(source);
+                    self.scopes.push((name.clone(), value, origin));
+                    self.menu_target(node, &mut out);
+                    self.scopes.pop();
+                }
+                Some(Control::Match {
+                    source,
+                    cases,
+                    otherwise,
+                }) => {
+                    let value = self.resolve(source);
+                    let kids = match cases
+                        .iter()
+                        .find(|case| self.value_eq(&self.resolve(&case.value), &value))
+                    {
+                        Some(case) => &case.children,
+                        None => otherwise,
+                    };
+                    out.extend(self.menu_children(kids));
+                }
+                None => {
+                    let mut node = node.clone();
+                    self.bake_scope(&mut node);
+                    out.push(node);
+                }
+            }
+        }
+        out
+    }
+
+    /// A menu control node's payload — a bare block recurses into
+    /// `children`, an element emits once with its control consumed.
+    fn menu_target(&mut self, node: &Node, out: &mut Vec<Node>) {
+        if node.is_block() {
+            out.extend(self.menu_children(&node.children));
+        } else {
+            let mut node = node.clone();
+            node.control = None;
+            self.bake_scope(&mut node);
+            out.push(node);
+        }
+    }
+
     /// One node's expansion — `if` gates, `for` repeats, `with` scopes and
     /// `match` picks an arm. Plain elements render once.
     fn expand(
@@ -4857,6 +4944,11 @@ impl ForgeView {
         }
         for (_, value) in &mut node.props {
             self.bake_value(value);
+        }
+        // Menu arms bake nodes for later consumption — the scope is gone
+        // when `text` runs, so content literalizes here too.
+        if let Some(content) = &mut node.content {
+            self.bake_value(content);
         }
         for child in &mut node.children {
             self.bake_scope(child);
@@ -7217,8 +7309,8 @@ impl ForgeView {
                 if let Some(name) = self.prop_text(node, "icon") {
                     button = button.icon(self.doc_icon(&name, cx));
                 }
-                let items: Vec<(String, Option<String>, bool, bool, Node)> = node
-                    .children
+                let flat = self.menu_children(&node.children);
+                let items: Vec<(String, Option<String>, bool, bool, Node)> = flat
                     .iter()
                     .map(|c| {
                         let label = self
@@ -9112,8 +9204,8 @@ impl ForgeView {
             }
             "ContextMenu" => {
                 let kids = children(self, window, cx);
-                let items: Vec<(String, Option<String>, bool, bool, Node)> = node
-                    .children
+                let flat = self.menu_children(&node.children);
+                let items: Vec<(String, Option<String>, bool, bool, Node)> = flat
                     .iter()
                     .filter(|c| {
                         matches!(
@@ -11683,7 +11775,10 @@ impl IntoElement for BoundsTracker {
 
 #[cfg(test)]
 mod tests {
-    use super::{FuzzyOption, IndexPath, fuzzy_match, fuzzy_options, pane_key_name};
+    use super::{ForgeView, FuzzyOption, IndexPath, fuzzy_match, fuzzy_options, pane_key_name};
+    use crate::render::set_path;
+    use forge_spec::value::parse_path;
+    use forge_spec::yaml;
     use gpui_kit::component::searchable_list::{
         SearchableListChange, SearchableListDelegate, SearchableListItem as _,
     };
@@ -11809,5 +11904,67 @@ mod tests {
             )),
             None
         );
+    }
+
+    #[test]
+    fn menu_children_expands_for_and_if() {
+        use forge_spec::Value;
+        use serde_json::json;
+
+        let src = r#"forge: "1.0"
+base: gpui-kit
+state:
+  studio.recent_files: list
+root:
+  VStack:
+  children:
+    - MenuSeparator:
+      if: $studio.has_recents
+    - for: $studio.recent_files
+      each: r
+      children:
+        - MenuItem: "{$r.label}"
+          on click: open_recent("{$r.path}")
+"#;
+        let doc = yaml::from_str(src).unwrap();
+        let mut view = ForgeView::new(Vec::new());
+        set_path(
+            &mut view.state,
+            &parse_path("studio.recent_files").unwrap(),
+            json!([
+                {"label": "a.forge.yaml", "path": "/tmp/a.forge.yaml"},
+                {"label": "b.forge.yaml", "path": "/tmp/b.forge.yaml"}
+            ]),
+        );
+        set_path(
+            &mut view.state,
+            &parse_path("studio.has_recents").unwrap(),
+            json!(true),
+        );
+
+        let flat = view.menu_children(&doc.root.children);
+        assert_eq!(flat.len(), 3);
+        assert_eq!(flat[0].element.name.as_str(), "MenuSeparator");
+        assert_eq!(flat[1].element.name.as_str(), "MenuItem");
+        assert_eq!(flat[1].content, Some(Value::String("a.forge.yaml".into())));
+        // The click arg baked to the literal path — `r` is gone when the
+        // item's handler fires.
+        assert_eq!(
+            flat[1].events[0].handler.args[0],
+            Value::String("/tmp/a.forge.yaml".into())
+        );
+
+        // No recents — the `if` drops the separator too.
+        set_path(
+            &mut view.state,
+            &parse_path("studio.recent_files").unwrap(),
+            json!([]),
+        );
+        set_path(
+            &mut view.state,
+            &parse_path("studio.has_recents").unwrap(),
+            json!(false),
+        );
+        assert!(view.menu_children(&doc.root.children).is_empty());
     }
 }
