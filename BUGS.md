@@ -171,4 +171,4 @@ NOTE: we need to find special icons for each of the folder types and file types.
 
 - [x] the assets tab is not showing any of the images. — done: `Tabs#panes` fires `pane_selected()` on change, and landing on Assets re-seeds the media listing under the project, the document folder, or the cwd. state declares `studio.app_src` now.
 
-- [ ] when 
+- [x] when clicking through the new project types, GUI, then TUI, then BOTH, the base dropdown does not reset. It stays stuck on ratatui only. — done: `wizard_reseed` re-derives `studio.wizard_bases` on each kind change. A live drive cycle restored the GUI list at BOTH.
