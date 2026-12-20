@@ -1,36 +1,208 @@
-# The document Forge Studio opens in its preview on startup.
+# ============================================================================
+#  Welcome to Forge Studio — this file IS the guided tour.
+#
+#  Everything below is a working Forge document. Comments explain each
+#  piece the first time it appears. The preview canvas runs this file live, so
+#  edit anything and watch it react.
+#
+#  Fastest tour stop: open the State tab in the inspector and set
+#  `welcome.show_extra` to true. Section 1 flips without a reload.
+# ============================================================================
+
 $schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
 forge: "1.0"
 base: gpui-kit
 
+# ── state ───────────────────────────────────────────────────────────────────
+# `state:` declares the variables this document owns — a name and a type.
+# Widgets read them through `$name` bindings and write them with
+# `bind $name`. The State tab lists every declared var. Scalars edit live there.
+state:
+  welcome.show_extra: boolean   # gates section 1's panel.
+  welcome.name: string          # the input in section 2 writes here.
+  welcome.picked: number        # the radio group's selected index.
+  welcome.level: number         # shared by the slider and the bar.
+  welcome.todos: list           # rows for the `for:` demo in section 3.
+
+# ── root ────────────────────────────────────────────────────────────────────
+# `root:` is the document's top node. `#welcome` is its id — the outline
+# and automation tools address nodes by id.
 root:
-  VStack#welcome:
+  Scrollable#welcome:
   style:
     height: full
-    padding: 32px
-    gap: 16px
-    align: center
-    justify: center
+    width: full
   children:
-    - Icon: hammer
-      size: Large
-      color: $theme.primary
-    - Label: Welcome to Forge Studio
+    - VStack:
       style:
-        size: xl
-        weight: semibold
-    - Text: "Every panel here — toolbar, palette, editor, preview, inspector — is a Forge document."
-      style:
-        color: $theme.muted_foreground
-        text-align: center
-    - Separator:
-    - HStack:
-      style:
-        gap: 8px
+        padding: 32px
+        gap: 28px
+        align: center
       children:
-        - Button: Open a .forge.yaml…
-          variant: Primary
-          on click: open_document()
-        - Button: Component gallery
-          variant: Secondary
-          on click: open_gallery()
+        # ── title ────────────────────────────────────────────────────────
+        # `Icon` names a glyph from the icon set. `Label` is display text.
+        # `Text` is body copy. `$theme.*` tokens track the active theme.
+        - Icon: hammer
+          size: Large
+          color: $theme.primary
+        - Label: Welcome to Forge Studio
+          style:
+            size: xl
+            weight: semibold
+        - Text: "This file is a working Forge document — every section explains itself. Edit it and the preview reacts."
+          style:
+            color: $theme.muted_foreground
+            text-align: center
+
+        # ── 1 · `if:` — an element that a variable turns on and off ─────
+        # `if: $var` gates the element on the variable's truthiness. For an
+        # exact compare use `is:`/`not:` — `if: $welcome.picked not: 1`.
+        #
+        # The switch uses `checked: bind $welcome.show_extra` — `bind` is a
+        # two-way binding: it READS the variable and WRITES it on change.
+        # Set `welcome.show_extra` in the State tab — the same flip happens.
+        - GroupBox: "1 — `if:` and a two-way `bind`"
+          style: {width: full}
+          children:
+            - VStack:
+              style: {gap: 8px, width: full}
+              children:
+                - Switch:
+                  label: Show the bonus panel
+                  checked: bind $welcome.show_extra
+                - Text: "Flip the switch — or set `welcome.show_extra` in the State tab. Same variable, two writers."
+                  style: {size: sm, color: $theme.muted_foreground}
+                - Alert: "`if: $welcome.show_extra` let this panel through."
+                  variant: Success
+                  if: $welcome.show_extra
+
+        # ── 2 · `{$var}` — interpolation, plus `else:` ───────────────────
+        # `{$var}` inside a string interpolates the current value — it
+        # updates on every state write. An `if:`-gated element can carry an
+        # `else:` list that renders while the condition is false.
+        - GroupBox: "2 — `{{$var}}` interpolation and `else:`"
+          style: {width: full}
+          children:
+            - VStack:
+              style: {gap: 8px, width: full}
+              children:
+                - Text: "The input two-way binds `welcome.name`. The greeting interpolates it."
+                  style: {size: sm, color: $theme.muted_foreground}
+                - Input:
+                  placeholder: type your name…
+                  value: bind $welcome.name
+                - Text: "Hello, {$welcome.name}!"
+                  style: {weight: semibold}
+                  if: $welcome.name
+                  else:
+                    - Text: "Hello, stranger — type above and this line swaps."
+                      style: {size: sm, color: $theme.muted_foreground}
+
+        # ── 3 · `for:` — one template per list item ──────────────────────
+        # `for: $list` repeats its `children:` per item. `each:` names the
+        # item variable, `index:` the counter. `else:` renders for an empty
+        # list. Inside, `$t.field` reads item fields — and `bind $t.field`
+        # writes back into the list item.
+        - GroupBox: "3 — `for:` loops over a state list"
+          style: {width: full}
+          children:
+            - VStack:
+              style: {gap: 8px, width: full}
+              children:
+                - Text: "These rows render `welcome.todos`. Toggling a checkbox writes `done` back into the list — watch `welcome.todos` in the State tab."
+                  style: {size: sm, color: $theme.muted_foreground}
+                - for: $welcome.todos
+                  each: t
+                  index: i
+                  children:
+                    - HStack:
+                      style: {gap: 8px, align: center}
+                      children:
+                        - Checkbox:
+                          checked: bind $t.done
+                        - Text: "{$i}. {$t.title}"
+                          if: $t.done
+                          not: true
+                        - Text: "{$i}. {$t.title} — done"
+                          style: {color: $theme.muted_foreground}
+                          if: $t.done
+                  else:
+                    - Text: "The list is empty. Set `welcome.todos` to `[{{\"title\": \"try me\", \"done\": false}}]` in the State tab — rows appear here."
+                      style: {size: sm, color: $theme.muted_foreground}
+
+        # ── 4 · `match:` — one binding, several arms ────────────────────
+        # `match:` resolves its binding once and renders the first `case`
+        # whose value equals it. `else:` catches the rest. The radio group
+        # two-way binds its selected index, so clicks write `welcome.picked`.
+        - GroupBox: "4 — `match:` picks one arm"
+          style: {width: full}
+          children:
+            - VStack:
+              style: {gap: 8px, width: full}
+              children:
+                - RadioGroup:
+                  selected: bind $welcome.picked
+                  children:
+                    - Radio: First
+                    - Radio: Second
+                    - Radio: Third
+                - match: $welcome.picked
+                  case 0:
+                    - Alert: "`case 0:` — `welcome.picked` holds 0."
+                  case 1:
+                    - Alert: "`case 1:` — the radio wrote `welcome.picked` = 1."
+                      variant: Warning
+                  else:
+                    - Alert: "`else:` — anything without a matching `case` lands here."
+                      variant: Error
+
+        # ── 5 · one variable, two widgets ────────────────────────────────
+        # State is the single source of truth — many widgets can read or
+        # write the same path. Drag the slider and the bar follows because
+        # both point at `welcome.level`.
+        - GroupBox: "5 — one variable, two widgets"
+          style: {width: full}
+          children:
+            - VStack:
+              style: {gap: 8px, width: full}
+              children:
+                - Text: "Slider writes `welcome.level`; the bar reads it. Either direction updates both."
+                  style: {size: sm, color: $theme.muted_foreground}
+                - Slider:
+                  value: bind $welcome.level
+                  min: 0
+                  max: 100
+                - Progress:
+                  value: $welcome.level
+
+        # ── 6 · `on click:` — events call the host app ──────────────────
+        # `on <event>: name(args)` fires a named call. Host apps register
+        # hook names — Studio registers `open_gallery()` and
+        # `open_document()`, so these buttons work. A name nobody
+        # registered reports to the status bar instead.
+        - GroupBox: "6 — `on click:` calls the host"
+          style: {width: full}
+          children:
+            - VStack:
+              style: {gap: 8px, width: full}
+              children:
+                - Text: "These call Studio-registered hooks. Yours would be handled by whatever app hosts the document."
+                  style: {size: sm, color: $theme.muted_foreground}
+                - HStack:
+                  style: {gap: 8px}
+                  children:
+                    - Button: Component gallery
+                      variant: Primary
+                      icon: layout-grid
+                      on click: open_gallery()
+                    - Button: Open a .forge.yaml…
+                      variant: Secondary
+                      icon: folder-open
+                      on click: open_document()
+
+        # ── the shape of it ─────────────────────────────────────────────
+        - Separator:
+        - Text: "That is the whole loop: `state:` declares, `bind` writes, `{{$var}}` reads, `if:`/`for:`/`match:` reshape the tree from it. Delete this file's contents and write your own."
+          style:
+            color: $theme.muted_foreground
+            text-align: center
