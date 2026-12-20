@@ -634,8 +634,8 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                 }),
         cx,
     );
-    // #148 — the project sidebar roots at the startup cwd. Opening a document
-    // re-roots it at the file's directory via `load_source`.
+    // #148 — the project sidebar roots at the startup cwd and only moves
+    // on an explicit open — a project, the wizard, or a folder pick.
     if let Ok(cwd) = std::env::current_dir() {
         refresh_files(&mut view, &cwd, cx);
         refresh_assets(&mut view, &cwd, cx);
@@ -649,6 +649,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "open_recent",
         "files_scope",
         "assets_scope",
+        "pane_selected",
         "grep_project",
         "icon_copy",
         "icon_toggle",
@@ -668,10 +669,12 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "wizard_open",
         "wizard_kind",
         "wizard_base",
+        "wizard_base_tui",
         "wizard_browse",
         "wizard_nav",
         "wizard_create",
         "wizard_confirm",
+        "pick_open",
         "help_open",
         "help_load",
         "logs_open",
@@ -1369,6 +1372,7 @@ fn dispatch(
         "open_project" => open_project(shared.clone(), cx),
         "files_scope" => files_scope(view, cx),
         "assets_scope" => assets_scope(view, cx),
+        "pane_selected" => pane_selected(view, cx),
         "grep_project" => {
             let query = args
                 .first()
@@ -1447,11 +1451,12 @@ fn dispatch(
         "build_skeleton" => build_skeleton(view, shared.clone(), cx),
         "demo_app" => demo_app(view, shared.clone(), cx),
         "wizard_open" => wizard_open(view, shared.clone(), cx),
-        "wizard_kind" | "wizard_base" => wizard_reseed(view, cx),
+        "wizard_kind" | "wizard_base" | "wizard_base_tui" => wizard_reseed(view, cx),
         "wizard_browse" => wizard_browse(view, cx),
         "wizard_nav" => wizard_nav(view, args, cx),
         "wizard_create" => wizard_create(view, shared.clone(), cx),
         "wizard_confirm" => wizard_confirm(view, shared.clone(), cx),
+        "pick_open" => pick_open(view, shared.clone(), cx),
         "help_open" => help_open(view, shared.clone(), cx),
         "logs_open" => logs_open(view, shared.clone(), cx),
         "logs_load" => logs_load(view, args, cx),
@@ -1583,9 +1588,9 @@ fn dispatch(
                 if path.components().any(|c| c.as_os_str() == ".forge-studio") {
                     return;
                 }
-                // A folder or a media file opens the Assets tab's grid
-                // as a flat listing of supported media. The location is
-                // the folder itself, or the file's parent.
+                // A media folder opens the Assets tab's grid as a flat
+                // listing of supported media. A media file opens the
+                // Application sheet — just the picked asset at every size.
                 let ext = path
                     .extension()
                     .map(|e| e.to_string_lossy().to_lowercase())
@@ -1594,20 +1599,17 @@ fn dispatch(
                     .iter()
                     .any(|g| g.trim_start_matches("*.") == ext);
                 if path.is_dir() || is_media {
-                    let loc = if path.is_dir() {
-                        path.clone()
+                    if path.is_dir() {
+                        seed_asset_listing(view, &path, cx);
+                        view.update_state(
+                            &parse_path("studio.assets_zoom").unwrap(),
+                            Json::from(2),
+                            cx,
+                        );
+                        view.update_state(&parse_path("studio.tab").unwrap(), Json::from(5), cx);
                     } else {
-                        path.parent()
-                            .map(|p| p.to_path_buf())
-                            .unwrap_or_else(|| PathBuf::from("."))
-                    };
-                    seed_asset_listing(view, &loc, cx);
-                    view.update_state(
-                        &parse_path("studio.assets_zoom").unwrap(),
-                        Json::from(2),
-                        cx,
-                    );
-                    view.update_state(&parse_path("studio.tab").unwrap(), Json::from(5), cx);
+                        asset_view(view, &path.display().to_string(), cx);
+                    }
                     return;
                 }
                 // Markdown rows — the docs folder's pages — open in the
@@ -1629,10 +1631,14 @@ fn dispatch(
                     return;
                 }
                 let src = std::fs::read_to_string(&path).ok();
+                // `ThemeSet` is all-default serde — any JSON object parses.
+                // Require real `themes` entries or every .json takes the
+                // theme path, including ordinary data files.
                 let theme = src
                     .as_deref()
                     .filter(|_| path.extension().is_some_and(|e| e == "json"))
-                    .and_then(|s| serde_json::from_str::<ThemeSet>(s).ok());
+                    .and_then(|s| serde_json::from_str::<ThemeSet>(s).ok())
+                    .filter(|t| !t.themes.is_empty());
                 match theme {
                     Some(_) => {
                         view.update_state(
@@ -1930,30 +1936,130 @@ fn open_document(shared: SharedState, cx: &mut Context<ForgeView>) {
     .detach();
 }
 
-/// `open_project()` — pick a `forge.toml`. The manifest's `forge.document`
-/// — or the first `[[apps]]` document — resolves relative to it and becomes
-/// the loaded document, while `studio.project` tracks the project
-/// directory (#49).
+/// `open_project()` — pick a folder or a `forge.toml`. A folder with a
+/// manifest loads it, a folder with one `*.forge.yaml` opens it, and
+/// several get the picker (#49).
 fn open_project(shared: SharedState, cx: &mut Context<ForgeView>) {
     let receiver = cx.prompt_for_paths(PathPromptOptions {
         files: true,
-        directories: false,
+        directories: true,
         multiple: false,
-        prompt: Some("Open a Forge project (forge.toml)".into()),
+        prompt: Some("Open a Forge project — a folder or a forge.toml".into()),
     });
     cx.spawn(async move |view, cx| {
         let Ok(Ok(Some(paths))) = receiver.await else {
             return;
         };
-        let Some(toml) = paths.into_iter().next() else {
+        let Some(path) = paths.into_iter().next() else {
             return;
         };
         view.update(cx, move |view, cx| {
-            load_project(toml, view, shared.clone(), cx);
+            open_project_pick(path, view, shared.clone(), cx);
         })
         .ok();
     })
     .detach();
+}
+
+/// What the open prompt handed back — a manifest, a lone doc, or a
+/// folder to resolve into one.
+fn open_project_pick(
+    path: PathBuf,
+    view: &mut ForgeView,
+    shared: SharedState,
+    cx: &mut Context<ForgeView>,
+) {
+    if path.is_file() {
+        if path.file_name().is_some_and(|n| n == "forge.toml") {
+            load_project(path, view, shared, cx);
+        } else {
+            load_file(path, view, shared, cx);
+        }
+        return;
+    }
+    let dir = path;
+    let toml = dir.join("forge.toml");
+    if toml.is_file() {
+        load_project(toml, view, shared, cx);
+        return;
+    }
+    let docs = wizard_scan(&dir, &[]).found;
+    match docs.as_slice() {
+        // One doc opens straight — no dialog for the common case.
+        [doc] => adopt_doc_dir(&dir, Some(doc), view, shared, cx),
+        _ if docs.is_empty() => adopt_doc_dir(&dir, None, view, shared, cx),
+        _ => {
+            let rows: Vec<Json> = docs
+                .iter()
+                .map(|p| {
+                    json!({
+                        "name": doc_meta_title(p),
+                        "doc": p.strip_prefix(&dir).unwrap_or(p).display().to_string(),
+                        "path": p.display().to_string(),
+                    })
+                })
+                .collect();
+            for (key, value) in [
+                ("studio.pick_dir", Json::String(dir.display().to_string())),
+                ("studio.pick_rows", Json::Array(rows)),
+                ("studio.pick_sel", Json::from(0)),
+            ] {
+                view.update_state(&parse_path(key).unwrap(), value, cx);
+            }
+            open_dialog(view, &["pick-project".into()], &shared, cx);
+        }
+    }
+}
+
+/// A doc's label in the picker — `meta.title` when the file names one,
+/// else the file stem minus `.forge`.
+fn doc_meta_title(path: &std::path::Path) -> String {
+    let stem = || {
+        path.file_stem()
+            .map(|s| s.to_string_lossy().trim_end_matches(".forge").to_owned())
+            .unwrap_or_default()
+    };
+    let Ok(src) = std::fs::read_to_string(path) else {
+        return stem();
+    };
+    let mut in_meta = false;
+    for line in src.lines() {
+        if line.starts_with("meta:") {
+            in_meta = true;
+        } else if in_meta && !line.starts_with([' ', '\t', '#']) && !line.trim().is_empty() {
+            break;
+        } else if in_meta && line.trim_start().starts_with("title:") {
+            return line
+                .trim_start()
+                .trim_start_matches("title:")
+                .trim()
+                .trim_matches('"')
+                .to_owned();
+        }
+    }
+    stem()
+}
+
+/// `pick_open()` — the picker's Open button. Adopts the folder at the
+/// picked doc.
+fn pick_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
+    let state = view.state();
+    let dir = get_path(state, &parse_path("studio.pick_dir").unwrap())
+        .and_then(|j| j.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    let sel = get_path(state, &parse_path("studio.pick_sel").unwrap())
+        .and_then(|j| j.as_i64())
+        .unwrap_or(0) as usize;
+    let doc = get_path(state, &parse_path("studio.pick_rows").unwrap())
+        .and_then(|j| j.as_array().cloned())
+        .unwrap_or_default()
+        .get(sel)
+        .and_then(|r| r["path"].as_str().map(PathBuf::from));
+    close_dialog(cx);
+    if dir.is_empty() {
+        return;
+    }
+    adopt_doc_dir(&PathBuf::from(dir), doc.as_deref(), view, shared, cx);
 }
 
 /// `create_project()` — the New Project dialog's Create button (#98). It reads the
@@ -2057,6 +2163,8 @@ fn wizard_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Forge
         ),
         ("studio.wizard_desc", Json::String(String::new())),
         ("studio.wizard_template", Json::String("blank".into())),
+        ("studio.wizard_base_tui", Json::String(String::new())),
+        ("studio.wizard_template_tui", Json::String("blank".into())),
         ("studio.wizard_error", Json::String(String::new())),
         ("studio.wizard_existing", Json::Bool(false)),
         ("studio.wizard_use_existing", Json::from(1)),
@@ -2074,62 +2182,105 @@ fn wizard_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Forge
 
 /// Re-derive the pickers that depend on kind and base: the base list, the
 /// template list, and the library rows. `wizard_kind()`/`wizard_base()`
-/// both land here.
+/// both land here. Kind `2` ("both") runs two flows — the plain keys
+/// follow the GUI pick, the `_tui` keys follow the console pick.
 fn wizard_reseed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
-    let (gui, current, template) = {
-        let state = view.state();
-        (
-            get_path(state, &parse_path("studio.wizard_kind").unwrap())
-                .and_then(|j| j.as_f64())
-                .unwrap_or(0.0)
-                == 0.0,
-            get_path(state, &parse_path("studio.wizard_base").unwrap())
-                .and_then(|j| j.as_str().map(str::to_owned))
-                .unwrap_or_default(),
-            get_path(state, &parse_path("studio.wizard_template").unwrap())
-                .and_then(|j| j.as_str().map(str::to_owned))
-                .unwrap_or_else(|| "blank".into()),
-        )
+    let get = |key: &str| {
+        get_path(view.state(), &parse_path(key).unwrap())
+            .and_then(|j| j.as_str().map(str::to_owned))
+            .unwrap_or_default()
     };
-    let bases: Vec<gpui_forge_runtime::forge_spec::base::Base> = check::bases()
-        .into_iter()
-        .filter(|b| wizard_is_gui(b) == gui)
-        .collect();
-    let ids: Vec<String> = bases.iter().map(|b| b.id.clone()).collect();
-    let base = if ids.contains(&current) {
-        current
-    } else {
-        ids.first().cloned().unwrap_or_default()
+    let kind = get_path(view.state(), &parse_path("studio.wizard_kind").unwrap())
+        .and_then(|j| j.as_i64())
+        .unwrap_or(0);
+    // kind 0 — GUI, 1 — console, 2 — both (primary flow stays GUI).
+    let primary_gui = kind != 1;
+    let all = check::bases();
+    let ids_of = |gui: bool| {
+        all.iter()
+            .filter(|b| wizard_is_gui(b) == gui)
+            .map(|b| b.id.clone())
+            .collect::<Vec<_>>()
     };
-    view.update_state(&parse_path("studio.wizard_bases").unwrap(), ids.into(), cx);
+    let primary_ids = ids_of(primary_gui);
+    let tui_ids = ids_of(false);
+    let base = pick_or_first(&primary_ids, get("studio.wizard_base"));
+    let base_tui = pick_or_first(&tui_ids, get("studio.wizard_base_tui"));
+    let template = get("studio.wizard_template");
+    let template_tui = get("studio.wizard_template_tui");
+    view.update_state(
+        &parse_path("studio.wizard_bases").unwrap(),
+        primary_ids.into(),
+        cx,
+    );
     view.update_state(
         &parse_path("studio.wizard_base").unwrap(),
         Json::String(base.clone()),
         cx,
     );
-
-    // Templates — `blank` plus every doc `wizard_template_docs` offers.
-    let mut templates = vec!["blank".to_owned()];
-    templates.extend(
-        wizard_template_docs(&base)
-            .into_iter()
-            .map(|(stem, _)| stem),
-    );
     view.update_state(
-        &parse_path("studio.wizard_templates").unwrap(),
-        templates.clone().into(),
+        &parse_path("studio.wizard_bases_tui").unwrap(),
+        tui_ids.into(),
         cx,
     );
+    view.update_state(
+        &parse_path("studio.wizard_base_tui").unwrap(),
+        Json::String(base_tui.clone()),
+        cx,
+    );
+    wizard_seed_flow(
+        view,
+        (
+            "studio.wizard_templates",
+            "studio.wizard_template",
+            "studio.wizard_libs",
+        ),
+        &base,
+        template,
+        cx,
+    );
+    wizard_seed_flow(
+        view,
+        (
+            "studio.wizard_templates_tui",
+            "studio.wizard_template_tui",
+            "studio.wizard_libs_tui",
+        ),
+        &base_tui,
+        template_tui,
+        cx,
+    );
+}
+
+/// `current` when it still names a base in `ids`, else the first id.
+fn pick_or_first(ids: &[String], current: String) -> String {
+    if ids.contains(&current) {
+        current
+    } else {
+        ids.first().cloned().unwrap_or_default()
+    }
+}
+
+/// One flow's template list and library rows for `base` — `blank` plus
+/// every doc the base ships, and the base's adapters as unchecked rows.
+fn wizard_seed_flow(
+    view: &mut ForgeView,
+    keys: (&str, &str, &str),
+    base: &str,
+    template: String,
+    cx: &mut Context<ForgeView>,
+) {
+    let mut templates = vec!["blank".to_owned()];
+    templates.extend(wizard_template_docs(base).into_iter().map(|(stem, _)| stem));
+    view.update_state(&parse_path(keys.0).unwrap(), templates.clone().into(), cx);
     if !templates.contains(&template) {
         view.update_state(
-            &parse_path("studio.wizard_template").unwrap(),
+            &parse_path(keys.1).unwrap(),
             Json::String("blank".into()),
             cx,
         );
     }
-
-    // Libraries — the base's compatible adapters as unchecked rows.
-    let libs: Vec<Json> = bases
+    let libs: Vec<Json> = check::bases()
         .iter()
         .find(|b| b.id == base)
         .map(|b| {
@@ -2139,11 +2290,7 @@ fn wizard_reseed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
                 .collect()
         })
         .unwrap_or_default();
-    view.update_state(
-        &parse_path("studio.wizard_libs").unwrap(),
-        Json::Array(libs),
-        cx,
-    );
+    view.update_state(&parse_path(keys.2).unwrap(), Json::Array(libs), cx);
 }
 
 /// A doc's source — the checkout file first, the embedded copy when the
@@ -2266,10 +2413,16 @@ fn wizard_nav(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>
 struct WizardFields {
     name: String,
     loc: String,
+    kind: i64,
     base: String,
     desc: String,
     template: String,
     libs: Vec<(String, String)>,
+    /// The second flow's picks when `kind` is "both" — base, template
+    /// and library rows for the console app.
+    base_tui: String,
+    template_tui: String,
+    libs_tui: Vec<(String, String)>,
 }
 
 fn wizard_fields(view: &ForgeView) -> WizardFields {
@@ -2281,25 +2434,33 @@ fn wizard_fields(view: &ForgeView) -> WizardFields {
             .trim()
             .to_owned()
     };
-    let libs = get_path(state, &parse_path("studio.wizard_libs").unwrap())
-        .and_then(|j| j.as_array().cloned())
-        .unwrap_or_default()
-        .iter()
-        .filter(|l| l["checked"].as_bool().unwrap_or(false))
-        .map(|l| {
-            (
-                l["id"].as_str().unwrap_or_default().to_owned(),
-                l["version"].as_str().unwrap_or_default().to_owned(),
-            )
-        })
-        .collect();
+    let libs_of = |key: &str| {
+        get_path(state, &parse_path(&format!("studio.{key}")).unwrap())
+            .and_then(|j| j.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter(|l| l["checked"].as_bool().unwrap_or(false))
+            .map(|l| {
+                (
+                    l["id"].as_str().unwrap_or_default().to_owned(),
+                    l["version"].as_str().unwrap_or_default().to_owned(),
+                )
+            })
+            .collect()
+    };
     WizardFields {
         name: field("wizard_name"),
         loc: field("wizard_loc"),
+        kind: get_path(state, &parse_path("studio.wizard_kind").unwrap())
+            .and_then(|j| j.as_i64())
+            .unwrap_or(0),
         base: field("wizard_base"),
         desc: field("wizard_desc"),
         template: field("wizard_template"),
-        libs,
+        libs: libs_of("wizard_libs"),
+        base_tui: field("wizard_base_tui"),
+        template_tui: field("wizard_template_tui"),
+        libs_tui: libs_of("wizard_libs_tui"),
     }
 }
 
@@ -2311,8 +2472,8 @@ struct WizardScan {
     /// `forge.toml` or a top-level `*.forge.yaml` — a project already
     /// lives here.
     existing: bool,
-    /// `<name>.forge.yaml` already exists — writing it needs the
-    /// overwrite checked.
+    /// A doc the wizard would write already exists — writing it needs
+    /// the overwrite checked.
     collision: bool,
     /// The first existing doc to open when `use existing` wins —
     /// `app.forge.yaml` when there, else the first sorted scan hit.
@@ -2322,7 +2483,7 @@ struct WizardScan {
     found: Vec<PathBuf>,
 }
 
-fn wizard_scan(dir: &std::path::Path, name: &str) -> WizardScan {
+fn wizard_scan(dir: &std::path::Path, doc_names: &[String]) -> WizardScan {
     let mut top_yamls = Vec::new();
     let mut non_empty = false;
     if let Ok(rd) = std::fs::read_dir(dir) {
@@ -2374,10 +2535,22 @@ fn wizard_scan(dir: &std::path::Path, name: &str) -> WizardScan {
     WizardScan {
         non_empty,
         existing: has_toml || !top_yamls.is_empty(),
-        collision: dir.join(format!("{name}.forge.yaml")).is_file(),
+        collision: doc_names
+            .iter()
+            .any(|n| dir.join(format!("{n}.forge.yaml")).is_file()),
         existing_doc,
         found,
     }
+}
+
+/// The doc stems `wizard_finish` writes — `<name>` alone, or `<name>`
+/// plus `<name>-tui` when the wizard runs both flows.
+fn wizard_doc_names(f: &WizardFields) -> Vec<String> {
+    let mut names = vec![f.name.clone()];
+    if f.kind == 2 {
+        names.push(format!("{}-tui", f.name));
+    }
+    names
 }
 
 /// `wizard_create()` — the last page's Create button. The picked folder
@@ -2395,7 +2568,7 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
         return;
     }
     let dir = PathBuf::from(&f.loc);
-    let scan = wizard_scan(&dir, &f.name);
+    let scan = wizard_scan(&dir, &wizard_doc_names(&f));
     if !scan.non_empty {
         wizard_finish(view, shared, &f, &scan, true, false, cx);
         return;
@@ -2410,10 +2583,7 @@ fn wizard_create(view: &mut ForgeView, shared: SharedState, cx: &mut Context<For
         ("studio.wizard_overwrite", Json::Bool(false)),
         ("studio.wizard_make_doc", Json::Bool(true)),
         ("studio.wizard_add_all", Json::Bool(!scan.found.is_empty())),
-        (
-            "studio.wizard_found",
-            Json::from(scan.found.len() as i64 - i64::from(scan.collision)),
-        ),
+        ("studio.wizard_found", Json::from(scan.found.len() as i64)),
         ("studio.wizard_step", Json::from(4)),
     ];
     for (key, value) in flags {
@@ -2440,7 +2610,7 @@ fn wizard_confirm(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Fo
     .unwrap_or(1)
         == 0;
     let dir = PathBuf::from(&f.loc);
-    let scan = wizard_scan(&dir, &f.name);
+    let scan = wizard_scan(&dir, &wizard_doc_names(&f));
     if flag("wizard_existing") && use_existing {
         close_dialog(cx);
         let toml = dir.join("forge.toml");
@@ -2455,7 +2625,7 @@ fn wizard_confirm(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Fo
     if scan.collision && make_doc && !flag("wizard_overwrite") {
         wizard_err(
             view,
-            &format!("{}.forge.yaml exists — confirm the overwrite below", f.name),
+            "a project file with that name exists — confirm the overwrite below",
             cx,
         );
         return;
@@ -2486,7 +2656,7 @@ fn adopt_doc_dir(
     shared.borrow_mut().project_watch = false;
     shared.borrow_mut().manifest_watching = None;
     add_icon_root(dir.to_path_buf());
-    let rows: Vec<Json> = wizard_scan(dir, "")
+    let rows: Vec<Json> = wizard_scan(dir, &[])
         .found
         .iter()
         .map(|p| {
@@ -2532,6 +2702,56 @@ fn adopt_doc_dir(
     status(view, &format!("opened project in {}", dir.display()), cx);
 }
 
+/// Writes `<dir>/<stem>.forge.yaml` for `base` — the picked template
+/// with `meta.title` re-pointed at the project, or a blank hello-world
+/// doc. A file already there is renamed `.bak` first.
+fn wizard_write_doc(
+    dir: &std::path::Path,
+    stem: &str,
+    title: &str,
+    base: &str,
+    template: &str,
+) -> Result<(), String> {
+    let target = dir.join(format!("{stem}.forge.yaml"));
+    if target.is_file() {
+        let _ = std::fs::rename(&target, dir.join(format!("{stem}.forge.yaml.bak")));
+    }
+    let doc = if template != "blank"
+        && let Some((_, doc)) = wizard_template_docs(base)
+            .into_iter()
+            .find(|(s, _)| *s == template)
+    {
+        // A picked template becomes the project doc — same base either
+        // way, so only `meta.title` needs the project name.
+        let mut in_meta = false;
+        let mut titled = false;
+        doc.lines()
+            .map(|l| {
+                if l.starts_with("meta:") {
+                    in_meta = true;
+                } else if in_meta && !l.starts_with([' ', '\t', '#']) && !l.trim().is_empty() {
+                    in_meta = false;
+                }
+                if in_meta && !titled && l.trim_start().starts_with("title:") {
+                    titled = true;
+                    let indent = &l[..l.len() - l.trim_start().len()];
+                    return format!("{indent}title: {title}");
+                }
+                l.to_owned()
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    } else {
+        format!(
+            "$schema: {}\nforge: \"1.0\"\nbase: {}\n\nmeta:\n  title: {}\n\nroot:\n  VStack:\n  style:\n    padding: 16px\n    gap: 8px\n  children:\n    - Text: Hello, Forge!\n",
+            gpui_forge_runtime::forge_spec::yaml_schema::schema_url(base),
+            base,
+            title,
+        )
+    };
+    std::fs::write(&target, doc).map_err(|e| format!("cannot write {}: {e}", target.display()))
+}
+
 /// Writes the project into the chosen folder: `forge.toml` plus the
 /// `<name>.forge.yaml` doc (template-applied) when `make_doc`, each
 /// pre-existing file it replaces renamed to `.bak` first. `add_all`
@@ -2553,68 +2773,48 @@ fn wizard_finish(
         return;
     }
     let doc_name = format!("{}.forge.yaml", f.name);
-    let target = dir.join(&doc_name);
-    if make_doc && target.is_file() {
-        let bak = dir.join(format!("{doc_name}.bak"));
-        let _ = std::fs::rename(&target, &bak);
+    // Each stem the run writes — the primary doc plus the console one
+    // when the wizard runs both flows. `make_doc` unchecked writes none.
+    let stems = if make_doc {
+        wizard_doc_names(f)
+    } else {
+        Vec::new()
+    };
+    let bases = [f.base.as_str(), f.base_tui.as_str()];
+    let templates = [f.template.as_str(), f.template_tui.as_str()];
+    for (i, stem) in stems.iter().enumerate() {
+        if let Err(e) = wizard_write_doc(&dir, stem, stem, bases[i], templates[i]) {
+            wizard_err(view, &e, cx);
+            return;
+        }
     }
     let toml_path = dir.join("forge.toml");
     if toml_path.is_file() {
         let _ = std::fs::rename(&toml_path, dir.join("forge.toml.bak"));
     }
-    if make_doc {
-        let doc = if f.template != "blank"
-            && let Some((_, doc)) = wizard_template_docs(&f.base)
-                .into_iter()
-                .find(|(stem, _)| *stem == f.template)
-        {
-            // A picked template becomes the project doc — same base
-            // either way, so only `meta.title` needs the project name.
-            let mut in_meta = false;
-            let mut titled = false;
-            doc.lines()
-                .map(|l| {
-                    if l.starts_with("meta:") {
-                        in_meta = true;
-                    } else if in_meta && !l.starts_with([' ', '\t', '#']) && !l.trim().is_empty() {
-                        in_meta = false;
-                    }
-                    if in_meta && !titled && l.trim_start().starts_with("title:") {
-                        titled = true;
-                        let indent = &l[..l.len() - l.trim_start().len()];
-                        return format!("{indent}title: {}", f.name);
-                    }
-                    l.to_owned()
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        } else {
-            format!(
-                "$schema: {}\nforge: \"1.0\"\nbase: {}\n\nmeta:\n  title: {}\n\nroot:\n  VStack:\n  style:\n    padding: 16px\n    gap: 8px\n  children:\n    - Text: Hello, Forge!\n",
-                gpui_forge_runtime::forge_spec::yaml_schema::schema_url(&f.base),
-                f.base,
-                f.name,
-            )
-        };
-        if let Err(e) = std::fs::write(&target, doc) {
-            wizard_err(view, &format!("cannot write {}: {e}", target.display()), cx);
-            return;
-        }
-    }
     // `document` — the new doc when written or kept, else the first
     // adopted scan hit, else the name file it will become later.
     let rel = |p: &std::path::Path| p.strip_prefix(&dir).unwrap_or(p).display().to_string();
     let adopted: Vec<String> = if add_all {
-        scan.found.iter().map(|p| rel(p)).collect()
+        scan.found
+            .iter()
+            .map(|p| rel(p))
+            .filter(|r| !stems.iter().any(|s| *r == format!("{s}.forge.yaml")))
+            .collect()
     } else {
         Vec::new()
     };
-    let entry = if make_doc || target.is_file() {
-        doc_name.clone()
-    } else {
-        adopted.first().cloned().unwrap_or(doc_name.clone())
-    };
-    let adopted: Vec<String> = adopted.into_iter().filter(|r| *r != entry).collect();
+    let entry = stems
+        .first()
+        .map(|s| format!("{s}.forge.yaml"))
+        .unwrap_or_else(|| {
+            adopted
+                .iter()
+                .find(|r| **r == doc_name)
+                .cloned()
+                .or_else(|| adopted.first().cloned())
+                .unwrap_or(doc_name.clone())
+        });
     let mut toml = format!(
         "[package]\nname = \"{}\"\nversion = \"0.1.0\"\nid = \"dev.forge.{}\"\n",
         f.name, f.name
@@ -2629,6 +2829,13 @@ fn wizard_finish(
         "\n[forge]\nbase = \"{}\"\ndocument = \"{entry}\"\n",
         f.base
     ));
+    // The console app rides as a second `[[apps]]` entry — its doc names
+    // its own base, so the manifest only needs the file.
+    if let Some(tui) = stems.get(1) {
+        toml.push_str(&format!(
+            "\n[[apps]]\nname = \"{tui}\"\ndocument = \"{tui}.forge.yaml\"\n"
+        ));
+    }
     if !adopted.is_empty() {
         toml.push_str(&format!(
             "documents = [{}]\n",
@@ -2639,9 +2846,10 @@ fn wizard_finish(
                 .join(", ")
         ));
     }
-    if !f.libs.is_empty() {
+    let libs: Vec<&(String, String)> = f.libs.iter().chain(&f.libs_tui).collect();
+    if !libs.is_empty() {
         toml.push_str("\n[libraries]\n");
-        for (id, v) in &f.libs {
+        for (id, v) in libs {
             toml.push_str(&format!("{id} = \"^{v}\"\n"));
         }
     }
@@ -3854,6 +4062,15 @@ fn assets_scope(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
         }
     };
     refresh_assets(view, &root, cx);
+}
+
+/// `Tabs#panes` changed — a click into the Assets tab re-seeds the media
+/// listing so the grid never shows a folder the app left behind.
+fn pane_selected(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    let tab = view.state()["studio"]["tab"].as_i64().unwrap_or_default();
+    if tab == 5 {
+        assets_scope(view, cx);
+    }
 }
 
 /// The project's theme dir: `[themes] dir` in `forge.toml` when declared,
@@ -6721,24 +6938,9 @@ fn load_source(
         }
     }
     host_send_source(view, shared);
-    // #148 — document context roots the sidebar at the document's folder,
-    // falling back to the last-opened folder when the source has no file
-    // behind it. An open project keeps its scope — the Files tree only
-    // leaves the project root when `files_scope` toggles it.
-    if view.state()["studio"]["project"]
-        .as_str()
-        .unwrap_or_default()
-        .is_empty()
-    {
-        let root = dir
-            .map(|d| d.to_path_buf())
-            .or_else(|| shared.borrow().dir.clone());
-        if let Some(root) = root {
-            refresh_files(view, &root, cx);
-            refresh_assets(view, &root, cx);
-            refresh_themes(view, &root, cx);
-        }
-    }
+    // Opening a file must not move the browser — the sidebar keeps the
+    // folder it has. Only an explicit open (project, wizard, folder pick)
+    // re-roots `project_items`, `assets` and `themes`.
 }
 
 /// Icons-tab copy — writes the clicked icon's SVG into the open document's
@@ -8414,25 +8616,25 @@ mod tests {
         std::fs::write(dir.join("my-app.forge.yaml"), "forge: \"1.0\"\n").unwrap();
         std::fs::write(dir.join("sub/deep.forge.yaml"), "forge: \"1.0\"\n").unwrap();
         std::fs::write(dir.join("notes.txt"), "x").unwrap();
-        let scan = super::wizard_scan(&dir, "my-app");
+        let scan = super::wizard_scan(&dir, &["my-app".to_owned()]);
         assert!(scan.non_empty);
         assert!(scan.existing);
         assert!(scan.collision);
         assert_eq!(scan.found.len(), 3);
         // A fresh name in a folder that holds only unrelated docs — no
         // collision, still existing.
-        let scan = super::wizard_scan(&dir, "fresh");
+        let scan = super::wizard_scan(&dir, &["fresh".to_owned()]);
         assert!(scan.existing);
         assert!(!scan.collision);
         // The manifest alone counts as an existing project too.
         std::fs::write(dir.join("forge.toml"), "[package]\nname = \"x\"\n").unwrap();
-        let scan = super::wizard_scan(&dir, "fresh");
+        let scan = super::wizard_scan(&dir, &["fresh".to_owned()]);
         assert!(scan.existing);
         let _ = std::fs::remove_dir_all(&dir);
         // An empty folder asks nothing — `wizard_create` writes straight in.
         let dir = std::env::temp_dir().join(format!("forge-wiz-empty-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let scan = super::wizard_scan(&dir, "app");
+        let scan = super::wizard_scan(&dir, &["app".to_owned()]);
         assert!(!scan.non_empty);
         assert!(!scan.existing);
         assert!(scan.found.is_empty());

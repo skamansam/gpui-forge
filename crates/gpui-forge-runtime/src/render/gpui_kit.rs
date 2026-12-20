@@ -6500,9 +6500,40 @@ impl ForgeView {
                 .and_then(|doc| doc.imports.iter().find(|i| &i.alias == namespace))
                 .map(|import| import.library.as_str());
             for lib in &self.libraries {
-                if lib.alias() == namespace
-                    && let Some(el) = lib.render(node, key, self, window, cx)
-                {
+                // Adapter widgets panic on props a doc cannot satisfy.
+                // Ely's constructors assert, so the catch here degrades
+                // one bad node to nothing instead of a dead app.
+                let rendered = (lib.alias() == namespace)
+                    .then(|| {
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            lib.render(node, key, self, window, cx)
+                        }))
+                        .map_err(|_| {
+                            // The node re-panics every render — log each kind once.
+                            thread_local! {
+                                static SEEN: std::cell::RefCell<
+                                    std::collections::HashSet<String>,
+                                > = std::cell::RefCell::new(std::collections::HashSet::new());
+                            }
+                            SEEN.with(|seen| {
+                                if seen
+                                    .borrow_mut()
+                                    .insert(format!("{}.{}", namespace, node.element.name))
+                                {
+                                    eprintln!(
+                                        "forge: {} adapter panicked on `{}.{}`",
+                                        lib.alias(),
+                                        namespace,
+                                        node.element.name,
+                                    );
+                                }
+                            });
+                        })
+                        .ok()
+                        .flatten()
+                    })
+                    .flatten();
+                if let Some(el) = rendered {
                     // Adapter events — `on click:` on library elements wraps the
                     // widget in an interactive div that fires through the hook
                     // path. Adapters get events without the render signature

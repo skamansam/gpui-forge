@@ -1091,9 +1091,14 @@ impl ForgeLibrary for Ely {
             "CopyButton" => {
                 Some(CopyButton::new(key.to_string(), prop_str(node, "label")).into_any_element())
             }
-            "TrendIndicator" => Some(
-                TrendIndicator::new(prop_num(node, "change").unwrap_or(0.0)).into_any_element(),
-            ),
+            "TrendIndicator" => {
+                // ely asserts on a non-finite change — a `.nan` prop
+                // renders the zero trend rather than panicking.
+                let change = prop_num(node, "change")
+                    .filter(|c| c.is_finite())
+                    .unwrap_or(0.0);
+                Some(TrendIndicator::new(change).into_any_element())
+            }
             "Statistic" => Some(
                 Statistic::new(
                     prop_str_opt(node, "label").unwrap_or_default(),
@@ -1115,7 +1120,11 @@ impl ForgeLibrary for Ely {
                 // percent (68 → 0.68). ely asserts on shares outside 0..=1,
                 // so clamp rather than panic in the showcase.
                 let v = prop_num(node, "value").unwrap_or(0.0) as f32;
-                let share = if v > 1.0 { v / 100.0 } else { v }.clamp(0.0, 1.0);
+                let share = if v.is_finite() {
+                    (if v > 1.0 { v / 100.0 } else { v }).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
                 Some(
                     Meter::new(
                         key.to_string(),
@@ -1126,7 +1135,12 @@ impl ForgeLibrary for Ely {
                 )
             }
             "UsageBar" => {
-                Some(UsageBar::new(prop_num(node, "total").unwrap_or(100.0)).into_any_element())
+                // ely asserts on a non-positive total — clamp a bad
+                // `total:` to the default rather than panic.
+                let total = prop_num(node, "total")
+                    .filter(|t| t.is_finite() && *t > 0.0)
+                    .unwrap_or(100.0);
+                Some(UsageBar::new(total).into_any_element())
             }
             "QrCode" => QrCode::new(prop_str_opt(node, "data").unwrap_or_default())
                 .ok()
@@ -1193,11 +1207,11 @@ impl ForgeLibrary for Ely {
             "Rating" => {
                 let max = prop_num(node, "max").unwrap_or(5.0).max(1.0) as u8;
                 let value = (prop_num(node, "value").unwrap_or(3.0) as u8).min(max);
-                Some(
-                    Rating::new(key.to_string(), value)
-                        .max(max)
-                        .into_any_element(),
-                )
+                Some(eager(
+                    Rating::new(key.to_string(), value).max(max),
+                    _window,
+                    cx,
+                ))
             }
             "SegmentedControl" => Some(
                 SegmentedControl::new(key.to_string(), prop_str(node, "selected"))
@@ -1319,10 +1333,20 @@ impl ForgeLibrary for Ely {
                     .into_any_element(),
             ),
             "HotkeyInput" => Some(HotkeyInput::new(key.to_string(), None).into_any_element()),
-            "Select" => Some(Select::new(key.to_string(), choices(node)).into_any_element()),
-            "MultiSelect" => {
-                Some(MultiSelect::new(key.to_string(), choices(node)).into_any_element())
+            "Select" => {
+                // An empty select can only draw while disabled, so mark it.
+                let c = choices(node);
+                Some(
+                    Select::new(key.to_string(), c.clone())
+                        .disabled(c.is_empty())
+                        .into_any_element(),
+                )
             }
+            "MultiSelect" => Some(eager(
+                MultiSelect::new(key.to_string(), choices(node)),
+                _window,
+                cx,
+            )),
             "ChoiceChips" => {
                 Some(ChoiceChips::new(key.to_string(), choices(node)).into_any_element())
             }
@@ -1334,7 +1358,10 @@ impl ForgeLibrary for Ely {
                         .map(|(i, n)| Avatar::new(format!("{key}/{i}"), n)),
                 )
                 .size(avatar_size(node));
-                if let Some(m) = prop_num(node, "max") {
+                // `max: 0` asserts inside ely — a doc typo must not panic.
+                if let Some(m) = prop_num(node, "max")
+                    && m > 0.0
+                {
                     g = g.max(m as usize);
                 }
                 Some(g.into_any_element())
@@ -1354,7 +1381,10 @@ impl ForgeLibrary for Ely {
                     key.to_string(),
                     prop_num(node, "count").unwrap_or(0.0) as usize,
                 );
-                if let Some(m) = prop_num(node, "max") {
+                // `max: 0` asserts inside ely — a doc typo must not panic.
+                if let Some(m) = prop_num(node, "max")
+                    && m > 0.0
+                {
                     b = b.max(m as usize);
                 }
                 if let Some(c) = node.children.first() {
@@ -1410,7 +1440,11 @@ impl ForgeLibrary for Ely {
                 Some(c.into_any_element())
             }
             "Comparison" => {
-                let mut c = Comparison::new(prop_list(node, "columns"));
+                let columns = prop_list(node, "columns");
+                if columns.is_empty() {
+                    return Some(div().into_any_element());
+                }
+                let mut c = Comparison::new(columns);
                 for entry in prop_list(node, "rows") {
                     let mut parts = entry.split('|');
                     let (Some(name), cells) = (parts.next(), parts.collect::<Vec<_>>()) else {
@@ -1452,16 +1486,30 @@ impl ForgeLibrary for Ely {
                 }
                 Some(f.into_any_element())
             }
-            "Gauge" => Some(
-                Gauge::new(
-                    key.to_string(),
-                    prop_str(node, "label"),
-                    prop_num(node, "value").unwrap_or(0.0),
-                    prop_num(node, "min").unwrap_or(0.0),
-                    prop_num(node, "max").unwrap_or(100.0).max(1.0),
+            "Gauge" => {
+                // ely asserts `min < max` — a doc with them crossed or
+                // non-finite gets the default span instead of a panic.
+                let max = prop_num(node, "max")
+                    .filter(|m| m.is_finite())
+                    .unwrap_or(100.0)
+                    .max(1.0);
+                let mut min = prop_num(node, "min")
+                    .filter(|m| m.is_finite())
+                    .unwrap_or(0.0);
+                if min >= max {
+                    min = 0.0;
+                }
+                Some(
+                    Gauge::new(
+                        key.to_string(),
+                        prop_str(node, "label"),
+                        prop_num(node, "value").unwrap_or(0.0),
+                        min,
+                        max,
+                    )
+                    .into_any_element(),
                 )
-                .into_any_element(),
-            ),
+            }
             "DescriptionList" => {
                 let mut d = DescriptionList::new();
                 for entry in prop_list(node, "rows") {
@@ -1487,7 +1535,16 @@ impl ForgeLibrary for Ely {
                 Some(g.into_any_element())
             }
             "Sparkline" => {
-                let mut s = Sparkline::new(prop_floats(node, "values"));
+                // ely asserts on fewer than two finite values — a bare
+                // `ely.Sparkline:` or a bad list renders nothing.
+                let values: Vec<f32> = prop_floats(node, "values")
+                    .into_iter()
+                    .filter(|v| v.is_finite())
+                    .collect();
+                if values.len() < 2 {
+                    return Some(div().into_any_element());
+                }
+                let mut s = Sparkline::new(values);
                 s = match prop_str(node, "kind").as_str() {
                     "area" => s.area(),
                     "bars" => s.bars(),
@@ -1496,7 +1553,15 @@ impl ForgeLibrary for Ely {
                 Some(s.into_any_element())
             }
             "Stars" => {
-                Some(Stars::new(prop_num(node, "score").unwrap_or(0.0) as f32).into_any_element())
+                // ely asserts on a negative or non-finite score — clamp
+                // a bad `score:` to zero stars rather than panic.
+                let score = prop_num(node, "score").unwrap_or(0.0) as f32;
+                let score = if score.is_finite() {
+                    score.max(0.0)
+                } else {
+                    0.0
+                };
+                Some(Stars::new(score).into_any_element())
             }
             "Timeline" => {
                 let mut t = Timeline::new();
@@ -1526,12 +1591,21 @@ impl ForgeLibrary for Ely {
                     })
                     .collect::<Vec<_>>();
                 let mut g = Gallery::new(key.to_string(), slides);
-                if let Some(c) = prop_num(node, "columns") {
+                // `columns: 0` asserts inside ely — a doc typo must not
+                // panic.
+                if let Some(c) = prop_num(node, "columns")
+                    && c > 0.0
+                {
                     g = g.columns(c as u16);
                 }
                 Some(g.into_any_element())
             }
             "Carousel" => {
+                // ely asserts on a carousel with no slides at render —
+                // a bare `ely.Carousel:` renders nothing.
+                if node.children.is_empty() {
+                    return Some(div().into_any_element());
+                }
                 let mut c = Carousel::new(key.to_string());
                 c.extend(
                     self.child_views(node, key, cx)
@@ -1607,7 +1681,7 @@ impl ForgeLibrary for Ely {
                 for (i, child) in node.children.iter().enumerate() {
                     g = g.button(button_of(child, &format!("{key}/{i}")));
                 }
-                Some(g.into_any_element())
+                Some(eager(g, _window, cx))
             }
             "ToggleGroup" => {
                 let mut g = ToggleGroup::new(key.to_string());
@@ -1673,7 +1747,7 @@ impl ForgeLibrary for Ely {
                     }
                     q = q.action(a);
                 }
-                Some(q.into_any_element())
+                Some(eager(q, _window, cx))
             }
             "ShareButton" => {
                 let text = prop_str_opt(node, "text");
@@ -1688,7 +1762,7 @@ impl ForgeLibrary for Ely {
                 if let Some(u) = url {
                     b = b.url(u);
                 }
-                Some(b.into_any_element())
+                Some(eager(b, _window, cx))
             }
             "ActionSheet" => {
                 let close = handler(view, node, "close", cx);
@@ -2209,7 +2283,7 @@ impl ForgeLibrary for Ely {
                         )
                     });
                 }
-                Some(s.into_any_element())
+                Some(eager(s, _window, cx))
             }
             "ScrollArea" => {
                 let mut a = ScrollArea::new(key.to_string());
@@ -2363,14 +2437,15 @@ impl ForgeLibrary for Ely {
                 }
                 Some(s.into_any_element())
             }
-            "MaskedInput" => Some(
+            "MaskedInput" => Some(eager(
                 MaskedInput::new(
                     key.to_string(),
                     &self.field(node, key, view, _window, cx),
                     prop_str(node, "mask"),
-                )
-                .into_any_element(),
-            ),
+                ),
+                _window,
+                cx,
+            )),
             "PhoneInput" => {
                 let want = prop_str(node, "country");
                 let country = COUNTRIES
@@ -2378,14 +2453,15 @@ impl ForgeLibrary for Ely {
                     .find(|c| c.0 == want.as_str())
                     .map(|c| c.0)
                     .unwrap_or("US");
-                Some(
+                Some(eager(
                     PhoneInput::new(
                         key.to_string(),
                         &self.field(node, key, view, _window, cx),
                         country,
-                    )
-                    .into_any_element(),
-                )
+                    ),
+                    _window,
+                    cx,
+                ))
             }
             "PathInput" => {
                 let mut p =
@@ -2401,16 +2477,19 @@ impl ForgeLibrary for Ely {
             "ExpressionInput" => Some(
                 ExpressionInput::new(&self.field(node, key, view, _window, cx)).into_any_element(),
             ),
-            "CodeInput" => {
-                Some(CodeInput::new(&self.field(node, key, view, _window, cx)).into_any_element())
-            }
+            "CodeInput" => Some(eager(
+                CodeInput::new(&self.field(node, key, view, _window, cx)),
+                _window,
+                cx,
+            )),
             "JsonInput" => {
                 Some(JsonInput::new(&self.field(node, key, view, _window, cx)).into_any_element())
             }
-            "MentionInput" => Some(
-                MentionInput::new(key.to_string(), &self.field(node, key, view, _window, cx))
-                    .into_any_element(),
-            ),
+            "MentionInput" => Some(eager(
+                MentionInput::new(key.to_string(), &self.field(node, key, view, _window, cx)),
+                _window,
+                cx,
+            )),
             "Combobox" => {
                 let mut c = Combobox::new(
                     key.to_string(),
@@ -2475,14 +2554,14 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = change_str(view, node, "change", cx) {
                     g = g.on_change(move |v, w, cx| h(v.to_string(), w, cx));
                 }
-                Some(g.into_any_element())
+                Some(eager(g, _window, cx))
             }
             "ListBox" => {
                 let mut l = ListBox::new(key.to_string(), choices(node));
                 if let Some(h) = change_str(view, node, "change", cx) {
                     l = l.on_change(move |v, w, cx| h(v.join(","), w, cx));
                 }
-                Some(l.into_any_element())
+                Some(eager(l, _window, cx))
             }
             "Cascader" => {
                 let mut roots: Vec<Cascade> = Vec::new();
@@ -2503,7 +2582,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = change_str(view, node, "change", cx) {
                     c = c.on_change(move |v, w, cx| h(v.join("/"), w, cx));
                 }
-                Some(c.into_any_element())
+                Some(eager(c, _window, cx))
             }
             "RangeSlider" => {
                 let mut s = RangeSlider::new(
@@ -2639,7 +2718,7 @@ impl ForgeLibrary for Ely {
                         )
                     });
                 }
-                Some(f.into_any_element())
+                Some(eager(f, _window, cx))
             }
             "DropZone" => {
                 let mut d = DropZone::new(key.to_string());
@@ -2905,7 +2984,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = change_str(view, node, "change", cx) {
                     p = p.on_change(move |r, (a, b), w, cx| h(format!("{r:?}|{a}|{b}"), w, cx));
                 }
-                Some(p.into_any_element())
+                Some(eager(p, _window, cx))
             }
             "ScrubInput" => {
                 let mut s = ScrubInput::new(
@@ -3083,7 +3162,7 @@ impl ForgeLibrary for Ely {
                         h(v.to_string(), w, cx)
                     }));
                 }
-                Some(sec.into_any_element())
+                Some(eager(sec, _window, cx))
             }
             "SelectableList" => {
                 let mut l = SelectableList::new(key.to_string());
@@ -3188,7 +3267,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = fire_str(view, node, "climb", cx) {
                     d = d.on_climb(move |i, w, cx| h(i.to_string(), w, cx));
                 }
-                Some(d.into_any_element())
+                Some(eager(d, _window, cx))
             }
             "FileTree" => {
                 let mut f = FileTree::new(key.to_string(), prop_list(node, "paths"));
@@ -3236,14 +3315,14 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = fire_str(view, node, "activate", cx) {
                     t = t.on_activate(move |v, w, cx| h(v.to_string(), w, cx));
                 }
-                Some(t.into_any_element())
+                Some(eager(t, _window, cx))
             }
             "TreeSelect" => {
                 let mut t = TreeSelect::new(key.to_string(), tree_nodes(&prop_list(node, "tree")));
                 if let Some(h) = change_str(view, node, "change", cx) {
                     t = t.on_change(move |v, w, cx| h(v.to_string(), w, cx));
                 }
-                Some(t.into_any_element())
+                Some(eager(t, _window, cx))
             }
             "DropdownMenu" => {
                 let mut d = DropdownMenu::new(
@@ -3318,7 +3397,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = change_str(view, node, "select", cx) {
                     b = b.on_select(move |i, v, w, cx| h(format!("{i}|{v}"), w, cx));
                 }
-                Some(b.into_any_element())
+                Some(eager(b, _window, cx))
             }
             "EditorTabs" => {
                 let tabs = prop_list(node, "tabs").into_iter().filter_map(|e| {
@@ -3387,7 +3466,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = change_str(view, node, "select", cx) {
                     t = t.on_select(move |v, w, cx| h(v.to_string(), w, cx));
                 }
-                Some(t.into_any_element())
+                Some(eager(t, _window, cx))
             }
             "Steps" => {
                 let mut st = Steps::new(
@@ -3537,7 +3616,7 @@ impl ForgeLibrary for Ely {
                         (p.next().unwrap_or("").trim(), p.next().unwrap_or("").trim());
                     t = t.entry(value, label, depth);
                 }
-                Some(t.into_any_element())
+                Some(eager(t, _window, cx))
             }
             "Anchor" => {
                 let name = prop_str_opt(node, "toc").unwrap_or_else(|| key.to_owned());
@@ -3582,7 +3661,7 @@ impl ForgeLibrary for Ely {
                         .into_iter()
                         .map(|v| v.into_any_element()),
                 );
-                Some(d.into_any_element())
+                Some(eager(d, _window, cx))
             }
             "AlertDialog" => {
                 let on_close = {
@@ -3832,7 +3911,7 @@ impl ForgeLibrary for Ely {
             }
             "ToolbarSeparator" => Some(ToolbarSeparator.into_any_element()),
             "AnsiText" => Some(AnsiText::new(prop_str(node, "text")).into_any_element()),
-            "LogViewer" => Some(log_viewer_of(node, key, view, cx).into_any_element()),
+            "LogViewer" => Some(eager(log_viewer_of(node, key, view, cx), _window, cx)),
             "ShellSelector" => Some(shell_selector_of(node, key, view, cx).into_any_element()),
             #[cfg(not(target_family = "wasm"))]
             "Terminal" => Some(self.terminal(node, key, view, cx).into_any_element()),
@@ -3901,7 +3980,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = handler(view, node, "close", cx) {
                     sh = sh.on_close(h);
                 }
-                Some(sh.into_any_element())
+                Some(eager(sh, _window, cx))
             }
             "ShellColumn" => {
                 let mut col = ShellColumn::new(key.to_string());
@@ -4134,7 +4213,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = fire_str(view, node, "edit", cx) {
                     t = t.on_edit(move |r, c, v, w, cx| h(format!("{r}|{c}|{v}"), w, cx));
                 }
-                Some(t.into_any_element())
+                Some(eager(t, _window, cx))
             }
             "DataGrid" => {
                 let rows: Vec<Vec<SharedString>> = prop_list(node, "rows")
@@ -4159,7 +4238,7 @@ impl ForgeLibrary for Ely {
                         )
                     });
                 }
-                Some(g.into_any_element())
+                Some(eager(g, _window, cx))
             }
             "Spreadsheet" => {
                 let mut sh = Spreadsheet::new(
@@ -4276,7 +4355,7 @@ impl ForgeLibrary for Ely {
                     tree_rows(entries.iter().map(|(p, c)| (p.as_slice(), c.as_slice()))),
                 );
                 t = t.open(prop_list(node, "open"));
-                Some(t.into_any_element())
+                Some(eager(t, _window, cx))
             }
             "TableToolbar" => {
                 let mut t = TableToolbar::new(key.to_string());
@@ -4684,7 +4763,7 @@ impl ForgeLibrary for Ely {
                 if let Some(h) = change_str(view, node, "reorder", cx) {
                     r = r.on_reorder(move |from, to, w, cx| h(format!("{from}|{to}"), w, cx));
                 }
-                Some(r.into_any_element())
+                Some(eager(r, _window, cx))
             }
             "SkeletonText" => Some(
                 SkeletonText::new(
@@ -4938,6 +5017,12 @@ impl ForgeLibrary for Ely {
         self.subs.borrow_mut().retain(|(v, _), _| *v != view);
         self.blocked.borrow_mut().retain(|(v, _)| *v != view);
     }
+}
+
+/// Draw the widget at once so its render-time checks panic inside the library
+/// call, where the runtime's catch can log them and skip the element.
+fn eager<T: gpui::RenderOnce>(w: T, window: &mut Window, cx: &mut App) -> AnyElement {
+    w.render(window, cx).into_any_element()
 }
 
 fn choices(node: &Node) -> Vec<Choice> {

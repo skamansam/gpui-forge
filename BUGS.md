@@ -158,3 +158,17 @@ NOTE: we need to find special icons for each of the folder types and file types.
 - [x] In the icons tab, the iconset and category should be filterable by typing. For instance the dropdown should be a text input that filters the options as you type. The filtering should be fuzzy. DONE: the catalog's `searchable` prop on `Select` was never wired in the runtime — now it is. `icons_set` and `icons_cat` gained `searchable: true`, so each dropdown filters its options as you type.
 
 - [x] The spacing should be fixed in the icons tab. There is a lot of space above each section name. The names of icons should not wrap. When the user picks a new size, the icon should resize in place — the view should not shrink or grow. DONE: the grid renders through gpui's measured `list` now — headers keep a short row instead of a full icon stride. The cell template truncates names, and `size:` scales only the glyph against a fixed 88px stride, so icons resize in place.
+
+- [x] Since we can handle both GUI and TUI apps in one project, the new project wizard should allow both. The user goes through both flows, and the wizard creates both forge files for new projects. — done: `wizard_kind` 2 walks both flows. A second base select, template select and lib step feed two docs (`<name>.forge.yaml` plus `<name>-console.forge.yaml`), and `forge.toml` gains a `[[apps]]` entry for the console doc.
+
+- [x] The project and file browser should not change files. Currently, when double-clicking on a file in a folder, it appears the window gets refreshed as if it were open in that folder. This should not happen. The only time a project or folder should get loaded is when a user specifically asks to via the new project menu item. — done: `load_source` no longer re-roots the file tree, assets or themes at an opened file's folder. Only explicit opens (project, wizard, folder pick) touch `studio.project` and the tree root.
+
+- [x] If a user opens a folder with one project file in it, that project file should be automatically opened. If there are multiple project files, the app should ask the user to pick one from a list. Each entry shows the project name and the file name. — done: `open_project` takes folders now. One `*.forge.yaml` opens straight away. Several open `Dialog#pick-project`, which lists each file's project name and path. `pick_open()` adopts the folder with that doc.
+
+- [x] The app crashes when a .json file is double-clicked. It should be shown in the document tab. — done: `ThemeSet` now requires a `themes` list, so a plain `.json` falls through to the document tab. The crash itself was ely widgets asserting on missing props — the adapter guards each, and the runtime catches adapter panics per node.
+
+- [x] when clicking on an image file in the project or file browser, the assets/grid opens with all the icons shown. The assets/application should open instead, with just the selected icon shown. — done: a media file routes through `asset_view` now, so the Application sheet opens with only the picked asset. A media folder still opens the grid listing.
+
+- [x] the assets tab is not showing any of the images. — done: `Tabs#panes` fires `pane_selected()` on change, and landing on Assets re-seeds the media listing under the project, the document folder, or the cwd. state declares `studio.app_src` now.
+
+- [ ] when 

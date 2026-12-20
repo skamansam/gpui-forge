@@ -57,6 +57,7 @@ state:
   studio.asset_px: number
   studio.app_icon: string
   studio.app_iconset: string
+  studio.app_src: string
   studio.icons_in_project: list
   studio.icon_steps: list
   studio.wizard_step: number
@@ -69,6 +70,11 @@ state:
   studio.wizard_template: string
   studio.wizard_templates: list
   studio.wizard_libs: list
+  studio.wizard_bases_tui: list
+  studio.wizard_base_tui: string
+  studio.wizard_templates_tui: list
+  studio.wizard_template_tui: string
+  studio.wizard_libs_tui: list
   studio.wizard_error: string
   studio.wizard_existing: boolean
   studio.wizard_use_existing: number
@@ -77,6 +83,9 @@ state:
   studio.wizard_make_doc: boolean
   studio.wizard_add_all: boolean
   studio.wizard_found: number
+  studio.pick_dir: string
+  studio.pick_rows: list
+  studio.pick_sel: number
   studio.help_root: string
   studio.help_sel: string
   studio.help_text: string
@@ -1355,6 +1364,7 @@ body: &body
                     basis: 100%
                     border: 1px
                   selected: bind $studio.tab
+                  on change: pane_selected()
                   children:
                     - Tab: Start
                       <<: *welcomeTab
@@ -1695,6 +1705,7 @@ Dialog#new-project:
               children:
                 - Radio: "GUI application — GPUI window app (gpui-kit, guise, adabraka, bezel, iced)"
                 - Radio: "Console application — terminal UI (ratatui)"
+                - Radio: "Both — a GUI app and a terminal app in one project"
             - Text: Base component system
               style: {size: xs, color: $theme.muted_foreground}
             - Select:
@@ -1702,6 +1713,16 @@ Dialog#new-project:
               value: bind $studio.wizard_base
               placeholder: base
               on change: wizard_base()
+            - if: $studio.wizard_kind
+              is: 2
+              children:
+                - Text: Console base
+                  style: {size: xs, color: $theme.muted_foreground}
+                - Select:
+                  options: $studio.wizard_bases_tui
+                  value: bind $studio.wizard_base_tui
+                  placeholder: base
+                  on change: wizard_base_tui()
       else:
         - if: $studio.wizard_step
           is: 1
@@ -1745,6 +1766,15 @@ Dialog#new-project:
                       options: $studio.wizard_templates
                       value: bind $studio.wizard_template
                       placeholder: template
+                    - if: $studio.wizard_kind
+                      is: 2
+                      children:
+                        - Text: Console template
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - Select:
+                          options: $studio.wizard_templates_tui
+                          value: bind $studio.wizard_template_tui
+                          placeholder: template
                     - Text: "`blank` is a minimal hello-world document. A showcase doc starts the app as a full widget tour."
                       style: {size: xs, color: $theme.muted_foreground}
               else:
@@ -1769,6 +1799,22 @@ Dialog#new-project:
                               else:
                                 - Text: "no compatible libraries for this base"
                                   style: {size: sm, color: $theme.muted_foreground}
+                        - if: $studio.wizard_kind
+                          is: 2
+                          children:
+                            - Text: "console libraries for {$studio.wizard_base_tui}"
+                              style: {size: xs, color: $theme.muted_foreground}
+                            - VStack:
+                              style: {gap: 6px}
+                              children:
+                                - for: $studio.wizard_libs_tui
+                                  each: l
+                                  children:
+                                    - Checkbox: "{$l.id}  (^ {$l.version})"
+                                      checked: bind $l.checked
+                                  else:
+                                    - Text: "no compatible libraries for this base"
+                                      style: {size: sm, color: $theme.muted_foreground}
     - if: $studio.wizard_step
       is: 4
       children:
@@ -1865,6 +1911,40 @@ Dialog#rename:
         - Button: Rename
           variant: Primary
           on click: rename_file()
+
+# The folder open path's multi-doc picker — `open_project_pick` seeds
+# `studio.pick_rows` with {name, doc, path} per `*.forge.yaml` found.
+Dialog#pick-project:
+  style:
+    width: 420px
+    padding: 16px
+    gap: 12px
+    radius: 8px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - Text: Open which project file?
+      style: {size: lg, weight: semibold}
+    - Text: "the folder has several *.forge.yaml files"
+      style: {size: xs, color: $theme.muted_foreground}
+    - RadioGroup:
+      selected: bind $studio.pick_sel
+      children:
+        - for: $studio.pick_rows
+          each: r
+          children:
+            - Radio: "{$r.name} — {$r.doc}"
+    - HStack:
+      style: {justify: end, gap: 8px}
+      children:
+        - Button: Cancel
+          variant: Ghost
+          on click: close_dialog()
+        - Button: Open
+          variant: Primary
+          on click: pick_open()
 
 
 
