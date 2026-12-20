@@ -70,6 +70,13 @@ state:
   studio.wizard_templates: list
   studio.wizard_libs: list
   studio.wizard_error: string
+  studio.wizard_existing: boolean
+  studio.wizard_use_existing: number
+  studio.wizard_collision: boolean
+  studio.wizard_overwrite: boolean
+  studio.wizard_make_doc: boolean
+  studio.wizard_add_all: boolean
+  studio.wizard_found: number
   studio.help_root: string
   studio.help_sel: string
   studio.help_text: string
@@ -1666,8 +1673,14 @@ Dialog#new-project:
       children:
         - Text: New Forge project
           style: {size: lg, weight: semibold}
-        - Text: "step {$studio.wizard_step} / 3"
-          style: {size: xs, color: $theme.muted_foreground}
+        - if: $studio.wizard_step
+          is: 4
+          children:
+            - Text: "confirm"
+              style: {size: xs, color: $theme.muted_foreground}
+          else:
+            - Text: "step {$studio.wizard_step} / 3"
+              style: {size: xs, color: $theme.muted_foreground}
     - if: $studio.wizard_step
       is: 0
       children:
@@ -1703,7 +1716,7 @@ Dialog#new-project:
                 - Input:
                   value: bind $studio.wizard_name
                   placeholder: my-app
-                - Text: Location (the project folder goes inside)
+                - Text: Project folder (files go directly in it)
                   style: {size: xs, color: $theme.muted_foreground}
                 - HStack:
                   style: {gap: 8px, align: center}
@@ -1735,24 +1748,57 @@ Dialog#new-project:
                     - Text: "`blank` is a minimal hello-world document. A showcase doc starts the app as a full widget tour."
                       style: {size: xs, color: $theme.muted_foreground}
               else:
-                - VStack:
-                  style: {gap: 10px}
+                - if: $studio.wizard_step
+                  is: 3
                   children:
-                    - Text: "4/4 — Dependencies (optional)"
-                      style: {size: sm, weight: semibold}
-                    - Text: "compatible libraries for {$studio.wizard_base} — checked items are written to `[libraries]` in forge.toml"
-                      style: {size: xs, color: $theme.muted_foreground}
                     - VStack:
-                      style: {gap: 6px}
+                      style: {gap: 10px}
                       children:
-                        - for: $studio.wizard_libs
-                          each: l
+                        - Text: "4/4 — Dependencies (optional)"
+                          style: {size: sm, weight: semibold}
+                        - Text: "compatible libraries for {$studio.wizard_base} — checked items are written to `[libraries]` in forge.toml"
+                          style: {size: xs, color: $theme.muted_foreground}
+                        - VStack:
+                          style: {gap: 6px}
                           children:
-                            - Checkbox: "{$l.id}  (^ {$l.version})"
-                              checked: bind $l.checked
-                          else:
-                            - Text: "no compatible libraries for this base"
-                              style: {size: sm, color: $theme.muted_foreground}
+                            - for: $studio.wizard_libs
+                              each: l
+                              children:
+                                - Checkbox: "{$l.id}  (^ {$l.version})"
+                                  checked: bind $l.checked
+                              else:
+                                - Text: "no compatible libraries for this base"
+                                  style: {size: sm, color: $theme.muted_foreground}
+    - if: $studio.wizard_step
+      is: 4
+      children:
+        - VStack:
+          style: {gap: 10px}
+          children:
+            - Text: "The folder is not empty"
+              style: {size: sm, weight: semibold}
+            - if: $studio.wizard_existing
+              children:
+                - Text: "a project already exists in this folder (forge.toml or *.forge.yaml)"
+                  style: {size: xs, color: $theme.danger}
+                - RadioGroup:
+                  selected: bind $studio.wizard_use_existing
+                  children:
+                    - Radio: "use the existing project — open it and change nothing"
+                    - Radio: "create a new project here"
+            - if: $studio.wizard_use_existing
+              is: 1
+              children:
+                - if: $studio.wizard_collision
+                  children:
+                    - Checkbox: "overwrite {$studio.wizard_name}.forge.yaml — the old file is renamed to {$studio.wizard_name}.forge.yaml.bak"
+                      checked: bind $studio.wizard_overwrite
+                - Checkbox: "create a default forge file ({$studio.wizard_name}.forge.yaml)"
+                  checked: bind $studio.wizard_make_doc
+                - if: $studio.wizard_found
+                  children:
+                    - Checkbox: "add all {$studio.wizard_found} *.forge.yaml files in this folder and its subfolders to the project"
+                      checked: bind $studio.wizard_add_all
     - Separator:
     - Text: "{$studio.wizard_error}"
       style: {size: xs, color: $theme.danger}
@@ -1768,16 +1814,25 @@ Dialog#new-project:
           on click: wizard_nav('-1')
           if: $studio.wizard_step
           not: 0
-        - Button: Next
-          variant: Primary
-          on click: wizard_nav('1')
-          if: $studio.wizard_step
+        - if: $studio.wizard_step
           not: 3
+          children:
+            - if: $studio.wizard_step
+              not: 4
+              children:
+                - Button: Next
+                  variant: Primary
+                  on click: wizard_nav('1')
         - Button: Create
           variant: Primary
           on click: wizard_create()
           if: $studio.wizard_step
           is: 3
+        - Button: Confirm
+          variant: Primary
+          on click: wizard_confirm()
+          if: $studio.wizard_step
+          is: 4
 
 # ============================================================================
 # THE RENAME DIALOG
