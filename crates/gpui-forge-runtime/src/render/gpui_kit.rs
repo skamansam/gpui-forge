@@ -6618,6 +6618,7 @@ impl ForgeView {
                 .as_ref()
                 .and_then(|doc| doc.imports.iter().find(|i| &i.alias == namespace))
                 .map(|import| import.library.as_str());
+            let mut lib_el: Option<AnyElement> = None;
             for lib in &self.libraries {
                 // Adapter widgets panic on props a doc cannot satisfy.
                 // Ely's constructors assert, so the catch here degrades
@@ -6657,32 +6658,37 @@ impl ForgeView {
                     // widget in an interactive div that fires through the hook
                     // path. Adapters get events without the render signature
                     // carrying mutable view state.
-                    if node.events.iter().any(|e| e.event == "click") {
+                    lib_el = Some(if node.events.iter().any(|e| e.event == "click") {
                         let weak = cx.entity().downgrade();
                         let entries = node.style.clone();
                         let node = node.clone();
-                        return style(
-                            div()
-                                .id(format!("lib-{key}"))
-                                .child(el)
-                                .on_click(move |_, _, cx| {
+                        style(
+                            v_flex().id(format!("lib-{key}")).child(el).on_click(
+                                move |_, _, cx| {
                                     try_update(&weak, cx, "event", |this, cx| {
                                         this.fire(&node, "click", cx)
                                     })
                                     .ok();
-                                }),
+                                },
+                            ),
                             &entries,
                             cx,
                         )
-                        .into_any_element();
-                    }
-                    // `style:` on a library element goes to a wrapper div —
-                    // entity elements cannot take a StyleRefinement directly.
-                    if node.style.is_empty() {
-                        return el;
-                    }
-                    return style(div(), &node.style, cx).child(el).into_any_element();
+                        .into_any_element()
+                    } else if node.style.is_empty() {
+                        el
+                    } else {
+                        // `style:` on a library element goes to a wrapper div —
+                        // entity elements cannot take a StyleRefinement directly.
+                        style(v_flex(), &node.style, cx)
+                            .child(el)
+                            .into_any_element()
+                    });
+                    break;
                 }
+            }
+            if let Some(element) = lib_el {
+                return self.decorate_node(element, node, key, &path, cx);
             }
             let element: AnyElement = match (library, node.element.name.as_str()) {
                 (Some("forge"), "Preview") => {
@@ -7203,7 +7209,9 @@ impl ForgeView {
                     }
                 }
             };
-            return wrap(
+            // `wrap` runs first — it borrows `scroll_handles` while
+            // `decorate_node` needs `&mut self`.
+            let wrapped = wrap(
                 element,
                 &node.style,
                 &format!("forge-{key}"),
@@ -7211,6 +7219,7 @@ impl ForgeView {
                 &mut self.scroll_handles,
                 cx,
             );
+            return self.decorate_node(wrapped, node, key, &path, cx);
         }
         let id = SharedString::from(format!("forge-{key}"));
         let weak = cx.entity().downgrade();
@@ -7261,7 +7270,14 @@ impl ForgeView {
             "Box" => {
                 let kids = children(self, window, cx);
                 styled = true;
-                container(div(), &node.style, id, kids, &mut self.scroll_handles, cx)
+                container(
+                    v_flex(),
+                    &node.style,
+                    id,
+                    kids,
+                    &mut self.scroll_handles,
+                    cx,
+                )
             }
             "VStack" => {
                 let kids = children(self, window, cx);
@@ -7292,7 +7308,9 @@ impl ForgeView {
             "Text" => {
                 let text = self.prop_text(node, "text").unwrap_or_default();
                 styled = true;
-                style(div(), &node.style, cx).child(text).into_any_element()
+                style(v_flex(), &node.style, cx)
+                    .child(text)
+                    .into_any_element()
             }
             "Label" => Label::new(self.prop_text(node, "text").unwrap_or_default())
                 .when_some(self.prop_text(node, "secondary"), |l, s| l.secondary(s))
@@ -9844,6 +9862,22 @@ impl ForgeView {
         } else {
             element
         };
+        self.decorate_node(element, node, key, &path, cx)
+    }
+
+    /// Doc-level decorations every rendered node carries — `FORGE_BOUNDS`
+    /// logging, the pick/drive zone canvas, the selection/drop-target
+    /// frame and the dnd drag wrapper. Namespaced elements return before
+    /// this tail, so both paths funnel through it.
+    fn decorate_node(
+        &mut self,
+        element: AnyElement,
+        node: &Node,
+        key: &str,
+        path: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let path = path.to_owned();
         let element = if std::env::var_os("FORGE_BOUNDS").is_some() {
             BoundsLogger::new(element, format!("el-{key}")).into_any_element()
         } else {
@@ -10709,7 +10743,7 @@ fn container(
     }
 }
 
-/// Applies `style` to a leaf element: it goes on a wrapper `div` (scrollable when
+/// Applies `style` to a leaf element: it goes on a wrapper (scrollable when
 /// `overflow: scroll`, which likewise needs an element id).
 fn wrap(
     element: AnyElement,
@@ -10719,14 +10753,16 @@ fn wrap(
     handles: &mut HashMap<String, ScrollHandle>,
     cx: &App,
 ) -> AnyElement {
-    // Always wrap leaves in a block `div` — gpui-kit roots are
-    // `size_full()` (Select, DatePicker, …). Bare in a flex column that
-    // `height: 100%` steals the column's free space from siblings. Inside a
-    // block wrapper it resolves against the leaf's own slot instead.
+    // Always wrap leaves — gpui-kit roots are `size_full()` (Select,
+    // DatePicker, …). Bare in a flex column that `height: 100%` steals the
+    // column's free space from siblings. Inside the wrapper it resolves
+    // against the leaf's own slot instead. The wrapper is a `v_flex`
+    // column, not a block `div` — a block flex item drops `height: full`
+    // inside a row-flex parent, and the leaf's own slot must stay put.
     if scrollable(entries) {
         let handle = handles.entry(format!("{id}-scroll")).or_default().clone();
         let mut wrapper = style(
-            div()
+            v_flex()
                 .id(SharedString::from(format!("{id}-scroll")))
                 .track_scroll(&handle),
             entries,
@@ -10743,7 +10779,7 @@ fn wrap(
     } else if let Some(tip) = tooltip {
         // Tooltips need interactivity — the wrapper must be stateful.
         style(
-            div()
+            v_flex()
                 .id(SharedString::from(format!("{id}-tip")))
                 .tooltip(move |_, cx| cx.new(|_| Tooltip::new(tip.clone())).into()),
             entries,
@@ -10752,7 +10788,9 @@ fn wrap(
         .child(element)
         .into_any_element()
     } else {
-        let wrapped = style(div(), entries, cx).child(element).into_any_element();
+        let wrapped = style(v_flex(), entries, cx)
+            .child(element)
+            .into_any_element();
         if std::env::var_os("FORGE_BOUNDS").is_some() {
             BoundsLogger::new(wrapped, format!("wrap-{id}")).into_any_element()
         } else {

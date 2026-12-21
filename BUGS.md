@@ -172,3 +172,7 @@ NOTE: we need to find special icons for each of the folder types and file types.
 - [x] the assets tab is not showing any of the images. — done: `Tabs#panes` fires `pane_selected()` on change, and landing on Assets re-seeds the media listing under the project, the document folder, or the cwd. state declares `studio.app_src` now.
 
 - [x] when clicking through the new project types, GUI, then TUI, then BOTH, the base dropdown does not reset. It stays stuck on ratatui only. — done: `wizard_reseed` re-derives `studio.wizard_bases` on each kind change. A live drive cycle restored the GUI list at BOTH.
+
+- [x] `forge.*` namespaced elements report `bounds: null` in `forge drive tree` and cannot be picked or dragged in the canvas. — done: the namespaced return now funnels through `decorate_node`. It applies the bounds logger, the pick/drive zone canvas and the dnd wrapper to every node.
+
+- [x] `forge.*` elements, `Box`, `Text` and adapter widgets collapse in a row-flex parent when the doc declares `height: full` or `grow`. — done: their slot wrappers were block `div()`s. A block flex item does not resolve a percent height inside a row parent. `wrap`, `container` callers, `Text` and the `lib-` wrapper are `v_flex()` columns now.
