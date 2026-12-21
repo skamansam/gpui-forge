@@ -63,14 +63,28 @@ jobs:
         with:
           xvfb: "true"
       # Upstream universal pkg, not brew — see release.yml. brew has no
-      # bottles on Intel macOS 15 and builds LLVM from source.
+      # bottles on Intel macOS 15 and builds LLVM from source. Installers
+      # are cached because freedesktop.org downloads flake on the runners.
+      - name: Cache GStreamer pkgs (macOS)
+        if: runner.os == 'macOS'
+        id: gst-osx
+        uses: actions/cache@v4
+        with:
+          path: ~/gstreamer-pkgs
+          key: gstreamer-osx-1.26.11
+      - name: Download GStreamer pkgs (macOS)
+        if: runner.os == 'macOS' && steps.gst-osx.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base=https://gstreamer.freedesktop.org/data/pkg/osx/1.26.11
+          mkdir -p ~/gstreamer-pkgs && cd ~/gstreamer-pkgs
+          curl -fsSLO --retry 3 --retry-all-errors "$base/gstreamer-1.0-1.26.11-universal.pkg"
+          curl -fsSLO --retry 3 --retry-all-errors "$base/gstreamer-1.0-devel-1.26.11-universal.pkg"
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
         run: |
           set -euo pipefail
-          base=https://gstreamer.freedesktop.org/data/pkg/osx/1.26.11
-          curl -fsSLO "$base/gstreamer-1.0-1.26.11-universal.pkg"
-          curl -fsSLO "$base/gstreamer-1.0-devel-1.26.11-universal.pkg"
+          cd ~/gstreamer-pkgs
           sudo installer -pkg gstreamer-1.0-1.26.11-universal.pkg -target /
           sudo installer -pkg gstreamer-1.0-devel-1.26.11-universal.pkg -target /
           echo "PKG_CONFIG_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/pkgconfig" >> "$GITHUB_ENV"
@@ -78,13 +92,34 @@ jobs:
           # Framework dylibs use @rpath install names. Point the loader's
           # fallback at them so cargo test resolves the libs.
           echo "DYLD_FALLBACK_LIBRARY_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib" >> "$GITHUB_ENV"
+      - name: Cache GStreamer MSIs (Windows)
+        if: runner.os == 'Windows'
+        id: gst-win
+        uses: actions/cache@v4
+        with:
+          path: C:\gstreamer-msi
+          key: gstreamer-windows-msvc-1.26.11
+      - name: Download GStreamer MSIs (Windows)
+        if: runner.os == 'Windows' && steps.gst-win.outputs.cache-hit != 'true'
+        run: |
+          $base = "https://gstreamer.freedesktop.org/data/pkg/windows/1.26.11/msvc"
+          New-Item -ItemType Directory -Force C:\gstreamer-msi | Out-Null
+          curl.exe -fsSL --retry 3 --retry-all-errors -o C:\gstreamer-msi\runtime.msi "$base/gstreamer-1.0-msvc-x86_64-1.26.11.msi"
+          curl.exe -fsSL --retry 3 --retry-all-errors -o C:\gstreamer-msi\devel.msi "$base/gstreamer-1.0-devel-msvc-x86_64-1.26.11.msi"
+      # 1.28.x ships .exe installers — the .msi scheme only works through
+      # 1.26.x. MSIs default to C:\gstreamer. Self-hosted can land on D:.
       - name: Install GStreamer (Windows)
         if: runner.os == 'Windows'
-        uses: blinemedical/setup-gstreamer@v1
-        with:
-          # 1.28.x ships .exe installers — the action's .msi URL scheme only
-          # works through 1.26.x. Pin the newest 1.26 release.
-          version: "1.26.11"
+        run: |
+          foreach ($msi in 'runtime.msi','devel.msi') {
+            $p = Start-Process msiexec -Wait -PassThru `
+              -ArgumentList '/i',"C:\gstreamer-msi\$msi",'/quiet','/norestart'
+            if ($p.ExitCode -ne 0) { throw "msiexec $msi exited $($p.ExitCode)" }
+          }
+          $root = 'C:\gstreamer\1.0\msvc_x86_64'
+          if (-not (Test-Path "$root\bin")) { $root = 'D:\gstreamer\1.0\msvc_x86_64' }
+          echo "GSTREAMER_1_0_ROOT_MSVC_X86_64=$root" >> $env:GITHUB_ENV
+          echo "$root\bin" >> $env:GITHUB_PATH
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- --deny warnings
       - name: Test
