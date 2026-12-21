@@ -141,19 +141,21 @@ jobs:
           curl.exe -fsSL --retry 3 --retry-all-errors -o C:\gstreamer-msi\runtime.msi "$base/gstreamer-1.0-msvc-x86_64-1.26.11.msi"
           curl.exe -fsSL --retry 3 --retry-all-errors -o C:\gstreamer-msi\devel.msi "$base/gstreamer-1.0-devel-msvc-x86_64-1.26.11.msi"
       # 1.28.x ships .exe installers — the .msi scheme only works through
-      # 1.26.x. MSIs default to C:\gstreamer. Self-hosted can land on D:.
+      # 1.26.x. INSTALLDIR must be explicit, or the MSI picks its own root.
       - name: Install GStreamer (Windows)
         if: runner.os == 'Windows'
         run: |
+          $dir = "$(Split-Path -Qualifier $PWD)\gstreamer"
           foreach ($msi in 'runtime.msi','devel.msi') {
             $p = Start-Process msiexec -Wait -PassThru `
-              -ArgumentList '/i',"C:\gstreamer-msi\$msi",'/quiet','/norestart'
+              -ArgumentList '/i',"C:\gstreamer-msi\$msi","INSTALLDIR=$dir",'/quiet','/norestart'
             if ($p.ExitCode -ne 0) { throw "msiexec $msi exited $($p.ExitCode)" }
           }
-          $root = 'C:\gstreamer\1.0\msvc_x86_64'
-          if (-not (Test-Path "$root\bin")) { $root = 'D:\gstreamer\1.0\msvc_x86_64' }
+          $root = "$dir\1.0\msvc_x86_64"
+          if (-not (Test-Path "$root\bin")) { throw "gstreamer install missing at $root" }
           echo "GSTREAMER_1_0_ROOT_MSVC_X86_64=$root" >> $env:GITHUB_ENV
           echo "$root\bin" >> $env:GITHUB_PATH
+          echo "PKG_CONFIG_PATH=$root\lib\pkgconfig" >> $env:GITHUB_ENV
       - name: Install NASM (Windows)
         if: runner.os == 'Windows'
         uses: ilammy/setup-nasm@v1
