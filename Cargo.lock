@@ -1442,6 +1442,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4682a5f0bfd485af35629c267ec64bad368977c53b9f34d4ae69417a780d046f"
 
 [[package]]
+name = "bincode"
+version = "1.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f45e9417d87227c7a56d22e471c6206462cba514c7590c09aff4cf6d1ddcad"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.71.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3296,6 +3305,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
+name = "educe"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d7bc049e1bd8cdeb31b68bbd586a9464ecf9f3944af3958a7a9d0f8b9799417"
+dependencies = [
+ "enum-ordinalize",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3459,6 +3480,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "enum-ordinalize"
+version = "4.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a1091a7bb1f8f2c4b28f1fe2cef4980ca2d410a3d727d67ecc3178c9b0800f0"
+dependencies = [
+ "enum-ordinalize-derive",
+]
+
+[[package]]
+name = "enum-ordinalize-derive"
+version = "4.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8ca9601fb2d62598ee17836250842873a413586e5d7ed88b356e38ddbb0ec631"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "enumflags2"
 version = "0.7.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3612,6 +3653,17 @@ checksum = "b95f7c0680e4142284cf8b22c14a476e87d61b004a3a0861872b32ef7ead40a2"
 dependencies = [
  "bit-set 0.5.3",
  "regex",
+]
+
+[[package]]
+name = "fancy-regex"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "998b056554fbe42e03ae0e152895cd1a7e1002aec800fdc6635d20270260c46f"
+dependencies = [
+ "bit-set 0.8.0",
+ "regex-automata",
+ "regex-syntax",
 ]
 
 [[package]]
@@ -5082,6 +5134,7 @@ version = "1.1.10"
 dependencies = [
  "ansi-to-tui",
  "bezel",
+ "crossterm 0.29.0",
  "dirs 6.0.0",
  "forge-spec",
  "forge-term",
@@ -5090,29 +5143,43 @@ dependencies = [
  "gpui-base",
  "gpui-kit",
  "guise-ui",
+ "hyperrat",
  "iced",
  "image",
  "libc",
+ "malevich",
+ "nucleo-matcher",
  "qrcode 0.15.0",
+ "ratagrid",
  "ratatui",
+ "ratatui-binary-data-widget",
  "ratatui-code-editor",
- "ratatui-markdown",
+ "ratatui-comfy-toaster",
+ "ratatui-explorer",
  "ratatui-textarea",
- "ratatui-toaster",
+ "ratatui-widgettable",
  "serde_json",
  "stacker",
  "subtle",
+ "syntect",
  "tachyonfx",
  "throbber-widgets-tui",
  "time",
  "tui-big-text",
  "tui-globe",
+ "tui-input",
+ "tui-markdown",
+ "tui-menu",
  "tui-nodes",
+ "tui-overlay",
  "tui-piechart",
  "tui-popup",
+ "tui-prompts",
  "tui-scrollview",
  "tui-shimmer",
+ "tui-skeleton",
  "tui-slider",
+ "tui-syntax-highlight",
  "tui-tree-widget",
  "tui-widget-list",
  "tui_confirm_dialog",
@@ -6513,6 +6580,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hyperrat"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd7a3aa68a950ee7ebc8bae46b4d4e7d36d28718ee7fa576e3ecc1cbc04b4524"
+dependencies = [
+ "ratatui-core",
+ "textwrap",
+]
+
+[[package]]
 name = "iana-time-zone"
 version = "0.1.65"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7840,6 +7917,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
+name = "malevich"
+version = "1.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86ba39205a8caa8c277c979e5354b72c7b7c0db011413a69b9baac8875ef252f"
+dependencies = [
+ "terminal_size",
+ "unicode-width",
+ "whichever",
+]
+
+[[package]]
 name = "malloc_buf"
 version = "0.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8429,6 +8517,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3b335231dfd352ffb0f8017f3b6027a4917f7df785ea2143d8af2adc66980ae"
 dependencies = [
  "winapi",
+]
+
+[[package]]
+name = "nucleo-matcher"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf33f538733d1a5a3494b836ba913207f14d9d4a1d3cd67030c5061bdd2cac85"
+dependencies = [
+ "memchr",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -10015,6 +10113,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags 2.13.2",
+ "getopts",
+ "memchr",
+ "pulldown-cmark-escape",
+ "unicase",
+]
+
+[[package]]
 name = "pulldown-cmark-escape"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10255,6 +10366,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2d43a8c8c74056248124068fde0df374d1ddf9039e747d190f01c36faeaab08"
 
 [[package]]
+name = "ratagrid"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0a5c9a52987cca033a2dd63f499f7c1c64b0ce94676a5f8d77d394762ff70a4a"
+dependencies = [
+ "crossterm 0.29.0",
+ "ratatui-core",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
 name = "ratatui"
 version = "0.30.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10268,6 +10391,16 @@ dependencies = [
  "ratatui-termwiz",
  "ratatui-widgets",
  "serde",
+]
+
+[[package]]
+name = "ratatui-binary-data-widget"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dbe635794b65d5fd4fe7904700bd0bf478138302ad9e3efcf458f4fff8d48591"
+dependencies = [
+ "ratatui-core",
+ "ratatui-widgets",
 ]
 
 [[package]]
@@ -10301,6 +10434,17 @@ dependencies = [
  "tree-sitter-typescript",
  "tree-sitter-yaml",
  "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
+name = "ratatui-comfy-toaster"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50b0d21a32ea315abc0d648b5457add5d646a022b0527a1fe822172e1f197b34"
+dependencies = [
+ "ratatui",
+ "textwrap",
  "unicode-width",
 ]
 
@@ -10339,6 +10483,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ratatui-explorer"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1034d08c806b090cf2eb450f60717e38d28b3a0a9fae01eee282db488d2e513b"
+dependencies = [
+ "educe",
+ "ratatui",
+]
+
+[[package]]
 name = "ratatui-macros"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10346,21 +10500,6 @@ checksum = "ed7dc68daa7498a43e4d68e0eb078427e10c38fbcfbb1e42d955f1fa2140d814"
 dependencies = [
  "ratatui-core",
  "ratatui-widgets",
-]
-
-[[package]]
-name = "ratatui-markdown"
-version = "0.3.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "840ff1b8624e557805373dc2f0977d095c74f64dcef4f0f9f145f644d5040569"
-dependencies = [
- "image",
- "pest",
- "pest_derive",
- "ratatui",
- "serde_json",
- "toml 0.8.23",
- "unicode-width",
 ]
 
 [[package]]
@@ -10397,16 +10536,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ratatui-toaster"
-version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f4b2545d76ae740d7d078d2800a55efc242d16b277fe1a62cbd4662f70033f1"
-dependencies = [
- "ratatui",
- "textwrap",
-]
-
-[[package]]
 name = "ratatui-widgets"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10424,6 +10553,16 @@ dependencies = [
  "time",
  "unicode-segmentation",
  "unicode-width",
+]
+
+[[package]]
+name = "ratatui-widgettable"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3796a1b8c350ce806f3bc5aee024f831ee14ae309faacb3ffd4540ad0702850b"
+dependencies = [
+ "ratatui-core",
+ "ratatui-widgets",
 ]
 
 [[package]]
@@ -11436,7 +11575,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8050abb251097357e24aff63ba2c52a6309ecb7d23a5474023df960a02694d8"
 dependencies = [
  "annotate-snippets",
- "base64 0.23.1",
+ "base64 0.22.1",
  "encoding_rs_io",
  "granit-parser",
  "nohash-hasher",
@@ -12379,6 +12518,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "syntect"
+version = "5.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "656b45c05d95a5704399aeef6bd0ddec7b2b3531b7c9e900abbf7c4d2190c925"
+dependencies = [
+ "bincode",
+ "fancy-regex 0.16.2",
+ "flate2",
+ "fnv",
+ "once_cell",
+ "regex-syntax",
+ "serde",
+ "serde_derive",
+ "thiserror 2.0.21",
+ "walkdir",
+]
+
+[[package]]
 name = "sys-locale"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12621,6 +12778,16 @@ dependencies = [
  "rustix 1.1.6",
  "signal-hook 0.3.18",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "terminal_size"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60b8cb979cb11c32ce1603f8137b22262a9d131aaa5c37b5678025f22b8becd0"
+dependencies = [
+ "rustix 1.1.6",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -13374,6 +13541,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "tui-input"
+version = "0.15.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4fa0cb7933d19f91eb3109781bf7297d5e4cba57e857d97a29b9465d3383f56"
+dependencies = [
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
+name = "tui-markdown"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17902f869e369281ace8f354908ccab5cbcff41e6a47be6c5087604c7a7e5fff"
+dependencies = [
+ "itertools 0.15.0",
+ "pulldown-cmark 0.13.6",
+ "ratatui-core",
+ "tracing",
+]
+
+[[package]]
+name = "tui-menu"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d6d7f10ff29b3543148afcaba50642850082840adc4e8169c7f2c9d2bcdba3b6"
+dependencies = [
+ "ratatui-core",
+ "ratatui-widgets",
+]
+
+[[package]]
 name = "tui-nodes"
 version = "0.10.0"
 dependencies = [
@@ -13388,6 +13587,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b69bb01dbeaa6a6674efc4f7c05d6d241453a0cd434cbb2f6512c7a75f13235"
 dependencies = [
  "ratatui",
+]
+
+[[package]]
+name = "tui-overlay"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "161772deae553f1c92bfd89f3a612a7b628a0b1cc0140720232c5bd9789474eb"
+dependencies = [
+ "ratatui-core",
+ "ratatui-widgets",
 ]
 
 [[package]]
@@ -13414,6 +13623,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tui-prompts"
+version = "0.6.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aafe50a133ce7c0a11a7c1b31510ccd36ca05421b39928fe77a0698971a79549"
+dependencies = [
+ "crossterm 0.29.0",
+ "itertools 0.15.0",
+ "ratatui-core",
+ "ratatui-macros",
+ "ratatui-widgets",
+ "unicode-width",
+]
+
+[[package]]
 name = "tui-scrollview"
 version = "0.6.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13436,6 +13659,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tui-skeleton"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4d3eb5b0d4f9fc43565038283e53913bfd961a63f914d3352a71348c695e508e"
+dependencies = [
+ "ratatui-core",
+ "ratatui-widgets",
+]
+
+[[package]]
 name = "tui-slider"
 version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13444,6 +13677,16 @@ dependencies = [
  "ratatui",
  "tui-nuances",
  "unicode-width",
+]
+
+[[package]]
+name = "tui-syntax-highlight"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a93b2eee88e20e19f274b96d4a87912c905acdb5db0cfa1be9b8fadf6c12334"
+dependencies = [
+ "ratatui-core",
+ "syntect",
 ]
 
 [[package]]
@@ -14758,7 +15001,7 @@ dependencies = [
  "ndk-sys",
  "objc",
  "once_cell",
- "ordered-float 5.5.1",
+ "ordered-float 4.6.0",
  "parking_lot 0.12.5",
  "portable-atomic",
  "portable-atomic-util",
@@ -14808,7 +15051,7 @@ dependencies = [
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
  "once_cell",
- "ordered-float 5.5.1",
+ "ordered-float 4.6.0",
  "parking_lot 0.12.5",
  "portable-atomic",
  "portable-atomic-util",
@@ -14863,7 +15106,7 @@ dependencies = [
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
  "once_cell",
- "ordered-float 5.5.1",
+ "ordered-float 4.6.0",
  "parking_lot 0.12.5",
  "portable-atomic",
  "portable-atomic-util",
@@ -14971,6 +15214,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "whichever"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1bffea3a3cdf8c7a45605c7f2730065ec1915bafe5b6ab15ee6a83daebf0b40"
+dependencies = [
+ "whichever-macros",
+]
+
+[[package]]
+name = "whichever-macros"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c9af1ac3ab9d034ae720792567580a8bb181afd3f127307a7c16d61021ecb22e"
+dependencies = [
+ "proc-macro-crate 3.5.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "winapi"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14992,7 +15256,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -15402,6 +15666,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
 dependencies = [
  "windows-targets 0.52.6",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.60.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2f500e4d28234f72040990ec9d39e3a6b950f9f22d3dba18416c35882612bcb"
+dependencies = [
+ "windows-targets 0.53.5",
 ]
 
 [[package]]

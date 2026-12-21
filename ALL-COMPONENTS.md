@@ -1292,12 +1292,12 @@ Extension widgets — awesome-ratatui crates on the 0.30 line:
 - [x] Tree (https://crates.io/crates/tui-tree-widget) — `items` or `TreeItem` children, `selected`/`expanded`
 - [x] TreeItem — `Tree` child — `id` + nested `TreeItem`s
 - [x] Spinner (https://crates.io/crates/throbber-widgets-tui) — all symbol sets, `step` binds the frame
-- [x] Markdown (https://crates.io/crates/ratatui-markdown) — native-only (ratatui crossterm default)
+- [x] Markdown (https://crates.io/crates/tui-markdown) — styled lines, bound `offset`
 - [x] AnsiText (https://crates.io/crates/ansi-to-tui) — ANSI escapes → styled spans
 - [x] Terminal — ANSI screen → TestBackend grid, `offset` scrollback
 - [x] ScrollView (https://crates.io/crates/tui-scrollview) — virtual `width`x`height`, bound `offset`
 - [x] CodeEditor (https://crates.io/crates/ratatui-code-editor) — tree-sitter highlight, `original` diff — native-only (C grammars)
-- [x] Toast (https://crates.io/crates/ratatui-toaster) — `type` tints
+- [x] Toast (https://crates.io/crates/ratatui-comfy-toaster) — `type` tints, `progress` bar
 - [x] Popup (https://crates.io/crates/tui-popup) — children float centered, `width`/`height`
 - [x] WidgetList (https://crates.io/crates/tui-widget-list) — mixed-height items, bound `selected`
 - [x] Nodes (https://crates.io/crates/tui-nodes) — `edges` port links, auto layout
@@ -1311,6 +1311,23 @@ Extension widgets — awesome-ratatui crates on the 0.30 line:
 - [x] PieChart (https://crates.io/crates/tui-piechart) — `data`/`labels`/`hole` — native-only (crossterm)
 - [x] BigText (https://crates.io/crates/tui-big-text) — 8x8 pixel font, `size` density — native-only (crossterm)
 - [x] Globe (https://crates.io/crates/tui-globe) — embedded mesh, bound `yaw` rotates — native-only (crossterm)
+- [x] Picker (https://crates.io/crates/nucleo-matcher) — fuzzy pick, bound `query`/`selected`
+- [x] MenuBar (https://crates.io/crates/tui-menu) — `MenuGroup`/`MenuItem` children, bound `selected`
+- [x] MenuGroup — `MenuBar` dropdown — `name`
+- [x] MenuItem — `MenuBar` leaf — `data` is the pick value
+- [x] HexView (https://crates.io/crates/ratatui-binary-data-widget) — hex editor, bound `selected` address
+- [x] Skeleton (https://crates.io/crates/tui-skeleton) — `kind`/`mode` shimmer shapes, bound `elapsed`
+- [x] Overlay (https://crates.io/crates/tui-overlay) — `anchor`/`slide`/`backdrop` layer, `open` gates
+- [x] Drawer — `Overlay` preset — left slide-in
+- [x] Modal — `Overlay` preset — centered with backdrop
+- [x] Code (https://crates.io/crates/tui-syntax-highlight) — syntect highlight, `language`/`theme`/`numbers`
+- [x] Link (https://crates.io/crates/hyperrat) — styled link, `click` event
+- [x] Plot (https://crates.io/crates/malevich) — `kind` picks line/scatter/bars/hist/heatmap/boxplot
+- [x] WidgetTable (https://crates.io/crates/ratatui-widgettable) — `WidgetRow` cells hold any element
+- [x] WidgetRow — `WidgetTable` child row — `height`
+- [x] FileTree (https://crates.io/crates/ratatui-explorer) — `cwd`/`show-hidden`, bound `selected` path — native-only (crossterm default features)
+- [x] DataGrid (https://crates.io/crates/ratagrid) — sortable/filterable grid, bound `selected`/`query` — native-only (crossterm)
+- [x] Prompt (https://crates.io/crates/tui-prompts) — text/password/select prompts — native-only (crossterm)
 
 ## iced Components
 

@@ -32,12 +32,19 @@ use ratatui::buffer::Buffer as TuiBuffer;
 use ratatui::widgets::WidgetRef;
 #[cfg(not(target_arch = "wasm32"))]
 use ratatui_code_editor::editor::Editor as CodeEditorWidget;
-#[cfg(not(target_arch = "wasm32"))]
-use ratatui_markdown::ThemeConfig;
-#[cfg(not(target_arch = "wasm32"))]
-use ratatui_markdown::markdown::MarkdownRenderer;
+use ratatui_comfy_toaster::{Toast, ToastBorderMode, ToastProgressBarStyle, ToastTitle, ToastType};
 use ratatui_textarea::{Input as TuiInput, Key as TuiKey, TextArea as TuiTextArea};
-use ratatui_toaster::{Toast, ToastType};
+// Extension widgets, round three (#204) — all ratatui-core/ratatui-widgets
+// or pure Rust, so they build on wasm. The native block needs crossterm
+// (ratagrid, tui-prompts) or ratatui's default backend (ratatui-explorer).
+use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
+use ratatui_binary_data_widget::BinaryDataWidget;
+#[cfg(not(target_arch = "wasm32"))]
+use ratatui_explorer::FileExplorer;
+use ratatui_widgettable::Cell as WidgetCell;
+#[cfg(not(target_arch = "wasm32"))]
+use tui_prompts::{Prompt as _, SelectOptionList, SelectPrompt, State as _, TextPrompt};
+use tui_syntax_highlight::Highlighter;
 
 /// Cap on doc-controlled virtual buffer dims (ScrollView, Popup,
 /// WidgetList). A saturating `as u16` cast lets a doc allocate gigabytes of
@@ -59,8 +66,8 @@ use tui_scrollview::{ScrollView, ScrollViewState, ScrollbarVisibility};
 use tui_slider::Slider;
 use tui_tree_widget::{Tree as TuiTree, TreeItem, TreeState};
 
-/// Called with `hook(args)` when an event fires and no hook is registered for
-/// its name — no `Context` exists in a TUI loop.
+/// Called with `hook(args)` when an event fires and no hook handles its
+/// name — no `Context` exists in a TUI loop.
 pub type HookSink = Rc<dyn Fn(&str, &mut ForgeView)>;
 /// Called with the whole view state after a two-way binding writes to it.
 pub type StateSink = Rc<dyn Fn(&Json, &mut ForgeView)>;
@@ -94,7 +101,7 @@ pub trait ForgeLibrary {
     }
     /// Draws an `alias.Name` node — the custom-widget hook. `view` gives the
     /// library resolved props, state writes and `fire_call`. Return true when
-    /// the node was handled so the caller skips the placeholder.
+    /// it draws the node so the caller skips the placeholder.
     fn render(&self, node: &Node, area: Rect, view: &mut ForgeView, frame: &mut Frame) -> bool {
         let _ = (node, area, view, frame);
         false
@@ -152,6 +159,33 @@ pub struct ForgeView {
     /// `bound path string → TextArea` — cursor and scroll persist between
     /// renders. Keyed by string because `Path` has no `Hash`.
     textareas: HashMap<String, TuiTextArea<'static>>,
+    /// `bound path string → tui-input buffer` — `Input` editing keeps a
+    /// cursor, so the widget state persists between renders.
+    inputs: HashMap<String, tui_input::Input>,
+    /// `doc path → picker state` — `Picker` keeps the unbound query, the
+    /// highlight index and the last match list between renders.
+    pickers: HashMap<String, PickerMeta>,
+    /// `doc path → menu tree` — `MenuBar` keeps the highlight path and
+    /// pending `MenuEvent`s between renders.
+    menus: HashMap<String, tui_menu::MenuState<String>>,
+    /// `doc path → hex cursor` — `HexView` keeps the selected address and
+    /// scroll offset between renders.
+    hex_states: HashMap<String, ratatui_binary_data_widget::BinaryDataWidgetState>,
+    /// Reusable nucleo scratch space — `Picker` clears it between runs.
+    matcher: nucleo_matcher::Matcher,
+    /// `doc path → file explorer` — `FileTree` keeps the browsed directory
+    /// and highlight between renders. Native only — the crate requests
+    /// ratatui's default backend, which has no wasm32 build.
+    #[cfg(not(target_arch = "wasm32"))]
+    explorers: HashMap<String, (FileExplorer, String, bool)>,
+    /// `doc path → (grid, rows signature)` — `DataGrid` rows and selection
+    /// persist between renders. A changed `rows` prop swaps them in.
+    #[cfg(not(target_arch = "wasm32"))]
+    grids: HashMap<String, (ratagrid::Grid<Vec<String>>, u64)>,
+    /// `doc path → prompt state` — `Prompt` keeps its in-progress value
+    /// and its Pending/Done/Aborted status between renders.
+    #[cfg(not(target_arch = "wasm32"))]
+    prompts: HashMap<String, PromptState>,
     /// `bound path string → code Editor` — cursor, selection, folds and
     /// scroll persist between renders. Native only — the crate's
     /// grammars link C code wasm cannot ship.
@@ -176,7 +210,7 @@ pub struct ForgeView {
     #[allow(dead_code)]
     dark: bool,
     /// Flags staged for protocol parity — a TUI has no element picker, but the
-    /// commands are acknowledged so hosts don't special-case the base.
+    /// view acknowledges the commands so hosts don't special-case the base.
     #[allow(dead_code)]
     pick: bool,
     #[allow(dead_code)]
@@ -218,6 +252,17 @@ impl ForgeView {
             focused: 0,
             trees: HashMap::new(),
             textareas: HashMap::new(),
+            inputs: HashMap::new(),
+            pickers: HashMap::new(),
+            menus: HashMap::new(),
+            hex_states: HashMap::new(),
+            matcher: nucleo_matcher::Matcher::new(nucleo_matcher::Config::DEFAULT),
+            #[cfg(not(target_arch = "wasm32"))]
+            explorers: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            grids: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            prompts: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             editors: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -349,8 +394,8 @@ impl ForgeView {
 
     /// `resolve_path` plus containment for document-driven loads. An
     /// untrusted document's `src` must be relative and must canonicalize to
-    /// a regular file under `base_dir` — absolute paths, `..` escapes,
-    /// FIFOs and device nodes are rejected. A trusted document
+    /// a regular file under `base_dir` — the loader rejects absolute paths,
+    /// `..` escapes, FIFOs and device nodes. A trusted document
     /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
     /// `None` when `base_dir` is unset on an untrusted view.
     pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
@@ -373,6 +418,66 @@ impl ForgeView {
         let path = self.resolve_contained(src)?;
         let len = path.metadata().ok()?.len();
         (len <= max_bytes).then_some(path)
+    }
+
+    /// `resolve_contained` for directories — `FileTree`'s `cwd`. An empty
+    /// `src` gives `base_dir`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn resolve_dir(&self, src: &str) -> Option<std::path::PathBuf> {
+        if src.is_empty() {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            return base.is_dir().then_some(base);
+        }
+        if std::path::Path::new(src).is_absolute() && !self.trusted {
+            return None;
+        }
+        let path = self.resolve_path(src).canonicalize().ok()?;
+        if !self.trusted {
+            let base = self.base_dir.as_ref()?.canonicalize().ok()?;
+            if !path.starts_with(base) {
+                return None;
+            }
+        }
+        path.is_dir().then_some(path)
+    }
+
+    /// A `width`/`height` prop → a `Constraint` — `n%` percentages, `*`
+    /// fill, plain numbers cells.
+    fn constraint(&self, node: &Node, name: &str, fallback: u16) -> Constraint {
+        let s = self.prop_text(node, name);
+        if let Some(p) = s.strip_suffix('%') {
+            return Constraint::Percentage(p.trim().parse::<u16>().unwrap_or(50));
+        }
+        if s == "*" {
+            return Constraint::Fill(1);
+        }
+        if let Ok(n) = s.trim().parse::<u16>() {
+            return Constraint::Length(n);
+        }
+        Constraint::Length(fallback)
+    }
+
+    /// `MenuGroup`/`MenuItem` children → tui-menu items — groups nest,
+    /// leaves carry `data` (or their label) as the select value.
+    fn menu_items(&mut self, nodes: &[Node]) -> Vec<tui_menu::MenuItem<String>> {
+        self.expand_kids(nodes)
+            .iter()
+            .map(|c| {
+                let name = {
+                    let n = self.prop_text(c, "name");
+                    if n.is_empty() { self.node_text(c) } else { n }
+                };
+                if c.element.name == "MenuGroup" {
+                    tui_menu::MenuItem::group(name, self.menu_items(&c.children))
+                } else {
+                    let data = {
+                        let d = self.prop_text(c, "data");
+                        if d.is_empty() { name.clone() } else { d }
+                    };
+                    tui_menu::MenuItem::item(name, data)
+                }
+            })
+            .collect()
     }
 
     /// Marks this view's document as host-trusted. Trusted documents may
@@ -725,6 +830,367 @@ impl ForgeView {
         }
     }
 
+    /// Key handling for `Picker`/`MenuBar`/`HexView` — the kinds that own
+    /// their input on every platform. The focused node's doc path keys
+    /// its state map.
+    fn owned_key(&mut self, key: &str) {
+        match self.focusables.get(self.focused).map(|(_, k, _, _)| *k) {
+            Some(FocusKind::Picker) => self.picker_key(key),
+            Some(FocusKind::Menu) => self.menubar_key(key),
+            Some(FocusKind::Hex) => self.hex_key(key),
+            _ => {}
+        }
+    }
+
+    /// `Picker` keys — chars and Backspace edit the query, arrows move
+    /// the highlight, Enter writes the item and fires `choose`. Every
+    /// edit fires `change`.
+    fn picker_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let Some(meta) = self.pickers.get_mut(&path.to_string()) else {
+            return;
+        };
+        match key {
+            "Up" | "k" | "Ctrl-p" => {
+                meta.index = meta.index.saturating_sub(1);
+            }
+            "Down" | "j" | "Ctrl-n" => {
+                meta.index = (meta.index + 1).min(meta.matched.len().saturating_sub(1));
+            }
+            "Backspace" => {
+                meta.query.pop();
+                meta.index = 0;
+            }
+            "Esc" => {
+                meta.query.clear();
+                meta.index = 0;
+            }
+            c if c.chars().count() == 1 => {
+                meta.query.push_str(c);
+                meta.index = 0;
+            }
+            "Enter" => {
+                let item = meta.matched.get(meta.index).cloned();
+                let sel_path = meta.sel_path.clone();
+                let query_path = meta.query_path.clone();
+                let query = meta.query.clone();
+                if let (Some(p), Some(item)) = (&sel_path, item) {
+                    self.write(p, Json::String(item));
+                }
+                if let Some(p) = &query_path {
+                    self.write(p, Json::String(query));
+                }
+                self.fire_focused("choose");
+                return;
+            }
+            _ => return,
+        }
+        let query = meta.query.clone();
+        let query_path = meta.query_path.clone();
+        let item = meta.matched.get(meta.index).cloned();
+        let sel_path = meta.sel_path.clone();
+        if let Some(p) = &query_path {
+            self.write(p, Json::String(query));
+        }
+        if let (Some(p), Some(item)) = (&sel_path, item) {
+            self.write(p, Json::String(item));
+        }
+        self.fire_focused("change");
+    }
+
+    /// Bound doc paths always open with a `Field` segment — focusables
+    /// registered on a synthesized index path (unbound interactive
+    /// widgets) must never write state through `set_path`.
+    fn is_bound(path: &Path) -> bool {
+        matches!(path.0.first(), Some(PathSegment::Field(_)))
+    }
+
+    /// `MenuBar` keys — Enter opens a group or selects a leaf,
+    /// arrows walk the tree, Esc pops a level. A `Selected` event writes
+    /// the item's `data` (or its label) and fires `select`.
+    fn menubar_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let Some(menu) = self.menus.get_mut(&path.to_string()) else {
+            return;
+        };
+        match key {
+            "Left" | "h" => menu.left(),
+            "Right" | "l" => menu.right(),
+            "Up" | "k" => menu.up(),
+            "Down" | "j" => menu.down(),
+            "Enter" | " " => {
+                if menu.is_active() {
+                    menu.select()
+                } else {
+                    menu.activate()
+                }
+            }
+            "Esc" | "Backspace" => menu.pop(),
+            _ => return,
+        }
+        let picked: Vec<String> = menu
+            .drain_events()
+            .map(|e| match e {
+                tui_menu::MenuEvent::Selected(data) => data,
+            })
+            .collect();
+        for data in picked {
+            if Self::is_bound(&path) {
+                self.write(&path, Json::String(data));
+            }
+            self.fire_focused("select");
+        }
+    }
+
+    /// `HexView` keys — arrows move the byte cursor, Page keys and the
+    /// wheel scroll. A bound `selected` gets the byte address.
+    fn hex_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let Some(state) = self.hex_states.get_mut(&path.to_string()) else {
+            return;
+        };
+        match key {
+            "Up" | "k" => state.key_up(),
+            "Down" | "j" => state.key_down(),
+            "Left" | "h" => state.key_left(),
+            "Right" | "l" => state.key_right(),
+            "PageUp" => state.scroll_up(8),
+            "PageDown" => state.scroll_down(8),
+            "Home" => state.select_address(Some(0)),
+            _ => return,
+        };
+        if let (true, Some(addr)) = (Self::is_bound(&path), state.selected_address()) {
+            self.write(&path, Json::from(addr as u64));
+        }
+        self.fire_focused("change");
+    }
+
+    /// `Input` keys → tui-input `InputRequest`s — cursor moves, word
+    /// jumps, kills and yanks. A value change writes the binding and
+    /// fires `change`.
+    fn input_key(&mut self, key: &str) {
+        use tui_input::InputRequest as R;
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let req = match key {
+            "Left" | "Ctrl-b" => R::GoToPrevChar,
+            "Right" | "Ctrl-f" => R::GoToNextChar,
+            "Ctrl-Left" | "Alt-b" => R::GoToPrevWord,
+            "Ctrl-Right" | "Alt-f" => R::GoToNextWord,
+            "Home" | "Ctrl-a" => R::GoToStart,
+            "End" | "Ctrl-e" => R::GoToEnd,
+            "Backspace" | "Ctrl-h" => R::DeletePrevChar,
+            "Delete" | "Ctrl-d" => R::DeleteNextChar,
+            "Ctrl-w" => R::DeletePrevWord,
+            "Alt-d" => R::DeleteNextWord,
+            "Ctrl-u" => R::DeleteFromStart,
+            "Ctrl-k" => R::DeleteTillEnd,
+            "Ctrl-y" => R::Yank,
+            c if c.chars().count() == 1 => R::InsertChar(c.chars().next().unwrap()),
+            _ => return,
+        };
+        let k = path.to_string();
+        if !self.inputs.contains_key(&k) {
+            let cur = self.json_text(&path);
+            self.inputs.insert(k.clone(), tui_input::Input::new(cur));
+        }
+        let Some(input) = self.inputs.get_mut(&k) else {
+            return;
+        };
+        let changed = input.handle(req).map(|s| s.value).unwrap_or(false);
+        if changed {
+            let value = input.value().to_string();
+            self.write(&path, Json::String(value));
+            self.fire_focused("change");
+        }
+    }
+
+    /// Key handling for `FileTree`/`DataGrid`/`Prompt` — the native-only
+    /// kinds, each forwarding crossterm events or its own input enum.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn owned_key_native(&mut self, key: &str) {
+        match self.focusables.get(self.focused).map(|(_, k, _, _)| *k) {
+            Some(FocusKind::Explorer) => self.explorer_key(key),
+            Some(FocusKind::Grid) => self.grid_key(key),
+            Some(FocusKind::Prompt) => self.prompt_key(key),
+            _ => {}
+        }
+    }
+
+    /// The `on_key` vocabulary → a crossterm `KeyEvent` — `Ctrl-`/`Alt-`/
+    /// `Shift-` prefixes, named keys, single chars. `DataGrid` and
+    /// `Prompt` forward events into their crates.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn crossterm_key(key: &str) -> Option<crossterm::event::KeyEvent> {
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let mut mods = KeyModifiers::NONE;
+        let mut base = key;
+        for (prefix, flag) in [
+            ("Ctrl-", KeyModifiers::CONTROL),
+            ("Alt-", KeyModifiers::ALT),
+            ("Shift-", KeyModifiers::SHIFT),
+            ("Super-", KeyModifiers::SUPER),
+        ] {
+            if let Some(rest) = base.strip_prefix(prefix) {
+                mods |= flag;
+                base = rest;
+            }
+        }
+        let code = match base {
+            "Tab" => KeyCode::Tab,
+            "BackTab" => KeyCode::BackTab,
+            "Enter" => KeyCode::Enter,
+            "Esc" => KeyCode::Esc,
+            "Up" => KeyCode::Up,
+            "Down" => KeyCode::Down,
+            "Left" => KeyCode::Left,
+            "Right" => KeyCode::Right,
+            "PageUp" => KeyCode::PageUp,
+            "PageDown" => KeyCode::PageDown,
+            "Home" => KeyCode::Home,
+            "End" => KeyCode::End,
+            "Backspace" => KeyCode::Backspace,
+            "Delete" => KeyCode::Delete,
+            "Insert" => KeyCode::Insert,
+            s if s.starts_with('F') && s[1..].parse::<u8>().is_ok() => {
+                KeyCode::F(s[1..].parse().unwrap())
+            }
+            s if s.chars().count() == 1 => KeyCode::Char(s.chars().next().unwrap()),
+            _ => return None,
+        };
+        Some(KeyEvent::new(code, mods))
+    }
+
+    /// `FileTree` keys → `ratatui-explorer`'s `Input` — Enter and Right
+    /// enter directories, Backspace/Left climb, `Ctrl-h` toggles
+    /// hidden files. The current file path writes to `selected`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn explorer_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let input = match key {
+            "Up" | "k" => ratatui_explorer::Input::Up,
+            "Down" | "j" => ratatui_explorer::Input::Down,
+            "Left" | "Backspace" | "h" => ratatui_explorer::Input::Left,
+            "Right" | "Enter" | "l" => ratatui_explorer::Input::Right,
+            "Ctrl-h" => ratatui_explorer::Input::ToggleShowHidden,
+            "Home" => ratatui_explorer::Input::Home,
+            "End" => ratatui_explorer::Input::End,
+            "PageUp" => ratatui_explorer::Input::PageUp,
+            "PageDown" => ratatui_explorer::Input::PageDown,
+            _ => return,
+        };
+        let Some((ex, _, _)) = self.explorers.get_mut(&path.to_string()) else {
+            return;
+        };
+        if ex.handle(input).is_ok() {
+            let file = ex.current().path.to_string_lossy().to_string();
+            if Self::is_bound(&path) {
+                self.write(&path, Json::String(file));
+            }
+            self.fire_focused("change");
+        }
+    }
+
+    /// `DataGrid` keys → a crossterm `KeyEvent` forwarded to `ratagrid`.
+    /// `SelectionChanged`/`RowActivated` write `selected` and fire
+    /// `change`/`activate`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn grid_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let Some(event) = Self::crossterm_key(key) else {
+            return;
+        };
+        let Some((grid, _)) = self.grids.get_mut(&path.to_string()) else {
+            return;
+        };
+        match grid.handle_event(&crossterm::event::Event::Key(event)) {
+            Some(ratagrid::Action::SelectionChanged(i)) => {
+                if Self::is_bound(&path) {
+                    self.write(&path, Json::from(i as u64));
+                }
+                self.fire_focused("change");
+            }
+            Some(ratagrid::Action::RowActivated(i)) => {
+                if Self::is_bound(&path) {
+                    self.write(&path, Json::from(i as u64));
+                }
+                self.fire_focused("activate");
+            }
+            Some(_) => self.fire_focused("change"),
+            None => {}
+        }
+    }
+
+    /// `Prompt` keys → a crossterm `KeyEvent` on the state's handler.
+    /// `Done` writes `value`/`selected` and fires `submit` once,
+    /// `Aborted` fires `abort` once.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prompt_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let Some(event) = Self::crossterm_key(key) else {
+            return;
+        };
+        let k = path.to_string();
+        let Some(slot) = self.prompts.get_mut(&k) else {
+            return;
+        };
+        let bound = Self::is_bound(&path);
+        let (finished, write) = match slot {
+            PromptState::Text { state, done } => {
+                state.handle_key_event(event);
+                if *done {
+                    return;
+                }
+                let status = state.status();
+                if status.is_pending() {
+                    let write = bound.then(|| Json::String(state.value().to_string()));
+                    (None, write)
+                } else {
+                    *done = true;
+                    (
+                        Some(status == tui_prompts::Status::Done),
+                        (bound && status == tui_prompts::Status::Done)
+                            .then(|| Json::String(state.value().to_string())),
+                    )
+                }
+            }
+            PromptState::Select { state, done } => {
+                state.handle_key_event(event);
+                if *done {
+                    return;
+                }
+                let status = state.status();
+                if status.is_pending() {
+                    let write = bound.then(|| Json::from(state.focused_index() as u64));
+                    (None, write)
+                } else {
+                    *done = true;
+                    (Some(status == tui_prompts::Status::Done), None)
+                }
+            }
+        };
+        if let Some(v) = write {
+            self.write(&path, v);
+        }
+        match finished {
+            Some(done) => self.fire_focused(if done { "submit" } else { "abort" }),
+            None => self.fire_focused("change"),
+        }
+    }
+
     /// Resolves a key against the document's `keymap:` (#177) — the group
     /// matching the active mode first, then `*` entries. The mode reads
     /// from `keymap.mode`'s binding, or the `mode` state var by
@@ -954,6 +1420,34 @@ impl ForgeView {
         #[cfg(not(target_arch = "wasm32"))]
         if kind == Some(FocusKind::CodeEditor) && key != "Tab" && key != "BackTab" {
             self.code_editor_key(key);
+            return;
+        }
+        // The picker, menu, hex, explorer, grid and prompt widgets own
+        // their key handling — each maps the key vocabulary onto its own
+        // crate's input type. Tab still cycles focus.
+        if matches!(
+            kind,
+            Some(FocusKind::Picker) | Some(FocusKind::Menu) | Some(FocusKind::Hex)
+        ) && key != "Tab"
+            && key != "BackTab"
+        {
+            self.owned_key(key);
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(
+            kind,
+            Some(FocusKind::Explorer) | Some(FocusKind::Grid) | Some(FocusKind::Prompt)
+        ) && key != "Tab"
+            && key != "BackTab"
+        {
+            self.owned_key_native(key);
+            return;
+        }
+        // Input edits through tui-input — cursor moves, kills and yanks
+        // map to `InputRequest`s. Enter still fires `submit` below.
+        if kind == Some(FocusKind::Input) && key != "Tab" && key != "BackTab" && key != "Enter" {
+            self.input_key(key);
             return;
         }
         match key {
@@ -1300,7 +1794,7 @@ impl ForgeView {
         }
     }
 
-    /// Whether `path` is rooted in a live scope var.
+    /// Whether `path` starts at a live scope var.
     fn scoped(&self, path: &Path) -> bool {
         matches!(path.0.first(), Some(PathSegment::Field(name))
             if self.scopes.iter().rev().any(|(n, _)| n == name))
@@ -1982,12 +2476,14 @@ impl ForgeView {
                 );
             }
             "Input" | "TextInput" => {
+                // tui-input — a single-line editor with readline keys:
+                // word jumps, kills and yanks. `value` binds the text,
+                // `placeholder` greys a hint while empty, `label` titles
+                // the block. A focused input draws its live edit state —
+                // the window after `visual_scroll` plus a block cursor.
                 let label = self.prop_text(node, "label");
                 let placeholder = self.prop_text(node, "placeholder");
-                let value = self.prop_text(node, "value");
                 let binding = Self::binding_of(node, "value");
-                let empty = value.is_empty();
-                let text = if empty { placeholder } else { value };
                 let drawn = Rect {
                     height: 3.min(area.height),
                     ..area
@@ -2001,6 +2497,55 @@ impl ForgeView {
                     .as_ref()
                     .map(|p| self.is_focused(p))
                     .unwrap_or(false);
+                let inner = drawn.width.saturating_sub(2) as usize;
+                let mut line = Line::default();
+                if focused && let Some(path) = &binding {
+                    let k = path.to_string();
+                    if !self.inputs.contains_key(&k) {
+                        let cur = self.json_text(path);
+                        self.inputs.insert(k.clone(), tui_input::Input::new(cur));
+                    }
+                    let input = &self.inputs[&k];
+                    let chars: Vec<char> = input.value().chars().collect();
+                    let scroll = input.visual_scroll(inner).min(chars.len());
+                    let cur = input.visual_cursor().clamp(scroll, chars.len());
+                    let end = (scroll + inner).min(chars.len());
+                    let mut push = |s: String, st: Style| {
+                        line.spans.push(Span::styled(s, st));
+                    };
+                    push(
+                        chars[scroll.min(cur)..cur].iter().collect(),
+                        Style::default(),
+                    );
+                    if cur < end {
+                        push(
+                            chars[cur].to_string(),
+                            Style::default().add_modifier(Modifier::REVERSED),
+                        );
+                        push(chars[cur + 1..end].iter().collect(), Style::default());
+                    } else {
+                        push(
+                            " ".to_string(),
+                            Style::default().add_modifier(Modifier::REVERSED),
+                        );
+                    }
+                } else {
+                    let value = self.prop_text(node, "value");
+                    let empty = value.is_empty();
+                    let text = if empty { placeholder } else { value };
+                    line.spans.push(Span::styled(
+                        if text.is_empty() {
+                            " ".to_string()
+                        } else {
+                            text
+                        },
+                        if empty {
+                            Style::default().fg(Color::DarkGray)
+                        } else {
+                            Style::default()
+                        },
+                    ));
+                }
                 let mut block = Block::default().borders(Borders::ALL);
                 if !label.is_empty() {
                     block = block.title(label);
@@ -2014,23 +2559,16 @@ impl ForgeView {
                         .title("▸ edit");
                 }
                 frame.render_widget(
-                    Paragraph::new(if text.is_empty() { " " } else { text.as_str() })
+                    Paragraph::new(line)
                         .block(block)
-                        .style(
-                            if empty {
-                                Style::default().fg(Color::DarkGray)
-                            } else {
-                                Style::default()
-                            }
-                            .patch(self.node_style(node)),
-                        ),
+                        .style(self.node_style(node)),
                     drawn,
                 );
             }
             "TextArea" => {
                 // ratatui-textarea — a multi-line editor with a real
                 // cursor. `value` binds the text. Keys edit it while the
-                // widget is focused. `title` names the block, `numbers`
+                // widget holds focus. `title` names the block, `numbers`
                 // draws a line-number gutter, `placeholder` displays hint
                 // text on an empty buffer.
                 let value = self.prop_text(node, "value");
@@ -2545,22 +3083,21 @@ impl ForgeView {
                     &mut state,
                 );
             }
-            #[cfg(not(target_arch = "wasm32"))]
             "Markdown" => {
-                // ratatui-markdown — parse blocks, render lines at `width`
-                // (default the rect's), then a Paragraph clips them. A
-                // bound `offset` scrolls like `Log`.
-                let text = self.node_text(node);
-                let width = self.num(node, "width", area.width as f64).max(1.0) as usize;
+                // tui-markdown — parses the body to styled lines. `width`
+                // caps rendered table width (default the rect's), then a
+                // Paragraph clips them. A bound `offset` scrolls like
+                // `Log`.
+                let md = self.node_text(node);
+                let width = self.num(node, "width", area.width as f64).max(1.0) as u16;
                 let off = self.num(node, "offset", 0.0).max(0.0) as u16;
-                let renderer = MarkdownRenderer::new(width);
-                let blocks = renderer.parse(&text);
-                let lines = renderer.render(&blocks, &ThemeConfig::default());
+                let options = tui_markdown::Options::default().table_width(width);
+                let text = tui_markdown::from_str_with_options(&md, &options);
                 if let Some(path) = Self::binding_of(node, "offset") {
                     let calls = self.calls_for(node);
                     self.focusables
                         .push((path.clone(), FocusKind::Scroll, calls, area));
-                    let last = lines.len().saturating_sub(area.height as usize);
+                    let last = text.lines.len().saturating_sub(area.height as usize);
                     self.scroll_meta.push((
                         path,
                         ScrollMeta {
@@ -2571,7 +3108,7 @@ impl ForgeView {
                     ));
                 }
                 let title = self.prop_text(node, "title");
-                let mut p = Paragraph::new(lines)
+                let mut p = Paragraph::new(text)
                     .scroll((off, 0))
                     .style(self.node_style(node));
                 if !title.is_empty() {
@@ -2794,7 +3331,17 @@ impl ForgeView {
                     "error" => ToastType::Error,
                     _ => ToastType::Info,
                 };
-                Toast::new(&self.node_text(node), ty).render_ref(area, frame.buffer_mut());
+                let mut toast = Toast::new(
+                    &self.node_text(node),
+                    ty,
+                    Color::DarkGray,
+                    ToastBorderMode::SideRails,
+                    ToastProgressBarStyle::Minimal,
+                )
+                .with_title(Some(ToastTitle::compact(self.prop_text(node, "title"))));
+                let progress = self.num(node, "progress", -1.0);
+                toast = toast.with_progress_ratio((progress >= 0.0).then_some(progress / 100.0));
+                toast.render_ref(area, frame.buffer_mut());
             }
             "Popup" => {
                 // tui-popup — children draw offscreen, then the popup
@@ -3281,6 +3828,924 @@ impl ForgeView {
                 };
                 frame.render_widget(tui_globe::Globe::new(data, camera), area);
             }
+            "Picker" => {
+                // nucleo-matcher — a fuzzy pick list. `items` lists
+                // newline-separated choices (or item children). Typing
+                // filters, arrows move the highlight, Enter fires
+                // `choose`. `query` binds the filter text, `selected`
+                // binds the highlighted item's text.
+                let items: Vec<String> = if node.children.is_empty() {
+                    self.prop_text(node, "items")
+                        .lines()
+                        .map(|l| l.trim().to_owned())
+                        .filter(|l| !l.is_empty())
+                        .collect()
+                } else {
+                    self.expand_kids(&node.children)
+                        .iter()
+                        .map(|c| self.node_text(c))
+                        .filter(|l| !l.is_empty())
+                        .collect()
+                };
+                let qbind = Self::binding_of(node, "query");
+                let sbind = Self::binding_of(node, "selected");
+                let fpath = qbind.clone().or_else(|| sbind.clone()).unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Picker, calls, area));
+                let focused = self.is_focused(&fpath);
+                let bound_query = qbind.as_ref().map(|p| self.json_text(p));
+                let meta = self.pickers.entry(fpath.to_string()).or_default();
+                meta.query_path = qbind;
+                meta.sel_path = sbind;
+                if let Some(q) = bound_query {
+                    meta.query = q;
+                }
+                let matched: Vec<String> = if meta.query.is_empty() {
+                    items.clone()
+                } else {
+                    Pattern::parse(&meta.query, CaseMatching::Ignore, Normalization::Smart)
+                        .match_list(items.iter(), &mut self.matcher)
+                        .into_iter()
+                        .map(|(s, _)| s.clone())
+                        .collect()
+                };
+                meta.matched = matched.clone();
+                meta.index = meta.index.min(matched.len().saturating_sub(1));
+                let index = meta.index;
+                let query = meta.query.clone();
+                let placeholder = self.prop_text(node, "placeholder");
+                let title = self.prop_text(node, "title");
+                let mut block = Block::default().borders(Borders::ALL);
+                if !title.is_empty() {
+                    block = block.title(title);
+                }
+                if let Some(c) = self.border_color(node) {
+                    block = block.border_style(c);
+                }
+                if focused {
+                    block = block.border_style(Style::default().fg(Color::Cyan));
+                }
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                let shown = if query.is_empty() {
+                    placeholder.as_str()
+                } else {
+                    query.as_str()
+                };
+                frame.render_widget(
+                    Paragraph::new(Line::from(vec![
+                        Span::styled(
+                            "> ",
+                            Style::default().fg(if focused {
+                                Color::Cyan
+                            } else {
+                                Color::DarkGray
+                            }),
+                        ),
+                        Span::styled(
+                            if shown.is_empty() { " " } else { shown },
+                            if query.is_empty() {
+                                Style::default().fg(Color::DarkGray)
+                            } else {
+                                Style::default()
+                            },
+                        ),
+                    ])),
+                    Rect { height: 1, ..inner },
+                );
+                let list_area = Rect {
+                    y: inner.y.saturating_add(1),
+                    height: inner.height.saturating_sub(1),
+                    ..inner
+                };
+                let rows: Vec<ListItem> =
+                    matched.iter().map(|s| ListItem::new(s.clone())).collect();
+                let mut list = List::new(rows).highlight_symbol("> ").highlight_style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                );
+                list = list.style(self.node_style(node));
+                let mut st = ratatui::widgets::ListState::default();
+                st.select(Some(index));
+                frame.render_stateful_widget(list, list_area, &mut st);
+            }
+            "MenuBar" => {
+                // tui-menu — `MenuGroup` children open dropdowns of
+                // `MenuItem`s, flat `MenuItem`s are bar entries. Arrows
+                // walk the tree, Enter dives or picks. A bound `selected`
+                // gets the item's `data` prop (or its label).
+                let binding = Self::binding_of(node, "selected");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Menu, calls, area));
+                let focused = self.is_focused(&fpath);
+                let items = self.menu_items(&node.children);
+                let base_style = self.node_style(node);
+                let state = self
+                    .menus
+                    .entry(fpath.to_string())
+                    .or_insert_with(|| tui_menu::MenuState::new(items));
+                let mut bar = tui_menu::Menu::new().default_style(base_style);
+                if focused {
+                    bar = bar.highlight(
+                        Style::default()
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD),
+                    );
+                }
+                frame.render_stateful_widget(bar, area, state);
+            }
+            "MenuGroup" | "MenuItem" => {
+                // Alone it is just its label — `MenuBar` consumes the
+                // structured form.
+                frame.render_widget(Paragraph::new(self.node_text(node)), area);
+            }
+            "HexView" => {
+                // ratatui-binary-data-widget — a hex editor view over
+                // `data` hex text or `src` file bytes. A bound `selected`
+                // gets the byte address. Arrows move, the wheel scrolls.
+                let hex = self.prop_text(node, "data");
+                let bytes: Vec<u8> = if !hex.is_empty() {
+                    hex.chars()
+                        .filter(|c| c.is_ascii_hexdigit())
+                        .collect::<Vec<_>>()
+                        .chunks(2)
+                        .filter_map(|c| {
+                            (c.len() == 2)
+                                .then(|| u8::from_str_radix(&format!("{}{}", c[0], c[1]), 16).ok())
+                                .flatten()
+                        })
+                        .collect()
+                } else {
+                    let src = self.prop_text(node, "src");
+                    if src.is_empty() {
+                        self.node_text(node).into_bytes()
+                    } else {
+                        self.resolve_contained_sized(&src, ASSET_FILE_MAX)
+                            .and_then(|f| std::fs::read(f).ok())
+                            .unwrap_or_default()
+                    }
+                };
+                let binding = Self::binding_of(node, "selected");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Hex, calls, area));
+                let focused = self.is_focused(&fpath);
+                let widget = BinaryDataWidget::new(&bytes)
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(self.prop_text(node, "title")),
+                    )
+                    .style(self.node_style(node))
+                    .highlight_style(
+                        Style::default()
+                            .fg(Color::Black)
+                            .bg(if focused { Color::Cyan } else { Color::Gray })
+                            .add_modifier(Modifier::BOLD),
+                    );
+                let addr = binding
+                    .as_ref()
+                    .and_then(|p| self.lookup(p))
+                    .and_then(Json::as_u64);
+                let state = self.hex_states.entry(fpath.to_string()).or_default();
+                if let Some(addr) = addr {
+                    state.select_address(Some(addr as usize));
+                }
+                frame.render_stateful_widget(widget, area, state);
+            }
+            "Skeleton" => {
+                // tui-skeleton — a loading placeholder. `kind` picks the
+                // shape (block, text, list, table, kv-table, bar-chart,
+                // hbar-chart, line-chart, streaming, braille-bar).
+                // `elapsed` pins the animation frame — bind it and tick
+                // to animate. `mode` picks the shimmer pattern.
+                let ms = self.num(node, "elapsed", 0.0).max(0.0) as u64;
+                let mode = match self.prop_text(node, "mode").as_str() {
+                    "sweep" => tui_skeleton::AnimationMode::Sweep,
+                    "plasma" => tui_skeleton::AnimationMode::Plasma,
+                    "noise" => tui_skeleton::AnimationMode::Noise,
+                    _ => tui_skeleton::AnimationMode::Breathe,
+                };
+                let style = self.node_style(node);
+                let hi = style.fg.unwrap_or(Color::Gray);
+                let base = style.bg.unwrap_or(Color::DarkGray);
+                let braille = self.boolean(node, "braille", false);
+                let count = self.num(node, "count", 4.0).max(1.0) as u16;
+                let title = self.prop_text(node, "title");
+                let block = Block::default()
+                    .borders(if title.is_empty() {
+                        Borders::NONE
+                    } else {
+                        Borders::ALL
+                    })
+                    .title(title);
+                match self.prop_text(node, "kind").as_str() {
+                    "text" => frame.render_widget(
+                        tui_skeleton::SkeletonText::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .block(block),
+                        area,
+                    ),
+                    "list" => frame.render_widget(
+                        tui_skeleton::SkeletonList::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .items(count)
+                            .block(block),
+                        area,
+                    ),
+                    "table" => frame.render_widget(
+                        tui_skeleton::SkeletonTable::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .rows(count)
+                            .block(block),
+                        area,
+                    ),
+                    "kv-table" | "kv" => frame.render_widget(
+                        tui_skeleton::SkeletonKvTable::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .pairs(count)
+                            .block(block),
+                        area,
+                    ),
+                    "bar-chart" | "bars" => frame.render_widget(
+                        tui_skeleton::SkeletonBarChart::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .bars(count)
+                            .block(block),
+                        area,
+                    ),
+                    "hbar-chart" | "hbars" => frame.render_widget(
+                        tui_skeleton::SkeletonHBarChart::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .bars(count)
+                            .block(block),
+                        area,
+                    ),
+                    "line-chart" | "line" => frame.render_widget(
+                        tui_skeleton::SkeletonLineChart::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .lines(count)
+                            .block(block),
+                        area,
+                    ),
+                    "streaming" | "stream" => frame.render_widget(
+                        tui_skeleton::SkeletonStreamingText::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .lines(count)
+                            .block(block),
+                        area,
+                    ),
+                    "braille-bar" => frame.render_widget(
+                        tui_skeleton::SkeletonBrailleBar::new(ms)
+                            .mode(mode)
+                            .base(base)
+                            .highlight(hi)
+                            .bars(count)
+                            .block(block),
+                        area,
+                    ),
+                    _ => frame.render_widget(
+                        tui_skeleton::SkeletonBlock::new(ms)
+                            .mode(mode)
+                            .braille(braille)
+                            .base(base)
+                            .highlight(hi)
+                            .block(block),
+                        area,
+                    ),
+                }
+            }
+            "Overlay" | "Drawer" | "Modal" => {
+                // tui-overlay — a floating surface over the frame.
+                // `open` gates it. `anchor` pins it to an edge or the
+                // center, `slide` picks the entry direction, `width` and
+                // `height` size it in cells (or `n%`). `backdrop` dims
+                // the rest, `duration` (ms) and `progress` (0..1) pin
+                // the animation frame — bind `progress` to animate.
+                // `Drawer` defaults to a left slide-in, `Modal` to a
+                // centered dimmed box.
+                if self.boolean(node, "open", true) {
+                    let name = node.element.name.as_str();
+                    let anchor = match self.prop_text(node, "anchor").as_str() {
+                        "top-left" => tui_overlay::Anchor::TopLeft,
+                        "top" => tui_overlay::Anchor::Top,
+                        "top-right" => tui_overlay::Anchor::TopRight,
+                        "left" => tui_overlay::Anchor::Left,
+                        "right" => tui_overlay::Anchor::Right,
+                        "bottom-left" => tui_overlay::Anchor::BottomLeft,
+                        "bottom" => tui_overlay::Anchor::Bottom,
+                        "bottom-right" => tui_overlay::Anchor::BottomRight,
+                        "center" => tui_overlay::Anchor::Center,
+                        _ if name == "Drawer" => tui_overlay::Anchor::Left,
+                        _ => tui_overlay::Anchor::Center,
+                    };
+                    let slide = match self.prop_text(node, "slide").as_str() {
+                        "none" => None,
+                        "right" => Some(tui_overlay::Slide::Right),
+                        "top" => Some(tui_overlay::Slide::Top),
+                        "bottom" => Some(tui_overlay::Slide::Bottom),
+                        "left" => Some(tui_overlay::Slide::Left),
+                        _ if name == "Drawer" => Some(tui_overlay::Slide::Left),
+                        _ => None,
+                    };
+                    let backdrop = self.prop_text(node, "backdrop");
+                    let backdrop = if backdrop.is_empty() {
+                        name == "Modal"
+                    } else {
+                        backdrop != "none" && backdrop != "false"
+                    };
+                    let w = self.constraint(node, "width", area.width / 2);
+                    let h = self.constraint(node, "height", area.height / 2);
+                    let dur = self.num(node, "duration", 300.0).max(0.0);
+                    let mut st = tui_overlay::OverlayState::new()
+                        .with_duration(std::time::Duration::from_secs_f64(dur / 1000.0));
+                    st.open();
+                    if dur > 0.0 {
+                        let p = self.num(node, "progress", 1.0).clamp(0.0, 1.0);
+                        st.tick(std::time::Duration::from_secs_f64(dur / 1000.0 * p));
+                    }
+                    let mut overlay = tui_overlay::Overlay::new()
+                        .anchor(anchor)
+                        .width(w)
+                        .height(h)
+                        .block(
+                            Block::default()
+                                .borders(Borders::ALL)
+                                .title(self.prop_text(node, "title")),
+                        );
+                    if let Some(s) = slide {
+                        overlay = overlay.slide(s);
+                    }
+                    if backdrop {
+                        overlay = overlay.backdrop(tui_overlay::Backdrop::new(Color::Black));
+                    }
+                    frame.render_stateful_widget(overlay, area, &mut st);
+                    if let Some(inner) = st.inner_area() {
+                        self.render_children(node, path, inner, frame, Direction::Vertical);
+                    }
+                }
+            }
+            "Code" => {
+                // tui-syntax-highlight + syntect — a static highlighted
+                // block. `language` picks the grammar, `numbers` draws
+                // the gutter, `theme` picks a bundled theme, `highlight`
+                // ("a-b") marks a line range, `offset` scrolls like `Log`.
+                static SETS: std::sync::OnceLock<(
+                    syntect::parsing::SyntaxSet,
+                    syntect::highlighting::ThemeSet,
+                )> = std::sync::OnceLock::new();
+                let (syntaxes, themes) = SETS.get_or_init(|| {
+                    (
+                        syntect::parsing::SyntaxSet::load_defaults_newlines(),
+                        syntect::highlighting::ThemeSet::load_defaults(),
+                    )
+                });
+                let lang = self.prop_text(node, "language");
+                let syntax = syntaxes
+                    .find_syntax_by_name(&lang)
+                    .or_else(|| syntaxes.find_syntax_by_extension(&lang))
+                    .unwrap_or_else(|| syntaxes.find_syntax_plain_text());
+                let theme_name = self.prop_text(node, "theme");
+                let theme = themes
+                    .themes
+                    .get(if theme_name.is_empty() {
+                        "base16-eighties.dark"
+                    } else {
+                        theme_name.as_str()
+                    })
+                    .or_else(|| themes.themes.values().next())
+                    .cloned();
+                let source = self.node_text(node);
+                let text = theme
+                    .map(|t| {
+                        let mut hl =
+                            Highlighter::new(t).line_numbers(self.boolean(node, "numbers", true));
+                        if let Some((a, b)) = self
+                            .prop_text(node, "highlight")
+                            .split_once('-')
+                            .and_then(|(a, b)| {
+                                Some((
+                                    a.trim().parse::<usize>().ok()?,
+                                    b.trim().parse::<usize>().ok()?,
+                                ))
+                            })
+                        {
+                            hl = hl.highlight_range(a.saturating_sub(1)..b);
+                        }
+                        hl.highlight_lines(source.lines().collect::<Vec<_>>(), syntax, syntaxes)
+                            .unwrap_or_else(|_| ratatui::text::Text::from(source.clone()))
+                    })
+                    .unwrap_or_else(|| ratatui::text::Text::from(source.clone()));
+                let off = self.num(node, "offset", 0.0).max(0.0) as u16;
+                if let Some(path) = Self::binding_of(node, "offset") {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::Scroll, calls, area));
+                    let last = text.lines.len().saturating_sub(area.height as usize);
+                    self.scroll_meta.push((
+                        path,
+                        ScrollMeta {
+                            max: last as u64,
+                            horizontal: false,
+                            track: false,
+                        },
+                    ));
+                }
+                frame.render_widget(
+                    Paragraph::new(text).scroll((off, 0)).block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(self.prop_text(node, "title")),
+                    ),
+                    area,
+                );
+            }
+            "Link" => {
+                // hyperrat — a label terminals may hyperlink to `href`.
+                // `enabled` toggles the escape, `focused` styles it,
+                // `on click:` fires like a `Button`.
+                let node_path = Path(
+                    path.split('.')
+                        .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                        .collect(),
+                );
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((node_path.clone(), FocusKind::Action, calls, area));
+                let focused = self.is_focused(&node_path);
+                let label = {
+                    let t = self.prop_text(node, "text");
+                    if t.is_empty() {
+                        self.node_text(node)
+                    } else {
+                        t
+                    }
+                };
+                let href = {
+                    let h = self.prop_text(node, "href");
+                    if h.is_empty() {
+                        self.prop_text(node, "url")
+                    } else {
+                        h
+                    }
+                };
+                let suffix = self.prop_text(node, "suffix");
+                let mut link = hyperrat::Link::new(label, href)
+                    .enabled(self.boolean(node, "enabled", true))
+                    .focused(focused)
+                    .style(self.node_style(node));
+                if !suffix.is_empty() {
+                    link = link.fallback_suffix(suffix);
+                }
+                frame.render_widget(link, area);
+            }
+            "Plot" => {
+                // malevich — a plot rendered to text. `kind` picks the
+                // chart type (line, scatter, bar, stairs, hist, ecdf,
+                // density, violin, box, sparkline, heatmap). `data` is
+                // the value series, `x` pairs scatter points, `labels`
+                // name bars and violin/box groups, `columns` widths the
+                // heatmap. `title`, `x-label`, `y-label` annotate.
+                let data = self.floats(node, "data");
+                let x = self.floats(node, "x");
+                let labels: Vec<String> = self
+                    .prop_text(node, "labels")
+                    .lines()
+                    .map(|l| l.trim().to_owned())
+                    .filter(|l| !l.is_empty())
+                    .collect();
+                let idx: Vec<f64> = (0..data.len()).map(|i| i as f64).collect();
+                let x = if x.is_empty() { &idx } else { &x };
+                let cats: Vec<String> = if labels.is_empty() {
+                    (1..=data.len()).map(|i| i.to_string()).collect()
+                } else {
+                    labels
+                };
+                let plot = match self.prop_text(node, "kind").as_str() {
+                    "scatter" => malevich::scatter(x, &data),
+                    "bar" => malevich::bar(&cats, &data),
+                    "hist" | "histogram" => malevich::hist(&data),
+                    "stairs" => malevich::stairs(&data),
+                    "ecdf" => malevich::ecdf(&data),
+                    "density" => malevich::density(&data),
+                    "sparkline" => malevich::sparkline(&data),
+                    "heatmap" => malevich::heatmap(
+                        self.num(node, "columns", data.len().max(1) as f64).max(1.0) as usize,
+                        &data,
+                    ),
+                    "violin" => malevich::violin(&cats, [&data[..]]),
+                    "box" | "boxplot" | "box-plot" => malevich::box_plot(&cats, [&data[..]]),
+                    _ => malevich::line(&data),
+                };
+                let mut plot = plot.title({
+                    let t = self.prop_text(node, "title");
+                    if t.is_empty() {
+                        self.prop_text(node, "kind")
+                    } else {
+                        t
+                    }
+                });
+                let xl = self.prop_text(node, "x-label");
+                if !xl.is_empty() {
+                    plot = plot.x_label(xl);
+                }
+                let yl = self.prop_text(node, "y-label");
+                if !yl.is_empty() {
+                    plot = plot.y_label(yl);
+                }
+                let w = area.width.max(1) as usize;
+                let h = area.height.max(1) as usize;
+                let s = plot.render(&malevich::Frame::plain(w, h));
+                frame.render_widget(Paragraph::new(s).style(self.node_style(node)), area);
+            }
+            "WidgetTable" => {
+                // ratatui-widgettable — `WidgetRow` children are rows and
+                // their children are cells holding any element. `widths`
+                // sizes columns ("10,20,*" — cells, `n%`, `*` fill),
+                // `row-height` sets cell height, `header` titles a header
+                // row, `selected` binds the highlighted row.
+                use ratatui::widgets::Widget as _;
+                let widths: Vec<Constraint> = self
+                    .prop_text(node, "widths")
+                    .split(',')
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty())
+                    .map(|s| {
+                        if s == "*" {
+                            Constraint::Fill(1)
+                        } else if let Some(p) = s.strip_suffix('%') {
+                            Constraint::Percentage(p.parse::<u16>().unwrap_or(10))
+                        } else {
+                            Constraint::Length(s.parse::<u16>().unwrap_or(8))
+                        }
+                    })
+                    .collect();
+                let widths = if widths.is_empty() {
+                    vec![Constraint::Fill(1)]
+                } else {
+                    widths
+                };
+                let cols = Layout::default()
+                    .direction(Direction::Horizontal)
+                    .constraints(widths.clone())
+                    .split(area);
+                let default_h = self
+                    .num(node, "row-height", 3.0)
+                    .clamp(1.0, MAX_VIRTUAL_DIM) as u16;
+                let kids = self.expand_kids(&node.children);
+                let mut rows: Vec<ratatui_widgettable::Row> = Vec::new();
+                let mut y = area
+                    .y
+                    .saturating_add(if self.prop_text(node, "header").is_empty() {
+                        0
+                    } else {
+                        1
+                    });
+                for (i, kid) in kids.iter().enumerate() {
+                    if kid.element.name != "WidgetRow" {
+                        continue;
+                    }
+                    let h = self
+                        .num(kid, "height", f64::from(default_h))
+                        .clamp(1.0, MAX_VIRTUAL_DIM) as u16;
+                    let cell_nodes = self.expand_kids(&kid.children);
+                    let mut cells: Vec<WidgetCell> = Vec::new();
+                    for (j, cell) in cell_nodes.iter().enumerate() {
+                        let cw = cols.get(j).map(|r| r.width).unwrap_or(8).max(1);
+                        let cx = cols.get(j).map(|r| r.x).unwrap_or(area.x);
+                        let zstart = self.zones.len();
+                        let fstart = self.focusables.len();
+                        let buf = self.child_buffer(cell, &format!("{path}.{i}.{j}"), cw, h);
+                        self.translate_zones(zstart, fstart, cx, y);
+                        cells.push(WidgetCell::from_fn(move |a, b| {
+                            BufWidget::new(buf.clone()).render(a, b);
+                        }));
+                    }
+                    y = y.saturating_add(h);
+                    rows.push(ratatui_widgettable::Row::new(cells).height(h));
+                }
+                let mut table = ratatui_widgettable::Table::new(rows, widths)
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(self.prop_text(node, "title")),
+                    )
+                    .highlight_symbol("> ");
+                let header = self.prop_text(node, "header");
+                if !header.is_empty() {
+                    table = table.header(ratatui_widgettable::Row::new(
+                        header
+                            .split('|')
+                            .map(|s| s.trim().to_owned())
+                            .collect::<Vec<_>>(),
+                    ));
+                }
+                let binding = Self::binding_of(node, "selected");
+                if binding
+                    .as_ref()
+                    .map(|p| self.is_focused(p))
+                    .unwrap_or(false)
+                {
+                    table = table.row_highlight_style(
+                        Style::default()
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD),
+                    );
+                }
+                table = table.style(self.node_style(node));
+                if let Some(path) = &binding {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::Select, calls, area));
+                }
+                let mut st = ratatui_widgettable::TableState::default();
+                if let Some(p) = &binding {
+                    st.select(Some(
+                        self.lookup(p).and_then(Json::as_u64).unwrap_or(0) as usize
+                    ));
+                }
+                frame.render_stateful_widget(table, area, &mut st);
+            }
+            "WidgetRow" => {
+                // Alone it is just its children stacked — `WidgetTable`
+                // consumes the structured form.
+                self.render_children(node, path, area, frame, Direction::Horizontal);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "FileTree" => {
+                // ratatui-explorer — a browsable file listing. `cwd` sets
+                // the start directory (under the doc's base for untrusted
+                // docs), `show-hidden` toggles dotfiles. Arrows navigate,
+                // Enter/Right dives, Left/Backspace climbs, `Ctrl-h`
+                // toggles hidden files. `selected` binds the file path.
+                let binding = Self::binding_of(node, "selected");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let key = fpath.to_string();
+                let cwd = self.prop_text(node, "cwd");
+                let hidden = self.boolean(node, "show-hidden", false);
+                if !self.explorers.contains_key(&key) {
+                    let mut ex = match FileExplorer::new() {
+                        Ok(e) => e,
+                        Err(e) => {
+                            frame.render_widget(
+                                Paragraph::new(format!("FileTree: {e}"))
+                                    .style(Style::default().fg(Color::DarkGray)),
+                                area,
+                            );
+                            return;
+                        }
+                    };
+                    if let Some(dir) = self.resolve_dir(&cwd) {
+                        let _ = ex.set_cwd(dir);
+                    }
+                    let _ = ex.set_show_hidden(hidden);
+                    self.explorers
+                        .insert(key.clone(), (ex, cwd.clone(), hidden));
+                }
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Explorer, calls, area));
+                let dir = self.resolve_dir(&cwd);
+                let Some((ex, seen_cwd, seen_hidden)) = self.explorers.get_mut(&key) else {
+                    return;
+                };
+                if *seen_cwd != cwd {
+                    if let Some(dir) = dir {
+                        let _ = ex.set_cwd(dir);
+                    }
+                    *seen_cwd = cwd;
+                }
+                if *seen_hidden != hidden {
+                    let _ = ex.set_show_hidden(hidden);
+                    *seen_hidden = hidden;
+                }
+                ex.widget().render_ref(area, frame.buffer_mut());
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "DataGrid" => {
+                // ratagrid — a sortable, searchable data table. `columns`
+                // names headers ("Name:12|Age:6" — `:w` sizes cells),
+                // `rows` lists newline rows of `|` cells. `selected`
+                // binds the row index, `page-size` pages, `query` binds
+                // the filter text — keys forward to the grid.
+                let binding = Self::binding_of(node, "selected");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let key = fpath.to_string();
+                let colspec = self.prop_text(node, "columns");
+                let rowtext = self.prop_text(node, "rows");
+                let sig = {
+                    use std::hash::{Hash, Hasher};
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    colspec.hash(&mut h);
+                    rowtext.hash(&mut h);
+                    h.finish()
+                };
+                let build = || {
+                    let cols: Vec<ratagrid::Column<Vec<String>>> = colspec
+                        .split('|')
+                        .enumerate()
+                        .map(|(i, c)| {
+                            let (name, w) = c
+                                .split_once(':')
+                                .map(|(n, w)| (n.trim(), w.trim().parse::<u16>().unwrap_or(10)))
+                                .unwrap_or((c.trim(), 10));
+                            ratagrid::Column::new(name, w, move |row: &Vec<String>| {
+                                row.get(i).cloned().unwrap_or_default()
+                            })
+                            .sortable(
+                                move |a: &Vec<String>, b: &Vec<String>| {
+                                    a.get(i)
+                                        .map(String::as_str)
+                                        .unwrap_or("")
+                                        .cmp(b.get(i).map(String::as_str).unwrap_or(""))
+                                },
+                            )
+                        })
+                        .collect();
+                    let rows: Vec<Vec<String>> = rowtext
+                        .lines()
+                        .filter(|l| !l.trim().is_empty())
+                        .map(|l| l.split('|').map(|c| c.trim().to_owned()).collect())
+                        .collect();
+                    ratagrid::Grid::new(cols, rows)
+                };
+                let page_size = self.num(node, "page-size", 0.0);
+                let query = Self::binding_of(node, "query")
+                    .and_then(|p| self.lookup(&p).and_then(Json::as_str).map(str::to_owned));
+                let sel = binding
+                    .as_ref()
+                    .and_then(|p| self.lookup(p))
+                    .and_then(Json::as_u64);
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Grid, calls, area));
+                let grid = match self.grids.entry(key) {
+                    std::collections::hash_map::Entry::Occupied(e) => {
+                        let (g, seen) = e.into_mut();
+                        if *seen != sig {
+                            let rows: Vec<Vec<String>> = rowtext
+                                .lines()
+                                .filter(|l| !l.trim().is_empty())
+                                .map(|l| l.split('|').map(|c| c.trim().to_owned()).collect())
+                                .collect();
+                            g.replace_rows(rows);
+                            *seen = sig;
+                        }
+                        g
+                    }
+                    std::collections::hash_map::Entry::Vacant(e) => &mut e.insert((build(), sig)).0,
+                };
+                if page_size > 0.0
+                    && let Some(ps) = std::num::NonZeroUsize::new(page_size as usize)
+                {
+                    let _ = grid.set_page_size(ps);
+                }
+                if let Some(q) = query
+                    && q.as_str() != grid.search_query()
+                {
+                    let _ = grid.set_search(q);
+                }
+                if let Some(sel) = sel {
+                    let _ = grid.select_row(sel as usize);
+                }
+                frame.render_widget(grid.widget(), area);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "Prompt" => {
+                // tui-prompts — an inquirer-style prompt. `kind` picks
+                // `text` (default), `password` or `select`. `message`
+                // leads the line and `options` lists select choices.
+                // `value` binds text input, `selected` the option index.
+                // Enter fires `submit`, Esc/Ctrl-C fires `abort`.
+                let kind_name = self.prop_text(node, "kind");
+                let message = self.prop_text(node, "message");
+                let message = if message.is_empty() {
+                    self.prop_text(node, "title")
+                } else {
+                    message
+                };
+                let binding = if kind_name == "select" {
+                    Self::binding_of(node, "selected")
+                } else {
+                    Self::binding_of(node, "value")
+                };
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Prompt, calls, area));
+                let focused = self.is_focused(&fpath);
+                let k = fpath.to_string();
+                if kind_name == "select" {
+                    let options: SelectOptionList = self
+                        .prop_text(node, "options")
+                        .lines()
+                        .map(|l| l.trim().to_owned())
+                        .filter(|l| !l.is_empty())
+                        .collect::<Vec<_>>()
+                        .into();
+                    let slot = self
+                        .prompts
+                        .entry(k)
+                        .or_insert_with(|| PromptState::Select {
+                            state: tui_prompts::SelectState::new(),
+                            done: false,
+                        });
+                    if let PromptState::Select { state, .. } = slot {
+                        if focused {
+                            state.focus();
+                        }
+                        SelectPrompt::new(message.into(), options).draw(frame, area, state);
+                    }
+                } else {
+                    let bound = binding.as_ref().map(|p| self.json_text(p));
+                    let slot = self.prompts.entry(k).or_insert_with(|| PromptState::Text {
+                        state: tui_prompts::TextState::new(),
+                        done: false,
+                    });
+                    if let PromptState::Text { state, done } = slot {
+                        if let Some(v) = bound
+                            && !*done
+                            && state.value() != v
+                        {
+                            *state.value_mut() = v;
+                        }
+                        if focused {
+                            state.focus();
+                        }
+                        let mut prompt = TextPrompt::new(message.into());
+                        if kind_name == "password" {
+                            prompt =
+                                prompt.with_render_style(tui_prompts::TextRenderStyle::Password);
+                        }
+                        prompt.draw(frame, area, state);
+                    }
+                }
+            }
             _ => {
                 frame.render_widget(
                     Paragraph::new(format!("{} — no ratatui renderer", node.element.name))
@@ -3628,6 +5093,50 @@ pub enum FocusKind {
     /// A `CodeEditor` — keys map to its `Action`s so cursor, selection,
     /// indent and scroll all live inside the widget.
     CodeEditor,
+    /// A `Picker` — typed keys edit the `query`, arrows move the
+    /// highlight, Enter commits the highlighted item.
+    Picker,
+    /// A `MenuBar` — arrows walk the menu tree, Enter dives or selects,
+    /// Esc pops a level.
+    Menu,
+    /// A `HexView` — arrows move the byte cursor, the wheel scrolls.
+    Hex,
+    /// A `FileTree` — keys map to `ratatui-explorer`'s `Input` enum.
+    #[cfg(not(target_arch = "wasm32"))]
+    Explorer,
+    /// A `DataGrid` — keys forward to `ratagrid` as crossterm events.
+    #[cfg(not(target_arch = "wasm32"))]
+    Grid,
+    /// A `Prompt` — keys forward to `tui-prompts` state handlers.
+    #[cfg(not(target_arch = "wasm32"))]
+    Prompt,
+}
+
+/// `Picker` render state — the resolved `query`/`selected` bindings, the
+/// internal query when `query` is unbound, and the highlight index. The
+/// last filtered list also lives here so Enter can resolve the item text.
+#[derive(Default)]
+struct PickerMeta {
+    query_path: Option<Path>,
+    sel_path: Option<Path>,
+    query: String,
+    index: usize,
+    matched: Vec<String>,
+}
+
+/// `Prompt` render state — `Text` keeps the in-progress buffer, `Select`
+/// keeps the focused option. `done` latches the terminal status so the
+/// `submit`/`abort` events fire once.
+#[cfg(not(target_arch = "wasm32"))]
+enum PromptState {
+    Text {
+        state: tui_prompts::TextState<'static>,
+        done: bool,
+    },
+    Select {
+        state: tui_prompts::SelectState,
+        done: bool,
+    },
 }
 
 /// Per-path range for a `FocusKind::Slider` zone — `min`/`max`/`step`
