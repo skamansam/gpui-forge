@@ -399,6 +399,10 @@ impl Session {
 
     /// Raw bytes to the child (the event loop's input queue).
     pub fn write(&self, bytes: impl Into<Cow<'static, [u8]>>) {
+        // A queued write is pending activity — without the bump, a session
+        // already quiet past `wait_idle`'s window reports settled before
+        // the input's echo round-trips.
+        *self.inner.last_activity.lock().unwrap() = Instant::now();
         self.inner.notifier.notify(bytes);
     }
 

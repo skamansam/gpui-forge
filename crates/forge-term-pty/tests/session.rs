@@ -24,13 +24,24 @@ fn shell_echo_lands_on_the_grid() {
 fn send_key_encodes_control_chars() {
     let s = SessionBuilder::program(
         "/bin/sh",
-        vec!["-c".into(), "read -r x; echo got-$x".into()],
+        vec!["-c".into(), "read -r x; echo got-$x; exec cat".into()],
     )
     .spawn()
     .expect("spawn sh");
-    s.send_text("typed\n");
-    assert!(s.wait_idle(QUIET, TIMEOUT));
-    assert!(s.screen_text().contains("got-typed"));
+    // `cat` keeps the child alive — output in the exit tail can outlive
+    // the event loop's drain pass, so the marker must not sit there.
+    s.write(b"typed".to_vec());
+    s.send_key("enter", false, false, false);
+    // Poll the grid — `wait_idle` has no idea a marker is due, so a
+    // silent gap can still trip it on a loaded host.
+    let deadline = std::time::Instant::now() + TIMEOUT;
+    while std::time::Instant::now() < deadline {
+        if s.screen_text().contains("got-typed") {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    panic!("screen never showed got-typed: {:?}", s.screen_text());
 }
 
 #[test]

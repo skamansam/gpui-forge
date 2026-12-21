@@ -176,3 +176,5 @@ NOTE: we need to find special icons for each of the folder types and file types.
 - [x] `forge.*` namespaced elements report `bounds: null` in `forge drive tree` and cannot be picked or dragged in the canvas. — done: the namespaced return now funnels through `decorate_node`. It applies the bounds logger, the pick/drive zone canvas and the dnd wrapper to every node.
 
 - [x] `forge.*` elements, `Box`, `Text` and adapter widgets collapse in a row-flex parent when the doc declares `height: full` or `grow`. — done: their slot wrappers were block `div()`s. A block flex item does not resolve a percent height inside a row parent. `wrap`, `container` callers, `Text` and the `lib-` wrapper are `v_flex()` columns now.
+
+- [x] `wait_idle` reports a session settled when a write is still in flight. — done: `Session::write` now stamps `last_activity`, so quiet counts from the last input as well as the last output. The `send_key` test also keeps its child alive past the marker and polls the grid.
