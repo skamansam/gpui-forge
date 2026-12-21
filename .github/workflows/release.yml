@@ -101,7 +101,9 @@ jobs:
       # `brew install gstreamer` compiles LLVM from source and hits the
       # 6h job limit. The upstream universal pkg installs in minutes and
       # matches the Windows leg's 1.26 pin. Installers are cached because
-      # freedesktop.org downloads flake on the runners.
+      # freedesktop.org downloads flake on the runners. curl forces
+      # HTTP/1.1 — the server's HTTP/2 streams drop with PROTOCOL_ERROR
+      # on the runners.
       - name: Cache GStreamer pkgs (macOS)
         if: runner.os == 'macOS'
         id: gst-osx
@@ -115,8 +117,8 @@ jobs:
           set -euo pipefail
           base=https://gstreamer.freedesktop.org/data/pkg/osx/1.26.11
           mkdir -p ~/gstreamer-pkgs && cd ~/gstreamer-pkgs
-          curl -fsSLO --retry 3 --retry-all-errors "$base/gstreamer-1.0-1.26.11-universal.pkg"
-          curl -fsSLO --retry 3 --retry-all-errors "$base/gstreamer-1.0-devel-1.26.11-universal.pkg"
+          curl -fsSLO --http1.1 --retry 3 --retry-all-errors "$base/gstreamer-1.0-1.26.11-universal.pkg"
+          curl -fsSLO --http1.1 --retry 3 --retry-all-errors "$base/gstreamer-1.0-devel-1.26.11-universal.pkg"
       - name: Install GStreamer (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -138,8 +140,8 @@ jobs:
         run: |
           $base = "https://gstreamer.freedesktop.org/data/pkg/windows/1.26.11/msvc"
           New-Item -ItemType Directory -Force C:\gstreamer-msi | Out-Null
-          curl.exe -fsSL --retry 3 --retry-all-errors -o C:\gstreamer-msi\runtime.msi "$base/gstreamer-1.0-msvc-x86_64-1.26.11.msi"
-          curl.exe -fsSL --retry 3 --retry-all-errors -o C:\gstreamer-msi\devel.msi "$base/gstreamer-1.0-devel-msvc-x86_64-1.26.11.msi"
+          curl.exe -fsSL --http1.1 --retry 3 --retry-all-errors -o C:\gstreamer-msi\runtime.msi "$base/gstreamer-1.0-msvc-x86_64-1.26.11.msi"
+          curl.exe -fsSL --http1.1 --retry 3 --retry-all-errors -o C:\gstreamer-msi\devel.msi "$base/gstreamer-1.0-devel-msvc-x86_64-1.26.11.msi"
       # 1.28.x ships .exe installers — the .msi scheme only works through
       # 1.26.x. INSTALLDIR must be explicit, or the MSI picks its own root.
       - name: Install GStreamer (Windows)
