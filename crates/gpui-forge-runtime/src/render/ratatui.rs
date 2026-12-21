@@ -45,6 +45,15 @@ use ratatui_widgettable::Cell as WidgetCell;
 #[cfg(not(target_arch = "wasm32"))]
 use tui_prompts::{Prompt as _, SelectOptionList, SelectPrompt, State as _, TextPrompt};
 use tui_syntax_highlight::Highlighter;
+// Extension widgets, round four (#204) — the interesting tier. Wireframe,
+// equalizer, cards, hypertile and rataflow are pure Rust — they build on
+// wasm. The 3D viewport, tournament, dialog, edtui and cheese crates pull
+// ratatui's default backend or crossterm itself, so they stay native.
+#[cfg(not(target_arch = "wasm32"))]
+use ratatui_3d::{Camera, RenderMode, Scene, SceneObject, Viewport3DStatic, primitives};
+#[cfg(not(target_arch = "wasm32"))]
+use ratatui_tournament::TournamentBracket;
+use ratatui_wireframe::WireframeWidget;
 
 /// Cap on doc-controlled virtual buffer dims (ScrollView, Popup,
 /// WidgetList). A saturating `as u16` cast lets a doc allocate gigabytes of
@@ -186,6 +195,34 @@ pub struct ForgeView {
     /// and its Pending/Done/Aborted status between renders.
     #[cfg(not(target_arch = "wasm32"))]
     prompts: HashMap<String, PromptState>,
+    /// `doc path → flow graph` — `Flow` keeps layout, camera and
+    /// selection between renders.
+    flows: HashMap<String, rataflow::Flow>,
+    /// `doc path → edges hash` — rebuilds the `Flow` only when its
+    /// `edges` or `direction` prop changes.
+    flow_sigs: HashMap<String, u64>,
+    /// `doc path → (children count, hypertile)` — `Hypertile` keeps its
+    /// BSP tree and focused pane between renders. A changed child count
+    /// rebuilds it.
+    hypertiles: HashMap<String, (usize, ratatui_hypertile::Hypertile)>,
+    /// `doc path → text dialog` — `TextDialog` keeps its in-progress
+    /// input between renders. Native only — the crate needs crossterm.
+    #[cfg(not(target_arch = "wasm32"))]
+    text_dialogs: HashMap<String, tui_dialog::Dialog>,
+    /// `doc path → (editor state, key handler)` — `VimEditor` keeps its
+    /// buffer, mode and undo history between renders. Native only.
+    #[cfg(not(target_arch = "wasm32"))]
+    vim_editors: HashMap<String, (edtui::EditorState, edtui::EditorEventHandler)>,
+    /// `doc path → paginator` — `Paginator` keeps the current page
+    /// between renders. Native only — the crate requests ratatui's
+    /// default backend.
+    #[cfg(not(target_arch = "wasm32"))]
+    paginators: HashMap<String, ratatui_cheese::paginator::PaginatorState>,
+    /// `doc path → (value binding, open binding)` — `TextDialog` binds
+    /// two props, so Forge synthesizes its focusable path. Both
+    /// resolved paths live here for the key handler.
+    #[cfg(not(target_arch = "wasm32"))]
+    dialog_meta: HashMap<String, (Option<Path>, Option<Path>)>,
     /// `bound path string → code Editor` — cursor, selection, folds and
     /// scroll persist between renders. Native only — the crate's
     /// grammars link C code wasm cannot ship.
@@ -263,6 +300,17 @@ impl ForgeView {
             grids: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             prompts: HashMap::new(),
+            flows: HashMap::new(),
+            flow_sigs: HashMap::new(),
+            hypertiles: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            text_dialogs: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            vim_editors: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            paginators: HashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            dialog_meta: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             editors: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -838,6 +886,8 @@ impl ForgeView {
             Some(FocusKind::Picker) => self.picker_key(key),
             Some(FocusKind::Menu) => self.menubar_key(key),
             Some(FocusKind::Hex) => self.hex_key(key),
+            Some(FocusKind::Flow) => self.flow_key(key),
+            Some(FocusKind::Hypertile) => self.hypertile_key(key),
             _ => {}
         }
     }
@@ -1020,6 +1070,9 @@ impl ForgeView {
             Some(FocusKind::Explorer) => self.explorer_key(key),
             Some(FocusKind::Grid) => self.grid_key(key),
             Some(FocusKind::Prompt) => self.prompt_key(key),
+            Some(FocusKind::TextDialog) => self.text_dialog_key(key),
+            Some(FocusKind::VimEditor) => self.vim_key(key),
+            Some(FocusKind::Pager) => self.pager_key(key),
             _ => {}
         }
     }
@@ -1189,6 +1242,254 @@ impl ForgeView {
             Some(done) => self.fire_focused(if done { "submit" } else { "abort" }),
             None => self.fire_focused("change"),
         }
+    }
+
+    /// `Flow` keys → `rataflow`'s own `KeyEvent` — the crate is
+    /// backend-free, so Forge maps its key vocabulary straight. Arrows
+    /// move the highlight between nodes, Tab/Shift-Tab cycle, Enter
+    /// selects. A `SelectionChanged` event writes `selected` and fires
+    /// `select`. Other events fire `change`.
+    fn flow_key(&mut self, key: &str) {
+        use rataflow::{KeyCode, KeyEvent, Modifiers};
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let mut mods = Modifiers::NONE;
+        let mut base = key;
+        for (prefix, m) in [
+            ("Ctrl-", Modifiers::CTRL),
+            ("Alt-", Modifiers::ALT),
+            ("Shift-", Modifiers::SHIFT),
+        ] {
+            if let Some(rest) = base.strip_prefix(prefix) {
+                mods.shift |= m.shift;
+                mods.ctrl |= m.ctrl;
+                mods.alt |= m.alt;
+                base = rest;
+            }
+        }
+        let code = match base {
+            "Up" => KeyCode::Up,
+            "Down" => KeyCode::Down,
+            "Left" => KeyCode::Left,
+            "Right" => KeyCode::Right,
+            "Tab" => KeyCode::Tab,
+            "BackTab" => return, // Forge owns focus cycling
+            "Enter" => KeyCode::Enter,
+            "Esc" => KeyCode::Esc,
+            "Delete" => KeyCode::Delete,
+            "Backspace" => KeyCode::Backspace,
+            "Home" => KeyCode::Home,
+            "End" => KeyCode::End,
+            "PageUp" => KeyCode::PageUp,
+            "PageDown" => KeyCode::PageDown,
+            c if c.chars().count() == 1 => KeyCode::Char(c.chars().next().unwrap()),
+            _ => return,
+        };
+        let events = self
+            .flows
+            .get_mut(&path.to_string())
+            .map(|f| {
+                f.handle_key_event(KeyEvent::with_modifiers(code, mods))
+                    .into_events()
+            })
+            .unwrap_or_default();
+        let mut selected: Option<String> = None;
+        for e in events {
+            if let rataflow::FlowEvent::SelectionChanged { node_ids, .. } = e
+                && let Some(id) = node_ids.first()
+            {
+                selected = Some(id.clone());
+            }
+        }
+        if let Some(id) = selected
+            && Self::is_bound(&path)
+        {
+            self.write(&path, Json::String(id));
+            self.fire_focused("select");
+        }
+    }
+
+    /// `Hypertile` keys — arrows move pane focus to the nearest pane in
+    /// that direction, `Ctrl-<arrow>` splits the focused pane,
+    /// `Ctrl-x` closes it. `selected` writes the focused pane index.
+    fn hypertile_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let k = path.to_string();
+        let Some((_, tile)) = self.hypertiles.get_mut(&k) else {
+            return;
+        };
+        let dir = match key {
+            "Ctrl-Left" => Some(ratatui::layout::Direction::Horizontal),
+            "Ctrl-Right" => Some(ratatui::layout::Direction::Horizontal),
+            "Ctrl-Up" => Some(ratatui::layout::Direction::Vertical),
+            "Ctrl-Down" => Some(ratatui::layout::Direction::Vertical),
+            _ => None,
+        };
+        if let Some(d) = dir {
+            let _ = tile.split_focused(d);
+            self.fire_focused("change");
+            return;
+        }
+        if key == "Ctrl-x" {
+            let _ = tile.close_focused();
+            self.fire_focused("change");
+            return;
+        }
+        let (dx, dy) = match key {
+            "Left" | "h" => (-1i32, 0i32),
+            "Right" | "l" => (1, 0),
+            "Up" | "k" => (0, -1),
+            "Down" | "j" => (0, 1),
+            _ => return,
+        };
+        let Some(focused) = tile.focused_pane() else {
+            return;
+        };
+        let Some(fr) = tile.pane_rect(focused) else {
+            return;
+        };
+        let (fx, fy) = (
+            f32::from(fr.x) + f32::from(fr.width) / 2.0,
+            f32::from(fr.y) + f32::from(fr.height) / 2.0,
+        );
+        let mut best: Option<(f32, _)> = None;
+        for pane in tile.panes_iter() {
+            if pane.id == focused {
+                continue;
+            }
+            let (px, py) = (
+                f32::from(pane.rect.x) + f32::from(pane.rect.width) / 2.0,
+                f32::from(pane.rect.y) + f32::from(pane.rect.height) / 2.0,
+            );
+            let (vx, vy) = (px - fx, py - fy);
+            let ahead = vx * dx as f32 + vy * dy as f32;
+            if ahead <= 0.0 {
+                continue;
+            }
+            let side = (vx * dy as f32).abs() + (vy * dx as f32).abs();
+            let score = ahead + side * 2.0;
+            if best.map(|(s, _)| score < s).unwrap_or(true) {
+                best = Some((score, pane.id));
+            }
+        }
+        if let Some((_, id)) = best {
+            let _ = tile.focus_pane(id);
+            let index = tile
+                .panes_iter()
+                .position(|p| p.id == id)
+                .unwrap_or_default() as u64;
+            if Self::is_bound(&path) {
+                self.write(&path, Json::from(index));
+            }
+            self.fire_focused("change");
+        }
+    }
+
+    /// `TextDialog` keys → `tui-dialog`'s `key_action`. Enter submits —
+    /// it writes `value`, closes `open` and fires `submit`. Esc clears
+    /// the draft, closes `open` and fires `abort`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn text_dialog_key(&mut self, key: &str) {
+        use crossterm::event::KeyCode;
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let code = match key {
+            "Enter" => KeyCode::Enter,
+            "Esc" => KeyCode::Esc,
+            "Backspace" => KeyCode::Backspace,
+            "Delete" => KeyCode::Delete,
+            "Left" => KeyCode::Left,
+            "Right" => KeyCode::Right,
+            "Home" => KeyCode::Home,
+            "End" => KeyCode::End,
+            c if c.chars().count() == 1 => KeyCode::Char(c.chars().next().unwrap()),
+            _ => return,
+        };
+        let meta = self.dialog_meta.get(&path.to_string()).cloned();
+        let was_submit = code == KeyCode::Enter;
+        let k = path.to_string();
+        let (submitted, value, closed) = {
+            let Some(d) = self.text_dialogs.get_mut(&k) else {
+                return;
+            };
+            d.key_action(&code);
+            (d.submitted, d.submitted_input.clone(), !d.open)
+        };
+        if submitted && was_submit {
+            if let Some(vpath) = meta.as_ref().and_then(|m| m.0.clone()) {
+                self.write(&vpath, Json::String(value));
+            }
+            if let Some(opath) = meta.as_ref().and_then(|m| m.1.clone()) {
+                self.write(&opath, Json::Bool(false));
+            }
+            self.fire_focused("submit");
+        } else if closed {
+            if let Some(opath) = meta.as_ref().and_then(|m| m.1.clone()) {
+                self.write(&opath, Json::Bool(false));
+            }
+            self.fire_focused("abort");
+        }
+    }
+
+    /// `VimEditor` keys → `edtui`'s `EditorEventHandler` — vim bindings
+    /// by default, emacs on `mode: emacs`. An edit writes `value` and
+    /// fires `change`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn vim_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let Some(event) = Self::crossterm_key(key) else {
+            return;
+        };
+        let k = path.to_string();
+        let before = self.vim_editors.get(&k).map(|(s, _)| s.lines.to_string());
+        let Some((state, handler)) = self.vim_editors.get_mut(&k) else {
+            return;
+        };
+        handler.on_event(crossterm::event::Event::Key(event), state);
+        let after = state.lines.to_string();
+        if Some(&after) != before.as_ref() && Self::is_bound(&path) {
+            self.write(&path, Json::String(after));
+            self.fire_focused("change");
+        }
+    }
+
+    /// `Paginator` keys — Left/Right and h/l move the page, Home/End
+    /// jump to the ends. `page` writes the index and fires `change`.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn pager_key(&mut self, key: &str) {
+        let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
+            return;
+        };
+        let k = path.to_string();
+        let Some(state) = self.paginators.get_mut(&k) else {
+            return;
+        };
+        match key {
+            "Left" | "h" | "PageUp" => state.prev_page(),
+            "Right" | "l" | "PageDown" => state.next_page(),
+            "Home" => {
+                while !state.on_first_page() {
+                    state.prev_page();
+                }
+            }
+            "End" => {
+                while !state.on_last_page() {
+                    state.next_page();
+                }
+            }
+            _ => return,
+        }
+        let page = state.page() as u64;
+        if Self::is_bound(&path) {
+            self.write(&path, Json::from(page));
+        }
+        self.fire_focused("change");
     }
 
     /// Resolves a key against the document's `keymap:` (#177) — the group
@@ -4746,6 +5047,475 @@ impl ForgeView {
                     }
                 }
             }
+            "Wireframe" => {
+                // ratatui-wireframe — a rotating wireframe mesh. `model`
+                // picks cube (default), tetrahedron or octahedron.
+                // `pitch`/`yaw`/`roll` set the view in degrees. A bound
+                // `yaw` rotates it like a slider (-180..180).
+                if let Some(path) = Self::binding_of(node, "yaw") {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::Slider, calls, area));
+                    self.sliders.push((
+                        path,
+                        SliderMeta {
+                            min: -180.0,
+                            max: 180.0,
+                            step: 10.0,
+                            x: 0,
+                            width: 0,
+                        },
+                    ));
+                }
+                let model = match self.prop_text(node, "model").as_str() {
+                    "tetrahedron" => ratatui_wireframe::model::Model::tetrahedron(),
+                    "octahedron" => ratatui_wireframe::model::Model::octahedron(),
+                    _ => ratatui_wireframe::model::Model::cube(),
+                };
+                frame.render_widget(
+                    WireframeWidget::new(
+                        self.num(node, "pitch", 20.0),
+                        self.num(node, "yaw", 20.0),
+                        self.num(node, "roll", 0.0),
+                    )
+                    .model(model)
+                    .title(self.prop_text(node, "title"))
+                    .color(self.node_style(node).fg.unwrap_or(Color::Cyan)),
+                    area,
+                );
+            }
+            "Equalizer" => {
+                // tui-equalizer — vertical level bars. `data` lists the
+                // band levels 0..1, `brightness` scales them.
+                let bands: Vec<tui_equalizer::Band> = self
+                    .floats(node, "data")
+                    .into_iter()
+                    .map(|v| tui_equalizer::Band { value: v })
+                    .collect();
+                frame.render_widget(
+                    tui_equalizer::Equalizer {
+                        bands,
+                        brightness: self.num(node, "brightness", 1.0),
+                    },
+                    area,
+                );
+            }
+            "PlayingCard" => {
+                // tui-cards — a playing card face. `rank` takes a name
+                // (ace..king) or a number, `suit` takes a name.
+                let rank = match self.prop_text(node, "rank").to_lowercase().as_str() {
+                    "ace" | "a" | "1" => tui_cards::Rank::Ace,
+                    "two" | "2" => tui_cards::Rank::Two,
+                    "three" | "3" => tui_cards::Rank::Three,
+                    "four" | "4" => tui_cards::Rank::Four,
+                    "five" | "5" => tui_cards::Rank::Five,
+                    "six" | "6" => tui_cards::Rank::Six,
+                    "seven" | "7" => tui_cards::Rank::Seven,
+                    "eight" | "8" => tui_cards::Rank::Eight,
+                    "nine" | "9" => tui_cards::Rank::Nine,
+                    "ten" | "10" => tui_cards::Rank::Ten,
+                    "jack" | "j" => tui_cards::Rank::Jack,
+                    "queen" | "q" => tui_cards::Rank::Queen,
+                    _ => tui_cards::Rank::King,
+                };
+                let suit = match self.prop_text(node, "suit").to_lowercase().as_str() {
+                    "hearts" | "h" => tui_cards::Suit::Hearts,
+                    "diamonds" | "d" => tui_cards::Suit::Diamonds,
+                    "clubs" | "c" => tui_cards::Suit::Clubs,
+                    _ => tui_cards::Suit::Spades,
+                };
+                frame.render_widget(&tui_cards::Card::new(rank, suit), area);
+            }
+            "Hypertile" => {
+                // ratatui-hypertile — a BSP tiling. Each child owns one
+                // pane. Arrows move pane focus, `Ctrl-<arrow>` splits the
+                // focused pane, `Ctrl-x` closes it. `selected` binds the
+                // focused pane index.
+                let binding = Self::binding_of(node, "selected");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let key = fpath.to_string();
+                let kids = self.expand_kids(&node.children);
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Hypertile, calls, area));
+                let need = kids.len().max(1);
+                let gap = self.num(node, "gap", 0.0).max(0.0) as u16;
+                if self.hypertiles.get(&key).map(|(n, _)| *n) != Some(need) {
+                    let mut tile = ratatui_hypertile::Hypertile::builder()
+                        .with_gap(gap)
+                        .with_focus_highlight(true)
+                        .build();
+                    while tile.panes().len() < need {
+                        let dir = if tile.panes().len().is_multiple_of(2) {
+                            Direction::Vertical
+                        } else {
+                            Direction::Horizontal
+                        };
+                        if tile.split_focused(dir).is_err() {
+                            break;
+                        }
+                    }
+                    self.hypertiles.insert(key.clone(), (need, tile));
+                }
+                let zfrom = self.zones.len();
+                let ffrom = self.focusables.len();
+                let bufs: Vec<TuiBuffer> = kids
+                    .iter()
+                    .map(|k| self.child_buffer(k, path, area.width.max(4), area.height.max(4)))
+                    .collect();
+                // Child buffers capture zones and focusables at buffer
+                // coordinates, not pane coordinates — drop them like
+                // `WidgetTable` does.
+                self.zones.truncate(zfrom);
+                self.focusables.truncate(ffrom);
+                let Some((_, tile)) = self.hypertiles.get_mut(&key) else {
+                    return;
+                };
+                let mut i = 0usize;
+                frame.render_stateful_widget(
+                    ratatui_hypertile::HypertileWidget::new(move |pane, buf| {
+                        if let Some(child) = bufs.get(i) {
+                            ratatui::widgets::Widget::render(
+                                BufWidget::new(child.clone()),
+                                pane.rect,
+                                buf,
+                            );
+                        }
+                        if pane.is_focused {
+                            ratatui::widgets::Widget::render(
+                                Block::default()
+                                    .borders(Borders::ALL)
+                                    .border_style(Style::default().fg(Color::Cyan)),
+                                pane.rect,
+                                buf,
+                            );
+                        }
+                        i += 1;
+                    }),
+                    area,
+                    tile,
+                );
+            }
+            "Flow" => {
+                // rataflow — a draggable, zoomable node graph. `edges`
+                // lists `a>b` pairs one per line, `direction` picks the
+                // layout axis. Arrows move the node highlight, Enter
+                // selects. `selected` binds the node id.
+                let binding = Self::binding_of(node, "selected");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let key = fpath.to_string();
+                let edges_text = self.prop_text(node, "edges");
+                let dir = self.prop_text(node, "direction");
+                let sig = {
+                    use std::hash::{Hash, Hasher};
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    edges_text.hash(&mut h);
+                    dir.hash(&mut h);
+                    h.finish()
+                };
+                if self.flow_sigs.get(&key) != Some(&sig) {
+                    let pairs: Vec<(&str, &str)> = edges_text
+                        .lines()
+                        .filter_map(|l| {
+                            l.split_once("->")
+                                .or_else(|| l.split_once('>'))
+                                .map(|(a, b)| (a.trim(), b.trim()))
+                        })
+                        .filter(|(a, b)| !a.is_empty() && !b.is_empty())
+                        .collect();
+                    let layout = if dir == "horizontal" {
+                        rataflow::Sugiyama::horizontal()
+                    } else {
+                        rataflow::Sugiyama::vertical()
+                    };
+                    match rataflow::Flow::from_edges(&pairs, layout) {
+                        Ok(flow) => {
+                            self.flows.insert(key.clone(), flow);
+                            self.flow_sigs.insert(key.clone(), sig);
+                        }
+                        Err(e) => {
+                            frame.render_widget(
+                                Paragraph::new(format!("Flow: {e}"))
+                                    .style(Style::default().fg(Color::DarkGray)),
+                                area,
+                            );
+                            return;
+                        }
+                    }
+                }
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Flow, calls, area));
+                let Some(flow) = self.flows.get_mut(&key) else {
+                    return;
+                };
+                frame.render_widget(flow, area);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "Viewport3D" => {
+                // ratatui-3d — a shaded 3D viewport. `shape` picks cube
+                // (default), sphere or plane, `mode` the raster (halfblock,
+                // braille, ascii). `yaw`/`pitch`/`distance` aim the
+                // camera. A bound `yaw` orbits it like a slider.
+                if let Some(path) = Self::binding_of(node, "yaw") {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::Slider, calls, area));
+                    self.sliders.push((
+                        path,
+                        SliderMeta {
+                            min: -180.0,
+                            max: 180.0,
+                            step: 10.0,
+                            x: 0,
+                            width: 0,
+                        },
+                    ));
+                }
+                let mesh = match self.prop_text(node, "shape").as_str() {
+                    "sphere" => primitives::sphere(16, 24),
+                    "plane" => primitives::plane(),
+                    _ => primitives::cube(),
+                };
+                let mut scene = Scene::new();
+                scene
+                    .add_object(SceneObject::new(mesh))
+                    .add_light(ratatui_3d::Light::ambient(
+                        ratatui_3d::Rgb(255, 255, 255),
+                        0.6,
+                    ));
+                let yaw = self.num(node, "yaw", 30.0).to_radians() as f32;
+                let pitch = self.num(node, "pitch", 20.0).to_radians() as f32;
+                let dist = self.num(node, "distance", 5.0).max(0.5) as f32;
+                let camera = Camera {
+                    position: ratatui_3d::prelude::Vec3::new(
+                        dist * yaw.sin() * pitch.cos(),
+                        dist * pitch.sin(),
+                        dist * yaw.cos() * pitch.cos(),
+                    ),
+                    ..Camera::default()
+                };
+                let mode = match self.prop_text(node, "mode").as_str() {
+                    "braille" => RenderMode::Braille,
+                    "ascii" => RenderMode::Ascii,
+                    _ => RenderMode::HalfBlock,
+                };
+                let title = self.prop_text(node, "title");
+                let mut w = Viewport3DStatic::new(&scene, camera).render_mode(mode);
+                if !title.is_empty() {
+                    w = w.block(Block::default().borders(Borders::ALL).title(title));
+                }
+                frame.render_widget(w, area);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "Bracket" => {
+                // ratatui-tournament — an elimination bracket. `matches`
+                // lists `stage|label|home|away|score|winner` rows, one
+                // match per line. `stage` sets the column.
+                let matches: Vec<ratatui_tournament::BracketMatch> = self
+                    .prop_text(node, "matches")
+                    .lines()
+                    .filter(|l| !l.trim().is_empty())
+                    .map(|l| {
+                        let mut c = l.split('|').map(str::trim);
+                        ratatui_tournament::BracketMatch {
+                            stage_rank: c.next().and_then(|s| s.parse().ok()).unwrap_or(1),
+                            label: c.next().unwrap_or_default().to_owned(),
+                            home: c.next().unwrap_or_default().to_owned(),
+                            away: c.next().unwrap_or_default().to_owned(),
+                            score: c.next().unwrap_or("vs").to_owned(),
+                            winner: c.next().filter(|s| !s.is_empty()).map(str::to_owned),
+                            completed: false,
+                            pending_text: None,
+                        }
+                    })
+                    .collect();
+                let title = self.prop_text(node, "title");
+                let w = TournamentBracket::new(&matches);
+                if title.is_empty() {
+                    frame.render_widget(w, area);
+                } else {
+                    let block = Block::default().borders(Borders::ALL).title(title);
+                    let inner = block.inner(area);
+                    frame.render_widget(block, area);
+                    frame.render_widget(w, inner);
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "TextDialog" => {
+                // tui-dialog — a text-entry box. `open` gates it. Typing
+                // edits the draft, Enter submits it into `value` and
+                // fires `submit`, Esc fires `abort`. `title` and
+                // `title-bottom` label the frame.
+                let vbind = Self::binding_of(node, "value");
+                let obind = Self::binding_of(node, "open");
+                let fpath = vbind.clone().or_else(|| obind.clone()).unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let key = fpath.to_string();
+                let open = obind
+                    .as_ref()
+                    .and_then(|p| self.lookup(p))
+                    .and_then(Json::as_bool)
+                    .unwrap_or_else(|| self.boolean(node, "open", false));
+                let t = self.prop_text(node, "title");
+                let b = self.prop_text(node, "title-bottom");
+                let calls = self.calls_for(node);
+                let d = self.text_dialogs.entry(key.clone()).or_default();
+                d.open = open;
+                if d.open {
+                    // Like `Dialog` — the box only owns a focus slot and
+                    // keys while it is open.
+                    self.focusables
+                        .push((fpath.clone(), FocusKind::TextDialog, calls, area));
+                    self.dialog_meta.insert(key, (vbind, obind));
+                    if !t.is_empty() {
+                        d.title_top(&t);
+                    }
+                    if !b.is_empty() {
+                        d.title_bottom(&b);
+                    }
+                    frame.render_widget(d.clone(), area);
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "VimEditor" => {
+                // edtui — a modal editor buffer. `text` seeds the lines
+                // once, `mode` picks vim (default) or emacs keys,
+                // `numbers` draws a gutter. `value` binds the text.
+                let binding = Self::binding_of(node, "value");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let key = fpath.to_string();
+                if !self.vim_editors.contains_key(&key) {
+                    let seed = binding
+                        .as_ref()
+                        .map(|p| self.json_text(p))
+                        .unwrap_or_else(|| self.prop_text(node, "text"));
+                    let state = edtui::EditorState::new(edtui::Lines::from(seed.as_str()));
+                    let handler = if self.prop_text(node, "mode") == "emacs" {
+                        edtui::EditorEventHandler::emacs_mode()
+                    } else {
+                        edtui::EditorEventHandler::vim_mode()
+                    };
+                    self.vim_editors.insert(key.clone(), (state, handler));
+                }
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::VimEditor, calls, area));
+                let focused = self.is_focused(&fpath);
+                let numbers = self.boolean(node, "numbers", false);
+                let title = self.prop_text(node, "title");
+                let mut block = Block::default();
+                if !title.is_empty() {
+                    block = block.borders(Borders::ALL).title(title);
+                }
+                if focused {
+                    block = block.border_style(Style::default().fg(Color::Cyan));
+                }
+                let inner = block.inner(area);
+                frame.render_widget(block, area);
+                let Some((state, _)) = self.vim_editors.get_mut(&key) else {
+                    return;
+                };
+                let mut view = edtui::EditorView::new(state);
+                if numbers {
+                    view = view.line_numbers(edtui::LineNumbers::Absolute);
+                }
+                frame.render_widget(view, inner);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "Paginator" => {
+                // ratatui-cheese — a pager control. `total` and
+                // `per-page` size it, `mode` picks dots or `2/10`
+                // numerals. `page` binds the index — Left/Right move it.
+                let total = self.num(node, "total", 0.0).max(0.0) as usize;
+                let per = self.num(node, "per-page", 10.0).max(1.0) as usize;
+                let binding = Self::binding_of(node, "page");
+                let fpath = binding.clone().unwrap_or_else(|| {
+                    Path(
+                        path.split('.')
+                            .filter_map(|s| s.parse::<usize>().ok().map(PathSegment::Index))
+                            .collect(),
+                    )
+                });
+                let key = fpath.to_string();
+                let calls = self.calls_for(node);
+                self.focusables
+                    .push((fpath.clone(), FocusKind::Pager, calls, area));
+                let bound_page = binding
+                    .as_ref()
+                    .and_then(|p| self.lookup(p))
+                    .and_then(Json::as_u64);
+                let mode_name = self.prop_text(node, "mode");
+                let state = self
+                    .paginators
+                    .entry(key)
+                    .or_insert_with(|| ratatui_cheese::paginator::PaginatorState::new(total, per));
+                state.set_total_items(total);
+                if let Some(p) = bound_page {
+                    while state.page() < p as usize && !state.on_last_page() {
+                        state.next_page();
+                    }
+                    while state.page() > p as usize && !state.on_first_page() {
+                        state.prev_page();
+                    }
+                }
+                let mode = match mode_name.as_str() {
+                    "arabic" | "numbers" => ratatui_cheese::paginator::PaginatorMode::Arabic,
+                    _ => ratatui_cheese::paginator::PaginatorMode::Dots,
+                };
+                frame.render_stateful_widget(
+                    ratatui_cheese::paginator::Paginator::default().mode(mode),
+                    area,
+                    state,
+                );
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            "KeyHelp" => {
+                // ratatui-cheese — a shortcut help bar. `bindings` lists
+                // `key: description` lines, a blank line starts a new
+                // column group. `full` draws every group.
+                let text = self.prop_text(node, "bindings");
+                let groups: Vec<Vec<ratatui_cheese::help::Binding>> = text
+                    .split("\n\n")
+                    .map(|g| {
+                        g.lines()
+                            .filter_map(|l| {
+                                l.split_once(':').map(|(k, d)| {
+                                    ratatui_cheese::help::Binding::new(k.trim(), d.trim())
+                                })
+                            })
+                            .collect()
+                    })
+                    .filter(|g: &Vec<ratatui_cheese::help::Binding>| !g.is_empty())
+                    .collect();
+                let w = ratatui_cheese::help::Help::default()
+                    .binding_groups(groups)
+                    .show_all(self.boolean(node, "full", true));
+                frame.render_widget(w, area);
+            }
             _ => {
                 frame.render_widget(
                     Paragraph::new(format!("{} — no ratatui renderer", node.element.name))
@@ -5110,6 +5880,19 @@ pub enum FocusKind {
     /// A `Prompt` — keys forward to `tui-prompts` state handlers.
     #[cfg(not(target_arch = "wasm32"))]
     Prompt,
+    /// A `Flow` — keys forward to `rataflow`'s own `KeyEvent` type.
+    Flow,
+    /// A `Hypertile` — arrows move pane focus, `Ctrl-<arrow>` splits.
+    Hypertile,
+    /// A `TextDialog` — keys forward to `tui-dialog`'s `key_action`.
+    #[cfg(not(target_arch = "wasm32"))]
+    TextDialog,
+    /// A `VimEditor` — keys forward to `edtui`'s `EditorEventHandler`.
+    #[cfg(not(target_arch = "wasm32"))]
+    VimEditor,
+    /// A `Paginator` — Left/Right move the page.
+    #[cfg(not(target_arch = "wasm32"))]
+    Pager,
 }
 
 /// `Picker` render state — the resolved `query`/`selected` bindings, the

@@ -1328,6 +1328,17 @@ Extension widgets — awesome-ratatui crates on the 0.30 line:
 - [x] FileTree (https://crates.io/crates/ratatui-explorer) — `cwd`/`show-hidden`, bound `selected` path — native-only (crossterm default features)
 - [x] DataGrid (https://crates.io/crates/ratagrid) — sortable/filterable grid, bound `selected`/`query` — native-only (crossterm)
 - [x] Prompt (https://crates.io/crates/tui-prompts) — text/password/select prompts — native-only (crossterm)
+- [x] Wireframe (https://crates.io/crates/ratatui-wireframe) — rotating mesh, `model`/`pitch`/`yaw`/`roll`
+- [x] Equalizer (https://crates.io/crates/tui-equalizer) — band levels from `data`, `brightness` scales
+- [x] PlayingCard (https://crates.io/crates/tui-cards) — `rank`/`suit` card face
+- [x] Hypertile (https://crates.io/crates/ratatui-hypertile) — BSP tiling, child per pane, bound `selected`
+- [x] Flow (https://crates.io/crates/rataflow) — node graph, `edges`/`direction`, bound `selected` node id
+- [x] Viewport3D (https://crates.io/crates/ratatui-3d) — shaded mesh, `shape`/`mode`, bound `yaw` orbits — native-only (ratatui default backend)
+- [x] Bracket (https://crates.io/crates/ratatui-tournament) — elimination bracket, `matches` rows — native-only (ratatui default backend)
+- [x] TextDialog (https://crates.io/crates/tui-dialog) — `open` gated text entry, `submit`/`abort` — native-only (crossterm)
+- [x] VimEditor (https://crates.io/crates/edtui) — modal editor, `mode`/`numbers`, bound `value` — native-only (crossterm)
+- [x] Paginator (https://crates.io/crates/ratatui-cheese) — `total`/`per-page`/`mode`, bound `page` — native-only (ratatui default backend)
+- [x] KeyHelp (https://crates.io/crates/ratatui-cheese) — `key: description` help bar, `full` — native-only (ratatui default backend)
 
 ## iced Components
 
