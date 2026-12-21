@@ -73,8 +73,17 @@ fn scrollback_grows_and_reads() {
         .scrollback(500)
         .spawn()
         .expect("spawn seq");
-    assert!(s.wait_idle(QUIET, TIMEOUT));
-    assert!(s.history_lines() > 30);
+    // `wait_idle` alone can fire on the spawn-time quiet before `seq`
+    // prints. Poll the history until the burst lands.
+    let deadline = std::time::Instant::now() + TIMEOUT;
+    while s.history_lines() <= 30 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "scrollback stayed at {}",
+            s.history_lines()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let all = s.scrollback_text(-(s.history_lines() as i32)..10);
     assert!(all.contains('1'));
     assert!(all.contains("60"));
