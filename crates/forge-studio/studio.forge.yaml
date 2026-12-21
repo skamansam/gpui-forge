@@ -1354,7 +1354,7 @@ body: &body
                   # The row's trailing book icon — opens the forge file's
                   # associated markdown page in the Docs tab.
                   on doc: doc_open($studio.file_selected)
-                  placeholder: no files here
+                  placeholder: no files in the directory
                   style: {grow: true, min-height: 0, min-width: 0}
         - ResizablePanel:
           children:

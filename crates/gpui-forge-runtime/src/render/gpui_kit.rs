@@ -9863,9 +9863,12 @@ impl ForgeView {
             let zone_path = path.clone();
             let frame_path = path.clone();
             // The pick wrapper takes the node's slot in the flex parent, so
-            // it needs the node's flex geometry or `grow` nodes collapse.
+            // it needs the node's flex geometry or `grow` nodes collapse. A
+            // block `div()` also fails the chain. `height: full` does not
+            // resolve on it inside a row-flex parent, so it drops to
+            // content height and the percent-sized child collapses with it.
             flex_item(
-                div().relative().child(element).child(
+                v_flex().relative().child(element).child(
                     canvas(
                         move |bounds, _window, _cx| {
                             let mut zones = zones.borrow_mut();
@@ -9928,7 +9931,7 @@ impl ForgeView {
                         .into_any_element()
                 };
                 flex_item(
-                    div().relative().child(element).child(overlay),
+                    v_flex().relative().child(element).child(overlay),
                     &node.style,
                     cx,
                 )
@@ -9945,7 +9948,13 @@ impl ForgeView {
             return element;
         }
         let weak = cx.entity().downgrade();
-        let mut dnd = div().id(format!("dnd-{key}")).child(element);
+        // Same slot rule as the pick wrapper — without the node's flex
+        // geometry on it, this wrapper collapses `grow`/`height: full` nodes.
+        let mut dnd = flex_item(
+            v_flex().relative().id(format!("dnd-{key}")).child(element),
+            &node.style,
+            cx,
+        );
         if let Some(tag) = tag {
             let ghost: SharedString = tag.clone().into();
             dnd = dnd.on_drag(ForgeDrag::Component(tag), move |_, _, _, cx| {
@@ -11639,7 +11648,7 @@ fn style<E: Styled>(element: E, entries: &Entries, cx: &App) -> E {
 }
 
 /// Apply the flex geometry of `entries` to an overlay wrapper. Selection,
-/// pick and drop-target frames wrap a node in `div().relative()`. A plain
+/// pick and drop-target frames wrap a node in `v_flex().relative()`. A plain
 /// wrapper drops the node's `grow`/`basis`, so the wrapper collapses to
 /// content size inside a flex parent and the layout shrinks.
 fn flex_item<E: Styled>(element: E, entries: &Entries, cx: &App) -> E {
