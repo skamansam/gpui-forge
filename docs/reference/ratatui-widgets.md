@@ -182,13 +182,13 @@ the placeholder text.
 | `Viewport3D`, `Bracket`, `Paginator`, `KeyHelp` | their crates request ratatui's default `crossterm` feature |
 | `CodeEditor` | tree-sitter C sources |
 
-## Feature gates
+## Feature flags
 
 `base-ratatui` ships the pure-ratatui core: containers, `Text`,
 `Block`, `List`, `Table`, the charts and gauges. Every element backed
 by an external crate sits behind a Cargo feature named after that
 crate (#196). The catalog marks it with `feature:`. A doc that names
-a gated element without the feature renders the placeholder, not a
+an element whose feature is off renders the placeholder, not a
 build error.
 
 `forge skeleton` and `forge build` scan the app's documents for
@@ -203,7 +203,7 @@ gpui-forge-runtime = { path = "…", default-features = false,
     features = ["base-ratatui", "nucleo-matcher", "tui-input"] }
 ```
 
-## License gates
+## License-restricted widgets
 
 Three widget crates carry licenses that permissive consumers reject.
 Alias features group them by license (#209) — enable the set your

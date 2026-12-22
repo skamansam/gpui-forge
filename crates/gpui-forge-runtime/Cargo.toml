@@ -22,7 +22,7 @@ ratatui-embed = ["dep:ratatui", "ratatui-full", "dep:forge-term"]
 # Element features — one per optional widget dep (#196). `base-ratatui`
 # ships the pure-ratatui core only. A doc's elements pull the crates they
 # need. `forge skeleton` and `forge build` emit this list from the doc's
-# element names. A gated element renders as the placeholder.
+# element names. An element whose flag is off renders as the placeholder.
 ansi-to-tui = ["dep:ansi-to-tui"]
 crossterm = ["dep:crossterm"]
 edtui = ["dep:edtui", "crossterm"]
@@ -70,7 +70,7 @@ tui-tree-widget = ["dep:tui-tree-widget"]
 tui-widget-list = ["dep:tui-widget-list"]
 tui_confirm_dialog = ["dep:tui_confirm_dialog"]
 # License-visible opt-ins (#209). Three widget deps carry licenses that
-# permissive consumers reject — a `cargo deny` gate sees a clean tree.
+# permissive consumers reject — a `cargo deny` run sees a clean tree.
 # Enable the licenses you accept.
 widgets-agpl = ["tui-dialog"]
 widgets-gpl = ["tui-globe"]
@@ -207,7 +207,7 @@ similar = { version = "2.7", optional = true }
 # Terminal emulation for `mode: stream` preview panes (#120) — alacritty's
 # vte parser folds host ANSI bytes into a styled cell grid the card paints.
 # wasm-safe through the vendored alacritty_terminal (vendor/alacritty-terminal
-# gates `tty`/`event_loop`/`thread` and their `polling`/`home` deps to
+# restricts `tty`/`event_loop`/`thread` and their `polling`/`home` deps to
 # non-wasm targets). The PTY session crate stays native-only.
 forge-term = { path = "../forge-term", optional = true }
 serde_json = "1"
