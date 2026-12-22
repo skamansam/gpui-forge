@@ -107,6 +107,10 @@
 		<p>The same document drives the native runtime, Forge Studio and this browser canvas, and later compiles to a standalone Cargo project.</p>
 	</div>
 	<div>
+		<h3>Only the widgets you use</h3>
+		<p>Every optional widget crate sits behind a Cargo feature — <code>forge skeleton</code> and <code>forge build</code> emit just the features your documents name. License-restricted crates stay opt-in.</p>
+	</div>
+	<div>
 		<h3>Declarative control flow</h3>
 		<p><code>if:</code>/<code>else:</code>, <code>for:</code>/<code>each:</code>/<code>key:</code>, <code>with:</code> and <code>match:</code>/<code>case</code> — UI behavior authored in the document, no backend injection.</p>
 	</div>
