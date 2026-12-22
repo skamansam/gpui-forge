@@ -22,7 +22,7 @@ use ratatui::widgets::calendar::{CalendarEventStore, Monthly};
 use ratatui::widgets::canvas::{Canvas, Map, MapResolution};
 use ratatui::widgets::{
     Axis, BarChart, Block, BorderType, Borders, Chart, Clear, Dataset, Fill, Gauge, GraphType,
-    LineGauge, List, ListItem, Paragraph, RatatuiLogo, RatatuiMascot, Scrollbar,
+    LineGauge, List, ListItem, ListState, Paragraph, RatatuiLogo, RatatuiMascot, Scrollbar,
     ScrollbarOrientation, ScrollbarState, Sparkline, Tabs, Wrap,
 };
 // Native-only deps (Cargo.toml target block): tree-sitter grammars and
@@ -2271,6 +2271,202 @@ impl ForgeView {
         style
     }
 
+    /// `"red"`/`"#ff8800"`/`"$theme.focus"` → a `Color`. The span-map
+    /// and style-map formats hold colors as plain strings.
+    fn color_str(&self, s: &str) -> Option<Color> {
+        ansi_color(s)
+            .or_else(|| forge_spec::Color::parse_hex(s).map(|c| Color::Rgb(c.r, c.g, c.b)))
+            .or_else(|| self.theme.get(s).copied())
+    }
+
+    /// `style`-map keys (`color`, `background`, `weight`, `italic`,
+    /// `underline`, `dim`, `reverse`, `blink`, `crossed`) read from a
+    /// `Value::Map`'s entries → a `Style` patch.
+    fn entries_style(&self, entries: &forge_spec::Entries) -> Style {
+        let mut style = Style::default();
+        for (k, v) in entries {
+            match k.as_str() {
+                "color" | "fg" => {
+                    if let Some(c) = self.style_color(v) {
+                        style = style.fg(c);
+                    }
+                }
+                "background" | "bg" => {
+                    if let Some(c) = self.style_color(v) {
+                        style = style.bg(c);
+                    }
+                }
+                "weight" if self.text_of(v) == "bold" => style = style.add_modifier(Modifier::BOLD),
+                "italic" if self.truthy(v) => style = style.add_modifier(Modifier::ITALIC),
+                "underline" if self.truthy(v) => style = style.add_modifier(Modifier::UNDERLINED),
+                "dim" if self.truthy(v) => style = style.add_modifier(Modifier::DIM),
+                "reverse" if self.truthy(v) => style = style.add_modifier(Modifier::REVERSED),
+                "blink" if self.truthy(v) => style = style.add_modifier(Modifier::RAPID_BLINK),
+                "crossed" if self.truthy(v) => style = style.add_modifier(Modifier::CROSSED_OUT),
+                _ => {}
+            }
+        }
+        style
+    }
+
+    /// The same style-map format on a bound JSON object.
+    fn json_style(&self, m: &serde_json::Map<String, Json>) -> Style {
+        let mut style = Style::default();
+        for (k, v) in m {
+            match k.as_str() {
+                "color" | "fg" => {
+                    if let Some(c) = v.as_str().and_then(|s| self.color_str(s)) {
+                        style = style.fg(c);
+                    }
+                }
+                "background" | "bg" => {
+                    if let Some(c) = v.as_str().and_then(|s| self.color_str(s)) {
+                        style = style.bg(c);
+                    }
+                }
+                "weight" if v.as_str() == Some("bold") => {
+                    style = style.add_modifier(Modifier::BOLD)
+                }
+                "italic" if json_truthy(v) => style = style.add_modifier(Modifier::ITALIC),
+                "underline" if json_truthy(v) => style = style.add_modifier(Modifier::UNDERLINED),
+                "dim" if json_truthy(v) => style = style.add_modifier(Modifier::DIM),
+                "reverse" if json_truthy(v) => style = style.add_modifier(Modifier::REVERSED),
+                "blink" if json_truthy(v) => style = style.add_modifier(Modifier::RAPID_BLINK),
+                "crossed" if json_truthy(v) => style = style.add_modifier(Modifier::CROSSED_OUT),
+                _ => {}
+            }
+        }
+        style
+    }
+
+    /// A style-map prop (`Value::Map`, a color string, or a bound JSON
+    /// object of the same) → a `Style` patch. `None` when absent.
+    fn prop_style(&self, node: &Node, name: &str) -> Option<Style> {
+        match node.props.iter().find(|(k, _)| k == name).map(|(_, v)| v) {
+            Some(Value::Map(entries)) => Some(self.entries_style(entries)),
+            Some(Value::String(s)) | Some(Value::Enum(s)) => {
+                self.color_str(s).map(|c| Style::default().fg(c))
+            }
+            Some(Value::Binding { path, .. }) => match self.lookup(path) {
+                Some(Json::Object(m)) => Some(self.json_style(m)),
+                Some(Json::String(s)) => self.color_str(s).map(|c| Style::default().fg(c)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// One styled-run spec → a `Span`. Maps take `{text, color,
+    /// background, weight, italic, underline, dim, reverse, blink,
+    /// crossed}` over `base`. Any other value becomes plain text.
+    fn span_of(&self, v: &Value, base: Style) -> Option<Span<'static>> {
+        match v {
+            Value::Map(entries) => {
+                let text = entries
+                    .iter()
+                    .find(|(k, _)| k == "text")
+                    .map(|(_, v)| self.text_of(v))
+                    .unwrap_or_default();
+                Some(Span::styled(text, base.patch(self.entries_style(entries))))
+            }
+            other => {
+                let t = self.text_of(other);
+                if t.is_empty() {
+                    None
+                } else {
+                    Some(Span::styled(t, base))
+                }
+            }
+        }
+    }
+
+    /// The bound-JSON variant of `span_of` — objects use the same keys.
+    fn span_json(&self, j: &Json, base: Style) -> Option<Span<'static>> {
+        match j {
+            Json::Object(m) => {
+                let text = m.get("text").and_then(Json::as_str).unwrap_or_default();
+                Some(Span::styled(
+                    text.to_string(),
+                    base.patch(self.json_style(m)),
+                ))
+            }
+            Json::String(s) if !s.is_empty() => Some(Span::styled(s.clone(), base)),
+            Json::Number(n) => Some(Span::styled(n.to_string(), base)),
+            _ => None,
+        }
+    }
+
+    /// One span onto the current line. Newlines in `text` split it into
+    /// successive `Line`s so wrapped runs keep their style.
+    fn push_span(
+        lines: &mut Vec<Line<'static>>,
+        cur: &mut Vec<Span<'static>>,
+        text: &str,
+        style: Style,
+    ) {
+        for (i, part) in text.split('\n').enumerate() {
+            if i > 0 {
+                lines.push(Line::from(std::mem::take(cur)));
+            }
+            if !part.is_empty() {
+                cur.push(Span::styled(part.to_string(), style));
+            }
+        }
+    }
+
+    /// `spans:`-style props → `Line`s. A `list` holds span maps for one
+    /// line. A nested list is a whole line of spans. A bound JSON array
+    /// resolves the same way. Empty when the prop is absent.
+    fn span_lines(&self, node: &Node, name: &str, base: Style) -> Vec<Line<'static>> {
+        match node.props.iter().find(|(k, _)| k == name).map(|(_, v)| v) {
+            Some(Value::List(items)) => self.lines_from(items, base),
+            Some(Value::Binding { path, .. }) => self
+                .lookup(path)
+                .and_then(Json::as_array)
+                .map(|items| self.lines_from_json(items, base))
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn lines_from(&self, items: &[Value], base: Style) -> Vec<Line<'static>> {
+        let (mut lines, mut cur) = (Vec::new(), Vec::new());
+        for v in items {
+            if let Value::List(inner) = v {
+                lines.push(Line::from(std::mem::take(&mut cur)));
+                for s in inner.iter().filter_map(|v| self.span_of(v, base)) {
+                    Self::push_span(&mut lines, &mut cur, &s.content, s.style);
+                }
+                lines.push(Line::from(std::mem::take(&mut cur)));
+            } else if let Some(s) = self.span_of(v, base) {
+                Self::push_span(&mut lines, &mut cur, &s.content, s.style);
+            }
+        }
+        if !cur.is_empty() {
+            lines.push(Line::from(cur));
+        }
+        lines
+    }
+
+    fn lines_from_json(&self, items: &[Json], base: Style) -> Vec<Line<'static>> {
+        let (mut lines, mut cur) = (Vec::new(), Vec::new());
+        for j in items {
+            if let Json::Array(inner) = j {
+                lines.push(Line::from(std::mem::take(&mut cur)));
+                for s in inner.iter().filter_map(|j| self.span_json(j, base)) {
+                    Self::push_span(&mut lines, &mut cur, &s.content, s.style);
+                }
+                lines.push(Line::from(std::mem::take(&mut cur)));
+            } else if let Some(s) = self.span_json(j, base) {
+                Self::push_span(&mut lines, &mut cur, &s.content, s.style);
+            }
+        }
+        if !cur.is_empty() {
+            lines.push(Line::from(cur));
+        }
+        lines
+    }
+
     /// `border-color` from `style:` — blocks apply it to `border_style`.
     fn border_color(&self, node: &Node) -> Option<Color> {
         node.style
@@ -2613,19 +2809,75 @@ impl ForgeView {
             );
             return;
         }
+        // `cursor: $path` — the doc places the frame cursor through a
+        // bound `{x, y, show}` object (element-relative cells). The last
+        // bound node wins. `show: false` keeps the cursor hidden.
+        if let Some(Value::Binding { path: cp, .. }) = node
+            .props
+            .iter()
+            .find(|(k, _)| k == "cursor")
+            .map(|(_, v)| v)
+            && Self::is_bound(cp)
+            && let Some(j) = self.lookup(cp).cloned()
+        {
+            let (mut cx, mut cy, mut show) = (0u64, 0u64, true);
+            match &j {
+                Json::Object(m) => {
+                    cx = m.get("x").and_then(Json::as_u64).unwrap_or(0);
+                    cy = m.get("y").and_then(Json::as_u64).unwrap_or(0);
+                    show = m.get("show").map(json_truthy).unwrap_or(true);
+                }
+                Json::Array(a) => {
+                    cx = a.first().and_then(Json::as_u64).unwrap_or(0);
+                    cy = a.get(1).and_then(Json::as_u64).unwrap_or(0);
+                    show = a.get(2).map(json_truthy).unwrap_or(true);
+                }
+                _ => {}
+            }
+            if show {
+                frame.set_cursor_position(Position::new(
+                    area.x.saturating_add(cx.min(u16::MAX as u64) as u16),
+                    area.y.saturating_add(cy.min(u16::MAX as u64) as u16),
+                ));
+            }
+        }
         match node.element.name.as_str() {
             "VStack" => self.render_children(node, path, area, frame, Direction::Vertical),
             "HStack" => self.render_children(node, path, area, frame, Direction::Horizontal),
             "Block" | "Paper" | "Card" => {
                 let title = self.prop_text(node, "title");
-                let mut block = Block::default()
-                    .borders(Borders::ALL)
-                    .border_type(BorderType::Rounded);
+                // `border-type` picks the border glyph set — `plain`/
+                // `square` is the square look acpilot's sidebar uses.
+                // Rounded stays the default.
+                let btype = match self.prop_text(node, "border-type").as_str() {
+                    "plain" | "square" => BorderType::Plain,
+                    "thick" => BorderType::Thick,
+                    "double" => BorderType::Double,
+                    "quadrant-inside" => BorderType::QuadrantInside,
+                    "quadrant-outside" => BorderType::QuadrantOutside,
+                    _ => BorderType::Rounded,
+                };
+                // `borders: false` hides the frame — the bool prop was
+                // cataloged already but never read.
+                let sides = if self.boolean(node, "borders", true) {
+                    Borders::ALL
+                } else {
+                    Borders::NONE
+                };
+                let mut block = Block::default().borders(sides).border_type(btype);
                 if let Some(c) = self.border_color(node) {
                     block = block.border_style(c);
                 }
-                if !title.is_empty() {
-                    block = block.title(title);
+                // `title-spans:` wins over `title` — the span-map format
+                // styles each run. `title-style` styles a plain title.
+                let title_spans = self.span_lines(node, "title-spans", Style::default());
+                if let Some(line) = title_spans.into_iter().next() {
+                    block = block.title(line);
+                } else if !title.is_empty() {
+                    block = block.title(match self.prop_style(node, "title-style") {
+                        Some(s) => Line::from(Span::styled(title, s)),
+                        None => Line::from(title),
+                    });
                 }
                 let inner = block.inner(area);
                 frame.render_widget(block, area);
@@ -2646,9 +2898,46 @@ impl ForgeView {
                 if node.element.name == "Title" {
                     style = style.add_modifier(Modifier::BOLD);
                 }
-                let mut p = Paragraph::new(Line::from(Span::styled(self.node_text(node), style)));
+                // `spans:` — a list of `{text, color, ...}` maps or a
+                // bound JSON array — styles each run. Newlines split
+                // lines. A nested list is a whole line of spans.
+                let spans = self.span_lines(node, "spans", style);
+                let mut p = if spans.is_empty() {
+                    Paragraph::new(Line::from(Span::styled(self.node_text(node), style)))
+                } else {
+                    Paragraph::new(spans.clone()).style(style)
+                };
+                // `trim: false` keeps leading whitespace on wrapped
+                // lines — code-adjacent text needs it.
                 if self.prop_text(node, "wrap") != "false" {
-                    p = p.wrap(Wrap { trim: true });
+                    p = p.wrap(Wrap {
+                        trim: self.prop_text(node, "trim") != "false",
+                    });
+                }
+                // `offset` — first drawn row. Bound, it takes focus for
+                // arrow/PageUp/PageDown scroll like `Log`.
+                let off = self.num(node, "offset", 0.0).max(0.0) as u16;
+                if let Some(path) = Self::binding_of(node, "offset") {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::Scroll, calls, area));
+                    let total = if spans.is_empty() {
+                        self.node_text(node).lines().count()
+                    } else {
+                        spans.len()
+                    };
+                    let last = total.saturating_sub(area.height as usize);
+                    self.scroll_meta.push((
+                        path,
+                        ScrollMeta {
+                            max: last as u64,
+                            horizontal: false,
+                            track: false,
+                        },
+                    ));
+                }
+                if off > 0 {
+                    p = p.scroll((off, 0));
                 }
                 frame.render_widget(p, area);
             }
@@ -2719,32 +3008,73 @@ impl ForgeView {
                     }
                     frame.render_widget(tabs, area);
                 } else {
+                    // `items` — plain text lines, a `list` of span maps
+                    // (one styled row each), or a bound JSON array of
+                    // strings/span objects. Children still give rows.
                     let items: Vec<ListItem> = if node.children.is_empty() {
-                        self.prop_text(node, "items")
-                            .lines()
-                            .map(|l| ListItem::new(l.to_string()))
-                            .collect()
+                        let rows = self.span_lines(node, "items", Style::default());
+                        if rows.is_empty() {
+                            self.prop_text(node, "items")
+                                .lines()
+                                .map(|l| ListItem::new(l.to_string()))
+                                .collect()
+                        } else {
+                            rows.into_iter().map(ListItem::new).collect()
+                        }
                     } else {
                         self.expand_kids(&node.children)
                             .iter()
                             .map(|c| ListItem::new(self.node_text(c)))
                             .collect()
                     };
+                    let rows = items.len();
                     let title = self.prop_text(node, "title");
                     let mut list =
                         List::new(items).block(Block::default().borders(Borders::ALL).title(title));
                     if matches!(node.element.name.as_str(), "Select" | "Menu") {
                         list = list.highlight_symbol("> ");
                     }
-                    if focused {
-                        list = list.highlight_style(
+                    // `selected-style` — a style map for the highlighted
+                    // row. The bold-cyan default applies while focused.
+                    let sel_style = self.prop_style(node, "selected-style");
+                    if focused || sel_style.is_some() {
+                        list = list.highlight_style(sel_style.unwrap_or_else(|| {
                             Style::default()
                                 .fg(Color::Cyan)
-                                .add_modifier(Modifier::BOLD),
-                        );
+                                .add_modifier(Modifier::BOLD)
+                        }));
                     }
                     list = list.style(self.node_style(node));
-                    frame.render_widget(list, area);
+                    // `selected`/`offset` bound → a `ListState` draws the
+                    // selection and holds the scroll offset. `offset`
+                    // adds a scroll focus slot like `Log`.
+                    let has_sel = node.props.iter().any(|(k, _)| k == "selected");
+                    let off_bound = Self::binding_of(node, "offset");
+                    if has_sel || off_bound.is_some() {
+                        let mut state = ListState::default()
+                            .with_offset(self.num(node, "offset", 0.0).max(0.0) as usize);
+                        if has_sel {
+                            state =
+                                state.with_selected(Some(self.num(node, "selected", 0.0) as usize));
+                        }
+                        if let Some(path) = off_bound {
+                            let calls = self.calls_for(node);
+                            self.focusables
+                                .push((path.clone(), FocusKind::Scroll, calls, area));
+                            let inner = area.height.saturating_sub(2) as usize;
+                            self.scroll_meta.push((
+                                path,
+                                ScrollMeta {
+                                    max: rows.saturating_sub(inner) as u64,
+                                    horizontal: false,
+                                    track: false,
+                                },
+                            ));
+                        }
+                        frame.render_stateful_widget(list, area, &mut state);
+                    } else {
+                        frame.render_widget(list, area);
+                    }
                 }
             }
             "Gauge" | "Progress" => {
@@ -5516,6 +5846,134 @@ impl ForgeView {
                     .show_all(self.boolean(node, "full", true));
                 frame.render_widget(w, area);
             }
+            "Diff" => {
+                // Unified-diff view (#204). `patch` renders a unified
+                // diff. `from`/`to` build one through `similar`
+                // (`context` sets the context radius, default 3).
+                // `numbers` (default true) draws old/new line numbers.
+                // A bound `hunk` takes arrow keys to pick a hunk and
+                // fires `select`.
+                let patch = {
+                    let p = self.prop_text(node, "patch");
+                    if p.is_empty() {
+                        let (from, to) = (self.prop_text(node, "from"), self.prop_text(node, "to"));
+                        let ctx = self.num(node, "context", 3.0).max(0.0) as usize;
+                        similar::TextDiff::from_lines(&from, &to)
+                            .unified_diff()
+                            .context_radius(ctx)
+                            .to_string()
+                    } else {
+                        p
+                    }
+                };
+                // Parse into hunks of (kind, old, new, text) rows —
+                // the numbers feed the gutter.
+                let mut head: Vec<String> = Vec::new();
+                let mut hunks: Vec<(String, Vec<DiffRow>)> = Vec::new();
+                let (mut old_no, mut new_no) = (0usize, 0usize);
+                for raw in patch.lines() {
+                    if raw.starts_with("@@") {
+                        let mut parts = raw.split_whitespace();
+                        let o = parts.nth(1).unwrap_or("-1");
+                        let n = parts.next().unwrap_or("+1");
+                        old_no = o[1..]
+                            .split(',')
+                            .next()
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(1);
+                        new_no = n[1..]
+                            .split(',')
+                            .next()
+                            .and_then(|s| s.parse().ok())
+                            .unwrap_or(1);
+                        hunks.push((raw.to_string(), Vec::new()));
+                    } else if let Some((_, rows)) = hunks.last_mut() {
+                        match raw.as_bytes().first().copied() {
+                            Some(b'+') => {
+                                rows.push((b'+', None, Some(new_no), raw[1..].to_string()));
+                                new_no += 1;
+                            }
+                            Some(b'-') => {
+                                rows.push((b'-', Some(old_no), None, raw[1..].to_string()));
+                                old_no += 1;
+                            }
+                            Some(b'\\') => rows.push((b'\\', None, None, raw.to_string())),
+                            _ => {
+                                let text = raw.get(1..).unwrap_or_default().to_string();
+                                rows.push((b' ', Some(old_no), Some(new_no), text));
+                                old_no += 1;
+                                new_no += 1;
+                            }
+                        }
+                    } else {
+                        head.push(raw.to_string());
+                    }
+                }
+                let numbers = self.boolean(node, "numbers", true);
+                let chosen = node
+                    .props
+                    .iter()
+                    .any(|(k, _)| k == "hunk")
+                    .then(|| self.num(node, "hunk", 0.0).max(0.0) as usize);
+                if let Some(path) = Self::binding_of(node, "hunk") {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::Select, calls, area));
+                }
+                let mut lines: Vec<Line> = Vec::new();
+                for h in &head {
+                    lines.push(Line::from(Span::styled(
+                        h.clone(),
+                        Style::default().fg(Color::DarkGray),
+                    )));
+                }
+                for (i, (hdr, rows)) in hunks.iter().enumerate() {
+                    let on = chosen == Some(i);
+                    lines.push(Line::from(Span::styled(
+                        hdr.clone(),
+                        if on {
+                            Style::default()
+                                .fg(Color::Cyan)
+                                .add_modifier(Modifier::REVERSED | Modifier::BOLD)
+                        } else {
+                            Style::default().fg(Color::Cyan)
+                        },
+                    )));
+                    for (kind, old, new, text) in rows {
+                        let mut style = match kind {
+                            b'+' => Style::default().fg(Color::Green).bg(Color::Rgb(8, 48, 8)),
+                            b'-' => Style::default().fg(Color::Red).bg(Color::Rgb(56, 8, 8)),
+                            b'\\' => Style::default().fg(Color::DarkGray),
+                            _ => Style::default(),
+                        };
+                        if on {
+                            style = match kind {
+                                b'+' => style.bg(Color::Rgb(16, 80, 16)),
+                                b'-' => style.bg(Color::Rgb(80, 16, 16)),
+                                b'\\' => style,
+                                _ => style.bg(Color::Rgb(30, 30, 30)),
+                            };
+                        }
+                        let gutter = if numbers {
+                            let o = old.map(|n| n.to_string()).unwrap_or_default();
+                            let n = new.map(|n| n.to_string()).unwrap_or_default();
+                            format!("{o:>4} {n:>4} ")
+                        } else {
+                            String::new()
+                        };
+                        lines.push(Line::from(vec![
+                            Span::styled(gutter, Style::default().fg(Color::DarkGray)),
+                            Span::styled(text.clone(), style),
+                        ]));
+                    }
+                }
+                let mut p = Paragraph::new(lines);
+                let title = self.prop_text(node, "title");
+                if !title.is_empty() {
+                    p = p.block(Block::default().borders(Borders::ALL).title(title));
+                }
+                frame.render_widget(p, area);
+            }
             _ => {
                 frame.render_widget(
                     Paragraph::new(format!("{} — no ratatui renderer", node.element.name))
@@ -5942,6 +6400,10 @@ struct ScrollMeta {
     horizontal: bool,
     track: bool,
 }
+
+/// One parsed diff row — kind byte (`+`/`-`/space/`\\`), old/new line
+/// numbers, and the line text.
+type DiffRow = (u8, Option<usize>, Option<usize>, String);
 
 /// A resolved `on <event>:` call — `(event name, handler name, args)`.
 /// Args resolve at render time, so a fired call sees the document as of
