@@ -182,23 +182,38 @@ the placeholder text.
 | `Viewport3D`, `Bracket`, `Paginator`, `KeyHelp` | their crates request ratatui's default `crossterm` feature |
 | `CodeEditor` | tree-sitter C sources |
 
+## Feature gates
+
+`base-ratatui` ships the pure-ratatui core: containers, `Text`,
+`Block`, `List`, `Table`, the charts and gauges. Every element backed
+by an external crate sits behind a Cargo feature named after that
+crate (#196). The catalog marks it with `feature:`. A doc that names
+a gated element without the feature renders the placeholder, not a
+build error.
+
+`forge skeleton` and `forge build` scan the app's documents for
+element names and write the matching features into the app manifest.
+`ratatui-full` turns everything on — Forge's own apps set it, since
+preview, Studio and the web canvas render arbitrary docs.
+
+Hand-picked example:
+
+```toml
+gpui-forge-runtime = { path = "…", default-features = false,
+    features = ["base-ratatui", "nucleo-matcher", "tui-input"] }
+```
+
 ## License gates
 
 Three widget crates carry licenses that permissive consumers reject.
-`gpui-forge-runtime` gates them off by default (#209). `base-ratatui`
-alone never pulls them, so `cargo deny` sees a clean license tree.
-Enable the features your policy accepts.
+Alias features group them by license (#209) — enable the set your
+policy accepts, or the crate feature directly.
 
 | Feature | Element | Crate | License |
 | --- | --- | --- | --- |
 | `widgets-agpl` | `TextDialog` | `tui-dialog` | AGPL-3.0 |
 | `widgets-gpl` | `Globe` | `tui-globe` | GPL-3.0-or-later |
 | `widgets-source-available` | `Toast` | `ratatui-comfy-toaster` | SA-PS:DA non-commercial |
-
-`ratatui-full` turns all three on. Forge's own apps set it — preview,
-Studio and the web canvas render arbitrary docs. A doc that names a
-gated element without the feature gets the placeholder, not a build
-error.
 
 ## Skipped crates
 

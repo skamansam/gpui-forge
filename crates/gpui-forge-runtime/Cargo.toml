@@ -14,117 +14,115 @@ base-gpui-kit = ["dep:gpui-kit", "dep:gpui-base", "dep:forge-term"]
 base-bezel = ["dep:bezel"]
 base-adabraka = []
 base-guise = ["dep:gpui", "dep:guise-ui"]
-base-ratatui = [
-    "dep:ratatui",
-    "dep:time",
-    "dep:ansi-to-tui",
-    "dep:ratatui-code-editor",
-    "dep:tui-markdown",
-    "dep:similar",
-    "dep:throbber-widgets-tui",
-    "dep:tui-scrollview",
-    "dep:tui-tree-widget",
-    "dep:tui-popup",
-    "dep:tui-widget-list",
-    "dep:tui-nodes",
-    "dep:tui-shimmer",
-    "dep:tui_confirm_dialog",
-    "dep:tachyonfx",
-    "dep:qrcode",
-    "dep:image",
-    "dep:tui-slider",
-    "dep:tui-piechart",
-    "dep:tui-big-text",
-    "dep:ratatui-textarea",
-    "dep:nucleo-matcher",
-    "dep:ratatui-explorer",
-    "dep:tui-skeleton",
-    "dep:tui-overlay",
-    "dep:tui-menu",
-    "dep:ratatui-binary-data-widget",
-    "dep:tui-syntax-highlight",
-    "dep:syntect",
-    "dep:hyperrat",
-    "dep:malevich",
-    "dep:ratatui-widgettable",
-    "dep:tui-input",
-    "dep:ratagrid",
-    "dep:tui-prompts",
-    "dep:crossterm",
-    "dep:ratatui-wireframe",
-    "dep:tui-equalizer",
-    "dep:tui-cards",
-    "dep:ratatui-hypertile",
-    "dep:rataflow",
-    "dep:ratatui-3d",
-    "dep:ratatui-tournament",
-    "dep:edtui",
-    "dep:ratatui-cheese",
-]
+base-ratatui = ["dep:ratatui"]
 # In-process ratatui rendering beside another base (#156): Studio's canvas
 # card drives `render::ratatui::ForgeView` directly — same doc, same module,
 # no preview host. Not a base: `render::ForgeView` stays the active base's.
-ratatui-embed = [
-    "dep:ratatui",
-    "dep:time",
-    "dep:ansi-to-tui",
-    "dep:forge-term",
-    "dep:ratatui-code-editor",
-    "dep:tui-markdown",
-    "dep:similar",
-    "dep:throbber-widgets-tui",
-    "dep:tui-scrollview",
-    "dep:tui-tree-widget",
-    "dep:tui-popup",
-    "dep:tui-widget-list",
-    "dep:tui-nodes",
-    "dep:tui-shimmer",
-    "dep:tui_confirm_dialog",
-    "dep:tachyonfx",
-    "dep:qrcode",
-    "dep:image",
-    "dep:tui-slider",
-    "dep:tui-piechart",
-    "dep:tui-big-text",
-    "dep:ratatui-textarea",
-    "dep:nucleo-matcher",
-    "dep:ratatui-explorer",
-    "dep:tui-skeleton",
-    "dep:tui-overlay",
-    "dep:tui-menu",
-    "dep:ratatui-binary-data-widget",
-    "dep:tui-syntax-highlight",
-    "dep:syntect",
-    "dep:hyperrat",
-    "dep:malevich",
-    "dep:ratatui-widgettable",
-    "dep:tui-input",
-    "dep:ratagrid",
-    "dep:tui-prompts",
-    "dep:crossterm",
-    "dep:ratatui-wireframe",
-    "dep:tui-equalizer",
-    "dep:tui-cards",
-    "dep:ratatui-hypertile",
-    "dep:rataflow",
-    "dep:ratatui-3d",
-    "dep:ratatui-tournament",
-    "dep:edtui",
-    "dep:ratatui-cheese",
-]
+ratatui-embed = ["dep:ratatui", "ratatui-full", "dep:forge-term"]
+# Element features — one per optional widget dep (#196). `base-ratatui`
+# ships the pure-ratatui core only. A doc's elements pull the crates they
+# need. `forge skeleton` and `forge build` emit this list from the doc's
+# element names. A gated element renders as the placeholder.
+ansi-to-tui = ["dep:ansi-to-tui"]
+crossterm = ["dep:crossterm"]
+edtui = ["dep:edtui", "crossterm"]
+hyperrat = ["dep:hyperrat"]
+image = ["dep:image"]
+malevich = ["dep:malevich"]
+nucleo-matcher = ["dep:nucleo-matcher"]
+qrcode = ["dep:qrcode"]
+rataflow = ["dep:rataflow"]
+ratagrid = ["dep:ratagrid", "crossterm"]
+ratatui-3d = ["dep:ratatui-3d"]
+ratatui-binary-data-widget = ["dep:ratatui-binary-data-widget"]
+ratatui-cheese = ["dep:ratatui-cheese"]
+ratatui-code-editor = ["dep:ratatui-code-editor"]
+ratatui-comfy-toaster = ["dep:ratatui-comfy-toaster"]
+ratatui-explorer = ["dep:ratatui-explorer"]
+ratatui-hypertile = ["dep:ratatui-hypertile"]
+ratatui-textarea = ["dep:ratatui-textarea"]
+ratatui-tournament = ["dep:ratatui-tournament"]
+ratatui-widgettable = ["dep:ratatui-widgettable"]
+ratatui-wireframe = ["dep:ratatui-wireframe"]
+similar = ["dep:similar"]
+tachyonfx = ["dep:tachyonfx"]
+throbber-widgets-tui = ["dep:throbber-widgets-tui"]
+time = ["dep:time"]
+tui-big-text = ["dep:tui-big-text"]
+tui-cards = ["dep:tui-cards"]
+tui-dialog = ["dep:tui-dialog", "crossterm"]
+tui-equalizer = ["dep:tui-equalizer"]
+tui-globe = ["dep:tui-globe"]
+tui-input = ["dep:tui-input"]
+tui-markdown = ["dep:tui-markdown"]
+tui-menu = ["dep:tui-menu"]
+tui-nodes = ["dep:tui-nodes"]
+tui-overlay = ["dep:tui-overlay"]
+tui-piechart = ["dep:tui-piechart"]
+tui-popup = ["dep:tui-popup"]
+tui-prompts = ["dep:tui-prompts", "crossterm"]
+tui-scrollview = ["dep:tui-scrollview"]
+tui-shimmer = ["dep:tui-shimmer"]
+tui-skeleton = ["dep:tui-skeleton"]
+tui-slider = ["dep:tui-slider"]
+tui-syntax-highlight = ["dep:tui-syntax-highlight", "dep:syntect"]
+tui-tree-widget = ["dep:tui-tree-widget"]
+tui-widget-list = ["dep:tui-widget-list"]
+tui_confirm_dialog = ["dep:tui_confirm_dialog"]
 # License-visible opt-ins (#209). Three widget deps carry licenses that
-# permissive consumers reject — `base-ratatui` leaves them off so a
-# `cargo deny` gate sees a clean tree. Enable the licenses you accept:
-# a gated element renders as the unknown-element placeholder.
-widgets-agpl = ["dep:tui-dialog"]
-widgets-gpl = ["dep:tui-globe"]
-widgets-source-available = ["dep:ratatui-comfy-toaster"]
+# permissive consumers reject — a `cargo deny` gate sees a clean tree.
+# Enable the licenses you accept.
+widgets-agpl = ["tui-dialog"]
+widgets-gpl = ["tui-globe"]
+widgets-source-available = ["ratatui-comfy-toaster"]
 # Forge's own apps take every widget — previews and the web canvas
 # render arbitrary docs. Consumers pick features per license policy.
 ratatui-full = [
-    "widgets-agpl",
-    "widgets-gpl",
-    "widgets-source-available",
+    "ansi-to-tui",
+    "edtui",
+    "hyperrat",
+    "image",
+    "malevich",
+    "nucleo-matcher",
+    "qrcode",
+    "rataflow",
+    "ratagrid",
+    "ratatui-3d",
+    "ratatui-binary-data-widget",
+    "ratatui-cheese",
+    "ratatui-code-editor",
+    "ratatui-comfy-toaster",
+    "ratatui-explorer",
+    "ratatui-hypertile",
+    "ratatui-textarea",
+    "ratatui-tournament",
+    "ratatui-widgettable",
+    "ratatui-wireframe",
+    "similar",
+    "tachyonfx",
+    "throbber-widgets-tui",
+    "time",
+    "tui-big-text",
+    "tui-cards",
+    "tui-dialog",
+    "tui-equalizer",
+    "tui-globe",
+    "tui-input",
+    "tui-markdown",
+    "tui-menu",
+    "tui-nodes",
+    "tui-overlay",
+    "tui-piechart",
+    "tui-popup",
+    "tui-prompts",
+    "tui-scrollview",
+    "tui-shimmer",
+    "tui-skeleton",
+    "tui-slider",
+    "tui-syntax-highlight",
+    "tui-tree-widget",
+    "tui-widget-list",
+    "tui_confirm_dialog",
 ]
 base-iced = ["dep:iced"]
 

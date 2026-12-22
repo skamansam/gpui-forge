@@ -49,6 +49,10 @@ pub struct ElementDef {
     /// foreign base declares its own analogue so structure/DnD work in the
     /// Studio canvas. Unset = render as a labeled box.
     pub canvas: Option<CanvasMap>,
+    /// The runtime Cargo feature that backs this element (#196). `forge
+    /// build`/`forge skeleton` collect it into the app manifest so a doc
+    /// compiles only the widget deps it names. Unset = always available.
+    pub feature: Option<String>,
     pub props: Vec<PropDef>,
     pub events: Vec<EventDef>,
     pub children: Children,
@@ -339,6 +343,7 @@ impl Loader {
             icon: None,
             group: None,
             canvas: None,
+            feature: None,
             props: Vec::new(),
             events: Vec::new(),
             children: Children::None,
@@ -348,6 +353,7 @@ impl Loader {
             match key.text.as_str() {
                 "summary" => element.summary = self.text(val),
                 "component" => element.component = self.text(val),
+                "feature" => element.feature = self.text(val),
                 "icon" => element.icon = self.text(val),
                 "group" => element.group = self.text(val),
                 "canvas" => {
