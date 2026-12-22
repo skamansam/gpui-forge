@@ -32,6 +32,7 @@ use ratatui::buffer::Buffer as TuiBuffer;
 use ratatui::widgets::WidgetRef;
 #[cfg(not(target_arch = "wasm32"))]
 use ratatui_code_editor::editor::Editor as CodeEditorWidget;
+#[cfg(feature = "widgets-source-available")]
 use ratatui_comfy_toaster::{Toast, ToastBorderMode, ToastProgressBarStyle, ToastTitle, ToastType};
 use ratatui_textarea::{Input as TuiInput, Key as TuiKey, TextArea as TuiTextArea};
 // Extension widgets, round three (#204) — all ratatui-core/ratatui-widgets
@@ -206,8 +207,9 @@ pub struct ForgeView {
     /// rebuilds it.
     hypertiles: HashMap<String, (usize, ratatui_hypertile::Hypertile)>,
     /// `doc path → text dialog` — `TextDialog` keeps its in-progress
-    /// input between renders. Native only — the crate needs crossterm.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// input between renders. Native only and AGPL — the crate needs
+    /// crossterm and carries a copyleft license (#209).
+    #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-agpl"))]
     text_dialogs: HashMap<String, tui_dialog::Dialog>,
     /// `doc path → (editor state, key handler)` — `VimEditor` keeps its
     /// buffer, mode and undo history between renders. Native only.
@@ -221,7 +223,7 @@ pub struct ForgeView {
     /// `doc path → (value binding, open binding)` — `TextDialog` binds
     /// two props, so Forge synthesizes its focusable path. Both
     /// resolved paths live here for the key handler.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-agpl"))]
     dialog_meta: HashMap<String, (Option<Path>, Option<Path>)>,
     /// `bound path string → code Editor` — cursor, selection, folds and
     /// scroll persist between renders. Native only — the crate's
@@ -303,13 +305,13 @@ impl ForgeView {
             flows: HashMap::new(),
             flow_sigs: HashMap::new(),
             hypertiles: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-agpl"))]
             text_dialogs: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             vim_editors: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             paginators: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-agpl"))]
             dialog_meta: HashMap::new(),
             #[cfg(not(target_arch = "wasm32"))]
             editors: HashMap::new(),
@@ -1070,6 +1072,7 @@ impl ForgeView {
             Some(FocusKind::Explorer) => self.explorer_key(key),
             Some(FocusKind::Grid) => self.grid_key(key),
             Some(FocusKind::Prompt) => self.prompt_key(key),
+            #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-agpl"))]
             Some(FocusKind::TextDialog) => self.text_dialog_key(key),
             Some(FocusKind::VimEditor) => self.vim_key(key),
             Some(FocusKind::Pager) => self.pager_key(key),
@@ -1391,7 +1394,7 @@ impl ForgeView {
     /// `TextDialog` keys → `tui-dialog`'s `key_action`. Enter submits —
     /// it writes `value`, closes `open` and fires `submit`. Esc clears
     /// the draft, closes `open` and fires `abort`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-agpl"))]
     fn text_dialog_key(&mut self, key: &str) {
         use crossterm::event::KeyCode;
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
@@ -3953,6 +3956,7 @@ impl ForgeView {
                     }
                 }
             }
+            #[cfg(feature = "widgets-source-available")]
             "Toast" => {
                 // ratatui-toaster's card — a bordered message tinted by
                 // `type` (info/success/warning/error).
@@ -4431,7 +4435,7 @@ impl ForgeView {
                 }
                 frame.render_widget(builder.build(), area);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-gpl"))]
             "Globe" => {
                 // tui-globe — an embedded coastline mesh under a camera.
                 // A bound `yaw` rotates it like a slider (-180..180).
@@ -5683,7 +5687,7 @@ impl ForgeView {
                     frame.render_widget(w, inner);
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "widgets-agpl"))]
             "TextDialog" => {
                 // tui-dialog — a text-entry box. `open` gates it. Typing
                 // edits the draft, Enter submits it into `value` and

@@ -182,6 +182,24 @@ the placeholder text.
 | `Viewport3D`, `Bracket`, `Paginator`, `KeyHelp` | their crates request ratatui's default `crossterm` feature |
 | `CodeEditor` | tree-sitter C sources |
 
+## License gates
+
+Three widget crates carry licenses that permissive consumers reject.
+`gpui-forge-runtime` gates them off by default (#209). `base-ratatui`
+alone never pulls them, so `cargo deny` sees a clean license tree.
+Enable the features your policy accepts.
+
+| Feature | Element | Crate | License |
+| --- | --- | --- | --- |
+| `widgets-agpl` | `TextDialog` | `tui-dialog` | AGPL-3.0 |
+| `widgets-gpl` | `Globe` | `tui-globe` | GPL-3.0-or-later |
+| `widgets-source-available` | `Toast` | `ratatui-comfy-toaster` | SA-PS:DA non-commercial |
+
+`ratatui-full` turns all three on. Forge's own apps set it — preview,
+Studio and the web canvas render arbitrary docs. A doc that names a
+gated element without the feature gets the placeholder, not a build
+error.
+
 ## Skipped crates
 
 Reviewed during the awesome-ratatui sweep and deliberately not wrapped.

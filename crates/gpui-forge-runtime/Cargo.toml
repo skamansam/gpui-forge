@@ -24,7 +24,6 @@ base-ratatui = [
     "dep:throbber-widgets-tui",
     "dep:tui-scrollview",
     "dep:tui-tree-widget",
-    "dep:ratatui-comfy-toaster",
     "dep:tui-popup",
     "dep:tui-widget-list",
     "dep:tui-nodes",
@@ -36,7 +35,6 @@ base-ratatui = [
     "dep:tui-slider",
     "dep:tui-piechart",
     "dep:tui-big-text",
-    "dep:tui-globe",
     "dep:ratatui-textarea",
     "dep:nucleo-matcher",
     "dep:ratatui-explorer",
@@ -60,7 +58,6 @@ base-ratatui = [
     "dep:rataflow",
     "dep:ratatui-3d",
     "dep:ratatui-tournament",
-    "dep:tui-dialog",
     "dep:edtui",
     "dep:ratatui-cheese",
 ]
@@ -78,7 +75,6 @@ ratatui-embed = [
     "dep:throbber-widgets-tui",
     "dep:tui-scrollview",
     "dep:tui-tree-widget",
-    "dep:ratatui-comfy-toaster",
     "dep:tui-popup",
     "dep:tui-widget-list",
     "dep:tui-nodes",
@@ -90,7 +86,6 @@ ratatui-embed = [
     "dep:tui-slider",
     "dep:tui-piechart",
     "dep:tui-big-text",
-    "dep:tui-globe",
     "dep:ratatui-textarea",
     "dep:nucleo-matcher",
     "dep:ratatui-explorer",
@@ -114,9 +109,22 @@ ratatui-embed = [
     "dep:rataflow",
     "dep:ratatui-3d",
     "dep:ratatui-tournament",
-    "dep:tui-dialog",
     "dep:edtui",
     "dep:ratatui-cheese",
+]
+# License-visible opt-ins (#209). Three widget deps carry licenses that
+# permissive consumers reject — `base-ratatui` leaves them off so a
+# `cargo deny` gate sees a clean tree. Enable the licenses you accept:
+# a gated element renders as the unknown-element placeholder.
+widgets-agpl = ["dep:tui-dialog"]
+widgets-gpl = ["dep:tui-globe"]
+widgets-source-available = ["dep:ratatui-comfy-toaster"]
+# Forge's own apps take every widget — previews and the web canvas
+# render arbitrary docs. Consumers pick features per license policy.
+ratatui-full = [
+    "widgets-agpl",
+    "widgets-gpl",
+    "widgets-source-available",
 ]
 base-iced = ["dep:iced"]
 

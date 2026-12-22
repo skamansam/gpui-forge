@@ -58,7 +58,7 @@ base-guise = [
     "forge-lib-guise/symbols",
 ]
 base-bezel = ["dep:bezel", "gpui-forge-runtime/base-bezel"]
-base-ratatui = ["dep:ratatui", "dep:crossterm", "dep:forge-term", "gpui-forge-runtime/base-ratatui"]
+base-ratatui = ["dep:ratatui", "dep:crossterm", "dep:forge-term", "gpui-forge-runtime/base-ratatui", "gpui-forge-runtime/ratatui-full"]
 base-iced = ["dep:iced", "gpui-forge-runtime/base-iced"]
 
 [dependencies]

@@ -27,7 +27,7 @@ base-gpui-kit = [
     "dep:forge-lib-adabraka",
 ]
 base-iced = ["dep:iced", "gpui-forge-runtime/base-iced"]
-base-ratatui = ["dep:ratatui", "gpui-forge-runtime/base-ratatui"]
+base-ratatui = ["dep:ratatui", "gpui-forge-runtime/base-ratatui", "gpui-forge-runtime/ratatui-full"]
 base-bezel = ["dep:bezel", "dep:gpui-web", "gpui-forge-runtime/base-bezel"]
 
 [dependencies]
