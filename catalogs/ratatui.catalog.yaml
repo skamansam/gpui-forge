@@ -1280,3 +1280,227 @@ elements:
       submit:
       abort:
       change:
+
+  Wireframe:
+    icon: rotate-3d
+    group: Display
+    summary: Rotating wireframe mesh — `model` picks the shape.
+    component: ratatui_wireframe::WireframeWidget
+    canvas: Canvas
+    children: none
+    props:
+      model:
+        type: enum
+        values: [cube, tetrahedron, octahedron]
+        default: cube
+      pitch:
+        type: number
+        summary: View pitch in degrees.
+      yaw:
+        type: number
+        summary: View yaw in degrees — bind it and arrows rotate.
+      roll:
+        type: number
+        summary: View roll in degrees.
+      title: string
+
+  Equalizer:
+    icon: bar-chart-3
+    group: Data
+    summary: Vertical level bars — `data` lists the band levels.
+    component: tui_equalizer::Equalizer
+    canvas: BarChart
+    children: none
+    props:
+      data:
+        type: string
+        summary: Comma-separated band levels between 0 and 1.
+      brightness:
+        type: number
+        default: 1
+        summary: Level multiplier.
+
+  PlayingCard:
+    icon: club
+    group: Display
+    summary: Playing card face — `rank` and `suit` pick the card.
+    component: tui_cards::Card
+    canvas: Card
+    children: none
+    props:
+      rank:
+        type: string
+        summary: Card rank — a name like `ace` or `king`, or 2–10.
+      suit:
+        type: enum
+        values: [spades, hearts, diamonds, clubs]
+        default: spades
+
+  Hypertile:
+    icon: layout-grid
+    group: Layout
+    summary: Tiling panes — children fill panes, arrows move focus.
+    component: ratatui_hypertile::Hypertile
+    canvas: HStack
+    children: any
+    props:
+      gap:
+        type: number
+        default: 0
+        summary: Cells between panes.
+      selected:
+        type: number
+        summary: Focused pane index — bind it to read the pick.
+    events:
+      change:
+
+  Flow:
+    icon: workflow
+    group: Data
+    summary: Interactive node graph — arrows pan, Enter selects a node.
+    component: rataflow::Flow
+    canvas: Canvas
+    children: none
+    props:
+      edges:
+        type: string
+        summary: Newline-separated `a>b` node links.
+      direction:
+        type: enum
+        values: [vertical, horizontal]
+        default: vertical
+      selected:
+        type: string
+        summary: Highlighted node id — bind it to read the pick.
+    events:
+      select:
+
+  Viewport3D:
+    icon: orbit
+    group: Display
+    summary: Shaded 3D viewport — `shape` picks the mesh. Native only.
+    component: ratatui_3d::Viewport3DStatic
+    canvas: Canvas
+    children: none
+    props:
+      shape:
+        type: enum
+        values: [cube, sphere, plane]
+        default: cube
+      mode:
+        type: enum
+        values: [halfblock, braille, ascii]
+        default: halfblock
+        summary: Raster mode for the rendered surface.
+      yaw:
+        type: number
+        summary: Camera yaw in degrees — bind it and arrows orbit.
+      pitch:
+        type: number
+        summary: Camera pitch in degrees.
+      distance:
+        type: number
+        default: 5
+        summary: Camera distance from the origin.
+      title: string
+
+  Bracket:
+    icon: trophy
+    group: Data
+    summary: Elimination bracket — `matches` lists the rounds. Native only.
+    component: ratatui_tournament::TournamentBracket
+    canvas: Tree
+    children: none
+    props:
+      matches:
+        type: string
+        summary: '`stage|label|home|away|score|winner` rows, one per line.'
+      title: string
+
+  TextDialog:
+    icon: text-cursor-input
+    group: Input
+    summary: Text-entry dialog — `open` gates it, Enter submits. Native only.
+    component: tui_dialog::Dialog
+    canvas: Input
+    children: none
+    props:
+      open:
+        type: bool
+        summary: Show the box — bind it to track Esc or Enter closing.
+      title: string
+      title-bottom:
+        type: string
+        summary: Bottom-frame label — a hint like `Enter submits`.
+      value:
+        type: string
+        summary: Submitted text — bind it to read the answer.
+    events:
+      submit:
+      abort:
+
+  VimEditor:
+    icon: keyboard
+    group: Input
+    summary: Modal text editor — `mode` picks vim or emacs keys. Native only.
+    component: edtui::EditorView
+    canvas: TextArea
+    children: none
+    props:
+      text:
+        type: string
+        summary: Initial buffer — one line per document line.
+      mode:
+        type: enum
+        values: [vim, emacs]
+        default: vim
+      numbers:
+        type: bool
+        default: false
+        summary: Draw a line-number gutter.
+      title: string
+      value:
+        type: string
+        summary: Buffer text — bind it to seed or read edits.
+    events:
+      change:
+
+  Paginator:
+    icon: ellipsis
+    group: Input
+    summary: Page control — dots or `2/10` numerals, arrows move. Native only.
+    component: ratatui_cheese::paginator::Paginator
+    canvas: Tabs
+    children: none
+    props:
+      total:
+        type: number
+        summary: Total item count — pages divide it by `per-page`.
+      per-page:
+        type: number
+        default: 10
+      mode:
+        type: enum
+        values: [dots, arabic]
+        default: dots
+      page:
+        type: number
+        summary: Current page index — bind it and arrows move it.
+    events:
+      change:
+
+  KeyHelp:
+    icon: help-circle
+    group: Display
+    summary: 'Shortcut help bar — `bindings` lists `key: description` lines. Native only.'
+    component: ratatui_cheese::help::Help
+    canvas: Box
+    children: none
+    props:
+      bindings:
+        type: string
+        summary: '`key: description` lines — a blank line starts a group.'
+      full:
+        type: bool
+        default: true
+        summary: Show every group instead of one row.
