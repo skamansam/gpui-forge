@@ -33,8 +33,9 @@ focusable. `Tab`/`Shift-Tab` cycles focusables in document order.
 
 | Prop pattern | Input contract |
 | --- | --- |
-| `value: $x` | `Input` types into `$x`. `Slider` steps or clicks `$x`. `Globe` rotates `$x` as `yaw` |
-| `selected: $i` | `Select`/`Tabs`/`Menu`/`WidgetList` arrows and clicks write the index. `Tree` writes the identifier path |
+| `value: $x` | `Input` types into `$x`. `Slider` steps or clicks `$x`. `Globe` rotates `$x` as `yaw`. `Prompt` writes the answer text |
+| `selected: $i` | `Select`/`Tabs`/`Menu`/`WidgetList`/`WidgetTable`/`DataGrid` write the index. `Tree` writes the identifier path. `Picker` writes the item text. `MenuBar` writes the item `data`. `FileTree` writes the file path. `HexView` writes the byte address |
+| `query: $q` | `Picker`/`DataGrid` write the filter text |
 | `checked: $b` | `Checkbox`/`Switch` toggles `$b` |
 | `offset: $n`, `position: $n` | Scroll zones. Wheel, arrows and track clicks write the offset |
 | `choice: $s` | `Dialog` writes `"yes"` or `"no"` on commit |
@@ -56,7 +57,7 @@ These map to `ratatui::widgets` or wrap them with Forge props.
 | `Table` | `ratatui::widgets::Table` | `columns`, `rows` |
 | `Tabs` | `ratatui::widgets::Tabs` | `items`, `selected` |
 | `Select`, `Menu` | `List` variants | `items`, `selected` |
-| `Input`, `TextInput` | `Paragraph` + cursor | bound `value`, `placeholder` |
+| `Input`, `TextInput` | [tui-input](https://crates.io/crates/tui-input) | Readline keys — word jumps, kills, yanks. Bound `value`, `placeholder` |
 | `Button` | styled `Paragraph` | `on click:` |
 | `Checkbox`, `Switch` | styled `Paragraph` | bound `checked` |
 | `BarChart` | `ratatui::widgets::BarChart` | `data`, `labels`, `bar_width`, `max` |
@@ -87,7 +88,10 @@ Layout and text helpers the core set lacks.
 
 | Element | Crate | Notes |
 | --- | --- | --- |
-| `Markdown` | [ratatui-markdown](https://crates.io/crates/ratatui-markdown) | Native-only. Bound `offset` scrolls. `width` sets wrap |
+| `Markdown` | [tui-markdown](https://crates.io/crates/tui-markdown) | Bound `offset` scrolls. `width` caps rendered table width |
+| `Code` | [tui-syntax-highlight](https://crates.io/crates/tui-syntax-highlight) | Syntect highlight. `language`, `theme`, `numbers`, `highlight` range. Bound `offset` scrolls |
+| `Skeleton` | [tui-skeleton](https://crates.io/crates/tui-skeleton) | Loading placeholder. `kind` picks the shape, `mode` the shimmer. Bind `elapsed` ms to animate |
+| `Link` | [hyperrat](https://crates.io/crates/hyperrat) | Styled link. `on click:` handles the action |
 | `AnsiText` | [ansi-to-tui](https://crates.io/crates/ansi-to-tui) | ANSI escapes become styled spans |
 | `Terminal` | ansi-to-tui + `TestBackend` | Paints an ANSI screen as a bordered cell grid. Bound `offset` reads scrollback |
 | `CodeEditor` | [ratatui-code-editor](https://crates.io/crates/ratatui-code-editor) | Native-only. `language` picks the grammar. `original` shows a diff. `folding` and bound `offset`. A bound `text` makes it editable — cursor, `Shift-<arrow>` selection, `Ctrl-z`/`Ctrl-y` and `change` on every edit |
@@ -107,13 +111,24 @@ Layout and text helpers the core set lacks.
 | `Nodes` | [tui-nodes](https://crates.io/crates/tui-nodes) | `GraphNode` children auto-place. `edges: "0.0>1.0"` wires ports. `lines` picks the edge style |
 | `GraphNode` | child of `Nodes` | One box. `width`/`height` in cells |
 | `PieChart` | [tui-piechart](https://crates.io/crates/tui-piechart) | Native-only. `data`/`labels`. `hole` 0..0.9 makes a donut. `legend`/`legend-position` |
+| `Picker` | [nucleo-matcher](https://crates.io/crates/nucleo-matcher) | Fuzzy pick list. `items` or item children. Bound `query` filters, bound `selected` reads the choice. Enter fires `choose` |
+| `DataGrid` | [ratagrid](https://crates.io/crates/ratagrid) | Native-only. `columns`/`rows` in `a|b` text. Sortable headers, bound `query` filter, `page-size` paging. Bound `selected` |
+| `WidgetTable` | [ratatui-widgettable](https://crates.io/crates/ratatui-widgettable) | `WidgetRow` children hold any element per cell. `widths` sizes columns. Bound `selected` |
+| `WidgetRow` | child of `WidgetTable` | One row — children are its cells. `height` in cells |
+| `Plot` | [malevich](https://crates.io/crates/malevich) | Text-cell plot. `kind` picks line, scatter, bars, stairs, hist, ecdf, heatmap or boxplot |
+| `FileTree` | [ratatui-explorer](https://crates.io/crates/ratatui-explorer) | Native-only. File explorer rooted at `cwd`. `show-hidden` toggles dotfiles. Bound `selected` reads the path |
+| `HexView` | [ratatui-binary-data-widget](https://crates.io/crates/ratatui-binary-data-widget) | Hex editor over `data` hex or a `src` file. Bound `selected` is the byte address |
 
 ## Extension widgets — overlays and input
 
 | Element | Crate | Notes |
 | --- | --- | --- |
 | `Popup` | [tui-popup](https://crates.io/crates/tui-popup) | Children float centered in a bordered surface. `width`/`height` size the body |
-| `Toast` | [ratatui-toaster](https://crates.io/crates/ratatui-toaster) | Bordered card. `type` tints (info/success/warning/error) |
+| `Toast` | [ratatui-comfy-toaster](https://crates.io/crates/ratatui-comfy-toaster) | Bordered card. `type` tints (info/success/warning/error). `progress` 0..100 draws a bar |
+| `Overlay`, `Drawer`, `Modal` | [tui-overlay](https://crates.io/crates/tui-overlay) | Anchored layer over the area. `open` gates it. `anchor`/`slide`/`width`/`height` place it. `backdrop` dims. `Drawer` slides from the left, `Modal` centers |
+| `MenuBar` | [tui-menu](https://crates.io/crates/tui-menu) | `MenuGroup`/`MenuItem` children build the bar. Bound `selected` reads the item `data` |
+| `MenuGroup`, `MenuItem` | tui-menu items | `MenuGroup` nests. `MenuItem`'s `data` is the pick value |
+| `Prompt` | [tui-prompts](https://crates.io/crates/tui-prompts) | Native-only. Inquirer-style prompt. `kind` picks text, password or select. `submit`/`abort`/`change` events |
 | `Dialog` | [`tui_confirm_dialog`](https://crates.io/crates/tui_confirm_dialog) | `open` shows the centered box. `choice` binds the answer. `yes-label`/`no-label` take `"(Y)es"` markup |
 | `Slider` | [tui-slider](https://crates.io/crates/tui-slider) | Native-only. Bound `value`. `min`/`max`/`step`. `orientation`, `label`, `show-value` |
 | `ScrollView` | [tui-scrollview](https://crates.io/crates/tui-scrollview) | Children render into a virtual `width`x`height` buffer. Bound `offset` scrolls. `scrollbars` |
@@ -128,16 +143,16 @@ render, so `progress` maps deterministically to a frame of the effect.
 
 ## Native-only widgets
 
-Four widgets pull `crossterm` as a required dep, which has no wasm32
-build. `CodeEditor` compiles tree-sitter C grammars and `Markdown`
-enables ratatui's crossterm backend. On the WASM canvas these arms fall
-through to the placeholder text.
+Seven widgets pull `crossterm` as a required dep, which has no wasm32
+build. `CodeEditor` compiles tree-sitter C grammars. On the WASM canvas
+these arms fall through to the placeholder text.
 
 | Element | Reason |
 | --- | --- |
 | `Slider`, `PieChart`, `BigText`, `Globe` | required `crossterm` dep |
+| `DataGrid`, `Prompt` | required `crossterm` dep — keys arrive as `KeyEvent`s |
+| `FileTree` | `ratatui-explorer` requests ratatui's default `crossterm` feature |
 | `CodeEditor` | tree-sitter C sources |
-| `Markdown` | ratatui's default `crossterm` feature |
 
 ## Skipped crates
 
@@ -150,3 +165,11 @@ Reviewed during the awesome-ratatui sweep and deliberately not wrapped.
 | `term-maths` | Pulls a LaTeX parser for a niche surface |
 | `ratatui-image`, `ratatui-splash-screen` | Sixel/kitty stacks are dead code on a cell grid. Native `Image` covers it |
 | `ratzilla` | A different web story than `forge-web-canvas` |
+| `nucleo-picker` | Its session API needs `Instant::now()`, which panics on wasm32. `Picker` wraps the inner `nucleo-matcher` scorer instead |
+| `tui-logger` | Consumes `log`-facade records, not document props — bad fit for docs |
+| `tui-term` | A real PTY emulator. Overlaps `forge-term`, which Forge already owns |
+| `rat-widget` | Native-only event model that would fight Forge's key dispatch. Worth its own experiment |
+| `tui-qrcode`, `tui-scrollbar`, `tui-tabs`, `ratatui-comfy-tabs`, `tui-checkbox`, `tui-bar-graph`, `tui-box-text`, `tui-spinner` | Covered by `QrCode`, `Scrollbar`, `Tabs`, `Checkbox`, `BarChart`, `BigText` and `Spinner` |
+| `opaline`, `ggsci` | Theme engines — Forge owns `$theme.*` tokens |
+| `plotters-ratatui-backend`, `tui-rain`, `ratatui-fretboard`, `ratatui-stacked-bar`, `ratatui-form`, `ratatui-garnish` | Locked to ratatui 0.29 |
+| `tui-candlestick-chart` | Not published on crates.io |

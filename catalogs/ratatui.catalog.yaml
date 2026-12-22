@@ -230,8 +230,8 @@ elements:
   Input:
     icon: text-cursor-input
     group: Input
-    summary: Single-line terminal input.
-    component: ratatui::widgets::Paragraph
+    summary: Single-line terminal input with readline keys.
+    component: tui_input::Input
     canvas: Input
     props:
       label: string
@@ -245,7 +245,7 @@ elements:
     icon: text-cursor-input
     group: Input
     summary: Single-line terminal input — an `Input` alias.
-    component: ratatui::widgets::Paragraph
+    component: tui_input::Input
     canvas: Input
     props:
       label: string
@@ -506,7 +506,7 @@ elements:
     icon: letter-m
     group: Display
     summary: Markdown text rendered to styled lines — `offset` scrolls.
-    component: ratatui_markdown::markdown::MarkdownRenderer
+    component: tui_markdown::from_str
     canvas: TextView
     content: text
     children: none
@@ -628,7 +628,7 @@ elements:
     icon: bell
     group: Feedback
     summary: Bordered toast card — `type` tints the border and icon.
-    component: ratatui_toaster::Toast
+    component: ratatui_comfy_toaster::Toast
     canvas: Notification
     content: text
     children: none
@@ -638,6 +638,10 @@ elements:
         type: enum
         values: [info, success, warning, error]
         default: info
+      title: string
+      progress:
+        type: number
+        summary: '0..100 — draws a progress bar under the message.'
 
   Popup:
     icon: square-stack
@@ -887,4 +891,392 @@ elements:
         type: number
         default: 1
     events:
+      change:
+
+  Picker:
+    icon: search
+    group: Input
+    summary: Fuzzy pick list — typing filters `items`, Enter chooses.
+    component: nucleo_matcher::Matcher
+    canvas: Select
+    props:
+      items:
+        type: string
+        summary: Newline-separated choices — item children work too.
+      query:
+        type: string
+        summary: Filter text — bind it and typing narrows the list.
+      selected:
+        type: string
+        summary: Highlighted item — bind it to read the choice.
+      placeholder: string
+      title: string
+    events:
+      choose:
+      change:
+    children: any
+
+  MenuBar:
+    icon: panel-top
+    group: Input
+    summary: Menu bar of `MenuGroup` dropdowns — `selected` binds the pick.
+    component: tui_menu::Menu
+    canvas: Box
+    children: any
+    props:
+      selected:
+        type: string
+        summary: Activated item's `data` — bind it to read the choice.
+    events:
+      select:
+
+  MenuGroup:
+    icon: folder
+    group: Input
+    summary: Nested menu inside `MenuBar` — children are `MenuItem`s.
+    component: tui_menu::MenuItem
+    canvas: GroupBox
+    children: any
+    props:
+      name: string
+
+  MenuItem:
+    icon: dot
+    group: Input
+    summary: Leaf menu entry — `data` is the value `selected` receives.
+    component: tui_menu::MenuItem
+    canvas: Button
+    content: text
+    children: none
+    props:
+      name: string
+      data: string
+      text: string
+
+  HexView:
+    icon: binary
+    group: Data
+    summary: Hex editor over `data` hex text or a `src` file.
+    component: ratatui_binary_data_widget::BinaryDataWidget
+    canvas: ScrollView
+    children: none
+    props:
+      data:
+        type: string
+        summary: Hex string bytes — `src` loads a file instead.
+      src: string
+      selected:
+        type: number
+        summary: Byte address — bind it and arrows move it.
+      title: string
+    events:
+      change:
+
+  Skeleton:
+    icon: loader
+    group: Feedback
+    summary: Shimmering loading placeholder — `kind` picks the shape.
+    component: tui_skeleton::SkeletonText
+    canvas: Box
+    children: none
+    props:
+      kind:
+        type: enum
+        values: [block, text, list, table, kv, bars, hbars, line, stream, braille-bar]
+        default: block
+      mode:
+        type: enum
+        values: [breathe, sweep, plasma, noise]
+        default: breathe
+      elapsed:
+        type: number
+        summary: Milliseconds elapsed — bind it and tick to animate.
+      count:
+        type: number
+        default: 4
+        summary: Rows or items for list and table shapes.
+      braille:
+        type: bool
+        default: false
+      title: string
+
+  Overlay:
+    icon: layers
+    group: Layout
+    summary: Anchored layer over the area — `open` gates the draw.
+    component: tui_overlay::Overlay
+    canvas: Popover
+    children: any
+    props:
+      open:
+        type: bool
+        default: true
+      anchor:
+        type: enum
+        values: [center, left, right, top, bottom, top-left, top-right, bottom-left, bottom-right]
+        default: center
+      slide:
+        type: enum
+        values: [none, left, right, up, down]
+        default: none
+        summary: Entry direction for the slide-in animation.
+      width:
+        type: string
+        summary: Cells, `n%` or `*` — a number or string.
+      height:
+        type: string
+      backdrop:
+        type: bool
+        default: true
+        summary: Dims the area behind the overlay.
+      duration:
+        type: number
+        default: 300
+        summary: Slide duration in milliseconds.
+      progress:
+        type: number
+        summary: Animation position 0..1 — bind it to drive by hand.
+      title: string
+
+  Drawer:
+    icon: panel-left
+    group: Layout
+    summary: Left slide-in overlay — an `Overlay` preset.
+    component: tui_overlay::Overlay
+    canvas: Popover
+    children: any
+    props:
+      open:
+        type: bool
+        default: true
+      anchor:
+        type: enum
+        values: [center, left, right, top, bottom, top-left, top-right, bottom-left, bottom-right]
+      slide:
+        type: enum
+        values: [none, left, right, up, down]
+      width: string
+      height: string
+      backdrop:
+        type: bool
+        default: true
+      duration:
+        type: number
+        default: 300
+      progress: number
+      title: string
+
+  Modal:
+    icon: square-square
+    group: Layout
+    summary: Centered overlay with a dimming backdrop — an `Overlay` preset.
+    component: tui_overlay::Overlay
+    canvas: Popover
+    children: any
+    props:
+      open:
+        type: bool
+        default: true
+      anchor:
+        type: enum
+        values: [center, left, right, top, bottom, top-left, top-right, bottom-left, bottom-right]
+      slide:
+        type: enum
+        values: [none, left, right, up, down]
+      width: string
+      height: string
+      backdrop:
+        type: bool
+        default: true
+      duration:
+        type: number
+        default: 300
+      progress: number
+      title: string
+
+  Code:
+    icon: code
+    group: Display
+    summary: Syntax-highlighted source — `language` picks the grammar.
+    component: tui_syntax_highlight::Highlighter
+    canvas: TextView
+    content: text
+    children: none
+    props:
+      text: string
+      language: string
+      theme:
+        type: string
+        summary: Syntect theme name — defaults to base16-eighties.dark.
+      numbers:
+        type: bool
+        default: true
+        summary: Draws a line-number gutter.
+      highlight:
+        type: string
+        summary: '"a-b" line range to accent.'
+      offset:
+        type: number
+        summary: First drawn row — bind it and the wheel scrolls.
+      title: string
+    events:
+      change:
+
+  Link:
+    icon: link
+    group: Display
+    summary: Clickable styled link — `on click:` handles the action.
+    component: hyperrat::Link
+    canvas: Button
+    children: none
+    props:
+      text: string
+      href: string
+      url: string
+      suffix: string
+      enabled:
+        type: bool
+        default: true
+    events:
+      click:
+
+  Plot:
+    icon: chart-line
+    group: Data
+    summary: Text-cell plot — `kind` picks line, scatter, bars or more.
+    component: malevich::Plot
+    canvas: Box
+    children: none
+    props:
+      kind:
+        type: enum
+        values: [line, scatter, bars, stairs, hist, ecdf, heatmap, boxplot]
+        default: line
+      data:
+        type: list<number>
+        summary: Y values — `x` supplies matching X coordinates.
+      x:
+        type: list<number>
+      labels:
+        type: string
+        summary: Category labels for bars and box plots.
+      bins:
+        type: number
+        summary: Histogram bucket count.
+      columns:
+        type: number
+        summary: Heatmap row width in cells.
+      title: string
+      x-label: string
+      y-label: string
+
+  WidgetTable:
+    icon: table
+    group: Data
+    summary: Table whose cells hold any element — `WidgetRow`s are rows.
+    component: ratatui_widgettable::Table
+    canvas: Table
+    children: any
+    props:
+      widths:
+        type: string
+        summary: Comma widths — cells, `n%` or `*` fill.
+      header:
+        type: string
+        summary: Pipe-separated header cells.
+      row-height:
+        type: number
+        default: 3
+      selected:
+        type: number
+        summary: Highlighted row — bind it and arrows move it.
+      title: string
+    events:
+      select:
+
+  WidgetRow:
+    icon: rows-2
+    group: Data
+    summary: A `WidgetTable` row — children are the row's cells.
+    component: ratatui_widgettable::Row
+    canvas: HStack
+    children: any
+    props:
+      height:
+        type: number
+        summary: Row height in cells — defaults to the table's row-height.
+
+  FileTree:
+    icon: folder-tree
+    group: Data
+    summary: File explorer — arrows walk `cwd`, `selected` binds the path.
+    component: ratatui_explorer::FileExplorer
+    canvas: Tree
+    children: none
+    props:
+      cwd:
+        type: string
+        summary: Root directory — defaults to the document's base dir.
+      show-hidden:
+        type: bool
+        default: false
+      selected:
+        type: string
+        summary: Current file path — bind it to read picks.
+    events:
+      select:
+
+  DataGrid:
+    icon: table-2
+    group: Data
+    summary: Sortable data grid — arrows sort, `query` filters rows.
+    component: ratagrid::Grid
+    canvas: Table
+    children: none
+    props:
+      columns:
+        type: string
+        summary: Pipe-separated headers — `Name:12` sizes a cell width.
+      rows:
+        type: string
+        summary: Newline-separated rows of pipe-separated cells.
+      selected:
+        type: number
+        summary: Highlighted row — bind it to read picks.
+      query:
+        type: string
+        summary: Filter text — bind it and typing narrows rows.
+      page-size:
+        type: number
+        summary: Rows per page — PageUp and PageDown move between them.
+    events:
+      select:
+      change:
+
+  Prompt:
+    icon: square-chevron-right
+    group: Input
+    summary: Inquirer-style prompt — text, password or select `kind`.
+    component: tui_prompts::TextPrompt
+    canvas: Input
+    children: none
+    props:
+      kind:
+        type: enum
+        values: [text, password, select]
+        default: text
+      message: string
+      title: string
+      options:
+        type: string
+        summary: 'Newline-separated choices for `kind: select`.'
+      value:
+        type: string
+        summary: Answer text — bind it to read or seed input.
+      selected:
+        type: number
+        summary: 'Option index for `kind: select`.'
+    events:
+      submit:
+      abort:
       change:
