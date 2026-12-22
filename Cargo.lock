@@ -5293,6 +5293,7 @@ dependencies = [
  "ratatui-widgettable",
  "ratatui-wireframe",
  "serde_json",
+ "similar",
  "stacker",
  "subtle",
  "syntect",

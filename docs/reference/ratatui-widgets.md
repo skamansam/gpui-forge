@@ -26,6 +26,16 @@ All elements read these `style:` entries. Forge ignores unknown keys.
 | `border-color` | Border foreground on `Block`, `Popup`, `Dialog` |
 | `width`, `height`, `flex`, `min`, `max` | Layout constraints along the parent axis |
 
+## Span maps
+
+`Text`/`Title` `spans`, `Block` `title-spans` and `List` `items` rows
+share one format. A list holds `{text, color, background, weight,
+italic, underline, dim, reverse, blink, crossed}` maps — one styled run
+each. `color`/`background` take the same values as `style:` colors.
+Other values become a plain run. Newlines in `text` split lines. A
+nested list is a whole line. A bound JSON array of the same shape works
+the same.
+
 ## Interaction model
 
 Widgets take input through bound props. A bound prop makes the element
@@ -41,6 +51,8 @@ focusable. `Tab`/`Shift-Tab` cycles focusables in document order.
 | `choice: $s` | `Dialog` writes `"yes"` or `"no"` on commit |
 | `open: $b` | `Dialog` and `TextDialog` draw while `$b` is true |
 | `page: $i` | `Paginator` writes the page index |
+| `hunk: $i` | `Diff` writes the chosen hunk index on arrows |
+| `cursor: $p` | Any element places the frame cursor. `$p` holds `{x, y, show}` in element-relative cells. `show: false` hides it |
 | `yaw: $d` | `Wireframe` and `Viewport3D` rotate `$d` on arrows |
 | `on click:` / `on select:` / `on change:` / `on choose:` | Fires the named `call:` handler |
 
@@ -50,12 +62,12 @@ These map to `ratatui::widgets` or wrap them with Forge props.
 
 | Element | Source | Key props |
 | --- | --- | --- |
-| `Block` | `ratatui::widgets::Block` | `title`, children or text |
+| `Block` | `ratatui::widgets::Block` | `title`, children or text. `borders: false` hides the frame. `border-type` picks the glyph set — `plain`/`square`, `rounded`, `thick`, `double`, `quadrant-inside`, `quadrant-outside`. `title-style` styles the title. `title-spans` gives styled runs |
 | `Paper`, `Card` | `Block` aliases | same |
 | `Gauge` | `ratatui::widgets::Gauge` | `value` percent, `label` |
 | `Progress` | `Gauge` alias | same |
 | `LineGauge` | `ratatui::widgets::LineGauge` | `value`, `label`, `symbol` |
-| `List` | `ratatui::widgets::List` | `items`, `selected` |
+| `List` | `ratatui::widgets::List` | `items` — text lines or a list of span maps for styled rows. `selected` and `offset` bind. `selected-style` styles the cursor row |
 | `Table` | `ratatui::widgets::Table` | `columns`, `rows` |
 | `Tabs` | `ratatui::widgets::Tabs` | `items`, `selected` |
 | `Select`, `Menu` | `List` variants | `items`, `selected` |
@@ -79,8 +91,8 @@ Layout and text helpers the core set lacks.
 | --- | --- |
 | `VStack`, `HStack` | Split the area along an axis by child constraints |
 | `Spacer` | Empty area. Style `size` feeds the parent constraint |
-| `Text` | Styled paragraph. `wrap` reflows, default on |
-| `Title` | Bold text |
+| `Text` | Styled paragraph. `wrap` reflows (default on), `trim: false` keeps indents. `spans` styles runs of text — maps of `{text, color, background, weight, italic, underline, dim, reverse, blink, crossed}` or a bound array. Bound `offset` scrolls |
+| `Title` | Bold text — a `Text` variant. Same props |
 | `Divider` | One-row horizontal rule |
 | `Log` | Scrollable text. Bound `offset` scrolls |
 | `Fill` | Tiles `symbol` over the whole rect |
@@ -106,6 +118,7 @@ Layout and text helpers the core set lacks.
 | `Viewport3D` | [ratatui-3d](https://crates.io/crates/ratatui-3d) | Native-only. Shaded 3D scene. `shape` picks the mesh, `mode` the raster. A bound `yaw` orbits the camera |
 | `PlayingCard` | [tui-cards](https://crates.io/crates/tui-cards) | Playing card face. `rank` and `suit` pick the card |
 | `KeyHelp` | [ratatui-cheese](https://crates.io/crates/ratatui-cheese) | Native-only. Shortcut help bar. `bindings` lists `key: description` lines. `full` shows every group |
+| `Diff` | [similar](https://crates.io/crates/similar) + `Paragraph` | Unified-diff view. `patch` renders one. `from`/`to` build it (`context` radius). `numbers` (default on) draws the old/new gutter. A bound `hunk` highlights a hunk — arrows move it, fires `select` |
 
 ## Extension widgets — lists and data
 

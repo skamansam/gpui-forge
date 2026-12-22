@@ -292,4 +292,65 @@ root:
             ["edited()", "edited()", "edited()"]
         );
     }
+
+    /// #204 — `Text` `spans` style runs, `Block` `border-type` picks the
+    /// glyph set, and `Diff` renders `from`/`to` through `similar`.
+    #[test]
+    fn spans_border_type_and_diff_render() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+root:
+  VStack:
+  children:
+    - Block:
+      title: hi
+      border-type: plain
+      children:
+        - Text:
+          spans:
+            - text: one
+              color: red
+            - text: two
+              weight: bold
+    - Diff:
+      from: "a\nb\n"
+      to: "a\nc\n"
+"#,
+            30,
+            12,
+        )
+        .expect("doc parses");
+        let frame = h.text();
+        assert!(frame.contains("one"), "frame: {frame}");
+        assert!(frame.contains("two"), "frame: {frame}");
+        assert!(frame.contains("hi"), "frame: {frame}");
+        assert!(frame.contains("@@"), "frame: {frame}");
+    }
+
+    /// #204 — a bound `hunk` takes arrows and writes the index back.
+    #[test]
+    fn diff_hunk_binding_moves() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+state:
+  h: number
+root:
+  VStack:
+  children:
+    - Diff:
+      patch: "@@ -1,2 +1,2 @@\n-a\n+b\n@@ -5,2 +5,2 @@\n-x\n+y\n"
+      hunk: $h
+"#,
+            30,
+            10,
+        )
+        .expect("doc parses");
+        h.set_state(json!({"h": 0}));
+        let _ = h.text();
+        h.key("Tab");
+        h.key("Down");
+        assert_eq!(h.state()["h"], json!(1));
+    }
 }

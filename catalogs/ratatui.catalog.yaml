@@ -50,9 +50,19 @@ elements:
       text:
         type: string
         required: true
+      spans:
+        type: list<map>
+        summary: "Styled runs — maps of {text, color, background, weight, italic, underline, dim, reverse, blink, crossed} or a bound array. Newlines split lines; a nested list is a whole line."
       wrap:
         type: bool
         default: true
+      trim:
+        type: bool
+        default: true
+        summary: Trim leading whitespace on wrapped lines — `false` keeps indents.
+      offset:
+        type: number
+        summary: First drawn row — bind it and the wheel or arrows scroll.
 
   Title:
     icon: heading
@@ -63,9 +73,19 @@ elements:
     content: text
     props:
       text: string
+      spans:
+        type: list<map>
+        summary: "Styled runs — maps of {text, color, background, weight, italic, underline, dim, reverse, blink, crossed} or a bound array. Newlines split lines; a nested list is a whole line."
       wrap:
         type: bool
         default: true
+      trim:
+        type: bool
+        default: true
+        summary: Trim leading whitespace on wrapped lines — `false` keeps indents.
+      offset:
+        type: number
+        summary: First drawn row — bind it and the wheel or arrows scroll.
 
   Divider:
     icon: minus
@@ -106,6 +126,17 @@ elements:
       borders:
         type: bool
         default: true
+      border-type:
+        type: enum
+        values: [rounded, plain, square, thick, double, quadrant-inside, quadrant-outside]
+        default: rounded
+        summary: Border glyph set — `plain`/`square` draws square corners.
+      title-style:
+        type: map
+        summary: Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}.
+      title-spans:
+        type: list<map>
+        summary: Styled title runs — span maps like `Text`'s `spans`. Wins over `title`.
     children: any
 
   Paper:
@@ -119,6 +150,17 @@ elements:
       borders:
         type: bool
         default: true
+      border-type:
+        type: enum
+        values: [rounded, plain, square, thick, double, quadrant-inside, quadrant-outside]
+        default: rounded
+        summary: Border glyph set — `plain`/`square` draws square corners.
+      title-style:
+        type: map
+        summary: Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}.
+      title-spans:
+        type: list<map>
+        summary: Styled title runs — span maps like `Text`'s `spans`. Wins over `title`.
     children: any
 
   Card:
@@ -132,6 +174,17 @@ elements:
       borders:
         type: bool
         default: true
+      border-type:
+        type: enum
+        values: [rounded, plain, square, thick, double, quadrant-inside, quadrant-outside]
+        default: rounded
+        summary: Border glyph set — `plain`/`square` draws square corners.
+      title-style:
+        type: map
+        summary: Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}.
+      title-spans:
+        type: list<map>
+        summary: Styled title runs — span maps like `Text`'s `spans`. Wins over `title`.
     children: any
 
   List:
@@ -144,6 +197,12 @@ elements:
       items: string
       selected: number
       title: string
+      selected-style:
+        type: map
+        summary: Style map for the highlighted row — span-map keys. Default bold cyan while focused.
+      offset:
+        type: number
+        summary: First drawn row — bind it and the wheel or arrows scroll. `selected` bound draws the cursor row.
     events:
       select:
 
@@ -277,6 +336,12 @@ elements:
       items: string
       selected: number
       title: string
+      selected-style:
+        type: map
+        summary: Style map for the highlighted row — span-map keys. Default bold cyan while focused.
+      offset:
+        type: number
+        summary: First drawn row — bind it and the wheel or arrows scroll.
     events:
       select:
 
@@ -290,6 +355,12 @@ elements:
       items: string
       selected: number
       title: string
+      selected-style:
+        type: map
+        summary: Style map for the highlighted row — span-map keys. Default bold cyan while focused.
+      offset:
+        type: number
+        summary: First drawn row — bind it and the wheel or arrows scroll.
     events:
       select:
 
@@ -1504,3 +1575,35 @@ elements:
         type: bool
         default: true
         summary: Show every group instead of one row.
+
+  Diff:
+    icon: git-compare
+    group: Display
+    summary: Unified-diff view — hunks, line numbers, per-line backgrounds. A bound `hunk` picks one with arrows.
+    component: ratatui::widgets::Paragraph
+    canvas: ScrollView
+    children: none
+    props:
+      patch:
+        type: string
+        summary: Unified-diff text to render. `from`/`to` build one instead.
+      from:
+        type: string
+        summary: Original text — diffs against `to` through `similar`.
+      to:
+        type: string
+        summary: Modified text — diffs against `from`.
+      context:
+        type: number
+        default: 3
+        summary: Context lines kept around each change for `from`/`to` diffs.
+      numbers:
+        type: bool
+        default: true
+        summary: Draw the old/new line-number gutter.
+      hunk:
+        type: number
+        summary: Chosen hunk index — bind it and arrows move it. Fires `select`.
+      title: string
+    events:
+      select:

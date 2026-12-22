@@ -12227,6 +12227,29 @@
               }
             },
             "properties": {
+              "border-type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "rounded",
+                      "plain",
+                      "square",
+                      "thick",
+                      "double",
+                      "quadrant-inside",
+                      "quadrant-outside"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Border glyph set — `plain`/`square` draws square corners."
+              },
               "borders": {
                 "anyOf": [
                   {
@@ -12255,6 +12278,50 @@
                   "null"
                 ]
               },
+              "title-spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled title runs — span maps like `Text`'s `spans`. Wins over `title`."
+              },
+              "title-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}."
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -12266,7 +12333,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Block(#[\\w-]+| \\.[\\w-]+)?|borders|children|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Block(#[\\w-]+| \\.[\\w-]+)?|border-type|borders|children|style|title|title-spans|title-style|tooltip)$"
             }
           }
         },
@@ -12292,6 +12359,29 @@
               }
             },
             "properties": {
+              "border-type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "rounded",
+                      "plain",
+                      "square",
+                      "thick",
+                      "double",
+                      "quadrant-inside",
+                      "quadrant-outside"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Border glyph set — `plain`/`square` draws square corners."
+              },
               "borders": {
                 "anyOf": [
                   {
@@ -12320,6 +12410,50 @@
                   "null"
                 ]
               },
+              "title-spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled title runs — span maps like `Text`'s `spans`. Wins over `title`."
+              },
+              "title-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}."
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -12331,7 +12465,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Block(#[\\w-]+| \\.[\\w-]+)?|borders|children|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Block(#[\\w-]+| \\.[\\w-]+)?|border-type|borders|children|style|title|title-spans|title-style|tooltip)$"
             }
           }
         },
@@ -16203,6 +16337,29 @@
               }
             },
             "properties": {
+              "border-type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "rounded",
+                      "plain",
+                      "square",
+                      "thick",
+                      "double",
+                      "quadrant-inside",
+                      "quadrant-outside"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Border glyph set — `plain`/`square` draws square corners."
+              },
               "borders": {
                 "anyOf": [
                   {
@@ -16231,6 +16388,50 @@
                   "null"
                 ]
               },
+              "title-spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled title runs — span maps like `Text`'s `spans`. Wins over `title`."
+              },
+              "title-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}."
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -16242,7 +16443,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Card(#[\\w-]+| \\.[\\w-]+)?|borders|children|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Card(#[\\w-]+| \\.[\\w-]+)?|border-type|borders|children|style|title|title-spans|title-style|tooltip)$"
             }
           }
         },
@@ -16280,6 +16481,29 @@
               }
             },
             "properties": {
+              "border-type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "rounded",
+                      "plain",
+                      "square",
+                      "thick",
+                      "double",
+                      "quadrant-inside",
+                      "quadrant-outside"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Border glyph set — `plain`/`square` draws square corners."
+              },
               "borders": {
                 "anyOf": [
                   {
@@ -16308,6 +16532,50 @@
                   "null"
                 ]
               },
+              "title-spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled title runs — span maps like `Text`'s `spans`. Wins over `title`."
+              },
+              "title-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}."
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -16319,7 +16587,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Card(#[\\w-]+| \\.[\\w-]+)?|borders|children|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Card(#[\\w-]+| \\.[\\w-]+)?|border-type|borders|children|style|title|title-spans|title-style|tooltip)$"
             }
           }
         },
@@ -30549,6 +30817,9 @@
                 "anyOf": [
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "null"
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -30558,6 +30829,45 @@
               "children": {
                 "maxItems": 0,
                 "type": "array"
+              },
+              "context": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Context lines kept around each change for `from`/`to` diffs."
+              },
+              "from": {
+                "description": "Original text — diffs against `to` through `similar`.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "hunk": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Chosen hunk index — bind it and arrows move it. Fires `select`."
               },
               "line-numbers": {
                 "anyOf": [
@@ -30572,7 +30882,51 @@
                   }
                 ]
               },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw the old/new line-number gutter."
+              },
+              "on select": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "patch": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                ],
+                "description": "Unified-diff text to render. `from`/`to` build one instead."
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "title": {
                 "type": [
                   "string",
                   "number",
@@ -30580,8 +30934,14 @@
                   "null"
                 ]
               },
-              "style": {
-                "$ref": "#/definitions/style"
+              "to": {
+                "description": "Modified text — diffs against `from`.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
@@ -30594,7 +30954,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Diff(#[\\w-]+| \\.[\\w-]+)?|children|line-numbers|patch|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Diff(#[\\w-]+| \\.[\\w-]+)?|children|context|from|hunk|line-numbers|numbers|on (select)|patch|style|title|to|tooltip)$"
             }
           }
         },
@@ -30614,6 +30974,9 @@
                 "anyOf": [
                   {
                     "type": "null"
+                  },
+                  {
+                    "type": "null"
                   }
                 ],
                 "description": "Positional content — mapped to the element's primary prop."
@@ -30623,6 +30986,45 @@
               "children": {
                 "maxItems": 0,
                 "type": "array"
+              },
+              "context": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Context lines kept around each change for `from`/`to` diffs."
+              },
+              "from": {
+                "description": "Original text — diffs against `to` through `similar`.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "hunk": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Chosen hunk index — bind it and arrows move it. Fires `select`."
               },
               "line-numbers": {
                 "anyOf": [
@@ -30637,7 +31039,51 @@
                   }
                 ]
               },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw the old/new line-number gutter."
+              },
+              "on select": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "patch": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                ],
+                "description": "Unified-diff text to render. `from`/`to` build one instead."
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "title": {
                 "type": [
                   "string",
                   "number",
@@ -30645,8 +31091,14 @@
                   "null"
                 ]
               },
-              "style": {
-                "$ref": "#/definitions/style"
+              "to": {
+                "description": "Modified text — diffs against `from`.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
@@ -30659,7 +31111,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Diff(#[\\w-]+| \\.[\\w-]+)?|children|line-numbers|patch|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Diff(#[\\w-]+| \\.[\\w-]+)?|children|context|from|hunk|line-numbers|numbers|on (select)|patch|style|title|to|tooltip)$"
             }
           }
         },
@@ -54568,6 +55020,21 @@
                   "null"
                 ]
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll. `selected` bound draws the cursor row."
+              },
               "on confirm": {
                 "type": [
                   "string",
@@ -54634,6 +55101,21 @@
                 ],
                 "description": "Selected row index."
               },
+              "selected-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the highlighted row — span-map keys. Default bold cyan while focused."
+              },
               "size": {
                 "type": [
                   "string",
@@ -54664,7 +55146,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|List(#[\\w-]+| \\.[\\w-]+)?|children|icon|items|on (confirm|select)|options|ordered|selected|size|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|List(#[\\w-]+| \\.[\\w-]+)?|children|icon|items|offset|on (confirm|select)|options|ordered|selected|selected-style|size|style|title|tooltip)$"
             }
           }
         },
@@ -54719,6 +55201,21 @@
                   "null"
                 ]
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll. `selected` bound draws the cursor row."
+              },
               "on confirm": {
                 "type": [
                   "string",
@@ -54785,6 +55282,21 @@
                 ],
                 "description": "Selected row index."
               },
+              "selected-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the highlighted row — span-map keys. Default bold cyan while focused."
+              },
               "size": {
                 "type": [
                   "string",
@@ -54815,7 +55327,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.List(#[\\w-]+| \\.[\\w-]+)?|children|icon|items|on (confirm|select)|options|ordered|selected|size|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.List(#[\\w-]+| \\.[\\w-]+)?|children|icon|items|offset|on (confirm|select)|options|ordered|selected|selected-style|size|style|title|tooltip)$"
             }
           }
         },
@@ -58680,6 +59192,21 @@
                   "null"
                 ]
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "on change": {
                 "type": [
                   "string",
@@ -58719,6 +59246,21 @@
                     "type": "null"
                   }
                 ]
+              },
+              "selected-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the highlighted row — span-map keys. Default bold cyan while focused."
               },
               "size": {
                 "type": [
@@ -58766,7 +59308,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Menu(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|items|label|on (change|select|open)|options|selected|size|style|title|tooltip|trigger|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Menu(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|items|label|offset|on (change|select|open)|options|selected|selected-style|size|style|title|tooltip|trigger|value)$"
             }
           }
         },
@@ -58849,6 +59391,21 @@
                   "null"
                 ]
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "on change": {
                 "type": [
                   "string",
@@ -58888,6 +59445,21 @@
                     "type": "null"
                   }
                 ]
+              },
+              "selected-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the highlighted row — span-map keys. Default bold cyan while focused."
               },
               "size": {
                 "type": [
@@ -58935,7 +59507,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Menu(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|items|label|on (change|select|open)|options|selected|size|style|title|tooltip|trigger|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Menu(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|items|label|offset|on (change|select|open)|options|selected|selected-style|size|style|title|tooltip|trigger|value)$"
             }
           }
         },
@@ -68848,6 +69420,29 @@
               }
             },
             "properties": {
+              "border-type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "rounded",
+                      "plain",
+                      "square",
+                      "thick",
+                      "double",
+                      "quadrant-inside",
+                      "quadrant-outside"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Border glyph set — `plain`/`square` draws square corners."
+              },
               "borders": {
                 "anyOf": [
                   {
@@ -68906,6 +69501,50 @@
                   "null"
                 ]
               },
+              "title-spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled title runs — span maps like `Text`'s `spans`. Wins over `title`."
+              },
+              "title-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}."
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -68917,7 +69556,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Paper(#[\\w-]+| \\.[\\w-]+)?|borders|children|height|label|slot|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Paper(#[\\w-]+| \\.[\\w-]+)?|border-type|borders|children|height|label|slot|style|title|title-spans|title-style|tooltip)$"
             }
           }
         },
@@ -68946,6 +69585,29 @@
               }
             },
             "properties": {
+              "border-type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "rounded",
+                      "plain",
+                      "square",
+                      "thick",
+                      "double",
+                      "quadrant-inside",
+                      "quadrant-outside"
+                    ]
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Border glyph set — `plain`/`square` draws square corners."
+              },
               "borders": {
                 "anyOf": [
                   {
@@ -69004,6 +69666,50 @@
                   "null"
                 ]
               },
+              "title-spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled title runs — span maps like `Text`'s `spans`. Wins over `title`."
+              },
+              "title-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the title — {color, background, weight, italic, underline, dim, reverse, blink, crossed}."
+              },
               "tooltip": {
                 "description": "Universal prop — hover tooltip text.",
                 "type": [
@@ -69015,7 +69721,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Paper(#[\\w-]+| \\.[\\w-]+)?|borders|children|height|label|slot|style|title|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Paper(#[\\w-]+| \\.[\\w-]+)?|border-type|borders|children|height|label|slot|style|title|title-spans|title-style|tooltip)$"
             }
           }
         },
@@ -86277,6 +86983,21 @@
                   "null"
                 ]
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "on change": {
                 "type": [
                   "string",
@@ -86400,6 +87121,21 @@
                   }
                 ]
               },
+              "selected-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the highlighted row — span-map keys. Default bold cyan while focused."
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -86458,7 +87194,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Select(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|cleanable|disabled|items|label|name|on (change|select|open)|options|placeholder|searchable|selected|style|title|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Select(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|cleanable|disabled|items|label|name|offset|on (change|select|open)|options|placeholder|searchable|selected|selected-style|style|title|tooltip|value)$"
             }
           }
         },
@@ -86608,6 +87344,21 @@
                   "null"
                 ]
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "on change": {
                 "type": [
                   "string",
@@ -86731,6 +87482,21 @@
                   }
                 ]
               },
+              "selected-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the highlighted row — span-map keys. Default bold cyan while focused."
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -86789,7 +87555,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Select(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|cleanable|disabled|items|label|name|on (change|select|open)|options|placeholder|searchable|selected|style|title|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Select(#[\\w-]+| \\.[\\w-]+)?|arrow|backdrop|children|cleanable|disabled|items|label|name|offset|on (change|select|open)|options|placeholder|searchable|selected|selected-style|style|title|tooltip|value)$"
             }
           }
         },
@@ -105926,6 +106692,21 @@
                 "maxItems": 0,
                 "type": "array"
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "size": {
                 "anyOf": [
                   {
@@ -105939,6 +106720,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled runs — maps of {text, color, background, weight, italic, underline, dim, reverse, blink, crossed} or a bound array. Newlines split lines; a nested list is a whole line."
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -106004,6 +106814,20 @@
                   "null"
                 ]
               },
+              "trim": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Trim leading whitespace on wrapped lines — `false` keeps indents."
+              },
               "wrap": {
                 "anyOf": [
                   {
@@ -106019,7 +106843,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Text(#[\\w-]+| \\.[\\w-]+)?|children|size|style|text|tooltip|wrap)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Text(#[\\w-]+| \\.[\\w-]+)?|children|offset|size|spans|style|text|tooltip|trim|wrap)$"
             }
           }
         },
@@ -106094,6 +106918,21 @@
                 "maxItems": 0,
                 "type": "array"
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "size": {
                 "anyOf": [
                   {
@@ -106107,6 +106946,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled runs — maps of {text, color, background, weight, italic, underline, dim, reverse, blink, crossed} or a bound array. Newlines split lines; a nested list is a whole line."
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -106172,6 +107040,20 @@
                   "null"
                 ]
               },
+              "trim": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Trim leading whitespace on wrapped lines — `false` keeps indents."
+              },
               "wrap": {
                 "anyOf": [
                   {
@@ -106187,7 +107069,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Text(#[\\w-]+| \\.[\\w-]+)?|children|size|style|text|tooltip|wrap)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Text(#[\\w-]+| \\.[\\w-]+)?|children|offset|size|spans|style|text|tooltip|trim|wrap)$"
             }
           }
         },
@@ -110064,6 +110946,21 @@
                 "maxItems": 0,
                 "type": "array"
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "order": {
                 "anyOf": [
                   {
@@ -110084,6 +110981,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled runs — maps of {text, color, background, weight, italic, underline, dim, reverse, blink, crossed} or a bound array. Newlines split lines; a nested list is a whole line."
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -110125,6 +111051,20 @@
                   "null"
                 ]
               },
+              "trim": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Trim leading whitespace on wrapped lines — `false` keeps indents."
+              },
               "wrap": {
                 "anyOf": [
                   {
@@ -110140,7 +111080,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Title(#[\\w-]+| \\.[\\w-]+)?|children|order|style|text|tooltip|wrap)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Title(#[\\w-]+| \\.[\\w-]+)?|children|offset|order|spans|style|text|tooltip|trim|wrap)$"
             }
           }
         },
@@ -110191,6 +111131,21 @@
                 "maxItems": 0,
                 "type": "array"
               },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and the wheel or arrows scroll."
+              },
               "order": {
                 "anyOf": [
                   {
@@ -110211,6 +111166,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "spans": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Styled runs — maps of {text, color, background, weight, italic, underline, dim, reverse, blink, crossed} or a bound array. Newlines split lines; a nested list is a whole line."
               },
               "style": {
                 "$ref": "#/definitions/style"
@@ -110252,6 +111236,20 @@
                   "null"
                 ]
               },
+              "trim": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Trim leading whitespace on wrapped lines — `false` keeps indents."
+              },
               "wrap": {
                 "anyOf": [
                   {
@@ -110267,7 +111265,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Title(#[\\w-]+| \\.[\\w-]+)?|children|order|style|text|tooltip|wrap)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Title(#[\\w-]+| \\.[\\w-]+)?|children|offset|order|spans|style|text|tooltip|trim|wrap)$"
             }
           }
         },
