@@ -33,13 +33,15 @@ focusable. `Tab`/`Shift-Tab` cycles focusables in document order.
 
 | Prop pattern | Input contract |
 | --- | --- |
-| `value: $x` | `Input` types into `$x`. `Slider` steps or clicks `$x`. `Globe` rotates `$x` as `yaw`. `Prompt` writes the answer text |
-| `selected: $i` | `Select`/`Tabs`/`Menu`/`WidgetList`/`WidgetTable`/`DataGrid` write the index. `Tree` writes the identifier path. `Picker` writes the item text. `MenuBar` writes the item `data`. `FileTree` writes the file path. `HexView` writes the byte address |
+| `value: $x` | `Input` types into `$x`. `Slider` steps or clicks `$x`. `Globe` rotates `$x` as `yaw`. `Prompt` writes the answer text. `TextDialog` writes the submitted draft. `VimEditor` writes the buffer |
+| `selected: $i` | `Select`/`Tabs`/`Menu`/`WidgetList`/`WidgetTable`/`DataGrid` write the index. `Tree` writes the identifier path. `Picker` writes the item text. `MenuBar` writes the item `data`. `FileTree` writes the file path. `HexView` writes the byte address. `Hypertile` writes the pane index. `Flow` writes the node id |
 | `query: $q` | `Picker`/`DataGrid` write the filter text |
 | `checked: $b` | `Checkbox`/`Switch` toggles `$b` |
 | `offset: $n`, `position: $n` | Scroll zones. Wheel, arrows and track clicks write the offset |
 | `choice: $s` | `Dialog` writes `"yes"` or `"no"` on commit |
-| `open: $b` | `Dialog` draws while `$b` is true |
+| `open: $b` | `Dialog` and `TextDialog` draw while `$b` is true |
+| `page: $i` | `Paginator` writes the page index |
+| `yaw: $d` | `Wireframe` and `Viewport3D` rotate `$d` on arrows |
 | `on click:` / `on select:` / `on change:` / `on choose:` | Fires the named `call:` handler |
 
 ## Core widgets
@@ -100,6 +102,10 @@ Layout and text helpers the core set lacks.
 | `QrCode` | [qrcode](https://crates.io/crates/qrcode) | Unicode halfblocks from `data` |
 | `Shimmer` | [tui-shimmer](https://crates.io/crates/tui-shimmer) | Sweep highlight. `phase` 0..1 pins a frame. Bind it to animate |
 | `Globe` | [tui-globe](https://crates.io/crates/tui-globe) | Native-only. Embedded coastline mesh. `yaw`/`pitch`/`zoom` — a bound `yaw` rotates on arrows |
+| `Wireframe` | [ratatui-wireframe](https://crates.io/crates/ratatui-wireframe) | Rotating wireframe mesh. `model` picks cube, tetrahedron or octahedron. `pitch`/`yaw`/`roll` — a bound `yaw` rotates on arrows |
+| `Viewport3D` | [ratatui-3d](https://crates.io/crates/ratatui-3d) | Native-only. Shaded 3D scene. `shape` picks the mesh, `mode` the raster. A bound `yaw` orbits the camera |
+| `PlayingCard` | [tui-cards](https://crates.io/crates/tui-cards) | Playing card face. `rank` and `suit` pick the card |
+| `KeyHelp` | [ratatui-cheese](https://crates.io/crates/ratatui-cheese) | Native-only. Shortcut help bar. `bindings` lists `key: description` lines. `full` shows every group |
 
 ## Extension widgets — lists and data
 
@@ -118,6 +124,9 @@ Layout and text helpers the core set lacks.
 | `Plot` | [malevich](https://crates.io/crates/malevich) | Text-cell plot. `kind` picks line, scatter, bars, stairs, hist, ecdf, heatmap or boxplot |
 | `FileTree` | [ratatui-explorer](https://crates.io/crates/ratatui-explorer) | Native-only. File explorer rooted at `cwd`. `show-hidden` toggles dotfiles. Bound `selected` reads the path |
 | `HexView` | [ratatui-binary-data-widget](https://crates.io/crates/ratatui-binary-data-widget) | Hex editor over `data` hex or a `src` file. Bound `selected` is the byte address |
+| `Equalizer` | [tui-equalizer](https://crates.io/crates/tui-equalizer) | Vertical level bars. `data` lists band levels 0..1. `brightness` scales them |
+| `Flow` | [rataflow](https://crates.io/crates/rataflow) | Interactive node graph. `edges` lists `a>b` links, `direction` the layout axis. Arrows move the highlight, Enter selects. Bound `selected` reads the node id |
+| `Bracket` | [ratatui-tournament](https://crates.io/crates/ratatui-tournament) | Native-only. Elimination bracket. `matches` lists `stage\|label\|home\|away\|score\|winner` rows |
 
 ## Extension widgets — overlays and input
 
@@ -131,6 +140,10 @@ Layout and text helpers the core set lacks.
 | `Prompt` | [tui-prompts](https://crates.io/crates/tui-prompts) | Native-only. Inquirer-style prompt. `kind` picks text, password or select. `submit`/`abort`/`change` events |
 | `Dialog` | [`tui_confirm_dialog`](https://crates.io/crates/tui_confirm_dialog) | `open` shows the centered box. `choice` binds the answer. `yes-label`/`no-label` take `"(Y)es"` markup |
 | `Slider` | [tui-slider](https://crates.io/crates/tui-slider) | Native-only. Bound `value`. `min`/`max`/`step`. `orientation`, `label`, `show-value` |
+| `Hypertile` | [ratatui-hypertile](https://crates.io/crates/ratatui-hypertile) | Tiling panes — each child fills one. Arrows move pane focus, `Ctrl-<arrow>` splits, `Ctrl-x` closes. Bound `selected` reads the pane index |
+| `TextDialog` | [tui-dialog](https://crates.io/crates/tui-dialog) | Native-only. Text-entry box. `open` gates it. Enter submits `value` and fires `submit`. Esc fires `abort` |
+| `VimEditor` | [edtui](https://crates.io/crates/edtui) | Native-only. Modal editor. `mode` picks vim or emacs keys. `numbers` draws a gutter. Bound `value` reads the buffer |
+| `Paginator` | [ratatui-cheese](https://crates.io/crates/ratatui-cheese) | Native-only. Page control. `total`/`per-page` size it, `mode` picks dots or numerals. Bound `page` moves on arrows |
 | `ScrollView` | [tui-scrollview](https://crates.io/crates/tui-scrollview) | Children render into a virtual `width`x`height` buffer. Bound `offset` scrolls. `scrollbars` |
 | `Fx` | [tachyonfx](https://crates.io/crates/tachyonfx) | Post-processes children cells. `kind` picks the effect. `progress` 0..1 scrubs `duration` ms |
 
@@ -143,15 +156,17 @@ render, so `progress` maps deterministically to a frame of the effect.
 
 ## Native-only widgets
 
-Seven widgets pull `crossterm` as a required dep, which has no wasm32
-build. `CodeEditor` compiles tree-sitter C grammars. On the WASM canvas
-these arms fall through to the placeholder text.
+A dozen crates pull `crossterm` or ratatui's default backend as a
+required dep, which has no wasm32 build. `CodeEditor` compiles
+tree-sitter C grammars. On the WASM canvas these arms fall through to
+the placeholder text.
 
 | Element | Reason |
 | --- | --- |
 | `Slider`, `PieChart`, `BigText`, `Globe` | required `crossterm` dep |
-| `DataGrid`, `Prompt` | required `crossterm` dep — keys arrive as `KeyEvent`s |
+| `DataGrid`, `Prompt`, `TextDialog`, `VimEditor` | required `crossterm` dep — keys arrive as `KeyEvent`s |
 | `FileTree` | `ratatui-explorer` requests ratatui's default `crossterm` feature |
+| `Viewport3D`, `Bracket`, `Paginator`, `KeyHelp` | their crates request ratatui's default `crossterm` feature |
 | `CodeEditor` | tree-sitter C sources |
 
 ## Skipped crates
