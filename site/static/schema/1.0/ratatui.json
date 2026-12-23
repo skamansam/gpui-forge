@@ -8078,6 +8078,230 @@
             "not": {
               "propertyNames": {
                 "not": {
+                  "pattern": "^Buffer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^Buffer(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "maxItems": 0,
+                "type": "array"
+              },
+              "cursor": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{row, col}` caret cell, 0-based — `show: false` hides it. A bound object or `[row, col]` works too."
+              },
+              "cursor-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the caret cell — defaults to reverse."
+              },
+              "gutter-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for line numbers and empty gutter cells."
+              },
+              "lines": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Buffer rows — strings, span maps or a bound array. Wins over `value`."
+              },
+              "markers": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{line, char, color, kind, background}` gutter marks — `kind` presets added, modified, removed, error, warning, info, hint."
+              },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw a line-number column."
+              },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and arrows scroll."
+              },
+              "selection": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{start: {row, col}, end: {row, col}}` highlight — bound objects or `[r1, c1, r2, c2]` work too."
+              },
+              "selection-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the selection highlight."
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "tab-width": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Tab expansion width in cells."
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "value": {
+                "description": "Buffer text — newline-joined rows.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Buffer(#[\\w-]+| \\.[\\w-]+)?|children|cursor|cursor-style|gutter-style|lines|markers|numbers|offset|selection|selection-style|style|tab-width|tooltip|value)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
                   "pattern": "^[a-z][\\w-]*\\.AnsiText(#[\\w-]+| \\.[\\w-]+)?$"
                 }
               }
@@ -8533,6 +8757,230 @@
             },
             "propertyNames": {
               "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Bracket(#[\\w-]+| \\.[\\w-]+)?|children|matches|style|title|tooltip)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
+                  "pattern": "^[a-z][\\w-]*\\.Buffer(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^[a-z][\\w-]*\\.Buffer(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "maxItems": 0,
+                "type": "array"
+              },
+              "cursor": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{row, col}` caret cell, 0-based — `show: false` hides it. A bound object or `[row, col]` works too."
+              },
+              "cursor-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the caret cell — defaults to reverse."
+              },
+              "gutter-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for line numbers and empty gutter cells."
+              },
+              "lines": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Buffer rows — strings, span maps or a bound array. Wins over `value`."
+              },
+              "markers": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "pattern": "^(\\$|\\{)",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{line, char, color, kind, background}` gutter marks — `kind` presets added, modified, removed, error, warning, info, hint."
+              },
+              "numbers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw a line-number column."
+              },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "First drawn row — bind it and arrows scroll."
+              },
+              "selection": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{start: {row, col}, end: {row, col}}` highlight — bound objects or `[r1, c1, r2, c2]` work too."
+              },
+              "selection-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the selection highlight."
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "tab-width": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Tab expansion width in cells."
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "value": {
+                "description": "Buffer text — newline-joined rows.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Buffer(#[\\w-]+| \\.[\\w-]+)?|children|cursor|cursor-style|gutter-style|lines|markers|numbers|offset|selection|selection-style|style|tab-width|tooltip|value)$"
             }
           }
         },
@@ -16142,7 +16590,7 @@
         }
       },
       "propertyNames": {
-        "pattern": "^((PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
+        "pattern": "^((PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Buffer|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Buffer|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
       },
       "type": "object"
     },

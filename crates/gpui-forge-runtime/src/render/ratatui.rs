@@ -2584,6 +2584,216 @@ impl ForgeView {
         lines
     }
 
+    /// A scalar `Value` → `usize` — numbers, numeric strings and bound
+    /// JSON numbers all resolve.
+    fn usize_of(&self, v: &Value) -> Option<usize> {
+        match v {
+            Value::Number { value, .. } => Some(value.max(0.0) as usize),
+            Value::String(s) | Value::Enum(s) => s.trim().parse().ok(),
+            Value::Binding { path, .. } => self
+                .lookup(path)
+                .and_then(Json::as_f64)
+                .map(|n| n.max(0.0) as usize),
+            _ => None,
+        }
+    }
+
+    /// `{row, col}`/`{y, x}`/`[r, c]` → a text cell position.
+    fn pos_of(&self, v: &Value) -> Option<(usize, usize)> {
+        match v {
+            Value::Map(e) => Some((
+                self.entry_usize(e, &["row", "y"])?,
+                self.entry_usize(e, &["col", "x"])?,
+            )),
+            Value::List(l) => Some((self.usize_of(l.first()?)?, self.usize_of(l.get(1)?)?)),
+            Value::Binding { path, .. } => self.pos_json(self.lookup(path)?),
+            _ => None,
+        }
+    }
+
+    fn entry_usize(&self, e: &forge_spec::Entries, names: &[&str]) -> Option<usize> {
+        e.iter()
+            .find(|(k, _)| names.contains(&k.as_str()))
+            .and_then(|(_, v)| self.usize_of(v))
+    }
+
+    /// The bound-JSON variant of `pos_of` — objects or two-arrays.
+    fn pos_json(&self, j: &Json) -> Option<(usize, usize)> {
+        match j {
+            Json::Object(m) => Some((
+                m.get("row").or_else(|| m.get("y"))?.as_f64()?.max(0.0) as usize,
+                m.get("col").or_else(|| m.get("x"))?.as_f64()?.max(0.0) as usize,
+            )),
+            Json::Array(a) => Some((
+                a.first()?.as_f64()?.max(0.0) as usize,
+                a.get(1)?.as_f64()?.max(0.0) as usize,
+            )),
+            _ => None,
+        }
+    }
+
+    /// `cursor:` on `Buffer` — `(row, col, show)`. `show` defaults on.
+    fn cursor_of(&self, v: &Value) -> Option<(usize, usize, bool)> {
+        if let Value::Binding { path, .. } = v {
+            let j = self.lookup(path)?;
+            let (r, c) = self.pos_json(j)?;
+            let show = match j {
+                Json::Object(m) => m.get("show").map(json_truthy).unwrap_or(true),
+                Json::Array(a) => a.get(2).map(json_truthy).unwrap_or(true),
+                _ => true,
+            };
+            return Some((r, c, show));
+        }
+        let (r, c) = self.pos_of(v)?;
+        let show = match v {
+            Value::Map(e) => e
+                .iter()
+                .find(|(k, _)| k == "show")
+                .map(|(_, v)| self.truthy(v))
+                .unwrap_or(true),
+            _ => true,
+        };
+        Some((r, c, show))
+    }
+
+    /// `selection:` on `Buffer` — `{start, end}` positions, normalized
+    /// so the start sorts before the end.
+    fn sel_of(&self, v: &Value) -> Option<((usize, usize), (usize, usize))> {
+        let (a, b) = match v {
+            Value::Map(e) => (
+                e.iter()
+                    .find(|(k, _)| k == "start")
+                    .and_then(|(_, v)| self.pos_of(v))?,
+                e.iter()
+                    .find(|(k, _)| k == "end")
+                    .and_then(|(_, v)| self.pos_of(v))?,
+            ),
+            Value::List(l) if l.len() >= 4 => (
+                (self.usize_of(&l[0])?, self.usize_of(&l[1])?),
+                (self.usize_of(&l[2])?, self.usize_of(&l[3])?),
+            ),
+            Value::Binding { path, .. } => self.sel_json(self.lookup(path)?)?,
+            _ => return None,
+        };
+        Some(if a <= b { (a, b) } else { (b, a) })
+    }
+
+    /// Bound `{start, end}` objects/arrays or a flat `[r1, c1, r2, c2]`.
+    fn sel_json(&self, j: &Json) -> Option<((usize, usize), (usize, usize))> {
+        let (a, b) = match j {
+            Json::Object(m) => (
+                self.pos_json(m.get("start")?)?,
+                self.pos_json(m.get("end")?)?,
+            ),
+            Json::Array(a) if a.len() >= 4 => (
+                (a[0].as_f64()? as usize, a[1].as_f64()? as usize),
+                (a[2].as_f64()? as usize, a[3].as_f64()? as usize),
+            ),
+            _ => return None,
+        };
+        Some(if a <= b { (a, b) } else { (b, a) })
+    }
+
+    /// One `markers` item `{line, char, color, kind, background}` →
+    /// (line, glyph, cell style, line tint). `kind` presets the glyph
+    /// and color for git-change and diagnostic marks.
+    fn mark_of(&self, v: &Value) -> Option<(usize, char, Style, Option<Color>)> {
+        let Value::Map(e) = v else { return None };
+        let get = |n: &str| e.iter().find(|(k, _)| k == n).map(|(_, v)| v);
+        let kind = get("kind").map(|v| self.text_of(v)).unwrap_or_default();
+        let line = get("line").and_then(|v| self.usize_of(v))?;
+        let ch = get("char")
+            .and_then(|v| self.text_of(v).chars().next())
+            .unwrap_or_else(|| Self::mark_glyph(&kind).0);
+        let color = get("color")
+            .and_then(|v| self.style_color(v))
+            .unwrap_or_else(|| Self::mark_glyph(&kind).1);
+        let bg = get("background").and_then(|v| self.style_color(v));
+        Some((line, ch, Style::default().fg(color), bg))
+    }
+
+    /// The bound-JSON variant of `mark_of`.
+    fn mark_json(&self, j: &Json) -> Option<(usize, char, Style, Option<Color>)> {
+        let m = j.as_object()?;
+        let kind = m.get("kind").and_then(Json::as_str).unwrap_or_default();
+        let line = m.get("line")?.as_f64()?.max(0.0) as usize;
+        let ch = m
+            .get("char")
+            .and_then(Json::as_str)
+            .and_then(|s| s.chars().next())
+            .unwrap_or_else(|| Self::mark_glyph(kind).0);
+        let color = m
+            .get("color")
+            .and_then(Json::as_str)
+            .and_then(|s| self.color_str(s))
+            .unwrap_or_else(|| Self::mark_glyph(kind).1);
+        let bg = m
+            .get("background")
+            .and_then(Json::as_str)
+            .and_then(|s| self.color_str(s));
+        Some((line, ch, Style::default().fg(color), bg))
+    }
+
+    /// Default glyph + color for a `markers` `kind` — git-change kinds
+    /// first, diagnostic severities after.
+    fn mark_glyph(kind: &str) -> (char, Color) {
+        match kind {
+            "added" => ('▌', Color::Green),
+            "modified" => ('▌', Color::Blue),
+            "removed" => ('▾', Color::Red),
+            "error" => ('✗', Color::Red),
+            "warning" => ('!', Color::Yellow),
+            "info" => ('i', Color::Cyan),
+            "hint" => ('?', Color::DarkGray),
+            _ => ('•', Color::DarkGray),
+        }
+    }
+
+    /// One `Buffer` `lines` item → a styled row. A string or span map
+    /// is one row. A nested list is one row of several spans.
+    fn buffer_row(&self, v: &Value, base: Style, tab: usize) -> Vec<(char, Style)> {
+        match v {
+            Value::List(inner) => inner
+                .iter()
+                .filter_map(|s| self.span_of(s, base))
+                .flat_map(|s| Self::expand_text(&s.content, s.style, tab))
+                .collect(),
+            other => self
+                .span_of(other, base)
+                .map(|s| Self::expand_text(&s.content, s.style, tab))
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The bound-JSON variant of `buffer_row`.
+    fn buffer_row_json(&self, j: &Json, base: Style, tab: usize) -> Vec<(char, Style)> {
+        match j {
+            Json::Array(inner) => inner
+                .iter()
+                .filter_map(|s| self.span_json(s, base))
+                .flat_map(|s| Self::expand_text(&s.content, s.style, tab))
+                .collect(),
+            other => self
+                .span_json(other, base)
+                .map(|s| Self::expand_text(&s.content, s.style, tab))
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Text flattened to styled cells — tabs expand to the next stop.
+    fn expand_text(text: &str, style: Style, tab: usize) -> Vec<(char, Style)> {
+        let mut out: Vec<(char, Style)> = Vec::new();
+        for c in text.chars() {
+            if c == '\t' {
+                let n = tab - out.len() % tab;
+                out.extend(std::iter::repeat_n((' ', style), n));
+            } else {
+                out.push((c, style));
+            }
+        }
+        out
+    }
+
     /// `border-color` from `style:` — blocks apply it to `border_style`.
     fn border_color(&self, node: &Node) -> Option<Color> {
         node.style
@@ -6128,6 +6338,178 @@ impl ForgeView {
                     p = p.block(Block::default().borders(Borders::ALL).title(title));
                 }
                 frame.render_widget(p, area);
+            }
+            "Buffer" => {
+                // App-owned text buffer (#204 gap 5) — the doc supplies
+                // everything the view paints. `lines` (or `value`)
+                // carries the rows, `cursor` marks the caret cell,
+                // `selection` highlights a range, `markers` fill a
+                // git/diagnostic gutter, `numbers` adds a number
+                // column and `offset` scrolls like `Log`.
+                let tab = self.num(node, "tab-width", 4.0).max(1.0) as usize;
+                let base = self.node_style(node);
+                let mut rows: Vec<Vec<(char, Style)>> = Vec::new();
+                match node
+                    .props
+                    .iter()
+                    .find(|(k, _)| k == "lines")
+                    .map(|(_, v)| v)
+                {
+                    Some(Value::List(items)) => {
+                        rows = items
+                            .iter()
+                            .map(|v| self.buffer_row(v, base, tab))
+                            .collect();
+                    }
+                    Some(Value::Binding { path, .. }) => {
+                        if let Some(Json::Array(items)) = self.lookup(path) {
+                            rows = items
+                                .iter()
+                                .map(|j| self.buffer_row_json(j, base, tab))
+                                .collect();
+                        }
+                    }
+                    _ => {}
+                }
+                if rows.is_empty() {
+                    let text = self.prop_text(node, "value");
+                    rows = text
+                        .split('\n')
+                        .map(|l| Self::expand_text(l, base, tab))
+                        .collect();
+                }
+                // `markers` → one glyph per line, last wins.
+                let mut marks: std::collections::HashMap<usize, (char, Style, Option<Color>)> =
+                    std::collections::HashMap::new();
+                match node
+                    .props
+                    .iter()
+                    .find(|(k, _)| k == "markers")
+                    .map(|(_, v)| v)
+                {
+                    Some(Value::List(items)) => {
+                        for m in items.iter().filter_map(|v| self.mark_of(v)) {
+                            marks.insert(m.0, (m.1, m.2, m.3));
+                        }
+                    }
+                    Some(Value::Binding { path, .. }) => {
+                        if let Some(Json::Array(items)) = self.lookup(path) {
+                            for m in items.iter().filter_map(|j| self.mark_json(j)) {
+                                marks.insert(m.0, (m.1, m.2, m.3));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                let has_marks = !marks.is_empty();
+                let numbers = self.boolean(node, "numbers", false);
+                let digits = rows.len().max(1).to_string().len() as u16;
+                let text_x =
+                    area.x + u16::from(has_marks) * 2 + if numbers { digits + 1 } else { 0 };
+                let gutter = self
+                    .prop_style(node, "gutter-style")
+                    .unwrap_or_else(|| Style::default().fg(Color::DarkGray));
+                let sel_style = self
+                    .prop_style(node, "selection-style")
+                    .unwrap_or_else(|| Style::default().bg(Color::Rgb(38, 79, 120)));
+                let cur_style = self
+                    .prop_style(node, "cursor-style")
+                    .unwrap_or_else(|| Style::default().add_modifier(Modifier::REVERSED));
+                let cursor = node
+                    .props
+                    .iter()
+                    .find(|(k, _)| k == "cursor")
+                    .and_then(|(_, v)| self.cursor_of(v));
+                let selection = node
+                    .props
+                    .iter()
+                    .find(|(k, _)| k == "selection")
+                    .and_then(|(_, v)| self.sel_of(v));
+                // `offset` — first drawn row. Bound, it takes focus for
+                // arrow/PageUp/PageDown scroll like `Log`.
+                let off = self.num(node, "offset", 0.0).max(0.0) as usize;
+                if let Some(path) = Self::binding_of(node, "offset") {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((path.clone(), FocusKind::Scroll, calls, area));
+                    let last = rows.len().saturating_sub(area.height as usize);
+                    self.scroll_meta.push((
+                        path,
+                        ScrollMeta {
+                            max: last as u64,
+                            horizontal: false,
+                            track: false,
+                        },
+                    ));
+                }
+                let buf = frame.buffer_mut();
+                for i in 0..area.height as usize {
+                    let r = off + i;
+                    if r >= rows.len() {
+                        break;
+                    }
+                    let y = area.y + i as u16;
+                    let mut x = area.x;
+                    if has_marks {
+                        let (ch, st) = marks.get(&r).map(|m| (m.0, m.1)).unwrap_or((' ', gutter));
+                        if let Some(c) = buf.cell_mut((x, y)) {
+                            c.set_char(ch);
+                            c.set_style(st);
+                        }
+                        x += 2;
+                    }
+                    if numbers {
+                        let s = format!("{:>w$} ", r + 1, w = digits as usize);
+                        for c in s.chars() {
+                            if let Some(cell) = buf.cell_mut((x, y)) {
+                                cell.set_char(c);
+                                cell.set_style(gutter);
+                            }
+                            x += 1;
+                        }
+                    }
+                    let line_bg = marks.get(&r).and_then(|m| m.2);
+                    for (col, &(ch, base_st)) in rows[r].iter().enumerate() {
+                        let x = text_x + col as u16;
+                        if x >= area.right() {
+                            break;
+                        }
+                        let mut st = base_st;
+                        if let Some(b) = line_bg {
+                            st = st.bg(b);
+                        }
+                        if let Some(((sr, sc), (er, ec))) = selection {
+                            let in_sel = (r > sr && r < er)
+                                || (r == sr && r == er && col >= sc && col < ec)
+                                || (r == sr && r != er && col >= sc)
+                                || (r == er && r != sr && col < ec);
+                            if in_sel {
+                                st = st.patch(sel_style);
+                            }
+                        }
+                        if let Some(c) = buf.cell_mut((x, y)) {
+                            c.set_char(ch);
+                            c.set_style(st);
+                        }
+                    }
+                }
+                // The caret cell — a style patch on the cell under
+                // `cursor`, clamped to the line end. `show: false`
+                // hides it.
+                if let Some((cr, cc, show)) = cursor
+                    && show
+                    && cr >= off
+                    && cr < off + area.height as usize
+                {
+                    let len = rows.get(cr).map(|r| r.len()).unwrap_or(0);
+                    let x = text_x + cc.min(len) as u16;
+                    let y = area.y + (cr - off) as u16;
+                    if x < area.right()
+                        && let Some(c) = buf.cell_mut((x, y))
+                    {
+                        c.set_style(c.style().patch(cur_style));
+                    }
+                }
             }
             _ => {
                 frame.render_widget(

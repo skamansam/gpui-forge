@@ -1340,6 +1340,7 @@ Extension widgets — awesome-ratatui crates on the 0.30 line:
 - [x] Paginator (https://crates.io/crates/ratatui-cheese) — `total`/`per-page`/`mode`, bound `page` — native-only (ratatui default backend)
 - [x] KeyHelp (https://crates.io/crates/ratatui-cheese) — `key: description` help bar, `full` — native-only (ratatui default backend)
 - [x] Diff (https://crates.io/crates/similar) — unified-diff view, `patch` or `from`/`to`, `numbers` gutter, bound `hunk`
+- [x] Buffer — app-owned text view, `lines`/`value`, `cursor`/`selection`/`markers` maps, `numbers` gutter, bound `offset`
 
 ## iced Components
 
