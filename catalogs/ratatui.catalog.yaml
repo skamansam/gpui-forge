@@ -287,6 +287,7 @@ elements:
       select:
 
   Input:
+    feature: tui-input
     icon: text-cursor-input
     group: Input
     summary: Single-line terminal input with readline keys.
@@ -301,6 +302,7 @@ elements:
       submit:
 
   TextInput:
+    feature: tui-input
     icon: text-cursor-input
     group: Input
     summary: Single-line terminal input — an `Input` alias.
@@ -410,6 +412,7 @@ elements:
         summary: Scale ceiling; defaults to the largest value.
 
   Calendar:
+    feature: time
     icon: calendar-days
     group: Components
     summary: Month calendar — `date` picks the month; today is highlighted.
@@ -517,6 +520,7 @@ elements:
     children: none
 
   Tree:
+    feature: tui-tree-widget
     icon: list-tree
     group: Display
     summary: Collapsible indented tree — `items` (2-space indent) or `TreeItem` children.
@@ -539,6 +543,7 @@ elements:
       select:
 
   TreeItem:
+    feature: tui-tree-widget
     icon: list-tree
     group: Display
     summary: One `Tree` row — `id`/`text` plus nested `TreeItem` children.
@@ -552,6 +557,7 @@ elements:
         summary: Selection identifier — defaults to `text`.
 
   Spinner:
+    feature: throbber-widgets-tui
     icon: loader-pinwheel
     group: Feedback
     summary: Animated busy glyph — `step` is the frame (bind it and tick).
@@ -574,6 +580,7 @@ elements:
         summary: "`spin` animates through symbols; `full`/`empty` pin one state."
 
   Markdown:
+    feature: tui-markdown
     icon: letter-m
     group: Display
     summary: Markdown text rendered to styled lines — `offset` scrolls.
@@ -594,6 +601,7 @@ elements:
       change:
 
   AnsiText:
+    feature: ansi-to-tui
     icon: terminal
     group: Display
     summary: Text with ANSI escape codes rendered as styled spans.
@@ -605,6 +613,7 @@ elements:
       text: string
 
   Terminal:
+    feature: ansi-to-tui
     icon: square-terminal
     group: Display
     summary: Bordered ANSI screen — escape bytes render styled cells.
@@ -622,6 +631,7 @@ elements:
       change:
 
   ScrollView:
+    feature: tui-scrollview
     icon: scroll
     group: Layout
     summary: Virtual `width`x`height` canvas — children clip to the viewport.
@@ -647,6 +657,7 @@ elements:
       change:
 
   CodeEditor:
+    feature: ratatui-code-editor
     icon: square-code
     group: Input
     summary: Tree-sitter code editor — `language` picks the grammar.
@@ -676,6 +687,7 @@ elements:
       change:
 
   TextArea:
+    feature: ratatui-textarea
     icon: square-pen
     group: Input
     summary: Multi-line text editor — `value` binds the text, keys edit it.
@@ -696,6 +708,7 @@ elements:
       submit:
 
   Toast:
+    feature: ratatui-comfy-toaster
     icon: bell
     group: Feedback
     summary: Bordered toast card — `type` tints the border and icon.
@@ -715,6 +728,7 @@ elements:
         summary: '0..100 — draws a progress bar under the message.'
 
   Popup:
+    feature: tui-popup
     icon: square-stack
     group: Layout
     summary: Children floated in a centered, bordered surface over the area.
@@ -731,6 +745,7 @@ elements:
       title: string
 
   WidgetList:
+    feature: tui-widget-list
     icon: list
     group: Data
     summary: Scrolling list whose children are items of mixed height.
@@ -750,6 +765,7 @@ elements:
       select:
 
   Nodes:
+    feature: tui-nodes
     icon: workflow
     group: Data
     summary: Node graph — `GraphNode` children auto-place, `edges` links ports.
@@ -768,6 +784,7 @@ elements:
       title: string
 
   GraphNode:
+    feature: tui-nodes
     icon: square
     group: Data
     summary: One box inside a `Nodes` graph — `width`/`height` in cells.
@@ -785,6 +802,7 @@ elements:
         default: 3
 
   Shimmer:
+    feature: tui-shimmer
     icon: sparkles
     group: Feedback
     summary: A highlight sweeps the text — `phase` (0..1) pins a frame.
@@ -799,6 +817,7 @@ elements:
         summary: Cycle position 0..1 — bind it and tick to animate.
 
   Dialog:
+    feature: tui_confirm_dialog
     icon: message-square-warning
     group: Feedback
     summary: Centered confirm box — `open` shows it, `choice` binds the answer.
@@ -825,6 +844,7 @@ elements:
       choose:
 
   Fx:
+    feature: tachyonfx
     icon: wand
     group: Effects
     summary: Post-processes children cells — `progress` scrubs the effect.
@@ -845,6 +865,7 @@ elements:
         summary: 0..1 through the effect — bind it and tick to animate.
 
   QrCode:
+    feature: qrcode
     icon: qr-code
     group: Display
     summary: QR code drawn as unicode half-blocks from `data`.
@@ -857,6 +878,7 @@ elements:
         summary: Encoded content — falls back to the text content.
 
   Image:
+    feature: image
     icon: image
     group: Display
     summary: Picture decoded to a halfblock raster — `src` on `base_dir`.
@@ -870,6 +892,7 @@ elements:
       path: string
 
   Slider:
+    feature: tui-slider
     icon: sliders-horizontal
     group: Input
     summary: Value track — a bound `value` takes keys, wheel and clicks.
@@ -901,6 +924,7 @@ elements:
       change:
 
   PieChart:
+    feature: tui-piechart
     icon: chart-pie
     group: Data
     summary: Pie or donut over a `data` series — `labels` names slices.
@@ -927,6 +951,7 @@ elements:
       title: string
 
   BigText:
+    feature: tui-big-text
     icon: case-upper
     group: Display
     summary: 8x8 pixel-font text — `size` trades resolution for room.
@@ -946,6 +971,7 @@ elements:
         default: left
 
   Globe:
+    feature: tui-globe
     icon: globe
     group: Display
     summary: Rotating wireframe earth — camera props aim it.
@@ -965,6 +991,7 @@ elements:
       change:
 
   Picker:
+    feature: nucleo-matcher
     icon: search
     group: Input
     summary: Fuzzy pick list — typing filters `items`, Enter chooses.
@@ -988,6 +1015,7 @@ elements:
     children: any
 
   MenuBar:
+    feature: tui-menu
     icon: panel-top
     group: Input
     summary: Menu bar of `MenuGroup` dropdowns — `selected` binds the pick.
@@ -1002,6 +1030,7 @@ elements:
       select:
 
   MenuGroup:
+    feature: tui-menu
     icon: folder
     group: Input
     summary: Nested menu inside `MenuBar` — children are `MenuItem`s.
@@ -1012,6 +1041,7 @@ elements:
       name: string
 
   MenuItem:
+    feature: tui-menu
     icon: dot
     group: Input
     summary: Leaf menu entry — `data` is the value `selected` receives.
@@ -1025,6 +1055,7 @@ elements:
       text: string
 
   HexView:
+    feature: ratatui-binary-data-widget
     icon: binary
     group: Data
     summary: Hex editor over `data` hex text or a `src` file.
@@ -1044,6 +1075,7 @@ elements:
       change:
 
   Skeleton:
+    feature: tui-skeleton
     icon: loader
     group: Feedback
     summary: Shimmering loading placeholder — `kind` picks the shape.
@@ -1072,9 +1104,10 @@ elements:
       title: string
 
   Overlay:
+    feature: tui-overlay
     icon: layers
     group: Layout
-    summary: Anchored layer over the area — `open` gates the draw.
+    summary: Anchored layer over the area — `open` controls the draw.
     component: tui_overlay::Overlay
     canvas: Popover
     children: any
@@ -1110,6 +1143,7 @@ elements:
       title: string
 
   Drawer:
+    feature: tui-overlay
     icon: panel-left
     group: Layout
     summary: Left slide-in overlay — an `Overlay` preset.
@@ -1138,6 +1172,7 @@ elements:
       title: string
 
   Modal:
+    feature: tui-overlay
     icon: square-square
     group: Layout
     summary: Centered overlay with a dimming backdrop — an `Overlay` preset.
@@ -1166,6 +1201,7 @@ elements:
       title: string
 
   Code:
+    feature: tui-syntax-highlight
     icon: code
     group: Display
     summary: Syntax-highlighted source — `language` picks the grammar.
@@ -1194,6 +1230,7 @@ elements:
       change:
 
   Link:
+    feature: hyperrat
     icon: link
     group: Display
     summary: Clickable styled link — `on click:` handles the action.
@@ -1212,6 +1249,7 @@ elements:
       click:
 
   Plot:
+    feature: malevich
     icon: chart-line
     group: Data
     summary: Text-cell plot — `kind` picks line, scatter, bars or more.
@@ -1242,6 +1280,7 @@ elements:
       y-label: string
 
   WidgetTable:
+    feature: ratatui-widgettable
     icon: table
     group: Data
     summary: Table whose cells hold any element — `WidgetRow`s are rows.
@@ -1266,6 +1305,7 @@ elements:
       select:
 
   WidgetRow:
+    feature: ratatui-widgettable
     icon: rows-2
     group: Data
     summary: A `WidgetTable` row — children are the row's cells.
@@ -1278,6 +1318,7 @@ elements:
         summary: Row height in cells — defaults to the table's row-height.
 
   FileTree:
+    feature: ratatui-explorer
     icon: folder-tree
     group: Data
     summary: File explorer — arrows walk `cwd`, `selected` binds the path.
@@ -1298,6 +1339,7 @@ elements:
       select:
 
   DataGrid:
+    feature: ratagrid
     icon: table-2
     group: Data
     summary: Sortable data grid — arrows sort, `query` filters rows.
@@ -1325,6 +1367,7 @@ elements:
       change:
 
   Prompt:
+    feature: tui-prompts
     icon: square-chevron-right
     group: Input
     summary: Inquirer-style prompt — text, password or select `kind`.
@@ -1353,6 +1396,7 @@ elements:
       change:
 
   Wireframe:
+    feature: ratatui-wireframe
     icon: rotate-3d
     group: Display
     summary: Rotating wireframe mesh — `model` picks the shape.
@@ -1376,6 +1420,7 @@ elements:
       title: string
 
   Equalizer:
+    feature: tui-equalizer
     icon: bar-chart-3
     group: Data
     summary: Vertical level bars — `data` lists the band levels.
@@ -1392,6 +1437,7 @@ elements:
         summary: Level multiplier.
 
   PlayingCard:
+    feature: tui-cards
     icon: club
     group: Display
     summary: Playing card face — `rank` and `suit` pick the card.
@@ -1408,6 +1454,7 @@ elements:
         default: spades
 
   Hypertile:
+    feature: ratatui-hypertile
     icon: layout-grid
     group: Layout
     summary: Tiling panes — children fill panes, arrows move focus.
@@ -1426,6 +1473,7 @@ elements:
       change:
 
   Flow:
+    feature: rataflow
     icon: workflow
     group: Data
     summary: Interactive node graph — arrows pan, Enter selects a node.
@@ -1447,6 +1495,7 @@ elements:
       select:
 
   Viewport3D:
+    feature: ratatui-3d
     icon: orbit
     group: Display
     summary: Shaded 3D viewport — `shape` picks the mesh. Native only.
@@ -1476,6 +1525,7 @@ elements:
       title: string
 
   Bracket:
+    feature: ratatui-tournament
     icon: trophy
     group: Data
     summary: Elimination bracket — `matches` lists the rounds. Native only.
@@ -1489,9 +1539,10 @@ elements:
       title: string
 
   TextDialog:
+    feature: tui-dialog
     icon: text-cursor-input
     group: Input
-    summary: Text-entry dialog — `open` gates it, Enter submits. Native only.
+    summary: Text-entry dialog — `open` shows it, Enter submits. Native only.
     component: tui_dialog::Dialog
     canvas: Input
     children: none
@@ -1511,6 +1562,7 @@ elements:
       abort:
 
   VimEditor:
+    feature: edtui
     icon: keyboard
     group: Input
     summary: Modal text editor — `mode` picks vim or emacs keys. Native only.
@@ -1537,6 +1589,7 @@ elements:
       change:
 
   Paginator:
+    feature: ratatui-cheese
     icon: ellipsis
     group: Input
     summary: Page control — dots or `2/10` numerals, arrows move. Native only.
@@ -1561,6 +1614,7 @@ elements:
       change:
 
   KeyHelp:
+    feature: ratatui-cheese
     icon: help-circle
     group: Display
     summary: 'Shortcut help bar — `bindings` lists `key: description` lines. Native only.'
@@ -1577,6 +1631,7 @@ elements:
         summary: Show every group instead of one row.
 
   Diff:
+    feature: similar
     icon: git-compare
     group: Display
     summary: Unified-diff view — hunks, line numbers, per-line backgrounds. A bound `hunk` picks one with arrows.

@@ -7,17 +7,34 @@
 //! (`forge-preview-ratatui`) owns the terminal.
 
 use crate::render::{doc_meta, lookup_path, set_path, style_edit_value};
+#[cfg(feature = "ansi-to-tui")]
 use ansi_to_tui::IntoText;
 use forge_spec::catalog::Catalog;
 use forge_spec::{Compare, Control, Document, Node, Path, PathSegment, Segment, Unit, Value};
 use ratatui::Frame;
+#[cfg(any(
+    feature = "tui-scrollview",
+    feature = "tui-popup",
+    feature = "tui-widget-list",
+    feature = "ratatui-widgettable",
+    feature = "ratatui-hypertile"
+))]
 use ratatui::Terminal;
+#[cfg(any(
+    feature = "tui-scrollview",
+    feature = "tui-popup",
+    feature = "tui-widget-list",
+    feature = "ratatui-widgettable",
+    feature = "ratatui-hypertile"
+))]
 use ratatui::backend::TestBackend;
+#[cfg(feature = "tui-scrollview")]
 use ratatui::layout::Size;
 use ratatui::layout::{Constraint, Direction, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::symbols;
 use ratatui::text::{Line, Span};
+#[cfg(feature = "time")]
 use ratatui::widgets::calendar::{CalendarEventStore, Monthly};
 use ratatui::widgets::canvas::{Canvas, Map, MapResolution};
 use ratatui::widgets::{
@@ -28,51 +45,78 @@ use ratatui::widgets::{
 // Native-only deps (Cargo.toml target block): tree-sitter grammars and
 // ratatui's crossterm backend have no wasm32 build. On the web canvas the
 // arms below fall through to the placeholder.
+#[cfg(any(
+    feature = "tui-popup",
+    feature = "tui-widget-list",
+    feature = "ratatui-widgettable",
+    feature = "ratatui-hypertile"
+))]
 use ratatui::buffer::Buffer as TuiBuffer;
+#[cfg(any(
+    feature = "ratatui-comfy-toaster",
+    all(not(target_arch = "wasm32"), feature = "ratatui-explorer")
+))]
 use ratatui::widgets::WidgetRef;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
 use ratatui_code_editor::editor::Editor as CodeEditorWidget;
+#[cfg(feature = "ratatui-comfy-toaster")]
 use ratatui_comfy_toaster::{Toast, ToastBorderMode, ToastProgressBarStyle, ToastTitle, ToastType};
+#[cfg(feature = "ratatui-textarea")]
 use ratatui_textarea::{Input as TuiInput, Key as TuiKey, TextArea as TuiTextArea};
 // Extension widgets, round three (#204) — all ratatui-core/ratatui-widgets
 // or pure Rust, so they build on wasm. The native block needs crossterm
 // (ratagrid, tui-prompts) or ratatui's default backend (ratatui-explorer).
+#[cfg(feature = "nucleo-matcher")]
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
+#[cfg(feature = "ratatui-binary-data-widget")]
 use ratatui_binary_data_widget::BinaryDataWidget;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-explorer"))]
 use ratatui_explorer::FileExplorer;
+#[cfg(feature = "ratatui-widgettable")]
 use ratatui_widgettable::Cell as WidgetCell;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "tui-prompts"))]
 use tui_prompts::{Prompt as _, SelectOptionList, SelectPrompt, State as _, TextPrompt};
+#[cfg(feature = "tui-syntax-highlight")]
 use tui_syntax_highlight::Highlighter;
 // Extension widgets, round four (#204) — the interesting tier. Wireframe,
 // equalizer, cards, hypertile and rataflow are pure Rust — they build on
 // wasm. The 3D viewport, tournament, dialog, edtui and cheese crates pull
 // ratatui's default backend or crossterm itself, so they stay native.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-3d"))]
 use ratatui_3d::{Camera, RenderMode, Scene, SceneObject, Viewport3DStatic, primitives};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-tournament"))]
 use ratatui_tournament::TournamentBracket;
+#[cfg(feature = "ratatui-wireframe")]
 use ratatui_wireframe::WireframeWidget;
 
 /// Cap on doc-controlled virtual buffer dims (ScrollView, Popup,
 /// WidgetList). A saturating `as u16` cast lets a doc allocate gigabytes of
 /// cells on wasm — anything past this is far larger than a real viewport.
+#[cfg(any(
+    feature = "tui-scrollview",
+    feature = "tui-popup",
+    feature = "tui-widget-list",
+    feature = "ratatui-widgettable"
+))]
 const MAX_VIRTUAL_DIM: f64 = 1024.0;
 use serde_json::Value as Json;
 #[cfg(not(target_arch = "wasm32"))]
 use serde_json::json;
 use std::collections::HashMap;
 use std::rc::Rc;
+#[cfg(feature = "throbber-widgets-tui")]
 use throbber_widgets_tui::symbols::throbber::{self, WhichUse};
+#[cfg(feature = "throbber-widgets-tui")]
 use throbber_widgets_tui::{Throbber, ThrobberState};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "tui-big-text"))]
 use tui_big_text::{BigText, PixelSize};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "tui-piechart"))]
 use tui_piechart::{PieChart, PieSlice};
+#[cfg(feature = "tui-scrollview")]
 use tui_scrollview::{ScrollView, ScrollViewState, ScrollbarVisibility};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "tui-slider"))]
 use tui_slider::Slider;
+#[cfg(feature = "tui-tree-widget")]
 use tui_tree_widget::{Tree as TuiTree, TreeItem, TreeState};
 
 /// Called with `hook(args)` when an event fires and no hook handles its
@@ -86,6 +130,7 @@ pub type HookHandler = Rc<dyn Fn(&[String], &mut ForgeView)>;
 /// Byte cap for `src:` image reads — the decode buffers the file's pixels.
 /// `(doc path, src) → (mtime, w, h, raster)` for the `Image` decode cache —
 /// one raster per node, so a resize replaces the old one in place.
+#[cfg(feature = "image")]
 type ImageCache = HashMap<
     (String, String),
     (
@@ -96,6 +141,7 @@ type ImageCache = HashMap<
     ),
 >;
 
+#[cfg(any(feature = "image", feature = "ratatui-binary-data-widget"))]
 const ASSET_FILE_MAX: u64 = 16 * 1024 * 1024;
 
 /// An external element library plugged into the runtime — alias + catalog +
@@ -164,77 +210,88 @@ pub struct ForgeView {
     focused: usize,
     /// `bound path string → TreeState` — expansion and selection persist
     /// between renders. Keyed by string because `Path` has no `Hash`.
+    #[cfg(feature = "tui-tree-widget")]
     trees: HashMap<String, TreeState<String>>,
     /// `bound path string → TextArea` — cursor and scroll persist between
     /// renders. Keyed by string because `Path` has no `Hash`.
+    #[cfg(feature = "ratatui-textarea")]
     textareas: HashMap<String, TuiTextArea<'static>>,
     /// `bound path string → tui-input buffer` — `Input` editing keeps a
     /// cursor, so the widget state persists between renders.
+    #[cfg(feature = "tui-input")]
     inputs: HashMap<String, tui_input::Input>,
     /// `doc path → picker state` — `Picker` keeps the unbound query, the
     /// highlight index and the last match list between renders.
+    #[cfg(feature = "nucleo-matcher")]
     pickers: HashMap<String, PickerMeta>,
     /// `doc path → menu tree` — `MenuBar` keeps the highlight path and
     /// pending `MenuEvent`s between renders.
+    #[cfg(feature = "tui-menu")]
     menus: HashMap<String, tui_menu::MenuState<String>>,
     /// `doc path → hex cursor` — `HexView` keeps the selected address and
     /// scroll offset between renders.
+    #[cfg(feature = "ratatui-binary-data-widget")]
     hex_states: HashMap<String, ratatui_binary_data_widget::BinaryDataWidgetState>,
     /// Reusable nucleo scratch space — `Picker` clears it between runs.
+    #[cfg(feature = "nucleo-matcher")]
     matcher: nucleo_matcher::Matcher,
     /// `doc path → file explorer` — `FileTree` keeps the browsed directory
     /// and highlight between renders. Native only — the crate requests
     /// ratatui's default backend, which has no wasm32 build.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-explorer"))]
     explorers: HashMap<String, (FileExplorer, String, bool)>,
     /// `doc path → (grid, rows signature)` — `DataGrid` rows and selection
     /// persist between renders. A changed `rows` prop swaps them in.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratagrid"))]
     grids: HashMap<String, (ratagrid::Grid<Vec<String>>, u64)>,
     /// `doc path → prompt state` — `Prompt` keeps its in-progress value
     /// and its Pending/Done/Aborted status between renders.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui-prompts"))]
     prompts: HashMap<String, PromptState>,
     /// `doc path → flow graph` — `Flow` keeps layout, camera and
     /// selection between renders.
+    #[cfg(feature = "rataflow")]
     flows: HashMap<String, rataflow::Flow>,
     /// `doc path → edges hash` — rebuilds the `Flow` only when its
     /// `edges` or `direction` prop changes.
+    #[cfg(feature = "rataflow")]
     flow_sigs: HashMap<String, u64>,
     /// `doc path → (children count, hypertile)` — `Hypertile` keeps its
     /// BSP tree and focused pane between renders. A changed child count
     /// rebuilds it.
+    #[cfg(feature = "ratatui-hypertile")]
     hypertiles: HashMap<String, (usize, ratatui_hypertile::Hypertile)>,
     /// `doc path → text dialog` — `TextDialog` keeps its in-progress
-    /// input between renders. Native only — the crate needs crossterm.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// input between renders. Native only and AGPL — the crate needs
+    /// crossterm and carries a copyleft license (#209).
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
     text_dialogs: HashMap<String, tui_dialog::Dialog>,
     /// `doc path → (editor state, key handler)` — `VimEditor` keeps its
     /// buffer, mode and undo history between renders. Native only.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "edtui"))]
     vim_editors: HashMap<String, (edtui::EditorState, edtui::EditorEventHandler)>,
     /// `doc path → paginator` — `Paginator` keeps the current page
     /// between renders. Native only — the crate requests ratatui's
     /// default backend.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-cheese"))]
     paginators: HashMap<String, ratatui_cheese::paginator::PaginatorState>,
     /// `doc path → (value binding, open binding)` — `TextDialog` binds
     /// two props, so Forge synthesizes its focusable path. Both
     /// resolved paths live here for the key handler.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
     dialog_meta: HashMap<String, (Option<Path>, Option<Path>)>,
     /// `bound path string → code Editor` — cursor, selection, folds and
     /// scroll persist between renders. Native only — the crate's
     /// grammars link C code wasm cannot ship.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
     editors: HashMap<String, CodeEditorWidget>,
     /// `editor key → config signature` — grammar, folding and diff baseline
     /// are creation-time only, so a change forces a rebuild.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
     editor_cfg: HashMap<String, String>,
     /// `editor key → last applied scroll offset` — the widget scrolls
     /// relative, so renders apply the signed delta, not the bound value.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
     editor_offsets: HashMap<String, usize>,
     /// `for`/`with` scope vars — `(name, value)` frames pushed while control
     /// children expand (same contract as the GPUI twins).
@@ -260,6 +317,7 @@ pub struct ForgeView {
     trusted: bool,
     /// `(doc path, src, w, h) → (mtime, raster)` — an Image's decode caches
     /// so `render` does not re-open and re-raster the file every frame.
+    #[cfg(feature = "image")]
     image_cache: ImageCache,
     /// Shown while there is no document.
     empty_text: Option<String>,
@@ -287,39 +345,50 @@ impl ForgeView {
             rendered_nodes: Vec::new(),
             drop_target: None,
             focused: 0,
+            #[cfg(feature = "tui-tree-widget")]
             trees: HashMap::new(),
+            #[cfg(feature = "ratatui-textarea")]
             textareas: HashMap::new(),
+            #[cfg(feature = "tui-input")]
             inputs: HashMap::new(),
+            #[cfg(feature = "nucleo-matcher")]
             pickers: HashMap::new(),
+            #[cfg(feature = "tui-menu")]
             menus: HashMap::new(),
+            #[cfg(feature = "ratatui-binary-data-widget")]
             hex_states: HashMap::new(),
+            #[cfg(feature = "nucleo-matcher")]
             matcher: nucleo_matcher::Matcher::new(nucleo_matcher::Config::DEFAULT),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-explorer"))]
             explorers: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratagrid"))]
             grids: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-prompts"))]
             prompts: HashMap::new(),
+            #[cfg(feature = "rataflow")]
             flows: HashMap::new(),
+            #[cfg(feature = "rataflow")]
             flow_sigs: HashMap::new(),
+            #[cfg(feature = "ratatui-hypertile")]
             hypertiles: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
             text_dialogs: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "edtui"))]
             vim_editors: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-cheese"))]
             paginators: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
             dialog_meta: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             editors: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             editor_cfg: HashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             editor_offsets: HashMap::new(),
             scopes: Vec::new(),
             theme: HashMap::new(),
             trusted: false,
+            #[cfg(feature = "image")]
             image_cache: HashMap::new(),
             dark: false,
             pick: false,
@@ -340,15 +409,21 @@ impl ForgeView {
     /// nodes. Also drops nested previews that rendered a doc which no longer
     /// exists.
     fn reset_widget_caches(&mut self) {
+        #[cfg(feature = "tui-tree-widget")]
         self.trees.clear();
+        #[cfg(feature = "ratatui-textarea")]
         self.textareas.clear();
         self.dialog_sel.clear();
+        #[cfg(feature = "image")]
         self.image_cache.clear();
         self.previews.clear();
         #[cfg(not(target_arch = "wasm32"))]
         {
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             self.editors.clear();
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             self.editor_cfg.clear();
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             self.editor_offsets.clear();
         }
     }
@@ -470,7 +545,7 @@ impl ForgeView {
 
     /// `resolve_contained` for directories — `FileTree`'s `cwd`. An empty
     /// `src` gives `base_dir`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-explorer"))]
     fn resolve_dir(&self, src: &str) -> Option<std::path::PathBuf> {
         if src.is_empty() {
             let base = self.base_dir.as_ref()?.canonicalize().ok()?;
@@ -491,6 +566,7 @@ impl ForgeView {
 
     /// A `width`/`height` prop → a `Constraint` — `n%` percentages, `*`
     /// fill, plain numbers cells.
+    #[cfg(feature = "tui-overlay")]
     fn constraint(&self, node: &Node, name: &str, fallback: u16) -> Constraint {
         let s = self.prop_text(node, name);
         if let Some(p) = s.strip_suffix('%') {
@@ -507,6 +583,7 @@ impl ForgeView {
 
     /// `MenuGroup`/`MenuItem` children → tui-menu items — groups nest,
     /// leaves carry `data` (or their label) as the select value.
+    #[cfg(feature = "tui-menu")]
     fn menu_items(&mut self, nodes: &[Node]) -> Vec<tui_menu::MenuItem<String>> {
         self.expand_kids(nodes)
             .iter()
@@ -770,6 +847,7 @@ impl ForgeView {
     /// Arrow handling for a focused `Tree` — the `TreeState` methods move
     /// the selection or fold/unfold a node, then the bound `selected` path
     /// gets the slash-joined identifier list for `if:`/`Text:` reads.
+    #[cfg(feature = "tui-tree-widget")]
     fn tree_step(&mut self, key: &str) {
         let Some((path, ..)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -802,6 +880,7 @@ impl ForgeView {
     /// Key handling for a focused `TextArea` — translate the key string
     /// to the widget's `Key`, run the edit, then write the joined lines
     /// back to the bound `value`.
+    #[cfg(feature = "ratatui-textarea")]
     fn textarea_key(&mut self, key: &str) {
         let Some((path, ..)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -841,7 +920,7 @@ impl ForgeView {
     /// the buffer back to the bound `text` and fire `change`.
     /// `Shift-<arrow>` grows the selection. The tty layer encodes it as a
     /// `Shift-` prefix.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
     fn code_editor_key(&mut self, key: &str) {
         use ratatui_code_editor::actions::*;
         let Some((path, _, _, rect)) = self.focusables.get(self.focused).cloned() else {
@@ -881,12 +960,18 @@ impl ForgeView {
     /// Key handling for `Picker`/`MenuBar`/`HexView` — the kinds that own
     /// their input on every platform. The focused node's doc path keys
     /// its state map.
+    #[allow(unused_variables)]
     fn owned_key(&mut self, key: &str) {
         match self.focusables.get(self.focused).map(|(_, k, _, _)| *k) {
+            #[cfg(feature = "nucleo-matcher")]
             Some(FocusKind::Picker) => self.picker_key(key),
+            #[cfg(feature = "tui-menu")]
             Some(FocusKind::Menu) => self.menubar_key(key),
+            #[cfg(feature = "ratatui-binary-data-widget")]
             Some(FocusKind::Hex) => self.hex_key(key),
+            #[cfg(feature = "rataflow")]
             Some(FocusKind::Flow) => self.flow_key(key),
+            #[cfg(feature = "ratatui-hypertile")]
             Some(FocusKind::Hypertile) => self.hypertile_key(key),
             _ => {}
         }
@@ -895,6 +980,7 @@ impl ForgeView {
     /// `Picker` keys — chars and Backspace edit the query, arrows move
     /// the highlight, Enter writes the item and fires `choose`. Every
     /// edit fires `change`.
+    #[cfg(feature = "nucleo-matcher")]
     fn picker_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -960,6 +1046,7 @@ impl ForgeView {
     /// `MenuBar` keys — Enter opens a group or selects a leaf,
     /// arrows walk the tree, Esc pops a level. A `Selected` event writes
     /// the item's `data` (or its label) and fires `select`.
+    #[cfg(feature = "tui-menu")]
     fn menubar_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -998,6 +1085,7 @@ impl ForgeView {
 
     /// `HexView` keys — arrows move the byte cursor, Page keys and the
     /// wheel scroll. A bound `selected` gets the byte address.
+    #[cfg(feature = "ratatui-binary-data-widget")]
     fn hex_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -1024,6 +1112,7 @@ impl ForgeView {
     /// `Input` keys → tui-input `InputRequest`s — cursor moves, word
     /// jumps, kills and yanks. A value change writes the binding and
     /// fires `change`.
+    #[cfg(feature = "tui-input")]
     fn input_key(&mut self, key: &str) {
         use tui_input::InputRequest as R;
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
@@ -1065,13 +1154,20 @@ impl ForgeView {
     /// Key handling for `FileTree`/`DataGrid`/`Prompt` — the native-only
     /// kinds, each forwarding crossterm events or its own input enum.
     #[cfg(not(target_arch = "wasm32"))]
+    #[allow(unused_variables)]
     fn owned_key_native(&mut self, key: &str) {
         match self.focusables.get(self.focused).map(|(_, k, _, _)| *k) {
+            #[cfg(feature = "ratatui-explorer")]
             Some(FocusKind::Explorer) => self.explorer_key(key),
+            #[cfg(feature = "ratagrid")]
             Some(FocusKind::Grid) => self.grid_key(key),
+            #[cfg(feature = "tui-prompts")]
             Some(FocusKind::Prompt) => self.prompt_key(key),
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
             Some(FocusKind::TextDialog) => self.text_dialog_key(key),
+            #[cfg(feature = "edtui")]
             Some(FocusKind::VimEditor) => self.vim_key(key),
+            #[cfg(feature = "ratatui-cheese")]
             Some(FocusKind::Pager) => self.pager_key(key),
             _ => {}
         }
@@ -1080,7 +1176,10 @@ impl ForgeView {
     /// The `on_key` vocabulary → a crossterm `KeyEvent` — `Ctrl-`/`Alt-`/
     /// `Shift-` prefixes, named keys, single chars. `DataGrid` and
     /// `Prompt` forward events into their crates.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(
+        not(target_arch = "wasm32"),
+        any(feature = "ratagrid", feature = "tui-prompts", feature = "edtui")
+    ))]
     fn crossterm_key(key: &str) -> Option<crossterm::event::KeyEvent> {
         use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
         let mut mods = KeyModifiers::NONE;
@@ -1124,7 +1223,7 @@ impl ForgeView {
     /// `FileTree` keys → `ratatui-explorer`'s `Input` — Enter and Right
     /// enter directories, Backspace/Left climb, `Ctrl-h` toggles
     /// hidden files. The current file path writes to `selected`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-explorer"))]
     fn explorer_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -1156,7 +1255,7 @@ impl ForgeView {
     /// `DataGrid` keys → a crossterm `KeyEvent` forwarded to `ratagrid`.
     /// `SelectionChanged`/`RowActivated` write `selected` and fire
     /// `change`/`activate`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratagrid"))]
     fn grid_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -1188,7 +1287,7 @@ impl ForgeView {
     /// `Prompt` keys → a crossterm `KeyEvent` on the state's handler.
     /// `Done` writes `value`/`selected` and fires `submit` once,
     /// `Aborted` fires `abort` once.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui-prompts"))]
     fn prompt_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -1249,6 +1348,7 @@ impl ForgeView {
     /// move the highlight between nodes, Tab/Shift-Tab cycle, Enter
     /// selects. A `SelectionChanged` event writes `selected` and fires
     /// `select`. Other events fire `change`.
+    #[cfg(feature = "rataflow")]
     fn flow_key(&mut self, key: &str) {
         use rataflow::{KeyCode, KeyEvent, Modifiers};
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
@@ -1313,6 +1413,7 @@ impl ForgeView {
     /// `Hypertile` keys — arrows move pane focus to the nearest pane in
     /// that direction, `Ctrl-<arrow>` splits the focused pane,
     /// `Ctrl-x` closes it. `selected` writes the focused pane index.
+    #[cfg(feature = "ratatui-hypertile")]
     fn hypertile_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -1391,7 +1492,7 @@ impl ForgeView {
     /// `TextDialog` keys → `tui-dialog`'s `key_action`. Enter submits —
     /// it writes `value`, closes `open` and fires `submit`. Esc clears
     /// the draft, closes `open` and fires `abort`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
     fn text_dialog_key(&mut self, key: &str) {
         use crossterm::event::KeyCode;
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
@@ -1438,7 +1539,7 @@ impl ForgeView {
     /// `VimEditor` keys → `edtui`'s `EditorEventHandler` — vim bindings
     /// by default, emacs on `mode: emacs`. An edit writes `value` and
     /// fires `change`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "edtui"))]
     fn vim_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -1461,7 +1562,7 @@ impl ForgeView {
 
     /// `Paginator` keys — Left/Right and h/l move the page, Home/End
     /// jump to the ends. `page` writes the index and fires `change`.
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-cheese"))]
     fn pager_key(&mut self, key: &str) {
         let Some((path, _, _, _)) = self.focusables.get(self.focused).cloned() else {
             return;
@@ -1602,26 +1703,31 @@ impl ForgeView {
                 self.fire_focused("select");
                 return;
             }
+            #[cfg(feature = "tui-tree-widget")]
             (Some(FocusKind::Tree), "Up") | (Some(FocusKind::Tree), "k") => {
                 self.tree_step("up");
                 self.fire_focused("select");
                 return;
             }
+            #[cfg(feature = "tui-tree-widget")]
             (Some(FocusKind::Tree), "Down") | (Some(FocusKind::Tree), "j") => {
                 self.tree_step("down");
                 self.fire_focused("select");
                 return;
             }
+            #[cfg(feature = "tui-tree-widget")]
             (Some(FocusKind::Tree), "Left") | (Some(FocusKind::Tree), "h") => {
                 self.tree_step("left");
                 self.fire_focused("select");
                 return;
             }
+            #[cfg(feature = "tui-tree-widget")]
             (Some(FocusKind::Tree), "Right") | (Some(FocusKind::Tree), "l") => {
                 self.tree_step("right");
                 self.fire_focused("select");
                 return;
             }
+            #[cfg(feature = "tui-tree-widget")]
             (Some(FocusKind::Tree), "Enter") | (Some(FocusKind::Tree), " ") => {
                 self.tree_step("toggle");
                 self.fire_focused("select");
@@ -1712,13 +1818,14 @@ impl ForgeView {
         // TextArea owns its key handling — Enter inserts a newline and
         // chars land at the cursor, so it skips the flat-string rules
         // below. Tab still cycles focus.
+        #[cfg(feature = "ratatui-textarea")]
         if kind == Some(FocusKind::TextArea) && key != "Tab" && key != "BackTab" {
             self.textarea_key(key);
             return;
         }
         // CodeEditor owns its key handling the same way — every key maps to
         // one of the widget's `Action`s, then the buffer writes back.
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
         if kind == Some(FocusKind::CodeEditor) && key != "Tab" && key != "BackTab" {
             self.code_editor_key(key);
             return;
@@ -1728,7 +1835,11 @@ impl ForgeView {
         // crate's input type. Tab still cycles focus.
         if matches!(
             kind,
-            Some(FocusKind::Picker) | Some(FocusKind::Menu) | Some(FocusKind::Hex)
+            Some(FocusKind::Picker)
+                | Some(FocusKind::Menu)
+                | Some(FocusKind::Hex)
+                | Some(FocusKind::Flow)
+                | Some(FocusKind::Hypertile)
         ) && key != "Tab"
             && key != "BackTab"
         {
@@ -1738,7 +1849,12 @@ impl ForgeView {
         #[cfg(not(target_arch = "wasm32"))]
         if matches!(
             kind,
-            Some(FocusKind::Explorer) | Some(FocusKind::Grid) | Some(FocusKind::Prompt)
+            Some(FocusKind::Explorer)
+                | Some(FocusKind::Grid)
+                | Some(FocusKind::Prompt)
+                | Some(FocusKind::TextDialog)
+                | Some(FocusKind::VimEditor)
+                | Some(FocusKind::Pager)
         ) && key != "Tab"
             && key != "BackTab"
         {
@@ -1747,6 +1863,7 @@ impl ForgeView {
         }
         // Input edits through tui-input — cursor moves, kills and yanks
         // map to `InputRequest`s. Enter still fires `submit` below.
+        #[cfg(feature = "tui-input")]
         if kind == Some(FocusKind::Input) && key != "Tab" && key != "BackTab" && key != "Enter" {
             self.input_key(key);
             return;
@@ -2004,7 +2121,7 @@ impl ForgeView {
         }
     }
 
-    /// One node's expansion — `if` gates, `for` repeats, `with` scopes and
+    /// One node's expansion — `if` picks a branch, `for` repeats, `with` scopes and
     /// `match` picks an arm. Scope bindings bake into the returned clones,
     /// so they render after the scope unwinds.
     fn expand(&mut self, node: &Node) -> Vec<Node> {
@@ -2513,6 +2630,7 @@ impl ForgeView {
                 self.write(&path, Json::from(next));
                 self.fire_focused("select");
             }
+            #[cfg(feature = "tui-tree-widget")]
             (FocusKind::Tree, "down") => {
                 let selected = self.trees.get_mut(&path.to_string()).map(|state| {
                     state.click_at(pos);
@@ -2523,16 +2641,18 @@ impl ForgeView {
                 }
                 self.fire_focused("select");
             }
+            #[cfg(feature = "tui-tree-widget")]
             (FocusKind::Tree, "scroll-up") => {
                 self.tree_step("up");
             }
+            #[cfg(feature = "tui-tree-widget")]
             (FocusKind::Tree, "scroll-down") => {
                 self.tree_step("down");
             }
             (FocusKind::Scroll, "scroll-up") | (FocusKind::Scroll, "scroll-down") => {
                 self.scroll_by(if kind == "scroll-up" { -1 } else { 1 });
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             (FocusKind::CodeEditor, "down") => {
                 if let Some(ed) = self.editors.get_mut(&path.to_string()) {
                     // `cursor_from_mouse` maps the cell to a byte offset.
@@ -2542,7 +2662,7 @@ impl ForgeView {
                     }
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             (FocusKind::CodeEditor, "scroll-up") | (FocusKind::CodeEditor, "scroll-down") => {
                 if let Some(ed) = self.editors.get_mut(&path.to_string()) {
                     if kind == "scroll-up" {
@@ -3106,6 +3226,7 @@ impl ForgeView {
                     },
                 );
             }
+            #[cfg(feature = "tui-input")]
             "Input" | "TextInput" => {
                 // tui-input — a single-line editor with readline keys:
                 // word jumps, kills and yanks. `value` binds the text,
@@ -3196,6 +3317,7 @@ impl ForgeView {
                     drawn,
                 );
             }
+            #[cfg(feature = "ratatui-textarea")]
             "TextArea" => {
                 // ratatui-textarea — a multi-line editor with a real
                 // cursor. `value` binds the text. Keys edit it while the
@@ -3402,6 +3524,7 @@ impl ForgeView {
                     area,
                 );
             }
+            #[cfg(feature = "time")]
             "Calendar" => {
                 let declared = self.prop_text(node, "date");
                 let date = parse_date(&declared).unwrap_or_else(|| {
@@ -3575,6 +3698,7 @@ impl ForgeView {
                 };
                 frame.render_widget(logo, area);
             }
+            #[cfg(feature = "tui-tree-widget")]
             "Tree" => {
                 // `items` indents text (two spaces or a tab per depth).
                 // `TreeItem` children build the same structure in the doc.
@@ -3657,11 +3781,13 @@ impl ForgeView {
                     }
                 }
             }
+            #[cfg(feature = "tui-tree-widget")]
             "TreeItem" => {
                 // Alone it is just its label line — the `Tree` arm consumes
                 // the structured form.
                 frame.render_widget(Paragraph::new(self.node_text(node)), area);
             }
+            #[cfg(feature = "throbber-widgets-tui")]
             "Spinner" => {
                 // throbber-widgets-tui — `kind` picks the symbol set,
                 // `step` is the frame step (bind it and tick to animate —
@@ -3714,6 +3840,7 @@ impl ForgeView {
                     &mut state,
                 );
             }
+            #[cfg(feature = "tui-markdown")]
             "Markdown" => {
                 // tui-markdown — parses the body to styled lines. `width`
                 // caps rendered table width (default the rect's), then a
@@ -3747,6 +3874,7 @@ impl ForgeView {
                 }
                 frame.render_widget(p, area);
             }
+            #[cfg(feature = "ansi-to-tui")]
             "AnsiText" => {
                 // ansi-to-tui — escape codes become styled spans.
                 let text = self.node_text(node);
@@ -3756,6 +3884,7 @@ impl ForgeView {
                     .unwrap_or_else(|_| ratatui::text::Text::from(text));
                 frame.render_widget(Paragraph::new(parsed).style(self.node_style(node)), area);
             }
+            #[cfg(feature = "ansi-to-tui")]
             "Terminal" => {
                 // A bordered ANSI screen — same parse as `AnsiText` plus
                 // the terminal frame. A bound `offset` scrolls scrollback.
@@ -3787,6 +3916,7 @@ impl ForgeView {
                     area,
                 );
             }
+            #[cfg(feature = "tui-scrollview")]
             "ScrollView" => {
                 // tui-scrollview — children paint into a virtual buffer
                 // `width`×`height` cells, the viewport clips it and draws
@@ -3849,7 +3979,7 @@ impl ForgeView {
                 let mut state = ScrollViewState::with_offset(Position::new(0, off));
                 frame.render_stateful_widget(sv, area, &mut state);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             "CodeEditor" => {
                 // ratatui-code-editor — tree-sitter highlighting for the
                 // catalog's language list. `original` diffs against `text`.
@@ -3953,6 +4083,7 @@ impl ForgeView {
                     }
                 }
             }
+            #[cfg(feature = "ratatui-comfy-toaster")]
             "Toast" => {
                 // ratatui-toaster's card — a bordered message tinted by
                 // `type` (info/success/warning/error).
@@ -3974,6 +4105,7 @@ impl ForgeView {
                 toast = toast.with_progress_ratio((progress >= 0.0).then_some(progress / 100.0));
                 toast.render_ref(area, frame.buffer_mut());
             }
+            #[cfg(feature = "tui-popup")]
             "Popup" => {
                 // tui-popup — children draw offscreen, then the popup
                 // floats them centered over `area` in a bordered surface.
@@ -4006,6 +4138,7 @@ impl ForgeView {
                 frame.render_stateful_widget(popup, area, &mut state);
                 self.translate_zones(zstart, fstart, surface.x + 1, surface.y + 1);
             }
+            #[cfg(feature = "tui-widget-list")]
             "WidgetList" => {
                 // tui-widget-list — children are items of mixed height.
                 // Each draws offscreen at its `height` style (default 3)
@@ -4056,6 +4189,7 @@ impl ForgeView {
                 }
                 frame.render_stateful_widget(view, area, &mut state);
             }
+            #[cfg(feature = "tui-nodes")]
             "Nodes" => {
                 // tui-nodes — `GraphNode` children are the boxes. The
                 // `edges` prop wires ports "from.port>to.port" (child
@@ -4124,6 +4258,7 @@ impl ForgeView {
                     frame.render_stateful_widget(graph, area, &mut st);
                 }
             }
+            #[cfg(feature = "tui-shimmer")]
             "Shimmer" => {
                 // tui-shimmer — a highlight sweeps the text over a 4s
                 // cycle. `phase` (0..1) pins a frame. Bind it to animate.
@@ -4135,6 +4270,7 @@ impl ForgeView {
                 );
                 frame.render_widget(Paragraph::new(Line::from(spans)), area);
             }
+            #[cfg(feature = "tui_confirm_dialog")]
             "Dialog" => {
                 // tui_confirm_dialog — `open` draws the centered box.
                 // `choice` binds the answer. Left/Right picks a button and
@@ -4175,6 +4311,7 @@ impl ForgeView {
                     frame.render_stateful_widget(w, area, &mut st);
                 }
             }
+            #[cfg(feature = "tachyonfx")]
             "Fx" => {
                 // tachyonfx — children paint first, then the effect
                 // post-processes their cells. `progress` (0..1) scrubs
@@ -4211,6 +4348,7 @@ impl ForgeView {
                 };
                 effect.process(elapsed, frame.buffer_mut(), area);
             }
+            #[cfg(feature = "qrcode")]
             "QrCode" => {
                 // `qrcode` — unicode half-block rendering of `data`.
                 let data = {
@@ -4239,6 +4377,7 @@ impl ForgeView {
                     }
                 }
             }
+            #[cfg(feature = "image")]
             "Image" => {
                 // `image` decode → halfblock raster: each cell is ▀ with
                 // fg = upper pixel, bg = lower. `src` resolves on
@@ -4307,7 +4446,7 @@ impl ForgeView {
                     }
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-slider"))]
             "Slider" => {
                 // tui-slider — a bound `value` takes Left/Right `step`
                 // writes, wheel ticks, and click-to-position.
@@ -4347,7 +4486,7 @@ impl ForgeView {
                 }
                 frame.render_widget(slider, area);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-piechart"))]
             "PieChart" => {
                 // tui-piechart — `data` numbers, newline `labels`, and a
                 // fixed slice palette. `hole` (0..1) makes it a donut.
@@ -4399,7 +4538,7 @@ impl ForgeView {
                     });
                 frame.render_widget(chart, area);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-big-text"))]
             "BigText" => {
                 // tui-big-text — an 8x8 font drawn as block pixels.
                 // `size` is pixels-per-cell: full, half, quadrant…
@@ -4431,7 +4570,7 @@ impl ForgeView {
                 }
                 frame.render_widget(builder.build(), area);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-globe"))]
             "Globe" => {
                 // tui-globe — an embedded coastline mesh under a camera.
                 // A bound `yaw` rotates it like a slider (-180..180).
@@ -4459,6 +4598,7 @@ impl ForgeView {
                 };
                 frame.render_widget(tui_globe::Globe::new(data, camera), area);
             }
+            #[cfg(feature = "nucleo-matcher")]
             "Picker" => {
                 // nucleo-matcher — a fuzzy pick list. `items` lists
                 // newline-separated choices (or item children). Typing
@@ -4568,6 +4708,7 @@ impl ForgeView {
                 st.select(Some(index));
                 frame.render_stateful_widget(list, list_area, &mut st);
             }
+            #[cfg(feature = "tui-menu")]
             "MenuBar" => {
                 // tui-menu — `MenuGroup` children open dropdowns of
                 // `MenuItem`s, flat `MenuItem`s are bar entries. Arrows
@@ -4606,6 +4747,7 @@ impl ForgeView {
                 // structured form.
                 frame.render_widget(Paragraph::new(self.node_text(node)), area);
             }
+            #[cfg(feature = "ratatui-binary-data-widget")]
             "HexView" => {
                 // ratatui-binary-data-widget — a hex editor view over
                 // `data` hex text or `src` file bytes. A bound `selected`
@@ -4667,6 +4809,7 @@ impl ForgeView {
                 }
                 frame.render_stateful_widget(widget, area, state);
             }
+            #[cfg(feature = "tui-skeleton")]
             "Skeleton" => {
                 // tui-skeleton — a loading placeholder. `kind` picks the
                 // shape (block, text, list, table, kv-table, bar-chart,
@@ -4793,9 +4936,10 @@ impl ForgeView {
                     ),
                 }
             }
+            #[cfg(feature = "tui-overlay")]
             "Overlay" | "Drawer" | "Modal" => {
                 // tui-overlay — a floating surface over the frame.
-                // `open` gates it. `anchor` pins it to an edge or the
+                // `open` displays it. `anchor` pins it to an edge or the
                 // center, `slide` picks the entry direction, `width` and
                 // `height` size it in cells (or `n%`). `backdrop` dims
                 // the rest, `duration` (ms) and `progress` (0..1) pin
@@ -4863,6 +5007,7 @@ impl ForgeView {
                     }
                 }
             }
+            #[cfg(feature = "tui-syntax-highlight")]
             "Code" => {
                 // tui-syntax-highlight + syntect — a static highlighted
                 // block. `language` picks the grammar, `numbers` draws
@@ -4938,6 +5083,7 @@ impl ForgeView {
                     area,
                 );
             }
+            #[cfg(feature = "hyperrat")]
             "Link" => {
                 // hyperrat — a label terminals may hyperlink to `href`.
                 // `enabled` toggles the escape, `focused` styles it,
@@ -4977,6 +5123,7 @@ impl ForgeView {
                 }
                 frame.render_widget(link, area);
             }
+            #[cfg(feature = "malevich")]
             "Plot" => {
                 // malevich — a plot rendered to text. `kind` picks the
                 // chart type (line, scatter, bar, stairs, hist, ecdf,
@@ -5036,6 +5183,7 @@ impl ForgeView {
                 let s = plot.render(&malevich::Frame::plain(w, h));
                 frame.render_widget(Paragraph::new(s).style(self.node_style(node)), area);
             }
+            #[cfg(feature = "ratatui-widgettable")]
             "WidgetTable" => {
                 // ratatui-widgettable — `WidgetRow` children are rows and
                 // their children are cells holding any element. `widths`
@@ -5144,12 +5292,13 @@ impl ForgeView {
                 }
                 frame.render_stateful_widget(table, area, &mut st);
             }
+            #[cfg(feature = "ratatui-widgettable")]
             "WidgetRow" => {
                 // Alone it is just its children stacked — `WidgetTable`
                 // consumes the structured form.
                 self.render_children(node, path, area, frame, Direction::Horizontal);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-explorer"))]
             "FileTree" => {
                 // ratatui-explorer — a browsable file listing. `cwd` sets
                 // the start directory (under the doc's base for untrusted
@@ -5205,7 +5354,7 @@ impl ForgeView {
                 }
                 ex.widget().render_ref(area, frame.buffer_mut());
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratagrid"))]
             "DataGrid" => {
                 // ratagrid — a sortable, searchable data table. `columns`
                 // names headers ("Name:12|Age:6" — `:w` sizes cells),
@@ -5300,7 +5449,7 @@ impl ForgeView {
                 }
                 frame.render_widget(grid.widget(), area);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-prompts"))]
             "Prompt" => {
                 // tui-prompts — an inquirer-style prompt. `kind` picks
                 // `text` (default), `password` or `select`. `message`
@@ -5377,6 +5526,7 @@ impl ForgeView {
                     }
                 }
             }
+            #[cfg(feature = "ratatui-wireframe")]
             "Wireframe" => {
                 // ratatui-wireframe — a rotating wireframe mesh. `model`
                 // picks cube (default), tetrahedron or octahedron.
@@ -5414,6 +5564,7 @@ impl ForgeView {
                     area,
                 );
             }
+            #[cfg(feature = "tui-equalizer")]
             "Equalizer" => {
                 // tui-equalizer — vertical level bars. `data` lists the
                 // band levels 0..1, `brightness` scales them.
@@ -5430,6 +5581,7 @@ impl ForgeView {
                     area,
                 );
             }
+            #[cfg(feature = "tui-cards")]
             "PlayingCard" => {
                 // tui-cards — a playing card face. `rank` takes a name
                 // (ace..king) or a number, `suit` takes a name.
@@ -5456,6 +5608,7 @@ impl ForgeView {
                 };
                 frame.render_widget(&tui_cards::Card::new(rank, suit), area);
             }
+            #[cfg(feature = "ratatui-hypertile")]
             "Hypertile" => {
                 // ratatui-hypertile — a BSP tiling. Each child owns one
                 // pane. Arrows move pane focus, `Ctrl-<arrow>` splits the
@@ -5532,6 +5685,7 @@ impl ForgeView {
                     tile,
                 );
             }
+            #[cfg(feature = "rataflow")]
             "Flow" => {
                 // rataflow — a draggable, zoomable node graph. `edges`
                 // lists `a>b` pairs one per line, `direction` picks the
@@ -5593,7 +5747,7 @@ impl ForgeView {
                 };
                 frame.render_widget(flow, area);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-3d"))]
             "Viewport3D" => {
                 // ratatui-3d — a shaded 3D viewport. `shape` picks cube
                 // (default), sphere or plane, `mode` the raster (halfblock,
@@ -5649,7 +5803,7 @@ impl ForgeView {
                 }
                 frame.render_widget(w, area);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-tournament"))]
             "Bracket" => {
                 // ratatui-tournament — an elimination bracket. `matches`
                 // lists `stage|label|home|away|score|winner` rows, one
@@ -5683,9 +5837,9 @@ impl ForgeView {
                     frame.render_widget(w, inner);
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
             "TextDialog" => {
-                // tui-dialog — a text-entry box. `open` gates it. Typing
+                // tui-dialog — a text-entry box. `open` displays it. Typing
                 // edits the draft, Enter submits it into `value` and
                 // fires `submit`, Esc fires `abort`. `title` and
                 // `title-bottom` label the frame.
@@ -5724,7 +5878,7 @@ impl ForgeView {
                     frame.render_widget(d.clone(), area);
                 }
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "edtui"))]
             "VimEditor" => {
                 // edtui — a modal editor buffer. `text` seeds the lines
                 // once, `mode` picks vim (default) or emacs keys,
@@ -5775,7 +5929,7 @@ impl ForgeView {
                 }
                 frame.render_widget(view, inner);
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-cheese"))]
             "Paginator" => {
                 // ratatui-cheese — a pager control. `total` and
                 // `per-page` size it, `mode` picks dots or `2/10`
@@ -5822,7 +5976,7 @@ impl ForgeView {
                     state,
                 );
             }
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-cheese"))]
             "KeyHelp" => {
                 // ratatui-cheese — a shortcut help bar. `bindings` lists
                 // `key: description` lines, a blank line starts a new
@@ -5846,6 +6000,7 @@ impl ForgeView {
                     .show_all(self.boolean(node, "full", true));
                 frame.render_widget(w, area);
             }
+            #[cfg(feature = "similar")]
             "Diff" => {
                 // Unified-diff view (#204). `patch` renders a unified
                 // diff. `from`/`to` build one through `similar`
@@ -5987,6 +6142,7 @@ impl ForgeView {
     /// Renders a node's children into an offscreen buffer through a
     /// scratch TestBackend terminal — the same path as the live frame.
     /// Popup bodies and WidgetList items draw this way.
+    #[cfg(feature = "tui-popup")]
     fn children_buffer(&mut self, node: &Node, path: &str, w: u16, h: u16) -> TuiBuffer {
         let mut term = Terminal::new(TestBackend::new(w.max(1), h.max(1))).expect("test backend");
         let _ = term.draw(|f| self.render_children(node, path, f.area(), f, Direction::Vertical));
@@ -5994,6 +6150,11 @@ impl ForgeView {
     }
 
     /// One child into an offscreen buffer — the WidgetList item path.
+    #[cfg(any(
+        feature = "tui-widget-list",
+        feature = "ratatui-widgettable",
+        feature = "ratatui-hypertile"
+    ))]
     fn child_buffer(&mut self, node: &Node, path: &str, w: u16, h: u16) -> TuiBuffer {
         let mut term = Terminal::new(TestBackend::new(w.max(1), h.max(1))).expect("test backend");
         let _ = term.draw(|f| self.render_node(node, path, f.area(), f));
@@ -6002,6 +6163,11 @@ impl ForgeView {
 
     /// Re-anchors zones and focusable rects captured during an offscreen
     /// child render — `zfrom`/`ffrom` are the vec lengths at capture time.
+    #[cfg(any(
+        feature = "tui-popup",
+        feature = "tui-widget-list",
+        feature = "ratatui-widgettable"
+    ))]
     fn translate_zones(&mut self, zfrom: usize, ffrom: usize, dx: u16, dy: u16) {
         for (_, r) in self.zones.iter_mut().skip(zfrom) {
             r.x = r.x.saturating_add(dx);
@@ -6017,6 +6183,7 @@ impl ForgeView {
     /// all-open seeding). `TreeItem` children nest structurally. An `items`
     /// prop parses indented text — two spaces or a tab per depth.
     /// Identifiers are `id` props, else the row text.
+    #[cfg(feature = "tui-tree-widget")]
     fn tree_items(&mut self, node: &Node) -> (Vec<TreeItem<'static, String>>, Vec<Vec<String>>) {
         let mut opens = Vec::new();
         let kids = self.expand_kids(&node.children);
@@ -6049,6 +6216,7 @@ impl ForgeView {
 
     /// One depth of the indented `items` lines → `TreeItem`s — deeper lines
     /// attach under the row above them.
+    #[cfg(feature = "tui-tree-widget")]
     fn tree_level(
         lines: &[(usize, String)],
         i: &mut usize,
@@ -6083,6 +6251,7 @@ impl ForgeView {
 
     /// A `TreeItem` element → the widget item — `id` or the text is the
     /// identifier, nested `TreeItem` children attach under it.
+    #[cfg(feature = "tui-tree-widget")]
     fn tree_item(
         &mut self,
         node: &Node,
@@ -6211,16 +6380,29 @@ impl ForgeView {
 
 /// An offscreen-rendered child buffer as a `Widget` — Popup bodies and
 /// WidgetList items draw through `render_node` first, then blit.
+#[cfg(any(
+    feature = "tui-popup",
+    feature = "tui-widget-list",
+    feature = "ratatui-widgettable",
+    feature = "ratatui-hypertile"
+))]
 struct BufWidget {
     buf: TuiBuffer,
 }
 
+#[cfg(any(
+    feature = "tui-popup",
+    feature = "tui-widget-list",
+    feature = "ratatui-widgettable",
+    feature = "ratatui-hypertile"
+))]
 impl BufWidget {
     fn new(buf: TuiBuffer) -> Self {
         Self { buf }
     }
 }
 
+#[cfg(feature = "tui-popup")]
 impl tui_popup::KnownSize for BufWidget {
     fn width(&self) -> usize {
         self.buf.area.width as usize
@@ -6230,6 +6412,12 @@ impl tui_popup::KnownSize for BufWidget {
     }
 }
 
+#[cfg(any(
+    feature = "tui-popup",
+    feature = "tui-widget-list",
+    feature = "ratatui-widgettable",
+    feature = "ratatui-hypertile"
+))]
 impl ratatui::widgets::Widget for BufWidget {
     fn render(self, area: Rect, buf: &mut TuiBuffer) {
         for y in 0..self.buf.area.height.min(area.height) {
@@ -6294,6 +6482,7 @@ fn ansi_color(word: &str) -> Option<Color> {
 }
 
 /// `date` prop — `"YYYY-MM"` or `"YYYY-MM-DD"`. Day defaults to the 1st.
+#[cfg(feature = "time")]
 fn parse_date(text: &str) -> Option<time::Date> {
     let mut parts = text.split('-');
     let year: i32 = parts.next()?.parse().ok()?;
@@ -6357,6 +6546,7 @@ pub enum FocusKind {
 /// internal query when `query` is unbound, and the highlight index. The
 /// last filtered list also lives here so Enter can resolve the item text.
 #[derive(Default)]
+#[cfg(feature = "nucleo-matcher")]
 struct PickerMeta {
     query_path: Option<Path>,
     sel_path: Option<Path>,
@@ -6368,7 +6558,7 @@ struct PickerMeta {
 /// `Prompt` render state — `Text` keeps the in-progress buffer, `Select`
 /// keeps the focused option. `done` latches the terminal status so the
 /// `submit`/`abort` events fire once.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "tui-prompts"))]
 enum PromptState {
     Text {
         state: tui_prompts::TextState<'static>,
@@ -6403,6 +6593,7 @@ struct ScrollMeta {
 
 /// One parsed diff row — kind byte (`+`/`-`/space/`\\`), old/new line
 /// numbers, and the line text.
+#[cfg(feature = "similar")]
 type DiffRow = (u8, Option<usize>, Option<usize>, String);
 
 /// A resolved `on <event>:` call — `(event name, handler name, args)`.

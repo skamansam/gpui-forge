@@ -17,6 +17,70 @@ fn doc_meta<'a>(doc: &'a gpui_forge_runtime::forge_spec::Document, key: &str) ->
         .filter(|v| !v.is_empty())
 }
 
+/// The app's docs → the runtime Cargo features their elements need (#196).
+/// Base-library elements (no namespace) resolve through catalogs that
+/// support the app's base — a `feature:` on the element def names the
+/// crate. `use:`-imported elements link through `lib_wiring` instead.
+/// Returns the features formatted for `APP_TOML`'s feature array.
+fn widget_features<'a>(
+    docs: impl Iterator<Item = &'a gpui_forge_runtime::forge_spec::Document>,
+    catalogs: &[gpui_forge_runtime::forge_spec::catalog::Catalog],
+    base_id: &str,
+) -> String {
+    use gpui_forge_runtime::forge_spec::{Control, Node};
+    use std::collections::BTreeSet;
+    fn walk<'b>(node: &'b Node, names: &mut BTreeSet<&'b str>) {
+        if node.element.namespace.is_none()
+            && !node.element.is_control_sentinel()
+            && !node.element.name.is_empty()
+        {
+            names.insert(node.element.name.as_str());
+        }
+        for c in &node.children {
+            walk(c, names);
+        }
+        match &node.control {
+            Some(Control::If { otherwise, .. } | Control::For { otherwise, .. }) => {
+                for c in otherwise {
+                    walk(c, names);
+                }
+            }
+            Some(Control::Match {
+                cases, otherwise, ..
+            }) => {
+                for c in cases.iter().flat_map(|c| &c.children).chain(otherwise) {
+                    walk(c, names);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut names = BTreeSet::new();
+    for doc in docs {
+        walk(&doc.root, &mut names);
+        for d in &doc.dialogs {
+            walk(d, &mut names);
+        }
+        for w in &doc.windows {
+            if let Some(r) = &w.root {
+                walk(r, &mut names);
+            }
+        }
+        for (_, r) in &doc.refs {
+            walk(r, &mut names);
+        }
+    }
+    let mut feats = BTreeSet::new();
+    for cat in catalogs.iter().filter(|c| c.supports_base(base_id)) {
+        for n in &names {
+            if let Some(f) = cat.element(n).and_then(|e| e.feature.as_deref()) {
+                feats.insert(f);
+            }
+        }
+    }
+    feats.into_iter().map(|f| format!(", \"{f}\"")).collect()
+}
+
 /// `meta:<key>` as a path list — `meta.include` style values, comma- or
 /// whitespace-separated.
 fn doc_meta_list<'a>(doc: &'a gpui_forge_runtime::forge_spec::Document, key: &str) -> Vec<&'a str> {
@@ -418,7 +482,7 @@ fn main() {
             while let Ok(req) = d.rx.try_recv() {
                 use gpui_forge_runtime::drive::DriveMsg;
                 // The host-level arms bypass `drive_request`'s writable
-                // gate — check `is_write` here or a read-only client quits.
+                // check — test `is_write` here or a read-only client quits.
                 let reply = if !d.writable && req.msg.is_write() {
                     serde_json::json!({"ok": false, "error": "read-only drive session"})
                 } else {
@@ -553,7 +617,7 @@ edition = "2024"
 {LIBS}
 {LIB_DEPS}
 forge-spec = { path = "{ROOT}/crates/forge-spec" }
-gpui-forge-runtime = { path = "{ROOT}/crates/gpui-forge-runtime", features = ["{BASE_FEATURE}"], default-features = false }
+gpui-forge-runtime = { path = "{ROOT}/crates/gpui-forge-runtime", features = ["{BASE_FEATURE}"{WIDGET_FEATURES}], default-features = false }
 {BASE_LIB_DEP}
 {BASE_GPUI_DEP}
 serde_json = "1"
@@ -2488,6 +2552,14 @@ fn build_cmd(rest: &[String]) -> i32 {
             )
             .replace("{BASE_FEATURE}", &format!("base-{}", base.id))
             .replace(
+                "{WIDGET_FEATURES}",
+                &widget_features(
+                    built_doc.iter(),
+                    &gpui_forge_runtime::check::catalogs(),
+                    &base.id,
+                ),
+            )
+            .replace(
                 "{BASE_LIB_DEP}",
                 &format!("{} = \"{}\"", base.library_crate, base.library_version),
             )
@@ -3053,6 +3125,10 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
                 .replace("{LIBS}", &libs)
                 .replace("{LIB_DEPS}", &lib_deps.join("\n"))
                 .replace("{BASE_FEATURE}", &format!("base-{}", base.id))
+                .replace(
+                    "{WIDGET_FEATURES}",
+                    &widget_features(docs.iter().map(|(_, _, d)| d), &catalogs, &base.id),
+                )
                 .replace(
                     "{BASE_LIB_DEP}",
                     &format!("{} = \"{}\"", base.library_crate, base.library_version),
