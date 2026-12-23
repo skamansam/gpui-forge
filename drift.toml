@@ -158,6 +158,9 @@ watch_seen = "0.5.1"
 local = "crates/gpui-forge-runtime"
 exclude = ["gpui", "gpui-pre", "bezel-gpui", "adabraka-gpui", "gpui-kit", "gpui-base"]
 
+[crates.forge_term]
+local = "crates/forge-term"
+
 [crates.forge]
 skip = "forge intrinsics — schema elements, not a Rust crate"
 
