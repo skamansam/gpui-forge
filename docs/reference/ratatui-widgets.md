@@ -79,6 +79,7 @@ These map to `ratatui::widgets` or wrap them with Forge props.
 | `Sparkline` | `ratatui::widgets::Sparkline` | `data`, `max` |
 | `Calendar` | `Monthly` (widget-calendar) | `date` as `YYYY-MM[-DD]` |
 | `Canvas` | `ratatui::widgets::canvas` | `map` draws the world map |
+| `Buffer` | cell-level paint | App-owned text view — `lines`/`value` rows, `cursor`/`selection` maps, `markers` gutter (`kind`: added, modified, removed, error, warning, info, hint), `numbers`, bound `offset` scrolls, `tab-width` |
 | `Scrollbar` | `ratatui::widgets::Scrollbar` | `orientation`, `content_length`, bound `position` |
 | `Logo` | `RatatuiLogo` | `size` tiny or small |
 | `Mascot` | `RatatuiMascot` | — |

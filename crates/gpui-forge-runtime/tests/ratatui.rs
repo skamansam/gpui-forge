@@ -416,7 +416,7 @@ root:
     view.update_state(&parse_path("vol").unwrap(), json!(4));
     view.update_state(&parse_path("pick").unwrap(), json!(""));
     buffer_of(&mut view, 40, 12);
-    // The slider is focused first — step right by `step` → 6.
+    // The slider takes focus first — step right by `step` → 6.
     view.on_key("Right");
     buffer_of(&mut view, 40, 12);
     assert_eq!(
@@ -566,4 +566,62 @@ root:
     let buf = buffer_of(&mut view, 20, 3);
     assert_eq!(buf[(7, 0)].symbol(), "#", "width 8 paints to col 7");
     assert_eq!(buf[(8, 0)].symbol(), "=", "sibling moved to col 8");
+}
+
+/// `Buffer` paints app-owned state — marker glyphs land in the
+/// gutter. The selection gets a background, the cursor cell inverts
+/// and a bound `offset` scrolls like `Log` (#204 gap 5).
+#[test]
+fn buffer_paints_markers_selection_and_cursor() {
+    let mut view = view_of(
+        r#"forge: "1.0"
+base: ratatui
+root:
+  VStack:
+  children:
+    - Buffer:
+      lines: $rows
+      numbers: true
+      cursor: $caret
+      selection: $sel
+      markers:
+        - {line: 0, kind: modified}
+        - {line: 1, kind: error}
+      offset: bind $off
+      style:
+        height: 4
+"#,
+    );
+    view.update_state(
+        &parse_path("rows").unwrap(),
+        json!(["fn main() {", "    bad();", "}", "tail", "more", "end"]),
+    );
+    view.update_state(&parse_path("caret").unwrap(), json!({"row": 0, "col": 2}));
+    view.update_state(
+        &parse_path("sel").unwrap(),
+        json!({"start": [1, 4], "end": [1, 7]}),
+    );
+    view.update_state(&parse_path("off").unwrap(), json!(0));
+    let buf = buffer_of(&mut view, 30, 10);
+    let text = text_of(&buf);
+    assert!(text.contains("fn main()"), "row text paints: {text:?}");
+    assert!(text.contains("▌"), "modified marker glyph: {text:?}");
+    assert!(text.contains("✗"), "error marker glyph: {text:?}");
+    // Selection paints a background on row 1 cols 4..7 — the gutter is
+    // mark(2) + "N " (2) so text starts at x=4 and `bad` sits at x=8..10.
+    let cell = buf.cell((9, 1)).expect("selection cell");
+    assert_eq!(cell.bg, Color::Rgb(38, 79, 120), "selection bg paints");
+    // The caret cell at (0,2) inverts — `REVERSED` modifier.
+    let caret = buf.cell((6, 0)).expect("cursor cell");
+    assert!(
+        caret.modifier.contains(ratatui::style::Modifier::REVERSED),
+        "cursor cell is reversed"
+    );
+    // Arrows scroll the bound offset.
+    view.on_key("Down");
+    assert_eq!(
+        view.state().get("off"),
+        Some(&json!(1)),
+        "scroll writes back"
+    );
 }

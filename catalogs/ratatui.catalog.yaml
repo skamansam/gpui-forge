@@ -1662,3 +1662,47 @@ elements:
       title: string
     events:
       select:
+
+  Buffer:
+    icon: file-text
+    group: Display
+    summary: App-owned text buffer — the doc supplies rows, cursor, selection and gutter markers.
+    component: ratatui::buffer::Buffer
+    canvas: TextArea
+    children: none
+    props:
+      lines:
+        type: list<string>
+        summary: Buffer rows — strings, span maps or a bound array. Wins over `value`.
+      value:
+        type: string
+        summary: Buffer text — newline-joined rows.
+      cursor:
+        type: map
+        summary: '`{row, col}` caret cell, 0-based — `show: false` hides it. A bound object or `[row, col]` works too.'
+      cursor-style:
+        type: map
+        summary: Style map for the caret cell — defaults to reverse.
+      selection:
+        type: map
+        summary: '`{start: {row, col}, end: {row, col}}` highlight — bound objects or `[r1, c1, r2, c2]` work too.'
+      selection-style:
+        type: map
+        summary: Style map for the selection highlight.
+      markers:
+        type: list<map>
+        summary: '`{line, char, color, kind, background}` gutter marks — `kind` presets added, modified, removed, error, warning, info, hint.'
+      gutter-style:
+        type: map
+        summary: Style map for line numbers and empty gutter cells.
+      numbers:
+        type: bool
+        default: false
+        summary: Draw a line-number column.
+      offset:
+        type: number
+        summary: First drawn row — bind it and arrows scroll.
+      tab-width:
+        type: number
+        default: 4
+        summary: Tab expansion width in cells.
