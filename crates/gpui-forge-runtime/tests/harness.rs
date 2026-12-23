@@ -171,7 +171,10 @@ root:
         h.key("Ctrl-s");
         assert_eq!(log.borrow().as_slice(), ["down()", "save()"]);
         // In insert mode `j` falls through to the editor and types.
+        // `set_state` resets the widget caches — draw a frame first so
+        // the editor rebuilds, as the host loop would.
         h.set_state(json!({"mode": "insert", "src": "x"}));
+        let _ = h.text();
         h.key("j");
         assert_eq!(h.state()["src"], json!("jx"));
         assert_eq!(log.borrow().len(), 2);
@@ -294,7 +297,7 @@ root:
     }
 
     /// #204 — `Text` `spans` style runs, `Block` `border-type` picks the
-    /// glyph set, and `Diff` renders `from`/`to` through `similar`.
+    /// glyph set, and `Diff` renders `from`/`to` through ratatui-diff.
     #[test]
     fn spans_border_type_and_diff_render() {
         let mut h = Harness::from_yaml(
@@ -352,5 +355,45 @@ root:
         h.key("Tab");
         h.key("Down");
         assert_eq!(h.state()["h"], json!(1));
+    }
+
+    /// #213 — `mode: split` draws both sides, `stats` reserves the
+    /// totals row, and a multi-file `patch` parses.
+    #[test]
+    fn diff_split_stats_and_multifile() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+root:
+  Diff:
+  mode: split
+  stats: true
+  patch: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\ndiff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-x\n+y\n"
+"#,
+            40,
+            10,
+        )
+        .expect("doc parses");
+        let frame = h.text();
+        assert!(frame.contains("a.txt"), "file header: {frame}");
+        assert!(frame.contains("new"), "new side: {frame}");
+    }
+
+    /// #213 — a malformed `patch` paints the parse error, not a panic.
+    #[test]
+    fn diff_bad_patch_shows_error() {
+        let mut h = Harness::from_yaml(
+            r#"forge: "1.0"
+base: ratatui
+root:
+  Diff:
+  patch: "this is not a diff"
+"#,
+            40,
+            6,
+        )
+        .expect("doc parses");
+        let frame = h.text();
+        assert!(frame.contains("parse error"), "frame: {frame}");
     }
 }

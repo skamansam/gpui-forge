@@ -1340,7 +1340,7 @@ Extension widgets — awesome-ratatui crates on the 0.30 line:
 - [x] VimEditor (https://crates.io/crates/edtui) — modal editor, `mode`/`numbers`, bound `value` — native-only (crossterm)
 - [x] Paginator (https://crates.io/crates/ratatui-cheese) — `total`/`per-page`/`mode`, bound `page` — native-only (ratatui default backend)
 - [x] KeyHelp (https://crates.io/crates/ratatui-cheese) — `key: description` help bar, `full` — native-only (ratatui default backend)
-- [x] Diff (https://crates.io/crates/similar) — unified-diff view, `patch` or `from`/`to`, `numbers` gutter, bound `hunk`
+- [x] Diff (https://github.com/joshka/ratatui-diff, vendored) — unified or split diff view, `patch`/`from`/`to`, `mode`, `numbers`, word highlights, folds, bound `hunk`/`offset`
 - [x] Buffer — app-owned text view, `lines`/`value`, `cursor`/`selection`/`markers` maps, `numbers` gutter, bound `offset`
 
 ## iced Components

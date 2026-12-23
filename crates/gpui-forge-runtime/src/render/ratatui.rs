@@ -169,6 +169,17 @@ pub trait ForgeLibrary {
 type TermPanes =
     std::cell::RefCell<HashMap<String, (u64, Rc<std::cell::RefCell<forge_term::Emulator>>)>>;
 
+/// One `Diff` element's parsed document, widget state and the hunk
+/// index the last bound `hunk:` write scrolled to (#213).
+#[cfg(feature = "ratatui-diff")]
+struct DiffCache {
+    /// The `patch`/`from`/`to`/`context` inputs behind `doc`.
+    sig: String,
+    doc: ratatui_diff::DiffDocument,
+    state: ratatui_diff::DiffState,
+    applied: Option<usize>,
+}
+
 pub struct ForgeView {
     doc: Option<Document>,
     /// The document's `meta:` map — `{$meta.k}` bindings resolve against it.
@@ -293,6 +304,11 @@ pub struct ForgeView {
     /// never touches this map.
     #[cfg(feature = "forge-term")]
     term_panes: TermPanes,
+    /// `Diff` documents + widget state per element key — the parsed
+    /// doc and `DiffState` persist between renders. The input
+    /// signature rebuilds the doc when `patch`/`from`/`to` change.
+    #[cfg(feature = "ratatui-diff")]
+    diffs: HashMap<String, DiffCache>,
     /// `bound path string → code Editor` — cursor, selection, folds and
     /// scroll persist between renders. Native only — the crate's
     /// grammars link C code wasm cannot ship.
@@ -394,6 +410,8 @@ impl ForgeView {
             dialog_meta: HashMap::new(),
             #[cfg(feature = "forge-term")]
             term_panes: std::cell::RefCell::new(HashMap::new()),
+            #[cfg(feature = "ratatui-diff")]
+            diffs: HashMap::new(),
             #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             editors: HashMap::new(),
             #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
@@ -424,6 +442,8 @@ impl ForgeView {
     /// nodes. Also drops nested previews that rendered a doc which no longer
     /// exists.
     fn reset_widget_caches(&mut self) {
+        #[cfg(feature = "ratatui-diff")]
+        self.diffs.clear();
         #[cfg(feature = "tui-tree-widget")]
         self.trees.clear();
         #[cfg(feature = "ratatui-textarea")]
@@ -6423,134 +6443,166 @@ impl ForgeView {
                     .show_all(self.boolean(node, "full", true));
                 frame.render_widget(w, area);
             }
-            #[cfg(feature = "similar")]
+            #[cfg(feature = "ratatui-diff")]
             "Diff" => {
-                // Unified-diff view (#204). `patch` renders a unified
-                // diff. `from`/`to` build one through `similar`
-                // (`context` sets the context radius, default 3).
-                // `numbers` (default true) draws old/new line numbers.
-                // A bound `hunk` takes arrow keys to pick a hunk and
-                // fires `select`.
-                let patch = {
-                    let p = self.prop_text(node, "patch");
-                    if p.is_empty() {
-                        let (from, to) = (self.prop_text(node, "from"), self.prop_text(node, "to"));
-                        let ctx = self.num(node, "context", 3.0).max(0.0) as usize;
-                        similar::TextDiff::from_lines(&from, &to)
-                            .unified_diff()
-                            .context_radius(ctx)
-                            .to_string()
+                // ratatui-diff — navigable unified or split diff
+                // (#204, #213). `patch` parses a unified or
+                // multi-file patch. `from`/`to` compare two texts
+                // with a `context` radius. `mode: split` draws
+                // side-by-side panes. A bound `hunk` scrolls to a
+                // hunk on arrows and fires `select`. A bound
+                // `offset` scrolls display rows.
+                let p = self.prop_text(node, "patch");
+                let (from, to) = (self.prop_text(node, "from"), self.prop_text(node, "to"));
+                let ctx = self.num(node, "context", 3.0).max(0.0) as usize;
+                let sig = format!("{p}\u{1}{from}\u{1}{to}\u{1}{ctx}");
+                let key = path.to_string();
+                if self.diffs.get(&key).is_none_or(|e| e.sig != sig) {
+                    let built = if p.is_empty() {
+                        Ok(ratatui_diff::DiffDocument::compare(&from, &to, ctx))
                     } else {
-                        p
-                    }
-                };
-                // Parse into hunks of (kind, old, new, text) rows —
-                // the numbers feed the gutter.
-                let mut head: Vec<String> = Vec::new();
-                let mut hunks: Vec<(String, Vec<DiffRow>)> = Vec::new();
-                let (mut old_no, mut new_no) = (0usize, 0usize);
-                for raw in patch.lines() {
-                    if raw.starts_with("@@") {
-                        let mut parts = raw.split_whitespace();
-                        let o = parts.nth(1).unwrap_or("-1");
-                        let n = parts.next().unwrap_or("+1");
-                        old_no = o[1..]
-                            .split(',')
-                            .next()
-                            .and_then(|s| s.parse().ok())
-                            .unwrap_or(1);
-                        new_no = n[1..]
-                            .split(',')
-                            .next()
-                            .and_then(|s| s.parse().ok())
-                            .unwrap_or(1);
-                        hunks.push((raw.to_string(), Vec::new()));
-                    } else if let Some((_, rows)) = hunks.last_mut() {
-                        match raw.as_bytes().first().copied() {
-                            Some(b'+') => {
-                                rows.push((b'+', None, Some(new_no), raw[1..].to_string()));
-                                new_no += 1;
-                            }
-                            Some(b'-') => {
-                                rows.push((b'-', Some(old_no), None, raw[1..].to_string()));
-                                old_no += 1;
-                            }
-                            Some(b'\\') => rows.push((b'\\', None, None, raw.to_string())),
-                            _ => {
-                                let text = raw.get(1..).unwrap_or_default().to_string();
-                                rows.push((b' ', Some(old_no), Some(new_no), text));
-                                old_no += 1;
-                                new_no += 1;
-                            }
+                        ratatui_diff::DiffDocument::parse(&p)
+                    };
+                    match built {
+                        Ok(doc) => {
+                            let entry =
+                                self.diffs.entry(key.clone()).or_insert_with(|| DiffCache {
+                                    sig: String::new(),
+                                    doc: doc.clone(),
+                                    state: ratatui_diff::DiffState::new(),
+                                    applied: None,
+                                });
+                            entry.sig = sig;
+                            entry.doc = doc;
+                            entry.applied = None;
                         }
-                    } else {
-                        head.push(raw.to_string());
+                        Err(e) => {
+                            let msg = format!("diff parse error: {}", e.message());
+                            frame.render_widget(
+                                Paragraph::new(msg).style(Style::default().fg(Color::Red)),
+                                area,
+                            );
+                        }
                     }
                 }
-                let numbers = self.boolean(node, "numbers", true);
+                // Read every prop first — the cache borrow below
+                // excludes `self` calls.
+                let off_path = Self::binding_of(node, "offset");
+                let want_off = self.num(node, "offset", 0.0).max(0.0) as isize;
+                let hunk_path = Self::binding_of(node, "hunk");
                 let chosen = node
                     .props
                     .iter()
                     .any(|(k, _)| k == "hunk")
                     .then(|| self.num(node, "hunk", 0.0).max(0.0) as usize);
-                if let Some(path) = Self::binding_of(node, "hunk") {
-                    let calls = self.calls_for(node);
-                    self.focusables
-                        .push((path.clone(), FocusKind::Select, calls, area));
-                }
-                let mut lines: Vec<Line> = Vec::new();
-                for h in &head {
-                    lines.push(Line::from(Span::styled(
-                        h.clone(),
-                        Style::default().fg(Color::DarkGray),
-                    )));
-                }
-                for (i, (hdr, rows)) in hunks.iter().enumerate() {
-                    let on = chosen == Some(i);
-                    lines.push(Line::from(Span::styled(
-                        hdr.clone(),
-                        if on {
-                            Style::default()
-                                .fg(Color::Cyan)
-                                .add_modifier(Modifier::REVERSED | Modifier::BOLD)
-                        } else {
-                            Style::default().fg(Color::Cyan)
-                        },
-                    )));
-                    for (kind, old, new, text) in rows {
-                        let mut style = match kind {
-                            b'+' => Style::default().fg(Color::Green).bg(Color::Rgb(8, 48, 8)),
-                            b'-' => Style::default().fg(Color::Red).bg(Color::Rgb(56, 8, 8)),
-                            b'\\' => Style::default().fg(Color::DarkGray),
-                            _ => Style::default(),
-                        };
-                        if on {
-                            style = match kind {
-                                b'+' => style.bg(Color::Rgb(16, 80, 16)),
-                                b'-' => style.bg(Color::Rgb(80, 16, 16)),
-                                b'\\' => style,
-                                _ => style.bg(Color::Rgb(30, 30, 30)),
-                            };
-                        }
-                        let gutter = if numbers {
-                            let o = old.map(|n| n.to_string()).unwrap_or_default();
-                            let n = new.map(|n| n.to_string()).unwrap_or_default();
-                            format!("{o:>4} {n:>4} ")
-                        } else {
-                            String::new()
-                        };
-                        lines.push(Line::from(vec![
-                            Span::styled(gutter, Style::default().fg(Color::DarkGray)),
-                            Span::styled(text.clone(), style),
-                        ]));
-                    }
-                }
-                let mut p = Paragraph::new(lines);
+                let calls =
+                    (off_path.is_some() || hunk_path.is_some()).then(|| self.calls_for(node));
                 let title = self.prop_text(node, "title");
-                if !title.is_empty() {
-                    p = p.block(Block::default().borders(Borders::ALL).title(title));
+                let theme = match self.prop_text(node, "theme").as_str() {
+                    "light" => ratatui_diff::DiffTheme::light(),
+                    "aardvark-ink" => ratatui_diff::DiffTheme::aardvark_ink(),
+                    _ => ratatui_diff::DiffTheme::dark(),
+                };
+                let mode = if self.prop_text(node, "mode") == "split" {
+                    ratatui_diff::ViewMode::Split
+                } else {
+                    ratatui_diff::ViewMode::Unified
+                };
+                let numbers = self.boolean(node, "numbers", true);
+                let words = self.boolean(node, "word-highlights", true);
+                let wrap = self.boolean(node, "wrap", false);
+                let ws = self.boolean(node, "whitespace", false);
+                let tab = self.num(node, "tab-width", 4.0).max(1.0) as usize;
+                let sticky = self.boolean(node, "sticky-headers", false);
+                let stats = self.boolean(node, "stats", false);
+                let fold = self.num(node, "fold", -1.0);
+                let mut scroll_max = 0usize;
+                if let Some(entry) = self.diffs.get_mut(&key) {
+                    if off_path.is_some() {
+                        let delta = want_off - entry.state.offset() as isize;
+                        if delta != 0 {
+                            entry.state.scroll_lines(delta);
+                        }
+                    }
+                    if let Some(i) = chosen
+                        && entry.applied != Some(i)
+                    {
+                        let mut n = 0usize;
+                        let mut pos = None;
+                        'files: for (f, file) in entry.doc.files().iter().enumerate() {
+                            for h in &file.hunks {
+                                if n == i {
+                                    let (side, line) = if h.new.is_empty() {
+                                        (ratatui_diff::Side::Old, h.old.start)
+                                    } else {
+                                        (ratatui_diff::Side::New, h.new.start)
+                                    };
+                                    pos = Some(ratatui_diff::SourcePosition {
+                                        file: f,
+                                        side,
+                                        line: line.max(1),
+                                    });
+                                    break 'files;
+                                }
+                                n += 1;
+                            }
+                        }
+                        // The first render has no layout yet —
+                        // `scroll_to_source` declines until then and
+                        // the next frame retries.
+                        if let Some(pos) = pos
+                            && entry.state.scroll_to_source(pos)
+                        {
+                            entry.applied = Some(i);
+                        }
+                    }
+                    let inner = if title.is_empty() {
+                        area
+                    } else {
+                        let b = Block::default().borders(Borders::ALL).title(title);
+                        let i = b.inner(area);
+                        frame.render_widget(b, area);
+                        i
+                    };
+                    let mut w = ratatui_diff::Diff::new(&entry.doc)
+                        .mode(mode)
+                        .theme(theme)
+                        .line_numbers(numbers)
+                        .word_highlights(words)
+                        .wrap(wrap)
+                        .whitespace(ws)
+                        .tab_width(tab)
+                        .sticky_file_headers(sticky)
+                        .show_stats(stats);
+                    if fold >= 0.0 {
+                        w = w.context_lines(Some(fold as usize));
+                    }
+                    frame.render_stateful_widget(&w, inner, &mut entry.state);
+                    scroll_max = entry
+                        .state
+                        .row_count()
+                        .saturating_sub(inner.height as usize);
                 }
-                frame.render_widget(p, area);
+                if let Some(bp) = off_path {
+                    self.focusables.push((
+                        bp.clone(),
+                        FocusKind::Scroll,
+                        calls.clone().unwrap_or_default(),
+                        area,
+                    ));
+                    self.scroll_meta.push((
+                        bp,
+                        ScrollMeta {
+                            max: scroll_max as u64,
+                            horizontal: false,
+                            track: false,
+                        },
+                    ));
+                }
+                if let Some(bp) = hunk_path {
+                    self.focusables
+                        .push((bp, FocusKind::Select, calls.unwrap_or_default(), area));
+                }
             }
             "Buffer" => {
                 // App-owned text buffer (#204 gap 5) — the doc supplies
@@ -7196,11 +7248,6 @@ struct ScrollMeta {
     horizontal: bool,
     track: bool,
 }
-
-/// One parsed diff row — kind byte (`+`/`-`/space/`\\`), old/new line
-/// numbers, and the line text.
-#[cfg(feature = "similar")]
-type DiffRow = (u8, Option<usize>, Option<usize>, String);
 
 /// A resolved `on <event>:` call — `(event name, handler name, args)`.
 /// Args resolve at render time, so a fired call sees the document as of

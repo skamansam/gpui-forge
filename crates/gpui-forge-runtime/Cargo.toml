@@ -45,7 +45,7 @@ ratatui-textarea = ["dep:ratatui-textarea"]
 ratatui-tournament = ["dep:ratatui-tournament"]
 ratatui-widgettable = ["dep:ratatui-widgettable"]
 ratatui-wireframe = ["dep:ratatui-wireframe"]
-similar = ["dep:similar"]
+ratatui-diff = ["dep:ratatui-diff"]
 tachyonfx = ["dep:tachyonfx"]
 throbber-widgets-tui = ["dep:throbber-widgets-tui"]
 time = ["dep:time"]
@@ -100,7 +100,7 @@ ratatui-full = [
     "ratatui-tournament",
     "ratatui-widgettable",
     "ratatui-wireframe",
-    "similar",
+    "ratatui-diff",
     "tachyonfx",
     "throbber-widgets-tui",
     "time",
@@ -204,8 +204,10 @@ malevich = { version = "1.25", optional = true }
 ratatui-widgettable = { version = "0.1", optional = true }
 tui-input = { version = "0.15", optional = true, default-features = false }
 tui-markdown = { version = "0.3", optional = true, default-features = false }
-# `Diff` (#204): line diff → unified patches for `from`/`to` props.
-similar = { version = "2.7", optional = true }
+# `Diff` (#204, #213): navigable unified/split diff widget. Vendored —
+# crates.io holds only a 0.0.0 name reservation today. Unvendor when a
+# real release ships (drift.toml watches it).
+ratatui-diff = { path = "../../vendor/ratatui-diff", optional = true }
 # Terminal emulation for `mode: stream` preview panes (#120) — alacritty's
 # vte parser folds host ANSI bytes into a styled cell grid the card paints.
 # wasm-safe through the vendored alacritty_terminal (vendor/alacritty-terminal
