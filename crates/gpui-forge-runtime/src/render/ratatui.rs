@@ -519,12 +519,10 @@ impl ForgeView {
             )
         });
         if seq < entry.0 {
-            *entry = (
-                0,
-                Rc::new(std::cell::RefCell::new(forge_term::Emulator::new(
-                    cols, rows,
-                ))),
-            );
+            // Replace the emulator in place so a `term_pane` holder or
+            // painted view keeps watching the live one (#194).
+            *entry.1.borrow_mut() = forge_term::Emulator::new(cols, rows);
+            entry.0 = 0;
         }
         if seq != entry.0 {
             {

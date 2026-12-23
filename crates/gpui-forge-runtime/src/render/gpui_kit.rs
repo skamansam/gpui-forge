@@ -1376,12 +1376,10 @@ impl ForgeView {
         // terminal — replace the emulator instead of layering the new
         // stream onto the dead host's scrollback.
         if seq < entry.0 {
-            *entry = (
-                0,
-                std::rc::Rc::new(std::cell::RefCell::new(forge_term::Emulator::new(
-                    cols, rows,
-                ))),
-            );
+            // Replace the emulator in place — a `term_pane` holder or a
+            // painted `TermView` keeps watching the live one (#194).
+            *entry.1.borrow_mut() = forge_term::Emulator::new(cols, rows);
+            entry.0 = 0;
         }
         if seq != entry.0 {
             {
