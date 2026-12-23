@@ -1107,7 +1107,7 @@ elements:
     feature: tui-overlay
     icon: layers
     group: Layout
-    summary: Anchored layer over the area — `open` gates the draw.
+    summary: Anchored layer over the area — `open` controls the draw.
     component: tui_overlay::Overlay
     canvas: Popover
     children: any
@@ -1542,7 +1542,7 @@ elements:
     feature: tui-dialog
     icon: text-cursor-input
     group: Input
-    summary: Text-entry dialog — `open` gates it, Enter submits. Native only.
+    summary: Text-entry dialog — `open` shows it, Enter submits. Native only.
     component: tui_dialog::Dialog
     canvas: Input
     children: none

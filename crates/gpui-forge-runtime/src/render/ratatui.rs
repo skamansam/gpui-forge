@@ -2121,7 +2121,7 @@ impl ForgeView {
         }
     }
 
-    /// One node's expansion — `if` gates, `for` repeats, `with` scopes and
+    /// One node's expansion — `if` picks a branch, `for` repeats, `with` scopes and
     /// `match` picks an arm. Scope bindings bake into the returned clones,
     /// so they render after the scope unwinds.
     fn expand(&mut self, node: &Node) -> Vec<Node> {
@@ -4939,7 +4939,7 @@ impl ForgeView {
             #[cfg(feature = "tui-overlay")]
             "Overlay" | "Drawer" | "Modal" => {
                 // tui-overlay — a floating surface over the frame.
-                // `open` gates it. `anchor` pins it to an edge or the
+                // `open` displays it. `anchor` pins it to an edge or the
                 // center, `slide` picks the entry direction, `width` and
                 // `height` size it in cells (or `n%`). `backdrop` dims
                 // the rest, `duration` (ms) and `progress` (0..1) pin
@@ -5839,7 +5839,7 @@ impl ForgeView {
             }
             #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
             "TextDialog" => {
-                // tui-dialog — a text-entry box. `open` gates it. Typing
+                // tui-dialog — a text-entry box. `open` displays it. Typing
                 // edits the draft, Enter submits it into `value` and
                 // fires `submit`, Esc fires `abort`. `title` and
                 // `title-bottom` label the frame.

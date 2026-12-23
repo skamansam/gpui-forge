@@ -147,14 +147,14 @@ Layout and text helpers the core set lacks.
 | --- | --- | --- |
 | `Popup` | [tui-popup](https://crates.io/crates/tui-popup) | Children float centered in a bordered surface. `width`/`height` size the body |
 | `Toast` | [ratatui-comfy-toaster](https://crates.io/crates/ratatui-comfy-toaster) | Bordered card. `type` tints (info/success/warning/error). `progress` 0..100 draws a bar |
-| `Overlay`, `Drawer`, `Modal` | [tui-overlay](https://crates.io/crates/tui-overlay) | Anchored layer over the area. `open` gates it. `anchor`/`slide`/`width`/`height` place it. `backdrop` dims. `Drawer` slides from the left, `Modal` centers |
+| `Overlay`, `Drawer`, `Modal` | [tui-overlay](https://crates.io/crates/tui-overlay) | Anchored layer over the area. `open` shows it. `anchor`/`slide`/`width`/`height` place it. `backdrop` dims. `Drawer` slides from the left, `Modal` centers |
 | `MenuBar` | [tui-menu](https://crates.io/crates/tui-menu) | `MenuGroup`/`MenuItem` children build the bar. Bound `selected` reads the item `data` |
 | `MenuGroup`, `MenuItem` | tui-menu items | `MenuGroup` nests. `MenuItem`'s `data` is the pick value |
 | `Prompt` | [tui-prompts](https://crates.io/crates/tui-prompts) | Native-only. Inquirer-style prompt. `kind` picks text, password or select. `submit`/`abort`/`change` events |
 | `Dialog` | [`tui_confirm_dialog`](https://crates.io/crates/tui_confirm_dialog) | `open` shows the centered box. `choice` binds the answer. `yes-label`/`no-label` take `"(Y)es"` markup |
 | `Slider` | [tui-slider](https://crates.io/crates/tui-slider) | Native-only. Bound `value`. `min`/`max`/`step`. `orientation`, `label`, `show-value` |
 | `Hypertile` | [ratatui-hypertile](https://crates.io/crates/ratatui-hypertile) | Tiling panes — each child fills one. Arrows move pane focus, `Ctrl-<arrow>` splits, `Ctrl-x` closes. Bound `selected` reads the pane index |
-| `TextDialog` | [tui-dialog](https://crates.io/crates/tui-dialog) | Native-only. Text-entry box. `open` gates it. Enter submits `value` and fires `submit`. Esc fires `abort` |
+| `TextDialog` | [tui-dialog](https://crates.io/crates/tui-dialog) | Native-only. Text-entry box. `open` shows it. Enter submits `value` and fires `submit`. Esc fires `abort` |
 | `VimEditor` | [edtui](https://crates.io/crates/edtui) | Native-only. Modal editor. `mode` picks vim or emacs keys. `numbers` draws a gutter. Bound `value` reads the buffer |
 | `Paginator` | [ratatui-cheese](https://crates.io/crates/ratatui-cheese) | Native-only. Page control. `total`/`per-page` size it, `mode` picks dots or numerals. Bound `page` moves on arrows |
 | `ScrollView` | [tui-scrollview](https://crates.io/crates/tui-scrollview) | Children render into a virtual `width`x`height` buffer. Bound `offset` scrolls. `scrollbars` |

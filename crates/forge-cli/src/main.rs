@@ -482,7 +482,7 @@ fn main() {
             while let Ok(req) = d.rx.try_recv() {
                 use gpui_forge_runtime::drive::DriveMsg;
                 // The host-level arms bypass `drive_request`'s writable
-                // gate — check `is_write` here or a read-only client quits.
+                // check — test `is_write` here or a read-only client quits.
                 let reply = if !d.writable && req.msg.is_write() {
                     serde_json::json!({"ok": false, "error": "read-only drive session"})
                 } else {
