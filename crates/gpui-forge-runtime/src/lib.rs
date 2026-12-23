@@ -56,6 +56,12 @@ pub mod iconify;
 
 pub use forge_spec;
 
+/// Re-exported so `ForgeLibrary` adapters reach the emulator a
+/// `term_pane` accessor returns without adding `forge-term` to their
+/// own manifest (#194).
+#[cfg(feature = "forge-term")]
+pub use forge_term;
+
 /// Rendered documents lay the element tree out recursively on the main
 /// thread. Debug frames are fat enough that a ~20-deep document needs
 /// ~10MB, past the default 8MB Linux stack. The main thread's stack is

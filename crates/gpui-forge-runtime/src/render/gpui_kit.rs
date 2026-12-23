@@ -116,7 +116,7 @@ use serde_json::Value as Json;
 #[cfg(not(target_arch = "wasm32"))]
 use serde_json::json;
 
-/// Called with `hook(args)` when an event fires and no hook is registered for its name.
+/// Called with `hook(args)` when an event fires and no hook answers its name.
 pub type HookSink = Rc<dyn Fn(&str, &mut ForgeView, &mut Context<ForgeView>)>;
 
 gpui::actions!(gpui_forge_runtime, [CancelPick, SaveDocument]);
@@ -181,7 +181,7 @@ where
                 .cloned()
                 .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
                 .unwrap_or_else(|| "unknown panic".to_owned());
-            // The entity is leased (that's why the update panicked) — defer the
+            // The caller still leases the entity (that's why the update panicked) — defer the
             // report so it lands after the lease releases and forces a repaint.
             let weak = weak.clone();
             let what = what.to_owned();
@@ -676,7 +676,7 @@ pub trait ForgeLibrary {
         None
     }
     /// Renders `alias.<element>`. `None` falls through to the unknown-element
-    /// placeholder. The view is read-only here — a shim builds native elements
+    /// placeholder. A shim gets the view read-only here and builds native elements
     /// from the node + its own state and window/cx.
     fn render(
         &self,
@@ -690,10 +690,17 @@ pub trait ForgeLibrary {
     /// dropping entities whose nodes left the tree. Stateless libraries
     /// ignore it.
     fn end_frame(&self, _view: u64, _window: &mut Window, _cx: &mut Context<ForgeView>) {}
-    /// `view`'s document or state was replaced — drop every cached entity
+    /// `view`'s document or state changed — drop every cached entity
     /// for it. Stateless libraries ignore it.
     fn reset_view(&self, _view: u64) {}
 }
+
+/// `pane id → (last-fed seq, emulator)` — `term_pane` and
+/// `feed_term_frame` share it. `ForgeLibrary` adapters hold the
+/// returned `Rc` (#194).
+type TermPanes = std::cell::RefCell<
+    HashMap<String, (u64, std::rc::Rc<std::cell::RefCell<forge_term::Emulator>>)>,
+>;
 
 pub struct ForgeView {
     doc: Option<Document>,
@@ -760,7 +767,7 @@ pub struct ForgeView {
     carousels: KeyedCache<Entity<CarouselState>>,
     commands: KeyedCache<Entity<CommandState>>,
     questionnaires: KeyedCache<Entity<QuestionnaireState>>,
-    /// `Diff` state per element key, with the patch text it was built from —
+    /// `Diff` state per element key, with the patch text that built it —
     /// `set_files` is only re-parsed when the `patch:` input changes.
     diffs: KeyedCache<(String, Entity<DiffState>)>,
     tabs: KeyedCache<usize>,
@@ -777,7 +784,9 @@ pub struct ForgeView {
     /// `forge.Preview` remote panes with `mode: stream` — the pane's
     /// terminal emulator (fed ANSI bytes from `preview.panes.<id>.frame`
     /// chunks, deduped by `seq`) and the seq it last consumed (#120).
-    term_panes: HashMap<String, (u64, std::rc::Rc<std::cell::RefCell<forge_term::Emulator>>)>,
+    /// `RefCell` so `term_pane` creates a pane through `&self` for
+    /// `ForgeLibrary` adapters (#194).
+    term_panes: TermPanes,
     /// `forge.Preview` stream cards — the `TermView`'s painted rect, tracked
     /// each paint so pointer events map to (col, row) cells.
     term_bounds: HashMap<String, std::rc::Rc<std::cell::RefCell<Option<Bounds<Pixels>>>>>,
@@ -876,7 +885,7 @@ pub struct ForgeView {
 
 type PickZones = Rc<std::cell::RefCell<Vec<(Bounds<Pixels>, String)>>>;
 
-/// A `ListDelegate` that renders `List` children on demand. `render_item` is called
+/// A `ListDelegate` that renders `List` children on demand. `render_item` runs
 /// several times per row per paint (measure then paint). Rows are rebuilt per call
 /// through the owning view rather than handed out once.
 struct ForgeListDelegate {
@@ -1036,7 +1045,7 @@ impl ForgeView {
             diffs: KeyedCache::default(),
             tabs: KeyedCache::default(),
             preview_bounds: HashMap::new(),
-            term_panes: HashMap::new(),
+            term_panes: std::cell::RefCell::new(HashMap::new()),
             term_bounds: HashMap::new(),
             term_focus: HashMap::new(),
             term_metrics: HashMap::new(),
@@ -1317,7 +1326,7 @@ impl ForgeView {
     }
 
     /// Registers `handler` for `on <event>: name(args)` bindings. Handlers may edit this
-    /// view (state, previews) freely. Unregistered names are reported to the hook sink.
+    /// view (state, previews) freely. Unregistered names go to the hook sink.
     pub fn set_hook(&mut self, name: impl Into<String>, handler: HookHandler) {
         self.hooks.insert(name.into(), handler);
     }
@@ -1354,7 +1363,8 @@ impl ForgeView {
     /// batch. Render-time feeding drops every burst frame but the final
     /// diff, so the full first frame is always lost.
     pub fn feed_term_frame(&mut self, id: &str, seq: u64, cols: u16, rows: u16, data: &[u8]) {
-        let entry = self.term_panes.entry(id.to_owned()).or_insert_with(|| {
+        let mut panes = self.term_panes.borrow_mut();
+        let entry = panes.entry(id.to_owned()).or_insert_with(|| {
             (
                 0,
                 std::rc::Rc::new(std::cell::RefCell::new(forge_term::Emulator::new(
@@ -1366,12 +1376,10 @@ impl ForgeView {
         // terminal — replace the emulator instead of layering the new
         // stream onto the dead host's scrollback.
         if seq < entry.0 {
-            *entry = (
-                0,
-                std::rc::Rc::new(std::cell::RefCell::new(forge_term::Emulator::new(
-                    cols, rows,
-                ))),
-            );
+            // Replace the emulator in place — a `term_pane` holder or a
+            // painted `TermView` keeps watching the live one (#194).
+            *entry.1.borrow_mut() = forge_term::Emulator::new(cols, rows);
+            entry.0 = 0;
         }
         if seq != entry.0 {
             {
@@ -1387,6 +1395,46 @@ impl ForgeView {
                 emu.feed(data);
             }
             entry.0 = seq;
+        }
+    }
+
+    /// The emulator behind a `forge.Preview` pane `id`, created at
+    /// `cols`×`rows` on first use. `feed_term_frame` writes to it — a
+    /// `ForgeLibrary` adapter paints it (#194). `&self` because an
+    /// adapter only holds `&ForgeView` in `render`.
+    pub fn term_pane(
+        &self,
+        id: &str,
+        cols: u16,
+        rows: u16,
+    ) -> std::rc::Rc<std::cell::RefCell<forge_term::Emulator>> {
+        self.term_panes
+            .borrow_mut()
+            .entry(id.to_owned())
+            .or_insert_with(|| {
+                (
+                    0,
+                    std::rc::Rc::new(std::cell::RefCell::new(forge_term::Emulator::new(
+                        cols, rows,
+                    ))),
+                )
+            })
+            .1
+            .clone()
+    }
+
+    /// The style a terminal pane paints with, so an adapter's grid
+    /// matches the built-in `forge.Preview` pane instead of inventing
+    /// a second palette (#194).
+    pub fn term_style(&self, cx: &gpui::App) -> forge_term::TermStyle {
+        let theme = cx.theme();
+        forge_term::TermStyle {
+            font_family: theme.mono_font_family.clone(),
+            font_size: gpui::px(12.),
+            default_fg: theme.foreground,
+            default_bg: theme.background,
+            cursor: theme.foreground,
+            selection: gpui::hsla(0.6, 0.5, 0.4, 1.0),
         }
     }
 
@@ -2717,7 +2765,7 @@ impl ForgeView {
         // their one IconifyJSON load, cached sets a `lastModified` check,
         // all fire-once. Only mergeable sets load: heroicons' iconify names
         // and suffix themes join the bundled listing. Lucide's flat
-        // `icons/` namespace can't merge and its categories are vendored,
+        // `icons/` namespace can't merge and its categories come vendored,
         // so its IconifyJSON buys nothing.
         if iconify_mergeable(&set) && crate::iconify::known_set(&set) {
             crate::iconify::ensure_set(&set, cx);
@@ -3509,7 +3557,7 @@ impl ForgeView {
                                 // iconify name resolvable in the
                                 // cached set JSON renders through
                                 // the `svg()` layer. Otherwise the
-                                // whole set's one load is queued
+                                // the whole set's one load queues
                                 // and a placeholder displays until
                                 // `refresh_windows` flips
                                 // everything local.
@@ -3735,7 +3783,7 @@ impl ForgeView {
         let root = self.prop_text(node, "root").filter(|r| !r.is_empty());
         // `folders: navigate` — dir rows enter the folder in place instead of
         // expanding (`tree`, the default, expands in place). Only meaningful
-        // in `root:` mode. The current dir is clamped under `root:` so project
+        // in `root:` mode. `root:` clamps the current dir so project
         // switches and removed folders reset to the root.
         let navigate =
             root.is_some() && self.prop_text(node, "folders").as_deref() == Some("navigate");
@@ -3779,7 +3827,7 @@ impl ForgeView {
                 .clone()
                 .unwrap_or_else(|| root.clone().unwrap_or_default());
             // Navigate mode lists one folder flat — `depth:` still applies to
-            // the scan's child collection, but only the top level is displayed.
+            // the scan's child collection, but only the top level displays.
             let depth = if navigate { 1 } else { depth };
             let cache_key = format!("{key}|{scan_root}|{filters:?}|{depth}|{hidden}|{nonce}");
             let entries = match self.files_cache.get(&cache_key) {
@@ -3888,7 +3936,7 @@ impl ForgeView {
                     state
                 }
             };
-            // `query: bind` is controlled — external writes (clears, preseeds)
+            // `query: bind` takes control — external writes (clears, preseeds)
             // push into the cached state, same sync as the `Input` arm.
             if query_path.is_some() && state.read(cx).value() != query {
                 state.update(cx, |s, cx| s.set_value(query.clone(), window, cx));
@@ -5033,7 +5081,7 @@ impl ForgeView {
         }
     }
 
-    /// `path` is rooted in a `for`/`with` scope var.
+    /// `path` starts from a `for`/`with` scope var.
     fn scoped(&self, path: &Path) -> bool {
         self.scope_var(path).is_some()
     }
@@ -5636,7 +5684,7 @@ impl ForgeView {
             }
             DriveMsg::Key { key } => {
                 // Same precedence as a keystroke: `keymap:` first, then
-                // `menus:` accelerators. Widget-level handling is bypassed —
+                // `menus:` accelerators. Widget-level handling steps aside —
                 // a driven key aims at the document, not the focus.
                 if let Some((name, args)) =
                     self.keymap_call(&key).or_else(|| self.menu_key_call(&key))
@@ -5707,7 +5755,7 @@ impl ForgeView {
         Some((handler.name.clone(), args))
     }
 
-    /// Registers a namespaced-element library: its catalog is merged for
+    /// Registers a namespaced-element library. Its catalog merges for
     /// validation/props and `alias.<name>` elements render through it.
     pub fn register_library(&mut self, lib: impl ForgeLibrary + 'static) {
         if let Some(cat) = lib.catalog().cloned() {
@@ -5759,7 +5807,7 @@ impl ForgeView {
     /// `resolve_path` plus containment for document-driven loads. An
     /// untrusted document's `src` must be relative and must canonicalize to
     /// a regular file under `base_dir` — absolute paths, `..` escapes,
-    /// FIFOs and device nodes are rejected. A trusted document
+    /// The scan rejects FIFOs and device nodes. A trusted document
     /// (`set_trusted`) may pass absolute paths and escape `base_dir`.
     /// `None` when `base_dir` is unset on an untrusted view.
     pub fn resolve_contained(&self, src: &str) -> Option<std::path::PathBuf> {
@@ -6209,7 +6257,7 @@ impl ForgeView {
             }
         };
         // `render_item` runs several times per row per paint (measure then paint), so the
-        // row is rebuilt inside the closure — nothing is handed out once and consumed.
+        // the closure rebuilds the row. Nothing hands a value out once and consumes it.
         let weak = cx.entity().downgrade();
         let drop_weak = weak.clone();
         let outline = node.clone();
@@ -6739,15 +6787,15 @@ impl ForgeView {
                                 // Feeding lives in `feed_term_frame` on the
                                 // event path — see its comment. Render only
                                 // attaches the already-fed emulator.
-                                let entry =
-                                    self.term_panes.entry(id.clone()).or_insert_with(|| {
-                                        (
-                                            seq,
-                                            std::rc::Rc::new(std::cell::RefCell::new(
-                                                forge_term::Emulator::new(cols, rows),
-                                            )),
-                                        )
-                                    });
+                                let mut panes = self.term_panes.borrow_mut();
+                                let entry = panes.entry(id.clone()).or_insert_with(|| {
+                                    (
+                                        seq,
+                                        std::rc::Rc::new(std::cell::RefCell::new(
+                                            forge_term::Emulator::new(cols, rows),
+                                        )),
+                                    )
+                                });
                                 // Track the grid's painted rect so pointer
                                 // events map to (col, row) cells.
                                 let tcell = self
@@ -7233,7 +7281,7 @@ impl ForgeView {
         // #145 — compat canvas: a same-named foreign element (a `Badge` in a
         // guise doc) reaches the kit dispatch before the fallback lookup, so
         // the document base's `canvas:` map applies here — retargets and prop
-        // renames included. Identity self-maps are skipped. Chained maps
+        // renames included. Identity self-maps drop out. Chained maps
         // resolve for a few hops, and the mapped clone keeps path/id/children.
         let mut mapped: Option<Node> = None;
         if let Some(cat) = self
@@ -7342,7 +7390,7 @@ impl ForgeView {
             }
             "DropdownMenu" => {
                 // The popover builder runs inside a `Context<PopupMenu>` at open time,
-                // so `MenuItem` props are baked here and clicks go back through `weak`.
+                // so `MenuItem` props bake here and clicks go back through `weak`.
                 let weak2 = weak.clone();
                 let mut button = Button::new(SharedString::from(format!("{id}-menu")))
                     .label(self.prop_text(node, "label").unwrap_or_default())
@@ -7402,7 +7450,7 @@ impl ForgeView {
             "Input" => {
                 let value = self.prop_text(node, "value").unwrap_or_default();
                 let state = self.input_state(node, key, window, cx);
-                // `value: bind` is controlled — external writes (theme pickers,
+                // `value: bind` takes control — external writes (theme pickers,
                 // doc loads) push into the cached state. `set_value` emits no
                 // events. A static `value:` stays a one-time default.
                 if matches!(self.prop(node, "value"), Some(Value::Binding { .. }))
@@ -7747,7 +7795,7 @@ impl ForgeView {
                         state
                     }
                 };
-                // `value: bind` is controlled — external writes (theme reset,
+                // `value: bind` takes control — external writes (theme reset,
                 // doc loads) re-select the matching option when it differs.
                 // Compare committed values, not indices — a live filter makes
                 // the matched view's index mean a different option.
@@ -8358,7 +8406,7 @@ impl ForgeView {
             }
             "Accordion" => {
                 let changed = node.clone();
-                // The component Accordion is controlled: the trigger only reports the
+                // The component Accordion takes control: the trigger only reports the
                 // new open set via `on_toggle_click`. Persist it in view state so each
                 // re-render rebuilds items with the right `open` flags.
                 let open_path = Path(vec![
@@ -8486,7 +8534,7 @@ impl ForgeView {
                         state
                     }
                 };
-                // `value: bind` is controlled — external writes push into the
+                // `value: bind` takes control — external writes push into the
                 // picker (same pattern as `Input`'s bound-value sync).
                 if matches!(self.prop(node, "value"), Some(Value::Binding { .. }))
                     && state.read(cx).value() != initial
@@ -10180,7 +10228,7 @@ fn unset_style_seed(key: &str) -> Json {
 /// A style key's `type`/`options` for `forge.Inspector` items and the
 /// built-in layout — keyword styles become Selects led by `[none]` (the
 /// clear sentinel `style_edit_value` maps to removal). A current value
-/// outside the keyword list is kept selectable as the second option.
+/// outside the keyword list stays selectable as the second option.
 fn style_item_type(name: &str, value: &Json) -> (&'static str, Vec<String>) {
     use forge_spec::style::{StyleType, key_type};
     let words = match key_type(name) {
@@ -10458,7 +10506,7 @@ impl Render for ForgeView {
                 .cursor_pointer()
                 .occlude()
                 .on_mouse_move(move |event, window, _cx| {
-                    // Zones are pushed deepest-first (each node's canvas
+                    // Zones go deepest-first (each node's canvas
                     // prepaints after its descendants), so the first
                     // containing zone is the deepest node under the pointer.
                     let hit = zones_move
@@ -10528,7 +10576,7 @@ impl Render for ForgeView {
 /// Drag tracking registers `window.on_mouse_event` from a `canvas` paint
 /// callback — `on_mouse_event` asserts the Paint draw phase, and `canvas`
 /// paint is the only paint-phase hook an element tree gets. Window-level
-/// listeners are needed because the pointer leaves the 16px grip within a
+/// listeners exist because the pointer leaves the 16px grip within a
 /// pixel or two of a drag. `resizable_panel` and scrollbars listen
 /// window-wide for the same reason.
 /// `Popover::trigger` requires `Selectable`. This wrapper satisfies the bound
@@ -10923,8 +10971,8 @@ fn theme_sel_decode(s: &str) -> Option<(crate::iconify::ThemeKind, String)> {
 /// `raw` is the bound `theme` value: a `["s:key"/"p:key"]` array, or a bare
 /// string for back-compat (`"[all]"`, or a theme title the old Select
 /// wrote). Empty/unset state defaults to the `""` no-suffix entries so
-/// variant sets open on their base icons. "display all" is reached by
-/// checking every box, not by emptying the list.
+/// variant sets open on their base icons. "display all" picks
+/// every box, not by emptying the list.
 fn theme_selection(
     themes: &[(crate::iconify::ThemeKind, String, String)],
     raw: Option<&Json>,
@@ -10975,7 +11023,7 @@ fn icon_set(set: &str, name: &str) -> Icon {
 /// cache retains a failed load, so the real path cannot render early.
 /// Probe-then-load icon path resolution. Never hands `path()` bytes that
 /// don't exist (the image cache retains a failed load forever). Missing
-/// locally, the iconify load is queued only where the name resolves in the
+/// locally, the iconify load queues only where the name resolves in the
 /// `icons/<set>/` namespace the synth layer serves. Bundled lucide's flat
 /// paths can never synthesize. Bundled files stay canonical on collision.
 fn doc_icon_path(set: &str, name: &str, cx: &mut App) -> String {
@@ -11423,9 +11471,9 @@ enum GutterMark {
 /// A `Dock` child mounted into the docking layout (#183). The panel
 /// renders on its own entity update — after the owner's `render` has
 /// returned — so delegating back into `render_node` doesn't re-borrow
-/// `ForgeView`. `node`/`key` are refreshed by the owner's render pass.
+/// `ForgeView`. The owner's render pass refreshes `node`/`key`.
 struct ForgePanel {
-    /// `panel_name()` must be `&'static` — the name is leaked once.
+    /// `panel_name()` must be `&'static` — the name leaks once.
     name: &'static str,
     tab: SharedString,
     visible: bool,

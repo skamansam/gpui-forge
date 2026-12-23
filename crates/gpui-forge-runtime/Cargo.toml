@@ -10,7 +10,7 @@ repository.workspace = true
 [features]
 default = ["base-gpui-kit"]
 # Exactly one base must be enabled: each base links its own UI toolkit build.
-base-gpui-kit = ["dep:gpui-kit", "dep:gpui-base", "dep:forge-term"]
+base-gpui-kit = ["dep:gpui-kit", "dep:gpui-base", "forge-term"]
 base-bezel = ["dep:bezel"]
 base-adabraka = []
 base-guise = ["dep:gpui", "dep:guise-ui"]
@@ -18,7 +18,7 @@ base-ratatui = ["dep:ratatui"]
 # In-process ratatui rendering beside another base (#156): Studio's canvas
 # card drives `render::ratatui::ForgeView` directly — same doc, same module,
 # no preview host. Not a base: `render::ForgeView` stays the active base's.
-ratatui-embed = ["dep:ratatui", "ratatui-full", "dep:forge-term"]
+ratatui-embed = ["dep:ratatui", "ratatui-full", "forge-term"]
 # Element features — one per optional widget dep (#196). `base-ratatui`
 # ships the pure-ratatui core only. A doc's elements pull the crates they
 # need. `forge skeleton` and `forge build` emit this list from the doc's
@@ -26,6 +26,7 @@ ratatui-embed = ["dep:ratatui", "ratatui-full", "dep:forge-term"]
 ansi-to-tui = ["dep:ansi-to-tui"]
 crossterm = ["dep:crossterm"]
 edtui = ["dep:edtui", "crossterm"]
+forge-term = ["dep:forge-term"]
 hyperrat = ["dep:hyperrat"]
 image = ["dep:image"]
 malevich = ["dep:malevich"]
@@ -80,6 +81,7 @@ widgets-source-available = ["ratatui-comfy-toaster"]
 ratatui-full = [
     "ansi-to-tui",
     "edtui",
+    "forge-term",
     "hyperrat",
     "image",
     "malevich",

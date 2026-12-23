@@ -163,6 +163,12 @@ pub trait ForgeLibrary {
     }
 }
 
+/// `pane id → (last-fed seq, emulator)` — the map `TermGrid` and
+/// `term_pane`/`feed_term_frame` share (#194).
+#[cfg(feature = "forge-term")]
+type TermPanes =
+    std::cell::RefCell<HashMap<String, (u64, Rc<std::cell::RefCell<forge_term::Emulator>>)>>;
+
 pub struct ForgeView {
     doc: Option<Document>,
     /// The document's `meta:` map — `{$meta.k}` bindings resolve against it.
@@ -280,6 +286,13 @@ pub struct ForgeView {
     /// resolved paths live here for the key handler.
     #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
     dialog_meta: HashMap<String, (Option<Path>, Option<Path>)>,
+    /// `pane id → (seq, emulator)` — `TermGrid` panes keep their
+    /// `forge_term` grid between renders. `RefCell` so `term_pane`
+    /// creates a pane through `&self` for `ForgeLibrary` adapters
+    /// (#194). Host panes outlive a doc swap, so `reset_widget_caches`
+    /// never touches this map.
+    #[cfg(feature = "forge-term")]
+    term_panes: TermPanes,
     /// `bound path string → code Editor` — cursor, selection, folds and
     /// scroll persist between renders. Native only — the crate's
     /// grammars link C code wasm cannot ship.
@@ -379,6 +392,8 @@ impl ForgeView {
             paginators: HashMap::new(),
             #[cfg(all(not(target_arch = "wasm32"), feature = "tui-dialog"))]
             dialog_meta: HashMap::new(),
+            #[cfg(feature = "forge-term")]
+            term_panes: std::cell::RefCell::new(HashMap::new()),
             #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
             editors: HashMap::new(),
             #[cfg(all(not(target_arch = "wasm32"), feature = "ratatui-code-editor"))]
@@ -458,6 +473,69 @@ impl ForgeView {
         if let Some(sink) = self.on_state.clone() {
             let state = self.state.clone();
             sink(&state, self);
+        }
+    }
+
+    /// The emulator behind a `TermGrid` pane `id`, created at
+    /// `cols`×`rows` on first use. `feed_term_frame` writes to it — a
+    /// `ForgeLibrary` adapter paints it (#194).
+    #[cfg(feature = "forge-term")]
+    pub fn term_pane(
+        &self,
+        id: &str,
+        cols: u16,
+        rows: u16,
+    ) -> Rc<std::cell::RefCell<forge_term::Emulator>> {
+        self.term_panes
+            .borrow_mut()
+            .entry(id.to_owned())
+            .or_insert_with(|| {
+                (
+                    0,
+                    Rc::new(std::cell::RefCell::new(forge_term::Emulator::new(
+                        cols, rows,
+                    ))),
+                )
+            })
+            .1
+            .clone()
+    }
+
+    /// Feed one streaming `frame` into the pane's terminal emulator —
+    /// resize to the frame grid, then append the bytes, once per seq.
+    /// Runs on the host's event path so a burst loses no frames. A
+    /// bound `frame:` prop feeds at render and keeps only the last one.
+    /// A respawned host restarts seq at 1 — its stream is a fresh
+    /// terminal, so a fresh emulator replaces it (#194).
+    #[cfg(feature = "forge-term")]
+    pub fn feed_term_frame(&mut self, id: &str, seq: u64, cols: u16, rows: u16, data: &[u8]) {
+        let mut panes = self.term_panes.borrow_mut();
+        let entry = panes.entry(id.to_owned()).or_insert_with(|| {
+            (
+                0,
+                Rc::new(std::cell::RefCell::new(forge_term::Emulator::new(
+                    cols, rows,
+                ))),
+            )
+        });
+        if seq < entry.0 {
+            // Replace the emulator in place so a `term_pane` holder or
+            // painted view keeps watching the live one (#194).
+            *entry.1.borrow_mut() = forge_term::Emulator::new(cols, rows);
+            entry.0 = 0;
+        }
+        if seq != entry.0 {
+            {
+                let mut emu = entry.1.borrow_mut();
+                if emu.cols() != cols as usize || emu.rows() != rows as usize {
+                    // Grid change: a fresh emulator, not a
+                    // resize-preserve — preserved reflow content
+                    // ghosts the old layout over the new.
+                    *emu = forge_term::Emulator::new(cols, rows);
+                }
+                emu.feed(data);
+            }
+            entry.0 = seq;
         }
     }
 
@@ -4126,6 +4204,141 @@ impl ForgeView {
                     area,
                 );
             }
+            #[cfg(feature = "forge-term")]
+            "TermGrid" => {
+                // forge-term — a live emulator paints the cell grid
+                // (#204 gap 4). The host feeds `feed_term_frame` on its
+                // event path. A bound `frame:` prop feeds here too —
+                // bursts between renders keep only the last frame.
+                // `offset` scrolls scrollback, `selection:` highlights
+                // a copy region and the emulator's cursor paints last.
+                let pane = {
+                    let p = self.prop_text(node, "pane");
+                    if p.is_empty() { path.to_owned() } else { p }
+                };
+                match node
+                    .props
+                    .iter()
+                    .find(|(k, _)| k == "frame")
+                    .map(|(_, v)| v)
+                {
+                    Some(Value::Binding { path: fp, .. }) => {
+                        if let Some(j) = self.lookup(fp).cloned()
+                            && let (Some(seq), Some(data)) = (
+                                j.get("seq").and_then(Json::as_u64),
+                                j.get("data").and_then(Json::as_str),
+                            )
+                        {
+                            let cols = j.get("cols").and_then(Json::as_u64).unwrap_or(80) as u16;
+                            let rows = j.get("rows").and_then(Json::as_u64).unwrap_or(24) as u16;
+                            self.feed_term_frame(&pane, seq, cols, rows, data.as_bytes());
+                        }
+                    }
+                    Some(Value::Map(e)) => {
+                        let get = |n: &str| e.iter().find(|(k, _)| k == n).map(|(_, v)| v);
+                        if let (Some(seq), Some(data)) = (
+                            get("seq").and_then(|v| self.usize_of(v)),
+                            get("data").map(|v| self.text_of(v)),
+                        ) {
+                            let cols =
+                                get("cols").and_then(|v| self.usize_of(v)).unwrap_or(80) as u16;
+                            let rows =
+                                get("rows").and_then(|v| self.usize_of(v)).unwrap_or(24) as u16;
+                            self.feed_term_frame(&pane, seq as u64, cols, rows, data.as_bytes());
+                        }
+                    }
+                    _ => {}
+                }
+                let cols = self.num(node, "cols", area.width as f64).max(1.0) as u16;
+                let rows_n = self.num(node, "rows", area.height as f64).max(1.0) as u16;
+                let emu = self.term_pane(&pane, cols, rows_n);
+                let base = self.node_style(node);
+                let dfg = base.fg.unwrap_or(Color::Reset);
+                let dbg = base.bg.unwrap_or(Color::Reset);
+                let sel_style = self
+                    .prop_style(node, "selection-style")
+                    .unwrap_or_else(|| Style::default().bg(Color::Rgb(38, 79, 120)));
+                let cur_style = self
+                    .prop_style(node, "cursor-style")
+                    .unwrap_or_else(|| Style::default().add_modifier(Modifier::REVERSED));
+                let show_cursor = self.boolean(node, "cursor", true);
+                let selection = node
+                    .props
+                    .iter()
+                    .find(|(k, _)| k == "selection")
+                    .and_then(|(_, v)| self.sel_of(v));
+                let off = self.num(node, "offset", 0.0).max(0.0) as i32;
+                let mut e = emu.borrow_mut();
+                let max = e.history_lines() as i32;
+                let want = off.min(max);
+                let delta = want - e.display_offset() as i32;
+                if delta != 0 {
+                    e.scroll_lines(delta);
+                }
+                if let Some(p) = Self::binding_of(node, "offset") {
+                    let calls = self.calls_for(node);
+                    self.focusables
+                        .push((p.clone(), FocusKind::Scroll, calls, area));
+                    self.scroll_meta.push((
+                        p,
+                        ScrollMeta {
+                            max: max.max(0) as u64,
+                            horizontal: false,
+                            track: false,
+                        },
+                    ));
+                }
+                let buf = frame.buffer_mut();
+                for (r, row) in e.lines().iter().enumerate().take(area.height as usize) {
+                    let y = area.y + r as u16;
+                    for (c, cell) in row.iter().enumerate().take(area.width as usize) {
+                        let x = area.x + c as u16;
+                        let (fg, bg) = cell.display_colors();
+                        let mut st = Style::default()
+                            .fg(term_color(fg, dfg))
+                            .bg(term_color(bg, dbg));
+                        if cell.bold {
+                            st = st.add_modifier(Modifier::BOLD);
+                        }
+                        if cell.dim {
+                            st = st.add_modifier(Modifier::DIM);
+                        }
+                        if cell.italic {
+                            st = st.add_modifier(Modifier::ITALIC);
+                        }
+                        if cell.underline {
+                            st = st.add_modifier(Modifier::UNDERLINED);
+                        }
+                        if let Some(((sr, sc), (er, ec))) = selection {
+                            let in_sel = (r > sr && r < er)
+                                || (r == sr && r == er && c >= sc && c < ec)
+                                || (r == sr && r != er && c >= sc)
+                                || (r == er && r != sr && c < ec);
+                            if in_sel {
+                                st = st.patch(sel_style);
+                            }
+                        }
+                        let ch = if cell.wide_spacer || cell.ch == '\0' {
+                            ' '
+                        } else {
+                            cell.ch
+                        };
+                        if let Some(b) = buf.cell_mut((x, y)) {
+                            b.set_char(ch);
+                            b.set_style(st);
+                        }
+                    }
+                }
+                if show_cursor
+                    && let Some(cur) = e.cursor()
+                    && cur.row < area.height as usize
+                    && cur.col < area.width as usize
+                    && let Some(b) =
+                        buf.cell_mut((area.x + cur.col as u16, area.y + cur.row as u16))
+                {
+                    b.set_style(b.style().patch(cur_style));
+                }
+            }
             #[cfg(feature = "tui-scrollview")]
             "ScrollView" => {
                 // tui-scrollview — children paint into a virtual buffer
@@ -6812,6 +7025,17 @@ impl ratatui::widgets::Widget for BufWidget {
                 }
             }
         }
+    }
+}
+
+/// A `forge_term` cell color → a ratatui `Color`. The terminal's
+/// default fg/bg fall back to `default` — the node's own style color.
+#[cfg(feature = "forge-term")]
+fn term_color(c: forge_term::CellColor, default: Color) -> Color {
+    match c {
+        forge_term::CellColor::Foreground | forge_term::CellColor::Background => default,
+        forge_term::CellColor::Indexed(i) => Color::Indexed(i),
+        forge_term::CellColor::Rgb(r, g, b) => Color::Rgb(r, g, b),
     }
 }
 

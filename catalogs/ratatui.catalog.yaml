@@ -630,6 +630,46 @@ elements:
     events:
       change:
 
+  TermGrid:
+    feature: forge-term
+    icon: square-terminal
+    group: Display
+    summary: Live terminal grid — a fed emulator paints cells, cursor and scrollback.
+    component: forge_term::Emulator
+    canvas: TermView
+    children: none
+    props:
+      pane:
+        type: string
+        summary: Emulator id — `feed_term_frame` writes to it. Defaults to the doc path.
+      frame:
+        type: map
+        summary: '`{seq, cols, rows, data}` feed — bound or literal. Deduped by `seq`; bursts keep the last frame.'
+      cols:
+        type: number
+        summary: Grid width at creation — a fed frame's size wins.
+      rows:
+        type: number
+        summary: Grid height at creation — a fed frame's size wins.
+      offset:
+        type: number
+        summary: Lines scrolled into scrollback — bind it and arrows scroll.
+      selection:
+        type: map
+        summary: '`{start: {row, col}, end: {row, col}}` copy region in viewport cells — bound objects work too.'
+      selection-style:
+        type: map
+        summary: Style map for the selection highlight.
+      cursor:
+        type: bool
+        default: true
+        summary: Paint the emulator's cursor cell — `cursor-style` styles it.
+      cursor-style:
+        type: map
+        summary: Style map for the cursor cell — defaults to reverse.
+    events:
+      change:
+
   ScrollView:
     feature: tui-scrollview
     icon: scroll
