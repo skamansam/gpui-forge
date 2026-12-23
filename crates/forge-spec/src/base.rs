@@ -25,9 +25,15 @@ pub struct Base {
     pub catalog: String,
     pub license: Option<String>,
     /// Library ids known compatible with this base (`use: alias: lib`).
+    /// Entries marked `feature:` are runtime feature flags, not adapter
+    /// libraries — they stay out of this list.
     pub libraries: Vec<String>,
     /// Compatible library ids with their `version` pins — `lib → "^0.2"`.
+    /// Feature-marked entries carry the wrapped crate's version.
     pub library_versions: Vec<(String, String)>,
+    /// Entries with `feature:` — `id → runtime flag`. Checking one enables
+    /// the flag on `gpui-forge-runtime` instead of adding a dependency.
+    pub library_features: Vec<(String, String)>,
 }
 
 impl Base {
@@ -40,11 +46,30 @@ impl Base {
         let root = docs.into_iter().next().ok_or("empty base manifest")?;
         let gpui = &root["gpui"];
         let library = &root["library"];
+        let feature_of = |v: &Yaml| {
+            v.as_mapping().and_then(|m| {
+                m.iter()
+                    .find(|(k, _)| k.as_str() == Some("feature"))
+                    .and_then(|(_, v)| v.as_str().map(str::to_owned))
+            })
+        };
         let libs: Vec<String> = root["libraries"]
             .as_mapping()
             .map(|m| {
-                m.keys()
-                    .filter_map(|k| k.as_str().map(str::to_owned))
+                m.iter()
+                    .filter(|(_, v)| feature_of(v).is_none())
+                    .filter_map(|(k, _)| k.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let lib_features: Vec<(String, String)> = root["libraries"]
+            .as_mapping()
+            .map(|m| {
+                m.iter()
+                    .filter_map(|(k, v)| {
+                        let id = k.as_str()?.to_owned();
+                        Some((id, feature_of(v)?))
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -94,6 +119,7 @@ impl Base {
             license: Self::text(&root, "license").into(),
             libraries: libs,
             library_versions: lib_versions,
+            library_features: lib_features,
         })
     }
 }

@@ -22,10 +22,12 @@ fn doc_meta<'a>(doc: &'a gpui_forge_runtime::forge_spec::Document, key: &str) ->
 /// support the app's base — a `feature:` on the element def names the
 /// crate. `use:`-imported elements link through `lib_wiring` instead.
 /// Returns the features formatted for `APP_TOML`'s feature array.
+/// `declared` unions in flags the manifest's `[forge] features` names.
 fn widget_features<'a>(
     docs: impl Iterator<Item = &'a gpui_forge_runtime::forge_spec::Document>,
     catalogs: &[gpui_forge_runtime::forge_spec::catalog::Catalog],
     base_id: &str,
+    declared: &std::collections::BTreeSet<String>,
 ) -> String {
     use gpui_forge_runtime::forge_spec::{Control, Node};
     use std::collections::BTreeSet;
@@ -70,15 +72,40 @@ fn widget_features<'a>(
             walk(r, &mut names);
         }
     }
-    let mut feats = BTreeSet::new();
+    let mut feats = declared.clone();
     for cat in catalogs.iter().filter(|c| c.supports_base(base_id)) {
         for n in &names {
             if let Some(f) = cat.element(n).and_then(|e| e.feature.as_deref()) {
-                feats.insert(f);
+                feats.insert(f.to_string());
             }
         }
     }
     feats.into_iter().map(|f| format!(", \"{f}\"")).collect()
+}
+
+/// `[forge] features` flags this app's base declares — `libraries:`
+/// `feature:` entries. Flags the base doesn't know get a skip note, so a
+/// GUI+TUI project's TUI picks don't error the GUI app.
+fn declared_features(
+    manifest: &ForgeToml,
+    base: &gpui_forge_runtime::forge_spec::base::Base,
+) -> std::collections::BTreeSet<String> {
+    manifest
+        .forge
+        .features
+        .iter()
+        .filter(|f| {
+            let known = base.library_features.iter().any(|(_, flag)| flag == *f);
+            if !known {
+                eprintln!(
+                    "forge: base `{}` declares no feature `{f}` — skipped",
+                    base.id
+                );
+            }
+            known
+        })
+        .cloned()
+        .collect()
 }
 
 /// `meta:<key>` as a path list — `meta.include` style values, comma- or
@@ -148,6 +175,10 @@ struct ForgeSection {
     /// manifest. Absent or empty builds the entry document alone. The app
     /// never gets documents that weren't listed.
     documents: Vec<String>,
+    /// `gpui-forge-runtime` feature flags to enable — the wizard's
+    /// feature-marked library picks land here. Each app keeps the flags
+    /// its base declares (`libraries: <id>: {feature: …}`) and skips the rest.
+    features: Vec<String>,
 }
 
 #[allow(dead_code)]
@@ -1378,7 +1409,7 @@ fn migrate_cmd(rest: &[String]) -> i32 {
     0
 }
 
-/// `.forge.yaml` <-> JSON. Format is detected by extension, then content.
+/// `.forge.yaml` <-> JSON. The extension picks the format, then the content.
 /// `--from`/`--to` override. `-` as the input reads stdin.
 fn convert_cmd(rest: &[String]) -> i32 {
     let file = rest
@@ -1458,7 +1489,7 @@ fn convert_cmd(rest: &[String]) -> i32 {
 }
 
 /// `forge package` — release-build, then wrap for the host OS. On Linux it emits an
-/// AppDir (+AppImage when appimagetool is installed, else a tarball).
+/// AppDir (+AppImage when the host has appimagetool, else a tarball).
 /// For other platforms it emits .app/.nsi scaffolding.
 fn package_cmd(rest: &[String]) -> i32 {
     let Some(root) = live_workspace_root() else {
@@ -2557,6 +2588,7 @@ fn build_cmd(rest: &[String]) -> i32 {
                     built_doc.iter(),
                     &gpui_forge_runtime::check::catalogs(),
                     &base.id,
+                    &declared_features(&manifest, base),
                 ),
             )
             .replace(
@@ -3127,7 +3159,12 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
                 .replace("{BASE_FEATURE}", &format!("base-{}", base.id))
                 .replace(
                     "{WIDGET_FEATURES}",
-                    &widget_features(docs.iter().map(|(_, _, d)| d), &catalogs, &base.id),
+                    &widget_features(
+                        docs.iter().map(|(_, _, d)| d),
+                        &catalogs,
+                        &base.id,
+                        &declared_features(&manifest, base),
+                    ),
                 )
                 .replace(
                     "{BASE_LIB_DEP}",
