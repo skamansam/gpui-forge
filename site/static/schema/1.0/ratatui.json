@@ -8163,8 +8163,23 @@
                 ],
                 "description": "Context lines kept around each change for `from`/`to` diffs."
               },
+              "fold": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Collapse unchanged context beyond this radius — expand with `DiffState`."
+              },
               "from": {
-                "description": "Original text — diffs against `to` through `similar`.",
+                "description": "Original text — diffs against `to`.",
                 "type": [
                   "string",
                   "number",
@@ -8187,6 +8202,15 @@
                 ],
                 "description": "Chosen hunk index — bind it and arrows move it. Fires `select`."
               },
+              "mode": {
+                "description": "`unified` (default) or `split` — side-by-side panes with synchronized scroll.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "numbers": {
                 "anyOf": [
                   {
@@ -8199,7 +8223,22 @@
                     "type": "null"
                   }
                 ],
-                "description": "Draw the old/new line-number gutter."
+                "description": "Draw the line-number gutter."
+              },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Display rows scrolled — bind it and arrows scroll."
               },
               "on select": {
                 "type": [
@@ -8208,7 +8247,7 @@
                 ]
               },
               "patch": {
-                "description": "Unified-diff text to render. `from`/`to` build one instead.",
+                "description": "Unified or multi-file patch text to render. `from`/`to` build one instead.",
                 "type": [
                   "string",
                   "number",
@@ -8216,8 +8255,60 @@
                   "null"
                 ]
               },
+              "stats": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Reserve a row for insertion and deletion totals."
+              },
+              "sticky-headers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Keep the current file's header pinned at the top while scrolling."
+              },
               "style": {
                 "$ref": "#/definitions/style"
+              },
+              "tab-width": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cells per tab stop."
+              },
+              "theme": {
+                "description": "`dark` (default), `light` or `aardvark-ink`.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "title": {
                 "type": [
@@ -8244,10 +8335,52 @@
                   "boolean",
                   "null"
                 ]
+              },
+              "whitespace": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw visible whitespace markers."
+              },
+              "word-highlights": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Highlight the changed words inside modified lines."
+              },
+              "wrap": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Wrap long rows instead of clipping them."
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Diff(#[\\w-]+| \\.[\\w-]+)?|children|context|from|hunk|numbers|on (select)|patch|style|title|to|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Diff(#[\\w-]+| \\.[\\w-]+)?|children|context|fold|from|hunk|mode|numbers|offset|on (select)|patch|stats|sticky-headers|style|tab-width|theme|title|to|tooltip|whitespace|word-highlights|wrap)$"
             }
           }
         },
@@ -10313,8 +10446,23 @@
                 ],
                 "description": "Context lines kept around each change for `from`/`to` diffs."
               },
+              "fold": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Collapse unchanged context beyond this radius — expand with `DiffState`."
+              },
               "from": {
-                "description": "Original text — diffs against `to` through `similar`.",
+                "description": "Original text — diffs against `to`.",
                 "type": [
                   "string",
                   "number",
@@ -10337,6 +10485,15 @@
                 ],
                 "description": "Chosen hunk index — bind it and arrows move it. Fires `select`."
               },
+              "mode": {
+                "description": "`unified` (default) or `split` — side-by-side panes with synchronized scroll.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "numbers": {
                 "anyOf": [
                   {
@@ -10349,7 +10506,22 @@
                     "type": "null"
                   }
                 ],
-                "description": "Draw the old/new line-number gutter."
+                "description": "Draw the line-number gutter."
+              },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Display rows scrolled — bind it and arrows scroll."
               },
               "on select": {
                 "type": [
@@ -10358,7 +10530,7 @@
                 ]
               },
               "patch": {
-                "description": "Unified-diff text to render. `from`/`to` build one instead.",
+                "description": "Unified or multi-file patch text to render. `from`/`to` build one instead.",
                 "type": [
                   "string",
                   "number",
@@ -10366,8 +10538,60 @@
                   "null"
                 ]
               },
+              "stats": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Reserve a row for insertion and deletion totals."
+              },
+              "sticky-headers": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Keep the current file's header pinned at the top while scrolling."
+              },
               "style": {
                 "$ref": "#/definitions/style"
+              },
+              "tab-width": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cells per tab stop."
+              },
+              "theme": {
+                "description": "`dark` (default), `light` or `aardvark-ink`.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
               },
               "title": {
                 "type": [
@@ -10394,10 +10618,52 @@
                   "boolean",
                   "null"
                 ]
+              },
+              "whitespace": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Draw visible whitespace markers."
+              },
+              "word-highlights": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Highlight the changed words inside modified lines."
+              },
+              "wrap": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Wrap long rows instead of clipping them."
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Diff(#[\\w-]+| \\.[\\w-]+)?|children|context|from|hunk|numbers|on (select)|patch|style|title|to|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Diff(#[\\w-]+| \\.[\\w-]+)?|children|context|fold|from|hunk|mode|numbers|offset|on (select)|patch|stats|sticky-headers|style|tab-width|theme|title|to|tooltip|whitespace|word-highlights|wrap)$"
             }
           }
         },

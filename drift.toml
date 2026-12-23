@@ -180,6 +180,14 @@ vendored = "vendor/tui-nodes"
 watch = "tui-nodes"
 watch_seen = "0.10.0"
 
+[crates.ratatui_diff]
+# Vendored at upstream a316f22: crates.io holds only a 0.0.0 name
+# reservation. `watch` flags the first real release so the vendored
+# copy retires (#213).
+vendored = "vendor/ratatui-diff"
+watch = "ratatui-diff"
+watch_seen = "0.0.0"
+
 [crates.tui_slider]
 # 0.4.10 wants a newer rustc than the workspace resolver's floor.
 pin = "0.4.9"

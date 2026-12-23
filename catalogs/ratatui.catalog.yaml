@@ -1671,20 +1671,20 @@ elements:
         summary: Show every group instead of one row.
 
   Diff:
-    feature: similar
+    feature: ratatui-diff
     icon: git-compare
     group: Display
-    summary: Unified-diff view — hunks, line numbers, per-line backgrounds. A bound `hunk` picks one with arrows.
-    component: ratatui::widgets::Paragraph
+    summary: Navigable unified or split diff — line numbers, word highlights, folds, hunk and file navigation.
+    component: ratatui_diff::Diff
     canvas: ScrollView
     children: none
     props:
       patch:
         type: string
-        summary: Unified-diff text to render. `from`/`to` build one instead.
+        summary: Unified or multi-file patch text to render. `from`/`to` build one instead.
       from:
         type: string
-        summary: Original text — diffs against `to` through `similar`.
+        summary: Original text — diffs against `to`.
       to:
         type: string
         summary: Modified text — diffs against `from`.
@@ -1692,13 +1692,45 @@ elements:
         type: number
         default: 3
         summary: Context lines kept around each change for `from`/`to` diffs.
+      mode:
+        type: string
+        summary: '`unified` (default) or `split` — side-by-side panes with synchronized scroll.'
       numbers:
         type: bool
         default: true
-        summary: Draw the old/new line-number gutter.
+        summary: Draw the line-number gutter.
+      word-highlights:
+        type: bool
+        default: true
+        summary: Highlight the changed words inside modified lines.
+      wrap:
+        type: bool
+        summary: Wrap long rows instead of clipping them.
+      whitespace:
+        type: bool
+        summary: Draw visible whitespace markers.
+      tab-width:
+        type: number
+        default: 4
+        summary: Cells per tab stop.
+      fold:
+        type: number
+        summary: Collapse unchanged context beyond this radius — expand with `DiffState`.
+      sticky-headers:
+        type: bool
+        summary: Keep the current file's header pinned at the top while scrolling.
+      stats:
+        type: bool
+        summary: Reserve a row for insertion and deletion totals.
+      theme:
+        type: string
+        summary: '`dark` (default), `light` or `aardvark-ink`.'
       hunk:
         type: number
         summary: Chosen hunk index — bind it and arrows move it. Fires `select`.
+      offset:
+        type: number
+        summary: Display rows scrolled — bind it and arrows scroll.
       title: string
     events:
       select:
