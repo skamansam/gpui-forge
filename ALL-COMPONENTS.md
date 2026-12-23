@@ -1295,6 +1295,7 @@ Extension widgets — awesome-ratatui crates on the 0.30 line:
 - [x] Markdown (https://crates.io/crates/tui-markdown) — styled lines, bound `offset`
 - [x] AnsiText (https://crates.io/crates/ansi-to-tui) — ANSI escapes → styled spans
 - [x] Terminal — ANSI screen → TestBackend grid, `offset` scrollback
+- [x] TermGrid — `forge_term` emulator grid — `feed_term_frame` or bound `frame` feeds, `pane` id, `cursor`/`selection`, bound `offset` scrollback
 - [x] ScrollView (https://crates.io/crates/tui-scrollview) — virtual `width`x`height`, bound `offset`
 - [x] CodeEditor (https://crates.io/crates/ratatui-code-editor) — tree-sitter highlight, `original` diff — native-only (C grammars)
 - [x] Toast (https://crates.io/crates/ratatui-comfy-toaster) — `type` tints, `progress` bar

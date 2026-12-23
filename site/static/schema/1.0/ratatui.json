@@ -3373,6 +3373,184 @@
             "not": {
               "propertyNames": {
                 "not": {
+                  "pattern": "^TermGrid(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^TermGrid(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "maxItems": 0,
+                "type": "array"
+              },
+              "cols": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Grid width at creation — a fed frame's size wins."
+              },
+              "cursor": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Paint the emulator's cursor cell — `cursor-style` styles it."
+              },
+              "cursor-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the cursor cell — defaults to reverse."
+              },
+              "frame": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{seq, cols, rows, data}` feed — bound or literal. Deduped by `seq`; bursts keep the last frame."
+              },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Lines scrolled into scrollback — bind it and arrows scroll."
+              },
+              "on change": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pane": {
+                "description": "Emulator id — `feed_term_frame` writes to it. Defaults to the doc path.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Grid height at creation — a fed frame's size wins."
+              },
+              "selection": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{start: {row, col}, end: {row, col}}` copy region in viewport cells — bound objects work too."
+              },
+              "selection-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the selection highlight."
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|TermGrid(#[\\w-]+| \\.[\\w-]+)?|children|cols|cursor|cursor-style|frame|offset|on (change)|pane|rows|selection|selection-style|style|tooltip)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
                   "pattern": "^ScrollView(#[\\w-]+| \\.[\\w-]+)?$"
                 }
               }
@@ -15034,6 +15212,184 @@
             "not": {
               "propertyNames": {
                 "not": {
+                  "pattern": "^[a-z][\\w-]*\\.TermGrid(#[\\w-]+| \\.[\\w-]+)?$"
+                }
+              }
+            }
+          },
+          "then": {
+            "patternProperties": {
+              "^[a-z][\\w-]*\\.TermGrid(#[\\w-]+| \\.[\\w-]+)?$": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Positional content — mapped to the element's primary prop."
+              }
+            },
+            "properties": {
+              "children": {
+                "maxItems": 0,
+                "type": "array"
+              },
+              "cols": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Grid width at creation — a fed frame's size wins."
+              },
+              "cursor": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Paint the emulator's cursor cell — `cursor-style` styles it."
+              },
+              "cursor-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the cursor cell — defaults to reverse."
+              },
+              "frame": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{seq, cols, rows, data}` feed — bound or literal. Deduped by `seq`; bursts keep the last frame."
+              },
+              "offset": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Lines scrolled into scrollback — bind it and arrows scroll."
+              },
+              "on change": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pane": {
+                "description": "Emulator id — `feed_term_frame` writes to it. Defaults to the doc path.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "rows": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Grid height at creation — a fed frame's size wins."
+              },
+              "selection": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "`{start: {row, col}, end: {row, col}}` copy region in viewport cells — bound objects work too."
+              },
+              "selection-style": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Style map for the selection highlight."
+              },
+              "style": {
+                "$ref": "#/definitions/style"
+              },
+              "tooltip": {
+                "description": "Universal prop — hover tooltip text.",
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.TermGrid(#[\\w-]+| \\.[\\w-]+)?|children|cols|cursor|cursor-style|frame|offset|on (change)|pane|rows|selection|selection-style|style|tooltip)$"
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "propertyNames": {
+                "not": {
                   "pattern": "^[a-z][\\w-]*\\.Terminal(#[\\w-]+| \\.[\\w-]+)?$"
                 }
               }
@@ -16590,7 +16946,7 @@
         }
       },
       "propertyNames": {
-        "pattern": "^((PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Buffer|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Buffer|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
+        "pattern": "^((PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|TermGrid|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Buffer|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|[a-z][\\w-]*\\.(PlayingCard|WidgetTable|CodeEditor|ScrollView|TextDialog|Viewport3D|WidgetList|Equalizer|GraphNode|Hypertile|LineGauge|MenuGroup|Paginator|Scrollbar|Sparkline|TextInput|VimEditor|WidgetRow|Wireframe|AnsiText|BarChart|Calendar|Checkbox|DataGrid|FileTree|Markdown|MenuItem|PieChart|Progress|Skeleton|TermGrid|Terminal|TextArea|TreeItem|BigText|Bracket|Divider|HexView|KeyHelp|MenuBar|Overlay|Shimmer|Spinner|Buffer|Button|Canvas|Dialog|Drawer|HStack|Mascot|Picker|Prompt|QrCode|Select|Slider|Spacer|Switch|VStack|Block|Chart|Clear|Gauge|Globe|Image|Input|Modal|Nodes|Paper|Popup|Table|Title|Toast|Card|Code|Diff|Fill|Flow|Link|List|Logo|Menu|Plot|Tabs|Text|Tree|Log|Fx)(#[\\w-]+| \\.[\\w-]+)?|on [a-z_][A-Za-z0-9_-]*|[a-z_][A-Za-z0-9_-]*|<<|(if|for|with|match|else|each|index|key|as|is|not|case .+))$"
       },
       "type": "object"
     },

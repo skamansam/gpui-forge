@@ -213,6 +213,12 @@ impl Emulator {
         self.term.grid().history_size()
     }
 
+    /// Lines the viewport sits above the live bottom — `scroll_lines`
+    /// moves this. `0` means the live screen.
+    pub fn display_offset(&self) -> usize {
+        self.term.grid().display_offset()
+    }
+
     /// Snapshot one viewport row (0 = top) honoring the scrollback offset.
     pub fn line(&self, viewport_row: usize) -> Vec<CellSnapshot> {
         let offset = self.term.grid().display_offset() as i32;

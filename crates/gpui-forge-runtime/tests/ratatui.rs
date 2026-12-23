@@ -625,3 +625,63 @@ root:
         "scroll writes back"
     );
 }
+
+/// `TermGrid` paints a fed emulator — ANSI colors survive, the cursor
+/// cell inverts and a bound `offset` scrolls scrollback (#204 gap 4).
+/// `term_pane` hands an adapter the same emulator `feed_term_frame`
+/// fills (#194).
+#[cfg(feature = "forge-term")]
+#[test]
+fn term_grid_paints_fed_cells_and_cursor() {
+    let mut view = view_of(
+        r#"forge: "1.0"
+base: ratatui
+root:
+  TermGrid:
+  pane: main
+  frame: $frame
+  offset: bind $off
+"#,
+    );
+    view.update_state(&parse_path("off").unwrap(), json!(0));
+    // The host-side feed — the same call an adapter's relay makes.
+    view.feed_term_frame("main", 1, 10, 4, b"$ \x1b[31mERR\x1b[0m ok");
+    let buf = buffer_of(&mut view, 12, 6);
+    let text = text_of(&buf);
+    assert!(text.contains("$ ERR ok"), "fed cells paint: {text:?}");
+    assert_eq!(
+        buf.cell((2, 0)).expect("red cell").fg,
+        Color::Indexed(1),
+        "ANSI red survives the emulator"
+    );
+    // The emulator's cursor sits after the fed text — reversed.
+    assert!(
+        buf.cell((8, 0))
+            .expect("cursor cell")
+            .modifier
+            .contains(ratatui::style::Modifier::REVERSED),
+        "cursor cell is reversed"
+    );
+    // `term_pane` hands the adapter the same emulator (#194).
+    let emu = view.term_pane("main", 10, 4);
+    assert!(
+        emu.borrow().text_lines(0..1).contains("ERR"),
+        "adapter reads the fed grid"
+    );
+    // A bound `frame` prop feeds too — `seq` dedupes it. A repeat
+    // of seq 1 drops out, seq 2 appends.
+    view.update_state(
+        &parse_path("frame").unwrap(),
+        json!({"seq": 2, "cols": 10, "rows": 4, "data": "\r\none\r\ntwo\r\nthree\r\nfour\r\nfive"}),
+    );
+    let buf = buffer_of(&mut view, 12, 6);
+    let text = text_of(&buf);
+    assert!(text.contains("five"), "bound frame feeds: {text:?}");
+    // Scrollback now exists — `Down` writes the bound offset.
+    view.on_key("Down");
+    assert_eq!(
+        view.state().get("off"),
+        Some(&json!(1)),
+        "scroll writes back"
+    );
+}
