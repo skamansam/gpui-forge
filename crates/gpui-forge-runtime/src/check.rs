@@ -1,7 +1,8 @@
 //! Parsing and validation, kept free of GPUI so it is testable on any target.
 
 use forge_spec::base::Base;
-use forge_spec::catalog::Catalog;
+use forge_spec::catalog::{self, Catalog};
+use forge_spec::diagnostic::Pos;
 use forge_spec::{Diagnostic, Document, validate, yaml};
 
 /// The catalogs bundled with this build: the active base's library plus the
@@ -160,7 +161,7 @@ pub fn catalogs() -> Vec<Catalog> {
     ]
 }
 
-/// Reads and validates `src` for `base`. The document is returned whenever it parses, even with
+/// Reads and validates `src` for `base`. The caller gets the document whenever it parses, even with
 /// validation errors, so a canvas can keep showing as much as it can.
 /// The bases shipped with this build — the registry `base:` validates against
 /// and the CLI/Studio/compiler pick from (#91).
@@ -189,6 +190,68 @@ pub fn check(src: &str, base: &str, catalogs: &[Catalog]) -> (Option<Document>, 
         }
         Err(errors) => (None, errors.0),
     }
+}
+
+/// Like `check`, plus the document's own `catalogs:` paths. Each declared path
+/// joins `dir` and loads through `read` — the caller owns the IO so wasm hosts
+/// can answer from memory. A path that fails to read or parse becomes a
+/// diagnostic on its `catalogs:` entry. Loaded catalogs sit ahead of the
+/// passed pool, so they shadow it on duplicate `library` ids.
+pub fn check_dir(
+    src: &str,
+    base: &str,
+    catalogs: &[Catalog],
+    dir: &std::path::Path,
+    read: impl Fn(&std::path::Path) -> Result<String, String>,
+) -> (Option<Document>, Vec<Diagnostic>) {
+    match yaml::from_str_with_source_map(src) {
+        Ok((doc, map)) => {
+            let mut pool = Vec::with_capacity(doc.catalogs.len() + catalogs.len());
+            let mut diags = Vec::new();
+            for p in &doc.catalogs {
+                let at = map.catalogs.get(p).copied().unwrap_or_else(Pos::start);
+                match read(&dir.join(p)) {
+                    Err(e) => diags.push(
+                        Diagnostic::new(at, format!("cannot read catalog `{p}`")).with_hint(e),
+                    ),
+                    Ok(text) => match catalog::from_yaml(&text) {
+                        Ok(cat) => pool.push(cat),
+                        Err(errs) => {
+                            let first = errs
+                                .0
+                                .first()
+                                .map(|d| d.message.clone())
+                                .unwrap_or_default();
+                            diags.push(
+                                Diagnostic::new(at, format!("invalid catalog `{p}`"))
+                                    .with_hint(first),
+                            );
+                        }
+                    },
+                }
+            }
+            pool.extend(catalogs.iter().cloned());
+            diags.extend(validate::validate(&doc, base, &pool, Some(&map)));
+            (Some(doc), diags)
+        }
+        Err(errors) => (None, errors.0),
+    }
+}
+
+/// Loads the catalogs `doc` declares through `catalogs:`, joined against `dir`
+/// and read through `read`. Unreadable or invalid paths drop out silently —
+/// `check_dir` already reported them. Callers that already validated a document
+/// use this to get the same merged pool for follow-up lookups.
+pub fn doc_pool(
+    doc: &Document,
+    dir: &std::path::Path,
+    read: impl Fn(&std::path::Path) -> Option<String>,
+) -> Vec<Catalog> {
+    doc.catalogs
+        .iter()
+        .filter_map(|p| read(&dir.join(p)))
+        .filter_map(|text| catalog::from_yaml(&text).ok())
+        .collect()
 }
 
 /// Diagnostics as a JSON array of `{line, col, message, hint}` — the shape the

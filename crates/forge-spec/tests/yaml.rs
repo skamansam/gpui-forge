@@ -401,7 +401,7 @@ root:
     let doc = read(src);
     let out = write(&doc);
     // The refs block must precede `windows:` — a `<<: *pane` inside a
-    // window root resolves only after `&pane` is defined.
+    // window root resolves only after `&pane` exists.
     assert!(out.find("pane: &pane") < out.find("windows:"));
     assert_eq!(read(&out), doc);
 }
@@ -761,4 +761,31 @@ fn alias_cannot_cross_a_document_boundary() {
 fn leading_empty_document_is_still_allowed() {
     let doc = yaml::from_str("--- ''\n---\nforge: \"1.0\"\nroot:\n  Text: hi\n");
     assert!(doc.is_ok(), "{:?}", doc.err());
+}
+
+#[test]
+fn catalogs_read_and_round_trip() {
+    // A sequence of paths, or a single scalar as shorthand.
+    let doc = read(
+        "forge: \"1.0\"\ncatalogs:\n  - widgets/w.catalog.yaml\n  - ../extra.catalog.yaml\nroot:\n  Text: hi\n",
+    );
+    assert_eq!(
+        doc.catalogs,
+        vec![
+            "widgets/w.catalog.yaml".to_string(),
+            "../extra.catalog.yaml".to_string()
+        ]
+    );
+    let single = read("forge: \"1.0\"\ncatalogs: widgets/w.catalog.yaml\nroot:\n  Text: hi\n");
+    assert_eq!(single.catalogs, vec!["widgets/w.catalog.yaml".to_string()]);
+    let out = write(&doc);
+    assert!(out.contains("catalogs:\n - widgets/w.catalog.yaml\n - ../extra.catalog.yaml"));
+    assert_eq!(read(&out), doc);
+}
+
+#[test]
+fn preserving_writer_keeps_catalogs_block() {
+    let src = "forge: \"1.0\"\n\ncatalogs:\n  - widgets/w.catalog.yaml   # vendored\n\nroot:\n  Text: hi\n";
+    let doc = read(src);
+    assert_eq!(preserve(&doc), src);
 }

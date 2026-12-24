@@ -23533,6 +23533,13 @@
       "const": "guise",
       "description": "Base component system — fixed for this schema."
     },
+    "catalogs": {
+      "description": "Catalog manifest paths — relative to this file. Their libraries resolve `use:` ids ahead of the project's and bundled sets.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
     "forge": {
       "const": "1.0",
       "description": "Forge spec version — quote it: `forge: \"1.0\"`."

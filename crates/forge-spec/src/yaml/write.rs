@@ -6,7 +6,7 @@ use crate::model::{
 };
 use crate::value::{self, Quoting};
 
-/// How node ids are written. Both forms are always accepted when reading.
+/// How the writer emits node ids. The reader always accepts both forms.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IdStyle {
     /// `Input#email`
@@ -56,6 +56,12 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
                 2,
                 &format!("{}: {}", import.alias, text_scalar(&spec)),
             );
+        }
+    }
+    if !doc.catalogs.is_empty() {
+        line(&mut out, 0, "catalogs:");
+        for path in &doc.catalogs {
+            line(&mut out, 1, &format!("- {}", text_scalar(path)));
         }
     }
     if !doc.state.is_empty() {

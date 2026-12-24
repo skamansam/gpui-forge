@@ -22,7 +22,7 @@ pub fn from_str(src: &str) -> Result<Document, Diagnostics> {
     from_str_with_source_map(src).map(|(doc, _)| doc)
 }
 
-/// Reads a Forge YAML document, also returning where each node, prop and event was written.
+/// Reads a Forge YAML document, also returning the position of each node, prop and event.
 pub fn from_str_with_source_map(src: &str) -> Result<(Document, SourceMap), Diagnostics> {
     let (tree, marked) = match tree::parse(src) {
         Ok(Some(parsed)) => parsed,
@@ -43,7 +43,7 @@ pub fn from_str_with_source_map(src: &str) -> Result<(Document, SourceMap), Diag
         merges: tree::merge_names(&marked, &lines),
     };
     // Ref names must be unique — YAML spec shadowing (nearest wins) doesn't
-    // apply since refs are addressed by name, not by position.
+    // apply since callers address refs by name, not by position.
     let mut seen = std::collections::HashSet::new();
     for (name, at) in tree::anchor_names(&marked, &lines) {
         if !seen.insert(name.clone()) {
@@ -137,6 +137,18 @@ pub(crate) fn reparse_text(src: &str, val: YNode) -> Option<String> {
     .text(val)
 }
 
+/// Re-parses a `catalogs:` list into paths.
+pub(crate) fn reparse_catalogs(src: &str, val: YNode) -> Vec<String> {
+    Reader {
+        src,
+        diags: Vec::new(),
+        path: Vec::new(),
+        map: SourceMap::default(),
+        merges: Default::default(),
+    }
+    .catalog_paths(val)
+}
+
 /// Re-parses a `use:` mapping into imports.
 pub(crate) fn reparse_imports(src: &str, val: YNode) -> Vec<Import> {
     Reader {
@@ -164,7 +176,7 @@ pub(crate) fn reparse_meta(src: &str, val: YNode) -> Vec<(String, String)> {
 struct Reader<'a> {
     src: &'a str,
     diags: Vec<Diagnostic>,
-    /// Path steps from the root to the node being read.
+    /// Path steps from the root to the node under the cursor.
     path: Vec<crate::model::PathStep>,
     map: SourceMap,
     /// `<<` merge info by map position (`<<: *name` / `<<: [*a, *b]`).
@@ -192,8 +204,8 @@ impl Reader<'_> {
         };
         self.check_duplicates(&entries);
         let (mut schema, mut version, mut base, mut root) = (None, None, None, None);
-        let (mut imports, mut meta, mut state, mut dialogs) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut imports, mut meta, mut state, mut dialogs, mut catalog_paths) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut refs = Vec::new();
         let (mut keymap, mut menus) = (None, Vec::new());
         let mut windows = Vec::new();
@@ -220,6 +232,7 @@ impl Reader<'_> {
                     base = self.text(val);
                 }
                 "use" => imports = self.imports(val),
+                "catalogs" => catalog_paths = self.catalog_paths(val),
                 "meta" => meta = self.meta(val),
                 "state" => state = self.meta(val),
                 "keymap" => keymap = self.keymap(val),
@@ -284,6 +297,7 @@ impl Reader<'_> {
             version: version?,
             base,
             imports,
+            catalogs: catalog_paths,
             meta,
             state,
             dialogs,
@@ -375,6 +389,42 @@ impl Reader<'_> {
             }
         }
         imports
+    }
+
+    fn catalog_paths(&mut self, val: YNode) -> Vec<String> {
+        let mut paths = Vec::new();
+        match val {
+            YNode::Seq(items, _) => {
+                for item in items {
+                    let at = item.pos();
+                    match self.text(item) {
+                        Some(path) => {
+                            self.map.catalogs.insert(path.clone(), at);
+                            paths.push(path);
+                        }
+                        None => self.hint(
+                            at,
+                            "invalid catalog path",
+                            "write a relative path like `catalogs/foo.catalog.yaml`",
+                        ),
+                    }
+                }
+            }
+            YNode::Scalar(s) if s.is_null() => {}
+            // A single scalar is shorthand for a one-item list.
+            other => match self.text(other.clone()) {
+                Some(path) => {
+                    self.map.catalogs.insert(path.clone(), other.pos());
+                    paths.push(path);
+                }
+                None => self.hint(
+                    other.pos(),
+                    "`catalogs` must be a list",
+                    "start each path with `- `",
+                ),
+            },
+        }
+        paths
     }
 
     fn meta(&mut self, val: YNode) -> Vec<(String, String)> {

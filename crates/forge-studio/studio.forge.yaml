@@ -1927,6 +1927,41 @@ Dialog#rename:
           variant: Primary
           on click: rename_file()
 
+# Catalog adoption — a discovered catalog's "Add to document…" seeds
+# `studio.catalog_pick` (the catalog path) and `studio.catalog_docs`
+# ({name, path, rel} per project doc). Apply splices `catalogs:` in.
+Dialog#catalog-add:
+  style:
+    width: 420px
+    padding: 16px
+    gap: 12px
+    radius: 8px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - Text: Add catalog to which document?
+      style: {size: lg, weight: semibold}
+    - Text: "writes a doc-relative path under the document's catalogs:"
+      style: {size: xs, color: $theme.muted_foreground}
+    - RadioGroup:
+      selected: bind $studio.catalog_sel
+      children:
+        - for: $studio.catalog_docs
+          each: r
+          children:
+            - Radio: "{$r.name} — {$r.rel}"
+    - HStack:
+      style: {justify: end, gap: 8px}
+      children:
+        - Button: Cancel
+          variant: Ghost
+          on click: close_dialog()
+        - Button: Add
+          variant: Primary
+          on click: catalog_apply()
+
 # The folder open path's multi-doc picker — `open_project_pick` seeds
 # `studio.pick_rows` with {name, doc, path} per `*.forge.yaml` found.
 Dialog#pick-project:

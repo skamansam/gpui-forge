@@ -1,4 +1,4 @@
-//! Where each part of a document was written, so later passes can report `line:col`.
+//! The position of each part of a document, so later passes can report `line:col`.
 
 use std::collections::HashMap;
 
@@ -17,6 +17,8 @@ pub struct SourceMap {
     pub base: Option<Pos>,
     /// Import alias -> position of its key under `use:`.
     pub imports: HashMap<String, Pos>,
+    /// `catalogs:` path -> position of its entry.
+    pub catalogs: HashMap<String, Pos>,
 }
 
 #[derive(Clone, Debug, Default)]

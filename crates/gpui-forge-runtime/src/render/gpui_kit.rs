@@ -4216,6 +4216,12 @@ impl ForgeView {
                                 .separator()
                                 .item(hook_item("Add to project", "files_add"));
                         }
+                        if path.ends_with(".catalog.yaml") {
+                            menu = menu
+                                .separator()
+                                .item(hook_item("Add catalog to project", "catalog_add_project"))
+                                .item(hook_item("Add catalog to document…", "catalog_add_doc"));
+                        }
                         menu.separator().item(hook_item("Rename…", "files_rename"))
                     }
                 })

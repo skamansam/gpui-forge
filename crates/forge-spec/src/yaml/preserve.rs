@@ -31,7 +31,7 @@ pub(crate) fn preserving(doc: &Document, options: &WriteOptions) -> Option<Strin
 
     let mut out = String::new();
     // Next source line (1-based) not yet emitted. Everything before each
-    // region is copied verbatim, which is what keeps comments and blank lines.
+    // region verbatim, which is what keeps comments and blank lines.
     let mut cursor = 1usize;
     let mut seen: HashSet<String> = HashSet::new();
     let mut covered_dialogs = vec![false; doc.dialogs.len()];
@@ -65,7 +65,7 @@ pub(crate) fn preserving(doc: &Document, options: &WriteOptions) -> Option<Strin
                 seen.insert("root".to_owned());
                 splice_named_node(&ctx, &mut out, k, v, &doc.root, false);
             }
-            "$schema" | "forge" | "base" | "use" | "meta" => {
+            "$schema" | "forge" | "base" | "use" | "catalogs" | "meta" => {
                 seen.insert(key.to_owned());
                 splice_top_field(&ctx, &mut out, k, v, key, doc);
             }
@@ -273,6 +273,12 @@ fn emit_pending_top(
             );
         }
     }
+    if !doc.catalogs.is_empty() && seen.insert("catalogs".to_owned()) {
+        write::line(out, 0, "catalogs:");
+        for path in &doc.catalogs {
+            write::line(out, 1, &format!("- {}", write::text_scalar(path)));
+        }
+    }
     if !doc.meta.is_empty() && seen.insert("meta".to_owned()) {
         write::line(out, 0, "meta:");
         for (key, text) in &doc.meta {
@@ -326,6 +332,9 @@ fn splice_top_field(
         "use" => reparse(v)
             .map(|y| read::reparse_imports(ctx.src, y))
             .is_some_and(|imports| imports == doc.imports),
+        "catalogs" => reparse(v)
+            .map(|y| read::reparse_catalogs(ctx.src, y))
+            .is_some_and(|paths| paths == doc.catalogs),
         "meta" => reparse(v)
             .map(|y| read::reparse_meta(ctx.src, y))
             .is_some_and(|meta| meta == doc.meta),
@@ -334,9 +343,9 @@ fn splice_top_field(
     if unchanged {
         emit(out, ctx.lines, a, b);
     }
-    // Changed or removed top fields are dropped. Canonical replacements for
+    // The writer drops changed or removed top fields. Canonical replacements for
     // schema/base/imports/meta are rare enough that emit_pending_top-style
-    // output is skipped here — a changed scalar still needs emitting though.
+    // output here — a changed scalar still needs emitting though.
     else {
         match key {
             "$schema" => {
@@ -359,6 +368,14 @@ fn splice_top_field(
                             None => import.library.clone(),
                         };
                         write::line(out, 2, &format!("{}: {spec}", import.alias));
+                    }
+                }
+            }
+            "catalogs" => {
+                if !doc.catalogs.is_empty() {
+                    write::line(out, 0, "catalogs:");
+                    for path in &doc.catalogs {
+                        write::line(out, 1, &format!("- {}", write::text_scalar(path)));
                     }
                 }
             }
@@ -452,7 +469,7 @@ fn baseline_for(ctx: &Ctx, k: &MarkedYamlOwned, v: &MarkedYamlOwned) -> Option<N
 
 /// Entry-by-entry splice of a node body map against `model`. `baseline` is the
 /// node this map originally produced. Explicit keys win over `<<` merges, so
-/// changed merge-derived facets are written as explicit overrides.
+/// the writer emits changed merge-derived facets as explicit overrides.
 fn splice_map(
     ctx: &Ctx,
     out: &mut String,
@@ -544,7 +561,7 @@ fn splice_map(
         } else if key == "<<" {
             emit(out, ctx.lines, a, b);
         } else if is_control_key(key) {
-            // Reached only when `control` is unchanged (changes flatten) —
+            // Reached only when `control` stays the same (changes flatten) —
             // `if`/`else`/`is`/`each`/`as` lines keep their source.
             emit(out, ctx.lines, a, b);
         } else if key == "style" {
@@ -579,7 +596,7 @@ fn splice_map(
 
     // Facets with no explicit entry: emit when they differ from the baseline
     // (new keys, or explicit overrides for changed merge-derived content).
-    // Merge-derived facets are owned by the `name:` ref block — they splice
+    // The `name:` ref block owns merge-derived facets — they splice
     // there in place and are never rewritten as `<<`-site overrides.
     let merged = |key: &str| model.refname.is_some() && model.merged.iter().any(|k| k == key);
     for (key, value) in &model.props {
