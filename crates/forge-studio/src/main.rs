@@ -127,6 +127,21 @@ struct Shared {
     /// here and it's forwarded to the preview host as `base_dir`.
     dir: Option<PathBuf>,
     catalogs: Vec<Catalog>,
+    /// The bundled set — `catalogs` always ends with these.
+    bundled: Vec<Catalog>,
+    /// `[forge] catalogs` — loaded project manifests, ahead of `bundled`
+    /// in the check pool.
+    project_catalogs: Vec<(PathBuf, Catalog)>,
+    /// `*.catalog.yaml` under the project root — lazily scanned the first
+    /// time an "unknown library" diagnostic asks for candidates.
+    discovered_catalogs: Vec<(PathBuf, Option<Catalog>)>,
+    discovered_scanned: bool,
+    /// Declared catalog files -> last-seen mtime — `watch_manifest` polls
+    /// them so an external edit rebuilds the pool and re-checks the doc.
+    catalog_mtimes: std::collections::HashMap<PathBuf, std::time::SystemTime>,
+    /// The open document's resolved `catalogs:` paths — `check_doc` refreshes
+    /// them. The manifest watcher polls them alongside the manifest's own.
+    doc_catalog_files: Vec<PathBuf>,
     /// The open project's `[icons] set` — forwarded to the canvas preview as
     /// its `project_iconset` for docs under `project_dir`. A document's own
     /// `meta.iconset` overrides it.
@@ -373,6 +388,12 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         file: None,
         dir: None,
         catalogs: check::catalogs(),
+        bundled: check::catalogs(),
+        project_catalogs: Vec::new(),
+        discovered_catalogs: Vec::new(),
+        discovered_scanned: false,
+        catalog_mtimes: std::collections::HashMap::new(),
+        doc_catalog_files: Vec::new(),
         project_iconset: None,
         project_dir: None,
         project_watch: false,
@@ -734,6 +755,9 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "files_reveal",
         "files_rename",
         "files_add",
+        "catalog_add_project",
+        "catalog_add_doc",
+        "catalog_apply",
         "rename_file",
         "test_error",
         "quit",
@@ -1020,6 +1044,7 @@ fn open_dialog(
                 version: "1.0".into(),
                 base: None,
                 imports,
+                catalogs: vec![],
                 meta: vec![],
                 state: vec![],
                 dialogs: vec![],
@@ -1661,6 +1686,9 @@ fn dispatch(
         "files_reveal" => files_reveal(view, args, cx),
         "files_rename" => files_rename(view, args, shared, cx),
         "files_add" => files_add(view, args, shared, cx),
+        "catalog_add_project" => catalog_add_project(view, args, shared, cx),
+        "catalog_add_doc" => catalog_add_doc(view, args, shared, cx),
+        "catalog_apply" => catalog_apply(view, shared, cx),
         "rename_file" => rename_file(view, shared.clone(), cx),
         "close_dialog" => close_dialog(cx),
         "save_document" => save_document(view, shared, cx),
@@ -5182,6 +5210,9 @@ struct ScannedDoc {
     icon: Option<String>,
     base: Option<String>,
     docs: Vec<std::path::PathBuf>,
+    /// Top-level `catalogs:` — manifest paths the doc declares, relative
+    /// to its own directory.
+    catalogs: Vec<String>,
 }
 
 /// A `meta:` scalar off a doc's source without a full parse. This is the
@@ -5227,6 +5258,157 @@ fn top_scalar(src: &str, key: &str) -> Option<String> {
 
 /// `meta:` off every `*.forge.yaml` under `dir` — one cheap parse each,
 /// the line-scan fallback for docs that fail it.
+/// A file's mtime — `watch_manifest` polls these on declared catalogs.
+fn mtime_of(path: &std::path::Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).ok().and_then(|m| m.modified().ok())
+}
+
+/// Reads + parses a catalog manifest. Logs the failure and returns `None`
+/// so a bad entry drops out of the pool instead of failing the project.
+fn load_catalog(path: &std::path::Path) -> Option<Catalog> {
+    let src = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(e) => {
+            logln!("cannot read catalog {}: {e}", path.display());
+            return None;
+        }
+    };
+    match gpui_forge_runtime::forge_spec::catalog::from_yaml(&src) {
+        Ok(cat) => Some(cat),
+        Err(errs) => {
+            let first = errs
+                .0
+                .first()
+                .map(|d| d.message.clone())
+                .unwrap_or_default();
+            logln!("invalid catalog {}: {first}", path.display());
+            None
+        }
+    }
+}
+
+/// `*.catalog.yaml` files under `dir`, each parsed once — the same
+/// bounded walk `scan_docs` runs, with the catalog glob instead.
+fn scan_catalogs(dir: &std::path::Path) -> Vec<(PathBuf, Option<Catalog>)> {
+    let mut budget = 400usize;
+    let filters = vec!["*.catalog.yaml".to_owned()];
+    let entries = gpui_forge_runtime::render::scan_files(dir, &filters, 8, false, &mut budget);
+    let mut paths = Vec::new();
+    let mut stack = entries;
+    while let Some(e) = stack.pop() {
+        if e["dir"].as_bool() == Some(true) {
+            stack.extend(e["children"].as_array().cloned().unwrap_or_default());
+        } else if let Some(p) = e["path"].as_str() {
+            let path = std::path::PathBuf::from(p);
+            paths.push((path.clone(), load_catalog(&path)));
+        }
+    }
+    paths
+}
+
+/// Rebuilds the check pool — `shared.catalogs` is the project's declared
+/// catalogs ahead of the bundled set. A document's own `catalogs:` still
+/// resolve first: `check::check_dir` loads them at each call site.
+fn rebuild_catalogs(shared: &SharedState) {
+    let mut s = shared.borrow_mut();
+    s.catalogs = s
+        .project_catalogs
+        .iter()
+        .map(|(_, c)| c.clone())
+        .chain(s.bundled.iter().cloned())
+        .collect();
+}
+
+/// `path` written relative to `base` — `..` segments climb past the common
+/// prefix. Falls back to the absolute path when the paths share no prefix (a
+/// different drive on Windows).
+fn rel_from(base: &std::path::Path, path: &std::path::Path) -> String {
+    let b: Vec<_> = base.components().collect();
+    let p: Vec<_> = path.components().collect();
+    let common = b.iter().zip(&p).take_while(|(a, b)| a == b).count();
+    if common == 0 {
+        return path.display().to_string();
+    }
+    let ups = b.len() - common;
+    let mut rel = std::path::PathBuf::new();
+    for _ in 0..ups {
+        rel.push("..");
+    }
+    for c in &p[common..] {
+        rel.push(c.as_os_str());
+    }
+    rel.to_string_lossy().replace('\\', "/")
+}
+
+/// `check` on `src` with the layered pool — the document's `catalogs:`
+/// paths resolve against `dir`, `shared.catalogs` carries project + bundled.
+/// Unknown-library hints name discovered manifests, and the doc's declared
+/// catalog files join the manifest watcher's poll set.
+fn check_doc(
+    src: &str,
+    base: &str,
+    dir: &std::path::Path,
+    shared: &SharedState,
+) -> (
+    Option<Document>,
+    Vec<gpui_forge_runtime::forge_spec::Diagnostic>,
+) {
+    let catalogs = shared.borrow().catalogs.clone();
+    let (doc, mut diagnostics) = check::check_dir(src, base, &catalogs, dir, |p| {
+        std::fs::read_to_string(p).map_err(|e| e.to_string())
+    });
+    enrich_catalog_hints(&mut diagnostics, shared);
+    if let Some(d) = &doc {
+        let mut s = shared.borrow_mut();
+        s.doc_catalog_files = d.catalogs.iter().map(|c| dir.join(c)).collect();
+    }
+    (doc, diagnostics)
+}
+
+/// Rewrites each `unknown library` diagnostic to name the discovered
+/// manifests that could declare it — the possible values, listed.
+fn enrich_catalog_hints(
+    diagnostics: &mut [gpui_forge_runtime::forge_spec::Diagnostic],
+    shared: &SharedState,
+) {
+    let needs_scan = diagnostics
+        .iter()
+        .any(|d| d.message.starts_with("unknown library `"));
+    if !needs_scan {
+        return;
+    }
+    {
+        let mut s = shared.borrow_mut();
+        if !s.discovered_scanned {
+            s.discovered_catalogs = s
+                .project_dir
+                .clone()
+                .map(|d| scan_catalogs(&d))
+                .unwrap_or_default();
+            s.discovered_scanned = true;
+        }
+    }
+    let s = shared.borrow();
+    for d in diagnostics.iter_mut() {
+        let Some(lib) = d
+            .message
+            .strip_prefix("unknown library `")
+            .and_then(|m| m.strip_suffix('`'))
+        else {
+            continue;
+        };
+        let found: Vec<String> = s
+            .discovered_catalogs
+            .iter()
+            .filter(|(_, cat)| cat.as_ref().is_some_and(|c| c.library == lib))
+            .map(|(p, _)| rel_from(&s.dir.clone().unwrap_or_default(), p))
+            .collect();
+        if !found.is_empty() {
+            d.hint = Some(format!("discovered: {}", found.join(", ")));
+        }
+    }
+}
+
 fn scan_docs(dir: &std::path::Path) -> Vec<ScannedDoc> {
     let mut budget = 400usize;
     let filters = vec!["*.forge.yaml".to_owned()];
@@ -5281,6 +5463,7 @@ fn scan_docs(dir: &std::path::Path) -> Vec<ScannedDoc> {
                     .and_then(|d| d.base.clone())
                     .or_else(|| top_scalar(&src, "base")),
                 docs: md_docs,
+                catalogs: doc.as_ref().map(|d| d.catalogs.clone()).unwrap_or_default(),
             }
         })
         .collect()
@@ -5314,21 +5497,23 @@ fn base_icon(base: &str) -> &'static str {
     }
 }
 
+/// `project_groups`' result: apps, unclaimed docs, each shown doc's linker,
+/// the manifest's `[forge] documents` list, and the scanned docs.
+type ProjectGroups = (
+    Vec<ProjectApp>,
+    Vec<std::path::PathBuf>,
+    std::collections::HashMap<std::path::PathBuf, std::path::PathBuf>,
+    Vec<std::path::PathBuf>,
+    Vec<ScannedDoc>,
+);
+
 /// Claims each `*.forge.yaml` under `dir` for an application: `meta.window`
 /// points at the app, `meta.include` follows the includer, `forge.documents`
 /// lands on the primary app. The rest come back unassigned. Mirrors
 /// `forge skeleton`'s grouping — an unlisted `meta.window` target becomes
 /// an application too. Also returns each shown doc's linker — the file
 /// whose declaration pulls it in — for the view's `linked by` tooltips.
-fn project_groups(
-    dir: &std::path::Path,
-    src: &str,
-) -> (
-    Vec<ProjectApp>,
-    Vec<std::path::PathBuf>,
-    std::collections::HashMap<std::path::PathBuf, std::path::PathBuf>,
-    Vec<std::path::PathBuf>,
-) {
+fn project_groups(dir: &std::path::Path, src: &str) -> ProjectGroups {
     let canon = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
     // Canon the dir — it always exists — so `manifest.parent()` is the
     // canonical project root even when `forge.toml` is absent. Canon of a
@@ -5533,7 +5718,7 @@ fn project_groups(
         g.doc_files.sort();
         g.doc_files.dedup();
     }
-    (groups, unassigned, links, manifest_docs)
+    (groups, unassigned, links, manifest_docs, docs)
 }
 
 /// A `scan_files`-shaped file row. `tip` is the row's tooltip — the
@@ -5649,8 +5834,9 @@ fn tip_scan(root: &std::path::Path, linker: &std::path::Path, items: &mut [Json]
 /// stays out of this view. Emitted as `scan_files`-shaped entries so
 /// `forge.Files of:` renders it like a scanned tree.
 fn project_items(dir: &std::path::Path, src: &str, hidden: bool) -> Vec<Json> {
-    let (mut apps, _, links, manifest_docs) = project_groups(dir, src);
+    let (mut apps, _, links, manifest_docs, scanned) = project_groups(dir, src);
     let base = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    let canon = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
     let synth = |parts: &[&str]| {
         let mut p = dir.join(".forge-studio");
         p.extend(parts);
@@ -5758,6 +5944,61 @@ fn project_items(dir: &std::path::Path, src: &str, hidden: bool) -> Vec<Json> {
         app_row["doc"] = Json::String(window.display().to_string());
         out.push(app_row);
     }
+    // The Catalogs folder — every manifest a doc or the project references,
+    // then a Discovered subfolder of `*.catalog.yaml` files nothing claims.
+    // Doc entries name their declaring doc in the tooltip. Project entries
+    // name the manifest.
+    let mut referenced: Vec<(std::path::PathBuf, std::path::PathBuf)> = Vec::new();
+    for entry in manifest::manifest_list_section(src, "forge", "catalogs") {
+        referenced.push((canon(&dir.join(&entry)), base.join("forge.toml")));
+    }
+    for d in &scanned {
+        let parent = d.path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        for entry in &d.catalogs {
+            referenced.push((canon(&parent.join(entry)), d.path.clone()));
+        }
+    }
+    referenced.sort();
+    referenced.dedup();
+    let discovered = scan_catalogs(dir)
+        .into_iter()
+        .map(|(p, _)| canon(&p))
+        .filter(|p| !referenced.iter().any(|(r, _)| r == p))
+        .collect::<Vec<_>>();
+    if !referenced.is_empty() || !discovered.is_empty() {
+        let mut kids: Vec<Json> = referenced
+            .iter()
+            .map(|(p, linker)| file_item(p, &link_tip(&base, &rel_of(&base, p), linker), false))
+            .collect();
+        if !discovered.is_empty() {
+            let found: Vec<Json> = discovered
+                .iter()
+                .map(|p| {
+                    file_item(
+                        p,
+                        &format!("{} - discovered, not referenced", rel_of(&base, p)),
+                        false,
+                    )
+                })
+                .collect();
+            let mut folder = dir_item(
+                "Discovered",
+                synth(&["catalogs", "discovered"]),
+                found,
+                "scanned *.catalog.yaml files nothing references yet — right-click to add",
+            );
+            folder["icon"] = Json::String("search".to_owned());
+            kids.push(folder);
+        }
+        let mut folder = dir_item(
+            "Catalogs",
+            synth(&["catalogs"]),
+            kids,
+            "catalog manifests the project and its documents resolve `use:` from",
+        );
+        folder["icon"] = Json::String("library".to_owned());
+        out.push(folder);
+    }
     // Project view opens collapsed — every folder closed until clicked.
     for item in &mut out {
         close_dirs(item);
@@ -5815,6 +6056,28 @@ fn load_project(
     let dir = toml.parent().map(|p| p.to_path_buf()).unwrap_or_default();
     shared.borrow_mut().project_dir = Some(dir.clone());
     shared.borrow_mut().project_toml = Some(toml.clone());
+    // `[forge] catalogs` — project-level manifests join the pool ahead of
+    // the bundled set, and the manifest watcher polls their mtimes.
+    {
+        let mut s = shared.borrow_mut();
+        s.project_catalogs = manifest::manifest_list_section(&src, "forge", "catalogs")
+            .iter()
+            .filter_map(|e| {
+                let p = dir.join(e);
+                load_catalog(&p).map(|c| (p.clone(), c))
+            })
+            .collect();
+        // The watcher keeps the poll set to currently-declared paths, and
+        // the discovered scan re-runs on the next unknown-library hint.
+        s.discovered_scanned = false;
+        let declared: Vec<PathBuf> = s.project_catalogs.iter().map(|(p, _)| p.clone()).collect();
+        for p in declared {
+            s.catalog_mtimes
+                .entry(p.clone())
+                .or_insert_with(|| mtime_of(&p).unwrap_or(std::time::SystemTime::UNIX_EPOCH));
+        }
+    }
+    rebuild_catalogs(&shared);
     // The assets root serves `icons/<set>/` iconsets. The project root
     // itself joins the roots so a spec icon (`meta.icon`, `package.icon`)
     // resolves wherever in the project the file lives.
@@ -6727,10 +6990,11 @@ fn watch_shell(path: PathBuf, shared: SharedState, cx: &mut Context<ForgeView>) 
                 continue;
             };
             let shared = shared.clone();
+            let dir = path.parent().map(|p| p.to_path_buf());
             let keep = view
                 .update(cx, move |view, cx| {
-                    let catalogs = shared.borrow().catalogs.clone();
-                    let (doc, diagnostics) = check::check(&src, BASE_ID, &catalogs);
+                    let (doc, diagnostics) =
+                        check_doc(&src, BASE_ID, &dir.clone().unwrap_or_default(), &shared);
                     match doc {
                         Some(doc) => {
                             let keep = doc_watches(&doc);
@@ -6817,14 +7081,59 @@ fn watch_manifest(toml: PathBuf, shared: SharedState, cx: &mut Context<ForgeView
             let new = std::fs::metadata(&toml)
                 .ok()
                 .and_then(|m| m.modified().ok());
-            if new.is_none() || new == mtime {
+            // Declared catalog files poll alongside the manifest — an
+            // external edit rebuilds the pool and re-checks the open doc.
+            // The set itself refreshes: only paths still declared stay.
+            let mut cat_changed = Vec::new();
+            {
+                let mut s = shared.borrow_mut();
+                let keep: std::collections::HashSet<PathBuf> = s
+                    .project_catalogs
+                    .iter()
+                    .map(|(p, _)| p.clone())
+                    .chain(s.doc_catalog_files.iter().cloned())
+                    .collect();
+                s.catalog_mtimes.retain(|p, _| keep.contains(p));
+                for p in &keep {
+                    s.catalog_mtimes.entry(p.clone()).or_insert_with(|| {
+                        mtime_of(p).unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+                    });
+                }
+                for (p, m) in s.catalog_mtimes.iter_mut() {
+                    if let Some(n) = mtime_of(p)
+                        && n != *m
+                    {
+                        *m = n;
+                        cat_changed.push(p.clone());
+                    }
+                }
+            }
+            if new.is_none() || (new == mtime && cat_changed.is_empty()) {
                 continue;
             }
+            let toml_changed = new != mtime;
             mtime = new;
             let toml = toml.clone();
             let shared = shared.clone();
             view.update(cx, move |view, cx| {
-                load_project(toml, view, shared, cx);
+                if toml_changed {
+                    load_project(toml, view, shared, cx);
+                    return;
+                }
+                // A catalog file moved — reload the project's copies,
+                // rebuild the pool and re-check the open source.
+                {
+                    let mut s = shared.borrow_mut();
+                    for p in &cat_changed {
+                        if let Some(slot) = s.project_catalogs.iter_mut().find(|(cp, _)| cp == p)
+                            && let Some(cat) = load_catalog(p)
+                        {
+                            slot.1 = cat;
+                        }
+                    }
+                }
+                rebuild_catalogs(&shared);
+                reload(view, &shared, cx);
             })
             .ok();
         }
@@ -6848,8 +7157,12 @@ fn load_source(
     // Trust belongs to the source, not the parse — record it even when the
     // doc fails to load, or `reload` installs the fix under a stale flag.
     shared.borrow_mut().doc_trusted = trusted;
-    let catalogs = shared.borrow().catalogs.clone();
-    let (doc, diagnostics) = check::check(src, &doc_base(src, BASE_ID), &catalogs);
+    let (doc, diagnostics) = check_doc(
+        src,
+        &doc_base(src, BASE_ID),
+        &dir.map(|d| d.to_path_buf()).unwrap_or_default(),
+        shared,
+    );
     let mut state = view.state().clone();
     set_path(
         &mut state,
@@ -7365,7 +7678,7 @@ fn files_add(
     };
     // Already claimed? `claim` resolution says so — nothing to write.
     let src = std::fs::read_to_string(&toml).unwrap_or_default();
-    let (groups, _, _, _) = project_groups(&dir, &src);
+    let (groups, _, _, _, _) = project_groups(&dir, &src);
     if groups
         .iter()
         .flat_map(|g| g.docs.iter())
@@ -7381,6 +7694,178 @@ fn files_add(
             load_project(toml, view, shared.clone(), cx);
         }
         Err(e) => status(view, &format!("cannot write {}: {e}", toml.display()), cx),
+    }
+}
+
+/// Adds `rel` under `[forge] catalogs` — the `add_document` splice on the
+/// `catalogs` key. Creates the array when absent.
+fn add_catalog(src: &str, rel: &str) -> String {
+    let mut doc = src.parse::<toml_edit::DocumentMut>().unwrap_or_default();
+    let mut arr = doc
+        .get("forge")
+        .and_then(|f| f.get("catalogs"))
+        .and_then(|d| d.as_array())
+        .cloned()
+        .unwrap_or_default();
+    arr.push(rel);
+    doc["forge"]["catalogs"] = toml_edit::value(arr);
+    doc.to_string()
+}
+
+/// `catalog_add_project(path)` — a discovered catalog's "Add to project"
+/// context action. Writes the project-relative path under `[forge]
+/// catalogs`, reloads the manifest (pool rebuild + tree refresh) and
+/// re-checks the open doc so its diagnostics clear on the spot.
+fn catalog_add_project(
+    view: &mut ForgeView,
+    args: &[String],
+    shared: &SharedState,
+    cx: &mut Context<ForgeView>,
+) {
+    let Some(path) = args.first().map(PathBuf::from) else {
+        return;
+    };
+    let Some(toml) = shared.borrow().project_toml.clone() else {
+        status(view, "no project open", cx);
+        return;
+    };
+    let dir = toml.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let canon = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let cat_path = canon(&path);
+    let Ok(rel) = cat_path.strip_prefix(canon(&dir)) else {
+        status(view, "catalog is outside the project", cx);
+        return;
+    };
+    let rel = rel.to_string_lossy().replace('\\', "/");
+    let src = std::fs::read_to_string(&toml).unwrap_or_default();
+    match std::fs::write(&toml, add_catalog(&src, &rel)) {
+        Ok(()) => {
+            status(view, &format!("added {rel} to the project's catalogs"), cx);
+            load_project(toml, view, shared.clone(), cx);
+            reload(view, shared, cx);
+        }
+        Err(e) => status(view, &format!("cannot write {}: {e}", toml.display()), cx),
+    }
+}
+
+/// `catalog_add_doc(path)` — a discovered catalog's "Add to document…"
+/// context action. Stashes the catalog path in `studio.catalog_pick` and
+/// opens `Dialog#catalog-add` with one row per project document.
+fn catalog_add_doc(
+    view: &mut ForgeView,
+    args: &[String],
+    shared: &SharedState,
+    cx: &mut Context<ForgeView>,
+) {
+    let Some(path) = args.first().map(PathBuf::from) else {
+        return;
+    };
+    let Some(toml) = shared.borrow().project_toml.clone() else {
+        status(view, "no project open", cx);
+        return;
+    };
+    let dir = toml.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let src = std::fs::read_to_string(&toml).unwrap_or_default();
+    let (apps, _, _, _, _) = project_groups(&dir, &src);
+    let rows: Vec<Json> = apps
+        .iter()
+        .flat_map(|a| a.docs.iter())
+        .map(|d| {
+            json!({
+                "name": d.file_name().unwrap_or_default().to_string_lossy(),
+                "path": d.display().to_string(),
+                "rel": rel_from(&d.parent().map(|p| p.to_path_buf()).unwrap_or_default(), &path),
+            })
+        })
+        .collect();
+    if rows.is_empty() {
+        status(view, "no project documents to add it to", cx);
+        return;
+    }
+    view.update_state(
+        &parse_path("studio.catalog_pick").unwrap(),
+        Json::String(path.display().to_string()),
+        cx,
+    );
+    view.update_state(
+        &parse_path("studio.catalog_docs").unwrap(),
+        Json::Array(rows),
+        cx,
+    );
+    view.update_state(
+        &parse_path("studio.catalog_sel").unwrap(),
+        Json::from(0),
+        cx,
+    );
+    open_dialog(view, &["catalog-add".to_owned()], shared, cx);
+}
+
+/// `catalog_apply()` — the dialog's Add button. Splices `catalogs:` +
+/// the relative path into the chosen document, then re-checks the open
+/// doc so diagnostics update on the spot.
+fn catalog_apply(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView>) {
+    let state = view.state();
+    let pick = get_path(state, &parse_path("studio.catalog_pick").unwrap())
+        .and_then(|j| j.as_str().map(PathBuf::from))
+        .unwrap_or_default();
+    let sel = get_path(state, &parse_path("studio.catalog_sel").unwrap())
+        .and_then(|j| j.as_i64())
+        .unwrap_or(0) as usize;
+    let doc_path = get_path(state, &parse_path("studio.catalog_docs").unwrap())
+        .and_then(|j| j.as_array().cloned())
+        .unwrap_or_default()
+        .get(sel)
+        .and_then(|r| r["path"].as_str().map(PathBuf::from));
+    close_dialog(cx);
+    let Some(doc_path) = doc_path else {
+        return;
+    };
+    let rel = rel_from(
+        &doc_path
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_default(),
+        &pick,
+    );
+    let src = std::fs::read_to_string(&doc_path).unwrap_or_default();
+    match yaml::from_str_with_source_map(&src) {
+        Ok((mut doc, _)) => {
+            if !doc.catalogs.contains(&rel) {
+                doc.catalogs.push(rel.clone());
+            }
+            let out = yaml::to_string_preserving(&doc, &yaml::WriteOptions::default());
+            match std::fs::write(&doc_path, out) {
+                Ok(()) => {
+                    status(view, &format!("added {rel} to {}", doc_path.display()), cx);
+                }
+                Err(e) => {
+                    status(
+                        view,
+                        &format!("cannot write {}: {e}", doc_path.display()),
+                        cx,
+                    );
+                    return;
+                }
+            }
+        }
+        Err(_) => {
+            status(view, "document doesn't parse — fix it before adding", cx);
+            return;
+        }
+    }
+    // The open file changed on disk — reload it (or, when another file is
+    // open, just re-check so the project pool still applies).
+    let open = shared.borrow().file.clone();
+    if open.as_deref() == Some(doc_path.as_path()) {
+        let src = std::fs::read_to_string(&doc_path).unwrap_or_default();
+        let name = doc_path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| doc_path.display().to_string());
+        let dir = doc_path.parent().map(|p| p.to_path_buf());
+        load_source(view, &name, &src, dir.as_deref(), shared, false, cx);
+    } else {
+        reload(view, shared, cx);
     }
 }
 
@@ -7529,12 +8014,12 @@ fn emit_project_items(view: &mut ForgeView, dir: &std::path::Path, cx: &mut Cont
 fn reload(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView>) {
     view.update_state(&parse_path("studio.dirty").unwrap(), Json::Bool(true), cx);
     let src = source(view);
-    let catalogs = shared.borrow().catalogs.clone();
     let current_base = get_path(view.state(), &parse_path("studio.doc_base").unwrap())
         .and_then(Json::as_str)
         .unwrap_or(BASE_ID)
         .to_owned();
-    let (doc, diagnostics) = check::check(&src, &doc_base(&src, &current_base), &catalogs);
+    let dir = shared.borrow().dir.clone().unwrap_or_default();
+    let (doc, diagnostics) = check_doc(&src, &doc_base(&src, &current_base), &dir, shared);
     view.update_state(
         &parse_path("studio.diagnostics").unwrap(),
         Json::String(problems(&diagnostics)),
@@ -7732,7 +8217,8 @@ fn save_as(shared: SharedState, cx: &mut Context<ForgeView>) {
 
 fn format_document(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView>) {
     let src = source(view);
-    let (doc, _) = check::check(&src, &doc_base(&src, BASE_ID), &shared.borrow().catalogs);
+    let dir = shared.borrow().dir.clone().unwrap_or_default();
+    let (doc, _) = check_doc(&src, &doc_base(&src, BASE_ID), &dir, shared);
     match doc {
         Some(doc) => {
             let formatted = yaml::to_string(&doc, &yaml::WriteOptions::default());
@@ -8425,7 +8911,10 @@ fn echo_selected(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{add_document, base_icon, doc_base, patch_manifest, project_apps, project_groups};
+    use super::{
+        add_document, base_icon, doc_base, patch_manifest, project_apps, project_groups,
+        project_items,
+    };
     use gpui_forge_runtime::base::BASE_ID;
     use serde_json::json;
 
@@ -8528,18 +9017,18 @@ mod tests {
         std::fs::write(dir.join("app.svg"), "<svg/>").unwrap();
         // `meta.icon` (doc-relative) beats the ratatui default.
         let src = "[package]\nname = \"demo\"\n\n[forge]\ndocument = \"main.forge.yaml\"\n\n[[apps]]\ndocument = \"console.forge.yaml\"\n";
-        let (apps, _, _, _) = project_groups(&dir, src);
+        let (apps, _, _, _, _) = project_groups(&dir, src);
         assert_eq!(apps[0].icon, "app.svg");
         // No spec icon — the manifest's `[forge] base` picks the glyph.
         assert_eq!(apps[1].icon, base_icon("gpui-kit"));
         // `package.icon` fills the primary app's gap when `meta.icon` is absent.
         let src = "[package]\nname = \"demo\"\nicon = \"pkg.png\"\n\n[forge]\ndocument = \"console.forge.yaml\"\n";
         std::fs::write(dir.join("pkg.png"), "png").unwrap();
-        let (apps, _, _, _) = project_groups(&dir, src);
+        let (apps, _, _, _, _) = project_groups(&dir, src);
         assert_eq!(apps[0].icon, "pkg.png");
         // A spec icon outside the project can't resolve — base glyph wins.
         let src = "[package]\nname = \"demo\"\nicon = \"../outside.png\"\n\n[forge]\ndocument = \"console.forge.yaml\"\n";
-        let (apps, _, _, _) = project_groups(&dir, src);
+        let (apps, _, _, _, _) = project_groups(&dir, src);
         assert_eq!(apps[0].icon, base_icon("gpui-kit"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -8564,7 +9053,7 @@ mod tests {
         )
         .unwrap();
         let src = "[package]\nname = \"demo\"\n\n[forge]\ndocument = \"main.forge.yaml\"\n";
-        let (apps, unassigned, links, _) = project_groups(&dir, src);
+        let (apps, unassigned, links, _, _) = project_groups(&dir, src);
         // `project_groups` returns canonical paths — strip the canonical
         // root, since temp_dir() may resolve through a symlink (macOS /var).
         let root = dir.canonicalize().unwrap_or_else(|_| dir.clone());
@@ -8618,6 +9107,46 @@ mod tests {
                 .unwrap()),
             "stray.forge.yaml"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn project_items_groups_referenced_and_discovered_catalogs() {
+        let dir = std::env::temp_dir().join(format!("forge-cats-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("cats")).unwrap();
+        std::fs::create_dir_all(dir.join("docs")).unwrap();
+        let cat = |lib: &str| {
+            format!("catalog: \"1.0\"\nlibrary: {lib}\nversion: 0.1.0\nbases:\n  gpui-kit: \"*\"\n")
+        };
+        std::fs::write(dir.join("cats/proj.catalog.yaml"), cat("proj-lib")).unwrap();
+        std::fs::write(dir.join("docs/doc.catalog.yaml"), cat("doc-lib")).unwrap();
+        std::fs::write(dir.join("cats/spare.catalog.yaml"), cat("spare-lib")).unwrap();
+        std::fs::write(
+            dir.join("main.forge.yaml"),
+            "forge: \"1.0\"\ncatalogs:\n  - docs/doc.catalog.yaml\nroot:\n  Text:\n  text: hi\n",
+        )
+        .unwrap();
+        let src = "[package]\nname = \"demo\"\n\n[forge]\ndocument = \"main.forge.yaml\"\ncatalogs = [\"cats/proj.catalog.yaml\"]\n";
+        let items = project_items(&dir, src, false);
+        let cat_folder = items
+            .iter()
+            .find(|i| i["name"].as_str() == Some("Catalogs"))
+            .expect("Catalogs folder");
+        let kids = cat_folder["children"].as_array().unwrap();
+        let names: Vec<&str> = kids.iter().filter_map(|k| k["name"].as_str()).collect();
+        assert!(names.contains(&"proj.catalog.yaml"), "{names:?}");
+        assert!(names.contains(&"doc.catalog.yaml"), "{names:?}");
+        let discovered = kids
+            .iter()
+            .find(|k| k["name"].as_str() == Some("Discovered"))
+            .expect("Discovered subfolder");
+        let found: Vec<&str> = discovered["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|k| k["name"].as_str())
+            .collect();
+        assert_eq!(found, vec!["spare.catalog.yaml"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -116,7 +116,7 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
     }
 
     // Element names usable unqualified (the base's own) and namespaced
-    // (`alias.Element` — the alias is user-chosen, so only the name is known).
+    // (`alias.Element` — the alias is user-chosen, so the schema knows only the name).
     let own: Vec<&str> = base_catalog
         .map(|c| c.elements.iter().map(|e| e.name.as_str()).collect())
         .unwrap_or_else(|| {
@@ -131,7 +131,7 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
         .collect();
 
     let mut guards = Vec::new();
-    // Unqualified elements: one guard per element when a base is selected.
+    // Unqualified elements: one guard per element when the doc selects a base.
     // Otherwise merge same-named elements across catalogs (the generic
     // schema can't know which library an unqualified name means).
     if let Some(catalog) = base_catalog {
@@ -240,6 +240,11 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
                     "pattern": format!("^({})(\\s+\\S+)?$", alt(libraries.iter().copied())),
                 },
             },
+            "catalogs": {
+                "type": "array",
+                "description": "Catalog manifest paths — relative to this file. Their libraries resolve `use:` ids ahead of the project's and bundled sets.",
+                "items": { "type": "string" },
+            },
             "meta": {
                 "type": "object",
                 "additionalProperties": { "type": ["string", "number", "boolean", "null"] },
@@ -336,7 +341,7 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
 }
 
 /// An element's catalog contract, unioned across same-named defs. A prop or
-/// event is allowed when any def declares it. It is required only when every
+/// event applies when any def declares it. The schema requires it only when every
 /// def does (defs lacking it can't produce the element anyway).
 struct Contract<'a> {
     /// prop name → one value schema per declaring def.
@@ -587,7 +592,7 @@ fn children_schema(defs: &[&Children], recurse: bool) -> Json {
 
 /// A prop value schema from its catalog `PropType`. Bindings are strings at
 /// YAML level (`$path`, `bind $path`), so most types accept a string spelling
-/// a binding. `bindable` controls whether two-way `bind` is allowed.
+/// a binding. `bindable` controls whether two-way `bind` applies.
 fn prop_schema(ty: &PropType, bindable: bool) -> Json {
     let bound = if bindable { BOUND_OR_BIND } else { BOUND };
     let dynamic = json!({ "type": "string", "pattern": bound });

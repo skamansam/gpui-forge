@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-/// Ordered key/value pairs. Order is preserved so hand-edited files diff cleanly.
+/// Ordered key/value pairs. The map preserves order so hand-edited files diff cleanly.
 pub type Entries = Vec<(String, Value)>;
 
 #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq)]
@@ -13,6 +13,11 @@ pub struct Document {
     /// Base component system. Inherited from `forge.toml` when absent.
     pub base: Option<String>,
     pub imports: Vec<Import>,
+    /// Top-level `catalogs:` — catalog manifest paths the document's `use:`
+    /// ids resolve from, relative to the document's own directory. The
+    /// caller loads them. The parser only records the paths.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub catalogs: Vec<String>,
     pub meta: Vec<(String, String)>,
     /// Top-level `state:` — declared state vars: `path -> type` (e.g.
     /// `studio.theme: string`). `forge.Vars` uses the type to pick the
@@ -39,7 +44,7 @@ pub struct Document {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refs: Vec<(String, Node)>,
     pub root: Node,
-    /// The YAML source and tree this document was read from, kept so the writer
+    /// The YAML source and tree that produced this document, kept so the writer
     /// can splice unchanged regions verbatim (comments, anchors, formatting).
     /// `None` for documents built programmatically.
     #[serde(skip)]
@@ -190,7 +195,7 @@ impl Document {
     }
 
     /// Sets or replaces a prop on the node at `path`. `None` removes it. Returns whether
-    /// the path resolved — a `false` return means no change was made.
+    /// the path resolved — a `false` return means it changed nothing.
     pub fn set_prop(&mut self, path: &str, name: &str, value: Option<Value>) -> bool {
         let Some(node) = self.node_at_mut(path) else {
             return false;

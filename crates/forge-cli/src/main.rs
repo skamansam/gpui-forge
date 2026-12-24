@@ -108,6 +108,48 @@ fn declared_features(
         .collect()
 }
 
+/// Canonicalizes `p` where possible — the raw path when it cannot resolve.
+fn canon(p: &std::path::Path) -> std::path::PathBuf {
+    p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
+}
+
+/// Loads `[forge] catalogs` — paths relative to the manifest dir. Each bad
+/// entry gets one eprintln and drops out of the pool.
+fn project_catalogs(
+    m_dir: &std::path::Path,
+    manifest: &ForgeToml,
+) -> Vec<(
+    std::path::PathBuf,
+    gpui_forge_runtime::forge_spec::catalog::Catalog,
+)> {
+    manifest
+        .forge
+        .catalogs
+        .iter()
+        .filter_map(|entry| {
+            let path = m_dir.join(entry);
+            match std::fs::read_to_string(&path) {
+                Err(e) => {
+                    eprintln!("forge: cannot read catalog {}: {e}", path.display());
+                    None
+                }
+                Ok(src) => match gpui_forge_runtime::forge_spec::catalog::from_yaml(&src) {
+                    Ok(cat) => Some((path, cat)),
+                    Err(errs) => {
+                        let first = errs
+                            .0
+                            .first()
+                            .map(|d| d.message.clone())
+                            .unwrap_or_default();
+                        eprintln!("forge: invalid catalog {}: {first}", path.display());
+                        None
+                    }
+                },
+            }
+        })
+        .collect()
+}
+
 /// `meta:<key>` as a path list — `meta.include` style values, comma- or
 /// whitespace-separated.
 fn doc_meta_list<'a>(doc: &'a gpui_forge_runtime::forge_spec::Document, key: &str) -> Vec<&'a str> {
@@ -179,6 +221,10 @@ struct ForgeSection {
     /// feature-marked library picks land here. Each app keeps the flags
     /// its base declares (`libraries: <id>: {feature: …}`) and skips the rest.
     features: Vec<String>,
+    /// Project-level catalog manifests — paths relative to the manifest.
+    /// Their libraries resolve `use:` ids below doc-level `catalogs:` and
+    /// above the bundled set.
+    catalogs: Vec<String>,
 }
 
 #[allow(dead_code)]
@@ -769,16 +815,45 @@ pub const DOCS: &[(&str, &str)] = &[
 {ENTRIES}
 ];
 
+/// `(file, source)` — catalog manifests the project and its docs declared
+/// (`catalogs:` entries, `[forge] catalogs`).
+pub const CATALOGS: &[(&str, &str)] = &[
+{CATALOG_ROWS}
+];
+
 pub const PRIMARY: &str = "{PRIMARY}";
+
+/// The check pool: declared catalogs ahead of the bundled set — they
+/// shadow it on duplicate `library` ids.
+pub fn catalogs() -> Vec<gpui_forge_runtime::forge_spec::catalog::Catalog> {
+    let mut pool: Vec<gpui_forge_runtime::forge_spec::catalog::Catalog> = CATALOGS
+        .iter()
+        .filter_map(|(_, s)| gpui_forge_runtime::forge_spec::catalog::from_yaml(s).ok())
+        .collect();
+    pool.extend(gpui_forge_runtime::check::catalogs());
+    pool
+}
 
 /// Parse + validate a document by `DOCS` name. Diagnostics print to
 /// stderr; the model comes back ready for `view.set_document`.
 pub fn load(name: &str) -> Option<Document> {
     let (_, src) = DOCS.iter().find(|(n, _)| *n == name)?;
-    let (doc, diagnostics) = gpui_forge_runtime::check::check(
+    // `catalogs:` paths in the embedded docs point into the original
+    // project tree. The resolver answers them from `CATALOGS` by file
+    // name — the skeleton copies each declared catalog alongside `docs/`.
+    let (doc, diagnostics) = gpui_forge_runtime::check::check_dir(
         src,
         gpui_forge_runtime::base::BASE_ID,
-        &gpui_forge_runtime::check::catalogs(),
+        &catalogs(),
+        std::path::Path::new(""),
+        |p| {
+            let want = p.file_name().unwrap_or_default();
+            CATALOGS
+                .iter()
+                .find(|(n, _)| std::path::Path::new(n).file_name() == Some(want))
+                .map(|(_, s)| (*s).to_string())
+                .ok_or_else(|| format!("catalog `{}` was not embedded", p.display()))
+        },
     );
     for d in &diagnostics {
         eprintln!("{name}.forge.yaml:{}:{}: {}", d.pos.line, d.pos.col, d.message);
@@ -1139,15 +1214,34 @@ fn check_cmd(rest: &[String]) -> i32 {
             return 1;
         }
     };
-    let catalogs = gpui_forge_runtime::check::catalogs();
-    // `forge check` has no project context — the document's own `base:` is the
-    // validation context (the compiled base when undeclared), so foreign-base
-    // documents are still checkable.
+    // A forge.toml in the cwd adds its `[forge] catalogs` to the pool —
+    // project context is explicit, never climbed for. The document's own
+    // `catalogs:` still resolves first inside `check_dir` (#216).
+    let mut catalogs: Vec<gpui_forge_runtime::forge_spec::catalog::Catalog> =
+        load_manifest(&std::env::current_dir().unwrap_or_default())
+            .map(|(m_dir, manifest)| {
+                project_catalogs(&m_dir, &manifest)
+                    .into_iter()
+                    .map(|(_, c)| c)
+                    .collect()
+            })
+            .unwrap_or_default();
+    catalogs.extend(gpui_forge_runtime::check::catalogs());
+    // The document's own `base:` is the validation context (the compiled
+    // base when undeclared), so foreign-base documents are still checkable.
     let base = gpui_forge_runtime::forge_spec::yaml::from_str(&src)
         .ok()
         .and_then(|d| d.base)
         .unwrap_or_else(|| gpui_forge_runtime::base::BASE_ID.to_string());
-    let (doc, diagnostics) = gpui_forge_runtime::check::check(&src, &base, &catalogs);
+    // Doc-level `catalogs:` paths resolve against the document's directory.
+    let dir = path
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
+    let (doc, diagnostics) =
+        gpui_forge_runtime::check::check_dir(&src, &base, &catalogs, &dir, |p| {
+            std::fs::read_to_string(p).map_err(|e| e.to_string())
+        });
     let name = path.display();
     for d in &diagnostics {
         eprintln!("{name}:{}:{}: {}", d.pos.line, d.pos.col, d.message);
@@ -1180,8 +1274,17 @@ fn hooks_cmd(rest: &[String]) -> i32 {
         }
     };
     let catalogs = gpui_forge_runtime::check::catalogs();
-    let (doc, _) =
-        gpui_forge_runtime::check::check(&src, gpui_forge_runtime::base::BASE_ID, &catalogs);
+    let dir = path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .to_path_buf();
+    let (doc, _) = gpui_forge_runtime::check::check_dir(
+        &src,
+        gpui_forge_runtime::base::BASE_ID,
+        &catalogs,
+        &dir,
+        |p| std::fs::read_to_string(p).map_err(|e| e.to_string()),
+    );
     let Some(doc) = doc else {
         eprintln!("forge: {} does not parse", path.display());
         return 1;
@@ -1240,13 +1343,25 @@ fn license_cmd(rest: &[String]) -> i32 {
         }
     };
     let catalogs = gpui_forge_runtime::check::catalogs();
-    let (doc, _) =
-        gpui_forge_runtime::check::check(&src, gpui_forge_runtime::base::BASE_ID, &catalogs);
+    let dir = path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .to_path_buf();
+    let (doc, _) = gpui_forge_runtime::check::check_dir(
+        &src,
+        gpui_forge_runtime::base::BASE_ID,
+        &catalogs,
+        &dir,
+        |p| std::fs::read_to_string(p).map_err(|e| e.to_string()),
+    );
     let Some(doc) = doc else {
         eprintln!("forge: {} does not parse", path.display());
         return 1;
     };
-    let find = |id: &str| catalogs.iter().find(|c| c.library == id);
+    let mut pool =
+        gpui_forge_runtime::check::doc_pool(&doc, &dir, |p| std::fs::read_to_string(p).ok());
+    pool.extend(catalogs);
+    let find = |id: &str| pool.iter().find(|c| c.library == id);
     let mut libs: Vec<serde_json::Value> = Vec::new();
     let mut warnings = 0;
     let mut push = |id: String, role: &str| {
@@ -1355,7 +1470,13 @@ fn migrate_cmd(rest: &[String]) -> i32 {
         }
     };
     let catalogs = gpui_forge_runtime::check::catalogs();
-    let (doc, _) = gpui_forge_runtime::check::check(&src, &base, &catalogs);
+    let dir = path
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .to_path_buf();
+    let (doc, _) = gpui_forge_runtime::check::check_dir(&src, &base, &catalogs, &dir, |p| {
+        std::fs::read_to_string(p).map_err(|e| e.to_string())
+    });
     let Some(mut doc) = doc else {
         eprintln!("forge: {} does not parse", path.display());
         return 1;
@@ -2430,6 +2551,22 @@ fn lib_wiring(library: &str, root: &Path, base_id: &str) -> Option<(String, Stri
     })
 }
 
+/// Whether a `use:` import may link against `base`. The base manifest's
+/// `libraries` list covers bundled adapter crates. A catalog in the
+/// document's effective pool — project or `catalogs:`-declared — answers
+/// compatibility through its own `bases:` map instead (#216).
+fn lib_compatible(
+    base: &gpui_forge_runtime::forge_spec::base::Base,
+    pool: &[gpui_forge_runtime::forge_spec::catalog::Catalog],
+    library: &str,
+) -> bool {
+    base.libraries.iter().any(|l| l == library)
+        || pool
+            .iter()
+            .find(|c| c.library == library)
+            .is_some_and(|c| c.supports_base(&base.id))
+}
+
 /// `--app <name>` in project context — resolves the `[[apps]]` entry whose
 /// name, or document file stem, matches.
 fn app_document(manifest: &ForgeToml, m_dir: &Path, name: &str) -> Option<PathBuf> {
@@ -2488,12 +2625,23 @@ fn build_cmd(rest: &[String]) -> i32 {
         return 1;
     }
     // Wire the document's `use:` imports to adapter crates: path dep +
-    // register_library call per known library (#loose-ends).
+    // register_library call per known library (#loose-ends). The pool
+    // layers the manifest's `[forge] catalogs` ahead of the bundled
+    // set, and `check_dir` adds the document's own `catalogs:` on top.
+    let project_cats = project_catalogs(&m_dir, &manifest);
+    let mut check_pool: Vec<gpui_forge_runtime::forge_spec::catalog::Catalog> =
+        project_cats.iter().map(|(_, c)| c.clone()).collect();
+    check_pool.extend(gpui_forge_runtime::check::catalogs());
     let doc_src = std::fs::read_to_string(&path).unwrap_or_default();
-    let (built_doc, _) = gpui_forge_runtime::check::check(
+    let (built_doc, _) = gpui_forge_runtime::check::check_dir(
         &doc_src,
         gpui_forge_runtime::base::BASE_ID,
-        &gpui_forge_runtime::check::catalogs(),
+        &check_pool,
+        &path
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default(),
+        |p| std::fs::read_to_string(p).map_err(|e| e.to_string()),
     );
     // App identity: the document's `meta:` wins, `forge.toml [package]`
     // falls back, the file stem is the last resort.
@@ -2545,10 +2693,18 @@ fn build_cmd(rest: &[String]) -> i32 {
         return 1;
     };
     if let Some(doc) = &built_doc {
+        let doc_dir = path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        let mut pool =
+            gpui_forge_runtime::check::doc_pool(doc, &doc_dir, |p| std::fs::read_to_string(p).ok());
+        pool.extend(check_pool.iter().cloned());
         for import in &doc.imports {
             // Only adapter libraries the base manifest marks compatible link
-            // into a foreign-base app (#100).
-            if !base.libraries.iter().any(|l| l == &import.library) {
+            // into a foreign-base app (#100). Declared catalogs answer
+            // through their own `bases:` map (#216).
+            if !lib_compatible(base, &pool, &import.library) {
                 eprintln!(
                     "forge: `{}` is not compatible with base `{}` — skipped",
                     import.library, base.id
@@ -2638,6 +2794,66 @@ fn build_cmd(rest: &[String]) -> i32 {
         &dir.join("app.forge.yaml"),
         &std::fs::read_to_string(&path).unwrap_or_default(),
     );
+    // Declared catalogs copy next to the doc and embed into the generated
+    // pool — the document's `catalogs:` first, then `[forge] catalogs`.
+    let mut cat_rows = String::new();
+    {
+        let mut cat_paths: Vec<PathBuf> = Vec::new();
+        if let Some(d) = &built_doc {
+            for c in &d.catalogs {
+                let p = canon(&path.parent().unwrap_or(Path::new(".")).join(c));
+                if p.is_file() && !cat_paths.contains(&p) {
+                    cat_paths.push(p);
+                }
+            }
+        }
+        cat_paths.extend(project_cats.iter().map(|(p, _)| canon(p)));
+        cat_paths.dedup();
+        if !cat_paths.is_empty() {
+            let cats_dir = dir.join("catalogs");
+            if let Err(e) = std::fs::create_dir_all(&cats_dir) {
+                eprintln!("forge: cannot create {}: {e}", cats_dir.display());
+                return 1;
+            }
+            let mut used = std::collections::HashSet::new();
+            for p in &cat_paths {
+                let mut fname = p
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                let mut n = 2;
+                while !used.insert(fname.clone()) {
+                    let stem = p
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .trim_end_matches(".catalog")
+                        .to_owned();
+                    fname = format!("{stem}-{n}.catalog.yaml");
+                    n += 1;
+                }
+                match std::fs::read_to_string(p) {
+                    Ok(s) => {
+                        write(&cats_dir.join(&fname), &s);
+                        cat_rows += &format!(
+                            "\n                ({fname:?}, include_str!(\"../catalogs/{fname}\")),"
+                        );
+                    }
+                    Err(e) => eprintln!("forge: cannot read catalog {}: {e}", p.display()),
+                }
+            }
+            // Splice the declared-catalog rows into the generated pool.
+            let main = std::fs::read_to_string(src_dir.join("main.rs")).unwrap_or_default();
+            let patched = main.replace(
+                "let catalogs = gpui_forge_runtime::check::catalogs();",
+                &format!(
+                    "let mut catalogs: Vec<gpui_forge_runtime::forge_spec::catalog::Catalog> = vec![{cat_rows}\n            ].iter().filter_map(|(_, s)| gpui_forge_runtime::forge_spec::catalog::from_yaml(s).ok()).collect();\n            catalogs.extend(gpui_forge_runtime::check::catalogs());"
+                ),
+            );
+            write(&src_dir.join("main.rs"), &patched);
+        }
+    }
     // Bundle every shipped theme — assets live in the binary, not on disk.
     // Only gpui-kit apps read the theme registry. Other bases theme their own
     // way (#96).
@@ -2750,7 +2966,17 @@ fn collect_docs(
     }
     while let Some(path) = queue.pop_front() {
         let src = std::fs::read_to_string(&path).unwrap_or_default();
-        let (doc, _) = check::check(&src, gpui_forge_runtime::base::BASE_ID, catalogs);
+        let dir = path
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default();
+        let (doc, _) = check::check_dir(
+            &src,
+            gpui_forge_runtime::base::BASE_ID,
+            catalogs,
+            &dir,
+            |p| std::fs::read_to_string(p).map_err(|e| e.to_string()),
+        );
         let Some(doc) = doc else {
             eprintln!("forge: {} doesn't parse — skipped", path.display());
             continue;
@@ -2938,7 +3164,12 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
             seed.push(doc);
         }
     }
-    let catalogs = gpui_forge_runtime::check::catalogs();
+    // Project catalogs sit ahead of the bundled pool — a document's own
+    // `catalogs:` entries still resolve first inside `check_dir`.
+    let project_cats = project_catalogs(&m_dir, &manifest);
+    let mut catalogs: Vec<gpui_forge_runtime::forge_spec::catalog::Catalog> =
+        project_cats.iter().map(|(_, c)| c.clone()).collect();
+    catalogs.extend(gpui_forge_runtime::check::catalogs());
     let (mut files, included_by) = collect_docs(seed, &catalogs);
     let apps = group_apps(&mut files, &included_by, &windows, &catalogs);
     let apps = match opt_value(rest, "--app") {
@@ -3016,6 +3247,9 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
         let mut lib_deps = Vec::new();
         let mut lib_uses = Vec::new();
         let mut lib_register = Vec::new();
+        // Catalog files to embed: each doc's `catalogs:` first — the
+        // narrowest scope — then the manifest's `[forge] catalogs`.
+        let mut cat_paths: Vec<PathBuf> = Vec::new();
         for &i in &app.files {
             let file = &files[i];
             let raw_stem = file
@@ -3032,7 +3266,17 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
             } else {
                 format!("{raw_stem}-{n}")
             };
-            let (_, d) = check::check(&file.src, &doc_base, &catalogs);
+            let (_, d) = check::check_dir(
+                &file.src,
+                &doc_base,
+                &catalogs,
+                &file
+                    .path
+                    .parent()
+                    .map(std::path::Path::to_path_buf)
+                    .unwrap_or_default(),
+                |p| std::fs::read_to_string(p).map_err(|e| e.to_string()),
+            );
             for diag in &d {
                 eprintln!(
                     "{}:{}:{}: {}",
@@ -3052,8 +3296,18 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
                 );
                 continue;
             }
+            let mut pool = gpui_forge_runtime::check::doc_pool(
+                &file.doc,
+                &file
+                    .path
+                    .parent()
+                    .map(std::path::Path::to_path_buf)
+                    .unwrap_or_default(),
+                |p| std::fs::read_to_string(p).ok(),
+            );
+            pool.extend(catalogs.iter().cloned());
             for import in &file.doc.imports {
-                if !base.libraries.iter().any(|l| l == &import.library) {
+                if !lib_compatible(base, &pool, &import.library) {
                     eprintln!(
                         "forge: `{}` is not compatible with base `{}` — skipped",
                         import.library, base.id
@@ -3074,6 +3328,24 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
                 }
             }
             docs.push((stem, file.src.clone(), file.doc.clone()));
+            for c in &file.doc.catalogs {
+                let p = canon(
+                    &file
+                        .path
+                        .parent()
+                        .unwrap_or(std::path::Path::new("."))
+                        .join(c),
+                );
+                if p.is_file() && !cat_paths.contains(&p) {
+                    cat_paths.push(p);
+                }
+            }
+        }
+        for c in &manifest.forge.catalogs {
+            let p = canon(&m_dir.join(c));
+            if p.is_file() && !cat_paths.contains(&p) {
+                cat_paths.push(p);
+            }
         }
         if docs.is_empty() {
             eprintln!("forge: {} has no usable documents", app.name);
@@ -3126,10 +3398,49 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
             write(&docs_dir.join(format!("{stem}.forge.yaml")), src);
             entries += &format!("    ({stem:?}, include_str!(\"../docs/{stem}.forge.yaml\")),\n");
         }
+        // Declared catalogs copy next to the docs and embed as
+        // `docs::CATALOGS` rows — the generated crate validates standalone.
+        let mut cat_entries = String::new();
+        if !cat_paths.is_empty() {
+            let cats_dir = out.join("catalogs");
+            if let Err(e) = std::fs::create_dir_all(&cats_dir) {
+                eprintln!("forge: cannot create {}: {e}", cats_dir.display());
+                rc = 1;
+                continue;
+            }
+            let mut used = std::collections::HashSet::new();
+            for p in &cat_paths {
+                let mut fname = p
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string();
+                let mut n = 2;
+                while !used.insert(fname.clone()) {
+                    let stem = p
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .trim_end_matches(".catalog")
+                        .to_owned();
+                    fname = format!("{stem}-{n}.catalog.yaml");
+                    n += 1;
+                }
+                match std::fs::read_to_string(p) {
+                    Ok(s) => {
+                        write(&cats_dir.join(&fname), &s);
+                        cat_entries +=
+                            &format!("    ({fname:?}, include_str!(\"../catalogs/{fname}\")),\n");
+                    }
+                    Err(e) => eprintln!("forge: cannot read catalog {}: {e}", p.display()),
+                }
+            }
+        }
         write(
             &src_dir.join("docs.rs"),
             &DOCS_RS
                 .replace("{ENTRIES}", &entries)
+                .replace("{CATALOG_ROWS}", &cat_entries)
                 .replace("{PRIMARY}", &primary_stem),
         );
         // The store: every doc's `state:` merges flat (bindings resolve

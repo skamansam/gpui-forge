@@ -19,6 +19,7 @@ project context, per-document project data, and multi-application builds.
 | `package.binary` | `forge package` wraps an *existing workspace binary* (this is how Studio itself ships) | no — can't be. It's about the build target, not a UI doc |
 | `forge.document` | entry doc when pointing `forge` at a dir. Skeleton entry | no — only meaningful for multi-doc projects |
 | `forge.documents` | explicit doc set for `forge skeleton` | no — the doc set is a project property |
+| `forge.catalogs` | catalog manifest paths the project's docs resolve `use:` from | partially — a doc's own `catalogs:` lists paths it alone needs |
 | `forge.base` | expected base — `skeleton` skips docs targeting other bases | no — it's a project-wide *policy*, docs only declare their own `base:` |
 | `libraries` | extra dependency pins → generated `Cargo.toml` | mostly — `use:` imports already carry versions (`ely: ely-core ^0.2`) |
 | `hooks.krate` | **declared, never consumed** | dead field today |
