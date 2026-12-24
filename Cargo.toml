@@ -7,7 +7,7 @@ resolver = "3"
 [workspace.package]
 # Release builds stamp the tag's version over this line so `--version`
 # and the update check report the release's number, not the checkout's.
-version = "1.8.0"
+version = "1.8.1"
 edition = "2024"
 publish = false
 license = "Apache-2.0"
