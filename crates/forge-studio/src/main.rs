@@ -5394,11 +5394,6 @@ fn project_groups(
             }
         }
     }
-    let declared: std::collections::HashSet<std::path::PathBuf> =
-        manifest::manifest_list_section(src, "forge", "documents")
-            .into_iter()
-            .map(|d| canon(&dir.join(d)))
-            .collect();
     let claim = |path: &std::path::Path,
                  seen: &mut std::collections::HashSet<std::path::PathBuf>|
      -> Option<usize> {
@@ -5414,7 +5409,7 @@ fn project_groups(
                 cur = next.clone();
                 continue;
             }
-            return declared.contains(&cur).then_some(0);
+            return None;
         }
     };
     // `meta docs` per forge doc — keyed by the doc's canon path so the
@@ -5431,69 +5426,70 @@ fn project_groups(
     let manifest_assets = manifest_section(src, "assets", "dir");
     let manifest_base = manifest_section(src, "forge", "base");
     let package_icon = manifest_section(src, "package", "icon");
+    let make_app = |(ix, name, window): (usize, &String, &std::path::PathBuf)| -> ProjectApp {
+        // `meta.assets` on the window doc wins. `[assets] dir` fills
+        // the gap — the same precedence the runtime applies.
+        let meta_assets = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.assets.clone());
+        let (assets_dir, assets_linker) = if let Some(a) = meta_assets {
+            (
+                Some(window.parent().unwrap_or(std::path::Path::new(".")).join(a)),
+                window.clone(),
+            )
+        } else {
+            (
+                manifest_assets.clone().map(|a| dir.join(a)),
+                manifest.clone(),
+            )
+        };
+        let assets_dir = assets_dir.filter(|p| p.is_dir());
+        // Base: the window doc's own `base:`, then `[forge] base`,
+        // then the runtime default — `forge package`'s precedence.
+        let base = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.base.clone())
+            .or_else(|| manifest_base.clone())
+            .unwrap_or_else(|| BASE_ID.to_owned());
+        // Spec icon: `meta.icon` on the window doc, then `package.icon`
+        // for the primary app — `forge package`'s precedence. Emits a
+        // project-relative path only when the file sits under the
+        // project root. The tree falls back to the base's glyph.
+        let spec = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.icon.clone())
+            .map(|i| window.parent().unwrap_or(std::path::Path::new(".")).join(i))
+            .or_else(|| {
+                (ix == 0)
+                    .then(|| package_icon.clone().map(|i| dir.join(i)))
+                    .flatten()
+            });
+        let icon = spec
+            .map(|p| canon(&p))
+            .filter(|p| p.is_file())
+            .and_then(|p| {
+                manifest
+                    .parent()
+                    .and_then(|root| p.strip_prefix(root).ok())
+                    .map(|r| r.display().to_string().replace('\\', "/"))
+            })
+            .unwrap_or_else(|| base_icon(&base).to_owned());
+        ProjectApp {
+            name: name.clone(),
+            icon,
+            docs: vec![window.clone()],
+            doc_files: md_of.get(window).cloned().unwrap_or_default(),
+            assets_dir: assets_dir.clone(),
+            assets_linker: assets_dir.map(|_| assets_linker),
+        }
+    };
     let mut groups: Vec<ProjectApp> = windows
         .iter()
         .enumerate()
-        .map(|(ix, (name, window))| {
-            // `meta.assets` on the window doc wins. `[assets] dir` fills
-            // the gap — the same precedence the runtime applies.
-            let meta_assets = docs
-                .iter()
-                .find(|d| d.path == *window)
-                .and_then(|d| d.assets.clone());
-            let (assets_dir, assets_linker) = if let Some(a) = meta_assets {
-                (
-                    Some(window.parent().unwrap_or(std::path::Path::new(".")).join(a)),
-                    window.clone(),
-                )
-            } else {
-                (
-                    manifest_assets.clone().map(|a| dir.join(a)),
-                    manifest.clone(),
-                )
-            };
-            let assets_dir = assets_dir.filter(|p| p.is_dir());
-            // Base: the window doc's own `base:`, then `[forge] base`,
-            // then the runtime default — `forge package`'s precedence.
-            let base = docs
-                .iter()
-                .find(|d| d.path == *window)
-                .and_then(|d| d.base.clone())
-                .or_else(|| manifest_base.clone())
-                .unwrap_or_else(|| BASE_ID.to_owned());
-            // Spec icon: `meta.icon` on the window doc, then `package.icon`
-            // for the primary app — `forge package`'s precedence. Emits a
-            // project-relative path only when the file sits under the
-            // project root. The tree falls back to the base's glyph.
-            let spec = docs
-                .iter()
-                .find(|d| d.path == *window)
-                .and_then(|d| d.icon.clone())
-                .map(|i| window.parent().unwrap_or(std::path::Path::new(".")).join(i))
-                .or_else(|| {
-                    (ix == 0)
-                        .then(|| package_icon.clone().map(|i| dir.join(i)))
-                        .flatten()
-                });
-            let icon = spec
-                .map(|p| canon(&p))
-                .filter(|p| p.is_file())
-                .and_then(|p| {
-                    manifest
-                        .parent()
-                        .and_then(|root| p.strip_prefix(root).ok())
-                        .map(|r| r.display().to_string().replace('\\', "/"))
-                })
-                .unwrap_or_else(|| base_icon(&base).to_owned());
-            ProjectApp {
-                name: name.clone(),
-                icon,
-                docs: vec![window.clone()],
-                doc_files: md_of.get(window).cloned().unwrap_or_default(),
-                assets_dir: assets_dir.clone(),
-                assets_linker: assets_dir.map(|_| assets_linker),
-            }
-        })
+        .map(|(ix, (name, window))| make_app((ix, name, window)))
         .collect();
     let mut unassigned = Vec::new();
     for d in &docs {
@@ -5504,7 +5500,7 @@ fn project_groups(
         match claim(&d.path, &mut seen) {
             Some(i) => {
                 // Same precedence `claim` walks — `meta.window`, then
-                // `meta.include`, then `forge.documents` on the manifest.
+                // `meta.include`.
                 let linker = member_of
                     .get(&d.path)
                     .or_else(|| included_by.get(&d.path))
@@ -5516,7 +5512,21 @@ fn project_groups(
                     groups[i].doc_files.extend(mds.iter().cloned());
                 }
             }
-            None => unassigned.push(d.path.clone()),
+            // An unclaimed doc becomes its own application — a doc nothing
+            // references is almost always an entry point. The doc itself
+            // declares it, so `links` names the doc as its own linker.
+            None => {
+                let name = d
+                    .path
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .trim_end_matches(".forge")
+                    .to_owned();
+                links.insert(d.path.clone(), d.path.clone());
+                groups.push(make_app((groups.len(), &name, &d.path)));
+                unassigned.push(d.path.clone());
+            }
         }
     }
     for g in &mut groups {
@@ -8569,15 +8579,20 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(apps.len(), 1);
+        assert_eq!(apps.len(), 2);
         assert_eq!(apps[0].name, "demo");
         assert_eq!(
             base(&apps[0].docs),
             vec!["main.forge.yaml", "docs/dialog.forge.yaml"]
         );
+        // The stray doc becomes its own app — a doc nothing references
+        // is almost always an entry point.
+        assert_eq!(apps[1].name, "stray");
+        assert_eq!(base(&apps[1].docs), vec!["stray.forge.yaml"]);
         assert_eq!(base(&unassigned), vec!["stray.forge.yaml"]);
-        // `links` names the declarer behind each shown doc — the manifest
-        // for the app's entry, the window target for `meta.window` members.
+        // `links` names each shown doc's declarer — the manifest for the
+        // entry, the window target for `meta.window` members, the doc
+        // itself for a stray's implicit app.
         let rel = |p: &std::path::Path| {
             p.strip_prefix(&root)
                 .unwrap_or(p)
@@ -8596,6 +8611,12 @@ mod tests {
                 .get(&dir.join("docs/dialog.forge.yaml").canonicalize().unwrap())
                 .unwrap()),
             "main.forge.yaml"
+        );
+        assert_eq!(
+            rel(links
+                .get(&dir.join("stray.forge.yaml").canonicalize().unwrap())
+                .unwrap()),
+            "stray.forge.yaml"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
