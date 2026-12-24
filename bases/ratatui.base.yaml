@@ -19,4 +19,54 @@ theme: ratatui
 catalog: ratatui
 license: MIT
 
-libraries: {}
+# Optional widget crates — `feature:` marks a runtime flag on
+# gpui-forge-runtime, not an adapter library. `version` is the wrapped
+# crate's pin. It only labels the wizard row.
+libraries:
+  ansi-to-tui: {version: "9", feature: ansi-to-tui}
+  edtui: {version: "0.11", feature: edtui}
+  forge-term: {version: "1.8", feature: forge-term}
+  hyperrat: {version: "0.1", feature: hyperrat}
+  image: {version: "0.25", feature: image}
+  malevich: {version: "1.25", feature: malevich}
+  nucleo-matcher: {version: "0.3", feature: nucleo-matcher}
+  qrcode: {version: "0.15", feature: qrcode}
+  rataflow: {version: "0.2", feature: rataflow}
+  ratagrid: {version: "0.5", feature: ratagrid}
+  ratatui-3d: {version: "0.1", feature: ratatui-3d}
+  ratatui-binary-data-widget: {version: "0.1", feature: ratatui-binary-data-widget}
+  ratatui-cheese: {version: "0.7", feature: ratatui-cheese}
+  ratatui-code-editor: {version: "0.0.6", feature: ratatui-code-editor}
+  ratatui-comfy-toaster: {version: "0.6", feature: ratatui-comfy-toaster}
+  ratatui-diff: {version: "0.1", feature: ratatui-diff}
+  ratatui-explorer: {version: "0.3", feature: ratatui-explorer}
+  ratatui-hypertile: {version: "0.4", feature: ratatui-hypertile}
+  ratatui-textarea: {version: "0.9", feature: ratatui-textarea}
+  ratatui-tournament: {version: "0.1", feature: ratatui-tournament}
+  ratatui-widgettable: {version: "0.1", feature: ratatui-widgettable}
+  ratatui-wireframe: {version: "0.8", feature: ratatui-wireframe}
+  tachyonfx: {version: "0.25", feature: tachyonfx}
+  throbber-widgets-tui: {version: "0.11", feature: throbber-widgets-tui}
+  time: {version: "0.3", feature: time}
+  tui-big-text: {version: "0.8", feature: tui-big-text}
+  tui-cards: {version: "0.3", feature: tui-cards}
+  tui-dialog: {version: "0.5", feature: tui-dialog}
+  tui-equalizer: {version: "0.2", feature: tui-equalizer}
+  tui-globe: {version: "1", feature: tui-globe}
+  tui-input: {version: "0.15", feature: tui-input}
+  tui-markdown: {version: "0.3", feature: tui-markdown}
+  tui-menu: {version: "0.3", feature: tui-menu}
+  tui-nodes: {version: "0.10", feature: tui-nodes}
+  tui-overlay: {version: "0.1", feature: tui-overlay}
+  tui-piechart: {version: "1", feature: tui-piechart}
+  tui-popup: {version: "0.7", feature: tui-popup}
+  tui-prompts: {version: "0.6", feature: tui-prompts}
+  tui-scrollview: {version: "0.6", feature: tui-scrollview}
+  tui-shimmer: {version: "0.1", feature: tui-shimmer}
+  tui-skeleton: {version: "0.3", feature: tui-skeleton}
+  tui-slider: {version: "0.4", feature: tui-slider}
+  tui-syntax-highlight: {version: "0.2", feature: tui-syntax-highlight}
+  tui-tree-widget: {version: "0.24", feature: tui-tree-widget}
+  tui-widget-list: {version: "0.15", feature: tui-widget-list}
+  tui_confirm_dialog: {version: "0.4", feature: tui_confirm_dialog}
+  ratatui-full: {version: "1.8", feature: ratatui-full}

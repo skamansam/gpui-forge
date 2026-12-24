@@ -875,10 +875,13 @@ sourceTab: &sourceTab
             grow: true
             min-height: 0
             border: 1px
-        - Alert:
-          message: "{$studio.diagnostics}"
-          variant: $studio.problem_variant
-          banner: true
+        - VStack:
+          style: {max-height: 140px, overflow: scroll}
+          children:
+            - Alert:
+              message: "{$studio.diagnostics}"
+              variant: $studio.problem_variant
+              banner: true
 
 
 # ============================================================================
@@ -1188,10 +1191,13 @@ inspector: &inspector
                           children:
                             - forge.InspectorField:
                               item: $item
-    - Alert:
-      message: "{$studio.diagnostics}"
-      variant: $studio.problem_variant
-      banner: true
+    - VStack:
+      style: {max-height: 140px, overflow: scroll}
+      children:
+        - Alert:
+          message: "{$studio.diagnostics}"
+          variant: $studio.problem_variant
+          banner: true
     - GroupBox: View state
       variant: Outline
       children:

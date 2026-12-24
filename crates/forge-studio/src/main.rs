@@ -121,7 +121,7 @@ const WIDGET_SETS: &[&str] = &[
 ];
 
 struct Shared {
-    /// The file `editor.source` was loaded from. `None` for embedded documents.
+    /// The file `editor.source` came from. `None` for embedded documents.
     file: Option<PathBuf>,
     /// The directory the current document lives in — asset paths resolve
     /// here and it's forwarded to the preview host as `base_dir`.
@@ -138,7 +138,7 @@ struct Shared {
     /// even without their own `meta.watch`, and `watch_manifest` tracks the
     /// `forge.toml` itself.
     project_watch: bool,
-    /// The `forge.toml` currently being watched — `watch_manifest` exits
+    /// The `forge.toml` `watch_manifest` currently polls — it exits
     /// when this no longer matches its path (project switched).
     manifest_watching: Option<PathBuf>,
     /// The open project's `forge.toml` — the Project tab edits this file.
@@ -187,7 +187,7 @@ static LAST_WINDOW: std::sync::Mutex<Option<SavedWindow>> = std::sync::Mutex::ne
 struct Host {
     child: std::process::Child,
     stdin: std::process::ChildStdin,
-    /// Spawn generation — `Closed` events from a superseded host are ignored
+    /// Spawn generation — the shell drops `Closed` events from a superseded host
     /// so a restart can't report the new host as dead.
     generation: u64,
 }
@@ -198,7 +198,7 @@ enum HostEvent {
         base: String,
     },
     /// `check` items from the host — `{line, col, message, hint?}` maps (older
-    /// hosts sent bare strings. Both are handled).
+    /// hosts sent bare strings. The code handles both).
     Diagnostics(Vec<Json>),
     /// A hook fired in the host's view, as `name(args)` — the `on_hook` sink.
     Call(String),
@@ -226,7 +226,7 @@ enum HostEvent {
     /// #156 — the doc path a `drop` resolved to, or "" on a miss. Carries
     /// the commit — a pending pane payload pairs with it.
     Drop(String),
-    /// stdout reached EOF — the host exited (or was killed for a restart).
+    /// stdout reached EOF — the host exited (or a restart killed it).
     Closed {
         generation: u64,
     },
@@ -288,7 +288,7 @@ fn main() {
         .detach();
         // #150 — restore persisted geometry. The saved rect counts as
         // visible when its title-bar strip still overlaps a live
-        // monitor (a monitor may have been unplugged). Size floors sit
+        // monitor (the user may have unplugged a monitor). Size floors sit
         // at #149's eventual minimum. Anything else → centered.
         let prefs = load_prefs();
         let key = |k: &str| prefs.get(k).and_then(Json::as_f64);
@@ -768,7 +768,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                 }
                 let weak = weak.clone();
                 let shared = shared.clone();
-                // Defer — a preview event fires while the preview entity is leased.
+                // Defer — a preview event fires while an update call holds the preview entity.
                 // Touching it (or the shell, which then touches the preview)
                 // must wait until the in-flight update releases.
                 cx.defer(move |cx| {
@@ -937,7 +937,7 @@ fn open_dialog(
         )
     });
     // The prefs dialog edits `studio.hl_list` rows — rebuild them from the
-    // persisted shorthand before the dialog's state copy is taken.
+    // persisted shorthand before the dialog takes its state copy.
     if name == "preferences" {
         hl_seed(view, cx);
     }
@@ -1065,11 +1065,11 @@ fn open_dialog(
     // open dialog — the reverse of the `on_state` merge above.
     view.link(child.downgrade());
     // The hook runs inside the main window's own update cycle. `App::windows()`
-    // Handles can't be `update`d from in here because the window is taken out of
-    // the slot map for the duration. A foreground task runs after the update
+    // Handles can't be `update`d from in here because the update cycle pulls the window
+    // out of the slot map for the duration. A foreground task runs after the update
     // finishes, when the window is live again.
     //
-    // `ResizableDialog` is created here, not in the builder — `open_dialog`'s
+    // `ResizableDialog` gets built here, not in `open_dialog`'s builder — its
     // builder is `Fn` and can re-run. A fresh entity each call would lose the
     // in-progress drag size.
     let resizable = initial.map(|initial| {
@@ -1554,7 +1554,7 @@ fn dispatch(
                     .unwrap_or_default()
                     .to_owned();
                 // The drop cmd clears the host's hover highlight even when
-                // no source zone was stashed — send it unconditionally.
+                // the drag stashed no source zone — send it unconditionally.
                 if !src.is_empty() {
                     PANE_DND
                         .lock()
@@ -1884,7 +1884,7 @@ fn start_from(
 
 /// The hook names an untrusted previewed document may fire onto Studio's
 /// command set — the pane-control calls the canvas preview produces for
-/// selection, drag/drop and keys. A doc's own `on:` names are dropped.
+/// selection, drag/drop and keys. The pane drops a doc's own `on:` names.
 /// Calls an untrusted previewed document may fire at the shell. The pane
 /// names forward TUI input. The canvas-edit names only mutate the preview's
 /// own document — an untrusted doc cannot reach past itself with them.
@@ -2287,7 +2287,15 @@ fn wizard_seed_flow(
         .map(|b| {
             b.library_versions
                 .iter()
-                .map(|(id, v)| serde_json::json!({"id": id, "version": v, "checked": false}))
+                .map(|(id, v)| {
+                    let mut row = serde_json::json!({"id": id, "version": v, "checked": false});
+                    // A `feature:` entry enables a runtime flag — the emit
+                    // writes it under `[forge] features`, not `[libraries]`.
+                    if let Some((_, flag)) = b.library_features.iter().find(|(lid, _)| lid == id) {
+                        row["feature"] = Json::String(flag.clone());
+                    }
+                    row
+                })
                 .collect()
         })
         .unwrap_or_default();
@@ -2419,6 +2427,9 @@ struct WizardFields {
     desc: String,
     template: String,
     libs: Vec<(String, String)>,
+    /// Runtime feature flags picked across both flows — `feature:`-marked
+    /// library rows. `[forge] features` in the emitted manifest.
+    features: Vec<String>,
     /// The second flow's picks when `kind` is "both" — base, template
     /// and library rows for the console app.
     base_tui: String,
@@ -2436,19 +2447,28 @@ fn wizard_fields(view: &ForgeView) -> WizardFields {
             .to_owned()
     };
     let libs_of = |key: &str| {
-        get_path(state, &parse_path(&format!("studio.{key}")).unwrap())
+        let mut libs = Vec::new();
+        let mut features = Vec::new();
+        for l in get_path(state, &parse_path(&format!("studio.{key}")).unwrap())
             .and_then(|j| j.as_array().cloned())
             .unwrap_or_default()
             .iter()
             .filter(|l| l["checked"].as_bool().unwrap_or(false))
-            .map(|l| {
-                (
+        {
+            if let Some(flag) = l["feature"].as_str() {
+                features.push(flag.to_owned());
+            } else {
+                libs.push((
                     l["id"].as_str().unwrap_or_default().to_owned(),
                     l["version"].as_str().unwrap_or_default().to_owned(),
-                )
-            })
-            .collect()
+                ));
+            }
+        }
+        (libs, features)
     };
+    let (libs, mut features) = libs_of("wizard_libs");
+    let (libs_tui, features_tui) = libs_of("wizard_libs_tui");
+    features.extend(features_tui);
     WizardFields {
         name: field("wizard_name"),
         loc: field("wizard_loc"),
@@ -2458,10 +2478,11 @@ fn wizard_fields(view: &ForgeView) -> WizardFields {
         base: field("wizard_base"),
         desc: field("wizard_desc"),
         template: field("wizard_template"),
-        libs: libs_of("wizard_libs"),
+        libs,
+        features,
         base_tui: field("wizard_base_tui"),
         template_tui: field("wizard_template_tui"),
-        libs_tui: libs_of("wizard_libs_tui"),
+        libs_tui,
     }
 }
 
@@ -2705,7 +2726,7 @@ fn adopt_doc_dir(
 
 /// Writes `<dir>/<stem>.forge.yaml` for `base` — the picked template
 /// with `meta.title` re-pointed at the project, or a blank hello-world
-/// doc. A file already there is renamed `.bak` first.
+/// doc. The code renames a file already there to `.bak` first.
 fn wizard_write_doc(
     dir: &std::path::Path,
     stem: &str,
@@ -2830,6 +2851,16 @@ fn wizard_finish(
         "\n[forge]\nbase = \"{}\"\ndocument = \"{entry}\"\n",
         f.base
     ));
+    if !f.features.is_empty() {
+        toml.push_str(&format!(
+            "features = [{}]\n",
+            f.features
+                .iter()
+                .map(|d| format!("\"{d}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
     // The console app rides as a second `[[apps]]` entry — its doc names
     // its own base, so the manifest only needs the file.
     if let Some(tui) = stems.get(1) {
@@ -3529,8 +3560,16 @@ fn rename_file(view: &mut ForgeView, shared: SharedState, cx: &mut Context<Forge
         status(view, "name required (no slashes)", cx);
         return;
     }
-    if from.is_file() && !name.ends_with(".forge.yaml") {
+    let file_name = || from.file_name().map(|n| n.to_string_lossy().into_owned());
+    if from.is_file()
+        && file_name().is_some_and(|n| n.ends_with(".forge.yaml"))
+        && !name.ends_with(".forge.yaml")
+    {
         status(view, "file names must end in .forge.yaml", cx);
+        return;
+    }
+    if from.is_file() && file_name().as_deref() == Some("forge.toml") && name != "forge.toml" {
+        status(view, "the project file must be named forge.toml", cx);
         return;
     }
     let Some(parent) = from.parent().map(PathBuf::from) else {
@@ -4086,7 +4125,7 @@ fn themes_root(root: &std::path::Path) -> PathBuf {
 
 /// Loads the project's theme JSONs into the shared registry and re-seeds
 /// the Theme tab's select lists so project themes appear alongside the
-/// shipped catalog. Registry entries are keyed by theme name — a project
+/// shipped catalog. Theme names key the registry entries — a project
 /// theme with the same name replaces the shipped one, matching `forge
 /// build`'s project-wins merge.
 fn refresh_themes(view: &mut ForgeView, root: &std::path::Path, cx: &mut Context<ForgeView>) {
@@ -4493,9 +4532,9 @@ fn preview_command(binary: &PathBuf, base: &str) -> std::process::Command {
     cmd
 }
 
-/// A pane's last stderr lines — pane stderr is drained rather than
-/// inherited, so a host panic would otherwise leave no trace. A short
-/// ring is kept and the tail is reported when the host exits.
+/// A pane's last stderr lines — the pane drains stderr rather than
+/// inherits it, so a host panic would otherwise leave no trace. A short
+/// ring holds the tail, which the code reports when the host exits.
 type StderrTail = std::sync::Arc<std::sync::Mutex<std::collections::VecDeque<String>>>;
 
 fn stderr_tail(map: &std::collections::HashMap<String, StderrTail>, id: &str) -> Option<String> {
@@ -4889,8 +4928,8 @@ fn pane_sync(shared: SharedState, cx: &mut Context<ForgeView>) {
             // A host that stays alive but never maps a window still claims the
             // card's "separate window" is open. Old-gpui keeps running even
             // when its window creation fails. Probe X11 once, three seconds
-            // after spawn. A live child with no `_NET_WM_PID` window is killed
-            // and reported instead of sitting as a zombie.
+            // after spawn. The code kills and reports a live child with no `_NET_WM_PID` window
+            // instead of letting it sit as a zombie.
             let unmapped: Vec<String> = pending
                 .iter()
                 .filter(|(_, (t0, _))| t0.elapsed() > std::time::Duration::from_secs(6))
@@ -4923,7 +4962,7 @@ fn pane_sync(shared: SharedState, cx: &mut Context<ForgeView>) {
                     });
                 }
             }
-            // Expired entries were probed (or couldn't be — Wayland) once.
+            // The code probed expired entries once (or couldn't — Wayland).
             // drop them either way.
             pending.retain(|_, (t0, _)| t0.elapsed() <= std::time::Duration::from_secs(6));
 
@@ -5355,11 +5394,6 @@ fn project_groups(
             }
         }
     }
-    let declared: std::collections::HashSet<std::path::PathBuf> =
-        manifest::manifest_list_section(src, "forge", "documents")
-            .into_iter()
-            .map(|d| canon(&dir.join(d)))
-            .collect();
     let claim = |path: &std::path::Path,
                  seen: &mut std::collections::HashSet<std::path::PathBuf>|
      -> Option<usize> {
@@ -5375,7 +5409,7 @@ fn project_groups(
                 cur = next.clone();
                 continue;
             }
-            return declared.contains(&cur).then_some(0);
+            return None;
         }
     };
     // `meta docs` per forge doc — keyed by the doc's canon path so the
@@ -5392,69 +5426,70 @@ fn project_groups(
     let manifest_assets = manifest_section(src, "assets", "dir");
     let manifest_base = manifest_section(src, "forge", "base");
     let package_icon = manifest_section(src, "package", "icon");
+    let make_app = |(ix, name, window): (usize, &String, &std::path::PathBuf)| -> ProjectApp {
+        // `meta.assets` on the window doc wins. `[assets] dir` fills
+        // the gap — the same precedence the runtime applies.
+        let meta_assets = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.assets.clone());
+        let (assets_dir, assets_linker) = if let Some(a) = meta_assets {
+            (
+                Some(window.parent().unwrap_or(std::path::Path::new(".")).join(a)),
+                window.clone(),
+            )
+        } else {
+            (
+                manifest_assets.clone().map(|a| dir.join(a)),
+                manifest.clone(),
+            )
+        };
+        let assets_dir = assets_dir.filter(|p| p.is_dir());
+        // Base: the window doc's own `base:`, then `[forge] base`,
+        // then the runtime default — `forge package`'s precedence.
+        let base = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.base.clone())
+            .or_else(|| manifest_base.clone())
+            .unwrap_or_else(|| BASE_ID.to_owned());
+        // Spec icon: `meta.icon` on the window doc, then `package.icon`
+        // for the primary app — `forge package`'s precedence. Emits a
+        // project-relative path only when the file sits under the
+        // project root. The tree falls back to the base's glyph.
+        let spec = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.icon.clone())
+            .map(|i| window.parent().unwrap_or(std::path::Path::new(".")).join(i))
+            .or_else(|| {
+                (ix == 0)
+                    .then(|| package_icon.clone().map(|i| dir.join(i)))
+                    .flatten()
+            });
+        let icon = spec
+            .map(|p| canon(&p))
+            .filter(|p| p.is_file())
+            .and_then(|p| {
+                manifest
+                    .parent()
+                    .and_then(|root| p.strip_prefix(root).ok())
+                    .map(|r| r.display().to_string().replace('\\', "/"))
+            })
+            .unwrap_or_else(|| base_icon(&base).to_owned());
+        ProjectApp {
+            name: name.clone(),
+            icon,
+            docs: vec![window.clone()],
+            doc_files: md_of.get(window).cloned().unwrap_or_default(),
+            assets_dir: assets_dir.clone(),
+            assets_linker: assets_dir.map(|_| assets_linker),
+        }
+    };
     let mut groups: Vec<ProjectApp> = windows
         .iter()
         .enumerate()
-        .map(|(ix, (name, window))| {
-            // `meta.assets` on the window doc wins. `[assets] dir` fills
-            // the gap — the same precedence the runtime applies.
-            let meta_assets = docs
-                .iter()
-                .find(|d| d.path == *window)
-                .and_then(|d| d.assets.clone());
-            let (assets_dir, assets_linker) = if let Some(a) = meta_assets {
-                (
-                    Some(window.parent().unwrap_or(std::path::Path::new(".")).join(a)),
-                    window.clone(),
-                )
-            } else {
-                (
-                    manifest_assets.clone().map(|a| dir.join(a)),
-                    manifest.clone(),
-                )
-            };
-            let assets_dir = assets_dir.filter(|p| p.is_dir());
-            // Base: the window doc's own `base:`, then `[forge] base`,
-            // then the runtime default — `forge package`'s precedence.
-            let base = docs
-                .iter()
-                .find(|d| d.path == *window)
-                .and_then(|d| d.base.clone())
-                .or_else(|| manifest_base.clone())
-                .unwrap_or_else(|| BASE_ID.to_owned());
-            // Spec icon: `meta.icon` on the window doc, then `package.icon`
-            // for the primary app — `forge package`'s precedence. Emits a
-            // project-relative path only when the file sits under the
-            // project root. The tree falls back to the base's glyph.
-            let spec = docs
-                .iter()
-                .find(|d| d.path == *window)
-                .and_then(|d| d.icon.clone())
-                .map(|i| window.parent().unwrap_or(std::path::Path::new(".")).join(i))
-                .or_else(|| {
-                    (ix == 0)
-                        .then(|| package_icon.clone().map(|i| dir.join(i)))
-                        .flatten()
-                });
-            let icon = spec
-                .map(|p| canon(&p))
-                .filter(|p| p.is_file())
-                .and_then(|p| {
-                    manifest
-                        .parent()
-                        .and_then(|root| p.strip_prefix(root).ok())
-                        .map(|r| r.display().to_string().replace('\\', "/"))
-                })
-                .unwrap_or_else(|| base_icon(&base).to_owned());
-            ProjectApp {
-                name: name.clone(),
-                icon,
-                docs: vec![window.clone()],
-                doc_files: md_of.get(window).cloned().unwrap_or_default(),
-                assets_dir: assets_dir.clone(),
-                assets_linker: assets_dir.map(|_| assets_linker),
-            }
-        })
+        .map(|(ix, (name, window))| make_app((ix, name, window)))
         .collect();
     let mut unassigned = Vec::new();
     for d in &docs {
@@ -5465,7 +5500,7 @@ fn project_groups(
         match claim(&d.path, &mut seen) {
             Some(i) => {
                 // Same precedence `claim` walks — `meta.window`, then
-                // `meta.include`, then `forge.documents` on the manifest.
+                // `meta.include`.
                 let linker = member_of
                     .get(&d.path)
                     .or_else(|| included_by.get(&d.path))
@@ -5477,7 +5512,21 @@ fn project_groups(
                     groups[i].doc_files.extend(mds.iter().cloned());
                 }
             }
-            None => unassigned.push(d.path.clone()),
+            // An unclaimed doc becomes its own application — a doc nothing
+            // references is almost always an entry point. The doc itself
+            // declares it, so `links` names the doc as its own linker.
+            None => {
+                let name = d
+                    .path
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .trim_end_matches(".forge")
+                    .to_owned();
+                links.insert(d.path.clone(), d.path.clone());
+                groups.push(make_app((groups.len(), &name, &d.path)));
+                unassigned.push(d.path.clone());
+            }
         }
     }
     for g in &mut groups {
@@ -5756,7 +5805,7 @@ fn load_project(
     // back to lucide.
     shared.borrow_mut().project_iconset = manifest_section(&src, "icons", "set");
     // `[forge] watch = true` — opened docs hot-reload and the manifest
-    // itself is polled (one watcher per forge.toml. `watch_manifest`
+    // itself (one watcher per forge.toml. `watch_manifest`
     // re-enters here on change without re-spawning).
     let watching = manifest_section(&src, "forge", "watch").is_some_and(|v| manifest::truthy(&v));
     shared.borrow_mut().project_watch = watching;
@@ -5902,7 +5951,7 @@ fn load_file(
                 watch_file(path.clone(), shared.clone(), cx);
             }
             // The project tree highlights `studio.file_selected` — keep it on
-            // the open file whichever way it was opened (tree, recents, menu).
+            // the open file whichever way the user opened it (tree, recents, menu).
             view.update_state(
                 &parse_path("studio.file_selected").unwrap(),
                 Json::String(path.display().to_string()),
@@ -6122,7 +6171,7 @@ fn hl_sync(view: &mut ForgeView, rows: &[Json], cx: &mut Context<ForgeView>) {
 /// Parses `files_highlights` shorthand (`glob = spec` pairs) into `hl_list`
 /// rows. A spec's color is its last non-style word. A style-only spec
 /// falls back to a palette color. Runs when prefs load and before the
-/// dialog's `studio` copy is taken.
+/// dialog takes its `studio` copy.
 fn hl_seed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     let spec = view.state()["studio"]["files_highlights"]
         .as_str()
@@ -6202,7 +6251,7 @@ fn hl_validate(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView
 }
 
 /// `hl_add` — a new row with a palette color the list isn't using yet,
-/// wrapping when all twelve are taken.
+/// wrapping when the list holds all twelve.
 fn hl_add(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     let mut rows = hl_rows(view);
     let used: Vec<&str> = rows.iter().filter_map(|r| r["color"].as_str()).collect();
@@ -6604,7 +6653,7 @@ fn refresh_recent_menu(view: &mut ForgeView, recents: &[PathBuf], cx: &mut Conte
 
 /// Watches `path` for external edits — polls mtime, reloads when the on-disk
 /// contents differ from the editor (so our own saves don't trigger a reload).
-/// Stops when a different file is opened.
+/// Stops when the user opens a different file.
 fn watch_file(path: PathBuf, shared: SharedState, cx: &mut Context<ForgeView>) {
     cx.spawn(async move |view, cx| {
         let mut mtime = std::fs::metadata(&path)
@@ -6906,7 +6955,7 @@ fn load_source(
 /// asset source. Lands under a registered icon root, so the browser's
 /// "on disk" ring shows on the next render.
 /// The directory icon ops write under — the open document's folder, else
-/// the project root when only a project is loaded.
+/// the project root when a project loads alone.
 fn icon_base_dir(shared: &SharedState) -> Option<PathBuf> {
     let s = shared.borrow();
     s.dir.clone().or_else(|| s.project_dir.clone())
@@ -7739,8 +7788,8 @@ fn insert_component(
     cx.notify();
 }
 
-/// Fires when the preview reports a drop target (`studio.drop_target`) while a
-/// palette item is armed (`studio.placing`). It parses the element's snippet into a
+/// Fires when the preview reports a drop target (`studio.drop_target`) while
+/// `studio.placing` holds a palette item armed. It parses the element's snippet into a
 /// node and inserts it under the clicked node.
 fn place_component(
     view: &mut ForgeView,
@@ -8454,7 +8503,7 @@ mod tests {
         let src = "[forge]\ndocuments = [\"a.forge.yaml\"]\n";
         let out = add_document(src, "docs/b.forge.yaml");
         assert!(out.contains("\"a.forge.yaml\"") && out.contains("\"docs/b.forge.yaml\""));
-        // No list at all — the key is created under `[forge]`.
+        // No list at all — the code creates the key under `[forge]`.
         let out = add_document("[forge]\nbase = \"gpui-kit\"\n", "c.forge.yaml");
         assert!(out.contains("documents") && out.contains("\"c.forge.yaml\""));
     }
@@ -8530,15 +8579,20 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(apps.len(), 1);
+        assert_eq!(apps.len(), 2);
         assert_eq!(apps[0].name, "demo");
         assert_eq!(
             base(&apps[0].docs),
             vec!["main.forge.yaml", "docs/dialog.forge.yaml"]
         );
+        // The stray doc becomes its own app — a doc nothing references
+        // is almost always an entry point.
+        assert_eq!(apps[1].name, "stray");
+        assert_eq!(base(&apps[1].docs), vec!["stray.forge.yaml"]);
         assert_eq!(base(&unassigned), vec!["stray.forge.yaml"]);
-        // `links` names the declarer behind each shown doc — the manifest
-        // for the app's entry, the window target for `meta.window` members.
+        // `links` names each shown doc's declarer — the manifest for the
+        // entry, the window target for `meta.window` members, the doc
+        // itself for a stray's implicit app.
         let rel = |p: &std::path::Path| {
             p.strip_prefix(&root)
                 .unwrap_or(p)
@@ -8557,6 +8611,12 @@ mod tests {
                 .get(&dir.join("docs/dialog.forge.yaml").canonicalize().unwrap())
                 .unwrap()),
             "main.forge.yaml"
+        );
+        assert_eq!(
+            rel(links
+                .get(&dir.join("stray.forge.yaml").canonicalize().unwrap())
+                .unwrap()),
+            "stray.forge.yaml"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
