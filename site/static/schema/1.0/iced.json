@@ -3868,6 +3868,10 @@
       },
       "type": "array"
     },
+    "extends": {
+      "description": "A `forge.toml` or settings yaml this document inherits from — relative to the document's own directory. The doc wins every key it declares (docs/design/extends.md).",
+      "type": "string"
+    },
     "forge": {
       "const": "1.0",
       "description": "Forge spec version — quote it: `forge: \"1.0\"`."

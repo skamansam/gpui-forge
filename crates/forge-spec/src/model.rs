@@ -12,6 +12,11 @@ pub struct Document {
     pub version: String,
     /// Base component system. Inherited from `forge.toml` when absent.
     pub base: Option<String>,
+    /// Top-level `extends:` — a `forge.toml` or settings yaml this document
+    /// inherits from, relative to the document's own directory
+    /// (docs/design/extends.md). The caller resolves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
     pub imports: Vec<Import>,
     /// Top-level `catalogs:` — catalog manifest paths the document's `use:`
     /// ids resolve from, relative to the document's own directory. The

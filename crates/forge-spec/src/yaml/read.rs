@@ -209,6 +209,7 @@ impl Reader<'_> {
         let mut refs = Vec::new();
         let (mut keymap, mut menus) = (None, Vec::new());
         let mut windows = Vec::new();
+        let mut extends = None;
         let (mut saw_version, mut saw_root) = (false, false);
         for (key, val) in entries {
             match key.text.as_str() {
@@ -230,6 +231,10 @@ impl Reader<'_> {
                 "base" => {
                     self.map.base = Some(val.pos());
                     base = self.text(val);
+                }
+                "extends" => {
+                    self.map.extends = Some(val.pos());
+                    extends = self.text(val);
                 }
                 "use" => imports = self.imports(val),
                 "catalogs" => catalog_paths = self.catalog_paths(val),
@@ -296,6 +301,7 @@ impl Reader<'_> {
             schema,
             version: version?,
             base,
+            extends,
             imports,
             catalogs: catalog_paths,
             meta,
@@ -1358,5 +1364,39 @@ fn subst_meta_refs(text: &str, meta: &[(String, String)]) -> String {
         rest = &rest[close + 1..];
     }
     out.push_str(rest);
+    out
+}
+
+/// Reads only the inheritable top-level keys — the `extends:` settings-file
+/// shape (docs/design/extends.md). `forge:` and `root:` are not required,
+/// and unknown keys drop quietly.
+pub(crate) fn settings(src: &str) -> crate::extends::Settings {
+    let Ok(Some((tree, _))) = tree::parse(src) else {
+        return Default::default();
+    };
+    let YNode::Map(entries, _) = tree else {
+        return Default::default();
+    };
+    let mut reader = Reader {
+        src,
+        diags: Vec::new(),
+        path: Vec::new(),
+        map: SourceMap::default(),
+        merges: Default::default(),
+    };
+    let mut out = crate::extends::Settings::default();
+    for (key, val) in entries {
+        match key.text.as_str() {
+            "base" => out.base = reader.text(val),
+            "extends" => out.next = reader.text(val),
+            "use" => out.imports = reader.imports(val),
+            "catalogs" => out.catalogs = reader.catalog_paths(val),
+            "meta" => out.meta = reader.meta(val),
+            "state" => out.state = reader.meta(val),
+            "menus" => out.menus = reader.menus(val),
+            "keymap" => out.keymap = reader.keymap(val),
+            _ => {}
+        }
+    }
     out
 }

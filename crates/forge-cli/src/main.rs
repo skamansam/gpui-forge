@@ -1244,18 +1244,25 @@ fn check_cmd(rest: &[String]) -> i32 {
         });
     let name = path.display();
     for d in &diagnostics {
-        eprintln!("{name}:{}:{}: {}", d.pos.line, d.pos.col, d.message);
+        let sev = match d.severity {
+            gpui_forge_runtime::forge_spec::diagnostic::Severity::Info => "info: ",
+            _ => "",
+        };
+        eprintln!("{name}:{}:{}: {sev}{}", d.pos.line, d.pos.col, d.message);
     }
     if doc.is_none() {
         eprintln!("forge: {name}: not a valid Forge document");
         return 1;
     }
+    // Info diagnostics print but do not fail validation — they are
+    // advisory (docs/design/extends.md).
+    let has_error = diagnostics
+        .iter()
+        .any(|d| d.severity == gpui_forge_runtime::forge_spec::diagnostic::Severity::Error);
     if diagnostics.is_empty() {
         println!("{name}: ok");
-        0
-    } else {
-        1
     }
+    if has_error { 1 } else { 0 }
 }
 
 /// `forge hooks <doc>` — the hook manifest: every `on <event>` binding in the
@@ -1358,6 +1365,11 @@ fn license_cmd(rest: &[String]) -> i32 {
         eprintln!("forge: {} does not parse", path.display());
         return 1;
     };
+    // `extends:` merges parent `use:`/`catalogs:` — license lookups need
+    // the effective pool, not the declared-only one.
+    let doc = gpui_forge_runtime::check::resolve_doc(&doc, &dir, |p| {
+        std::fs::read_to_string(p).map_err(|e| e.to_string())
+    });
     let mut pool =
         gpui_forge_runtime::check::doc_pool(&doc, &dir, |p| std::fs::read_to_string(p).ok());
     pool.extend(catalogs);
@@ -2368,6 +2380,7 @@ pub fn document() -> Document {{
         schema: {schema},
         version: {:?}.into(),
         base: {base},
+        extends: None,
         imports: vec![{imports}],
         meta: vec![{meta}],
         state: vec![{state}],
@@ -2387,6 +2400,20 @@ pub fn set_state(view: &mut ForgeView, cx: &mut gpui::Context<ForgeView>) {{
         doc.version,
         node(&doc.root)
     )
+}
+
+/// Drops the top-level `extends:` line from a doc's source — `extends:`
+/// sits at column 0 by spec, so a line scan removes exactly it.
+fn strip_extends(src: &str) -> String {
+    let mut out = src
+        .lines()
+        .filter(|l| !l.starts_with("extends:"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if src.ends_with('\n') {
+        out.push('\n');
+    }
+    out
 }
 
 /// Resolves the project: a forge.toml named on the command line, in the arg
@@ -2633,16 +2660,24 @@ fn build_cmd(rest: &[String]) -> i32 {
         project_cats.iter().map(|(_, c)| c.clone()).collect();
     check_pool.extend(gpui_forge_runtime::check::catalogs());
     let doc_src = std::fs::read_to_string(&path).unwrap_or_default();
+    let doc_dir = path
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
     let (built_doc, _) = gpui_forge_runtime::check::check_dir(
         &doc_src,
         gpui_forge_runtime::base::BASE_ID,
         &check_pool,
-        &path
-            .parent()
-            .map(std::path::Path::to_path_buf)
-            .unwrap_or_default(),
+        &doc_dir,
         |p| std::fs::read_to_string(p).map_err(|e| e.to_string()),
     );
+    // `extends:` — generated code embeds the effective doc (merged
+    // `use:`/`state:`/`meta:`), not the declared-only one.
+    let built_doc = built_doc.map(|d| {
+        gpui_forge_runtime::check::resolve_doc(&d, &doc_dir, |p| {
+            std::fs::read_to_string(p).map_err(|e| e.to_string())
+        })
+    });
     // App identity: the document's `meta:` wins, `forge.toml [package]`
     // falls back, the file stem is the last resort.
     let meta = |key: &str| {
@@ -2981,6 +3016,11 @@ fn collect_docs(
             eprintln!("forge: {} doesn't parse — skipped", path.display());
             continue;
         };
+        // `extends:` — grouping, lib wiring and generated code read the
+        // effective doc. `src` stays the file's own text either way.
+        let doc = check::resolve_doc(&doc, &dir, |p| {
+            std::fs::read_to_string(p).map_err(|e| e.to_string())
+        });
         for inc in doc_meta_list(&doc, "include") {
             let dir = path.parent().unwrap_or(Path::new("."));
             let p = dir.join(inc);
@@ -3327,7 +3367,10 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
                     ),
                 }
             }
-            docs.push((stem, file.src.clone(), file.doc.clone()));
+            // The generated crate embeds the merged result and cannot
+            // reach the parent file — the `extends:` line would only
+            // produce a spurious read diagnostic at load.
+            docs.push((stem, strip_extends(&file.src), file.doc.clone()));
             for c in &file.doc.catalogs {
                 let p = canon(
                     &file

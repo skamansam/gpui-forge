@@ -48,8 +48,9 @@ widget set like `ely`) or a `.forge.yaml` path to open.
 ┌─ menu bar ─ File: New · New Project… · Open… · Open Project… · Preview in Host… · Format · Save · Preferences…
 │             Edit: Undo · Redo · Project: Build Skeleton · Demo App · Help: logs · updates · about
 │
-│ project      Tabs: Start | Document | Canvas | State | Theme          inspector
-│ (resizable)  ┌─────────────────────────────────────────────────────┐   (280px)
+│ project      Tabs: Start | Document | Canvas | State | Theme |        inspector
+│ (resizable)        Assets | Icons | Docs | Project                  (280px)
+│              ┌─────────────────────────────────────────────────────┐
 │ .forge.yaml  │  the document — source text, live canvas, state,    │   Structure outline
 │ files, click │  theme editor                                        │   typed props
 │ to open      │  (the palette docks beside the Canvas tab now)       │   Diagnostics

@@ -217,6 +217,16 @@ scan, `nonce:` busts the cache). `search:` adds a filter box.
 `select` with the path. Virtualized — give it a bounded slot
 (`grow` + `min-height: 0`).
 
+Listing rows take optional flags. `icon` names a row glyph and `tip` its
+tooltip. `doc` marks a document row — a trailing book icon, click fires
+`doc`. `ghost` greys a row. `expanded` and `lazy` tune a dir row. A
+`lazy` dir renders with no children, and its first expand fires the
+`expand` event with the dir path. The host fills `children` in the `of:`
+listing in reply. `loaded:` binds the ids of files open in some surface —
+an array of paths, or an object whose values are paths. Matching rows get
+a bold label and a trailing accent dot. Several open files can show that
+way, where `selected` paints only the active row.
+
 ## `forge.Palette`, `forge.Showcase`, `forge.Vars`
 
 - `Palette` — the widget-catalog drag source. `all:` widens its search

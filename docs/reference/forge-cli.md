@@ -9,7 +9,7 @@ workspace with `cargo run -p forge-cli -- <cmd>`, or install it with
 
 | Command | What it does |
 |---|---|
-| `forge check <doc>` | Parse and validate a `.forge.yaml` against its base catalog. Prints diagnostics with line/column and hints. Exit 1 on errors. `validate` is an alias. |
+| `forge check <doc>` | Parse and validate a `.forge.yaml` against its base catalog. Prints diagnostics with line/column and hints. Exit 1 on errors, 0 on info-only — `info:` lines advise (a dead `extends:`, a stale hint) but never fail the build. `validate` is an alias. |
 | `forge fmt <doc>` | Canonical reformat to stdout. `-w` writes in place. Keeps comments and YAML anchors where the preserving writer can. |
 | `forge convert <file>` | Convert between `.forge.yaml` and the JSON document model. `--from yaml\|json`, `--to yaml\|json` (default: the other), `-o <path>` (default stdout. `-` reads stdin). |
 | `forge schema` | Print the JSON Schema for the document *model* (the JSON form). |

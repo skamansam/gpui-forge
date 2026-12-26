@@ -44,6 +44,9 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
     if let Some(base) = &doc.base {
         line(&mut out, 0, &format!("base: {}", text_scalar(base)));
     }
+    if let Some(extends) = &doc.extends {
+        line(&mut out, 0, &format!("extends: {}", text_scalar(extends)));
+    }
     if !doc.imports.is_empty() {
         line(&mut out, 0, "use:");
         for import in &doc.imports {

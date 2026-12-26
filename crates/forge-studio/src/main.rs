@@ -142,6 +142,10 @@ struct Shared {
     /// The open document's resolved `catalogs:` paths — `check_doc` refreshes
     /// them. The manifest watcher polls them alongside the manifest's own.
     doc_catalog_files: Vec<PathBuf>,
+    /// Every `*.forge.yaml` and `*.catalog.yaml` under the project root ->
+    /// last-seen mtime. `watch_manifest` polls the set so doc edits and new
+    /// catalog files rebuild the project tree without a manifest touch.
+    doc_mtimes: std::collections::HashMap<PathBuf, std::time::SystemTime>,
     /// The open project's `[icons] set` — forwarded to the canvas preview as
     /// its `project_iconset` for docs under `project_dir`. A document's own
     /// `meta.iconset` overrides it.
@@ -394,6 +398,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         discovered_scanned: false,
         catalog_mtimes: std::collections::HashMap::new(),
         doc_catalog_files: Vec::new(),
+        doc_mtimes: std::collections::HashMap::new(),
         project_iconset: None,
         project_dir: None,
         project_watch: false,
@@ -655,10 +660,13 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         cx,
     );
     // #148 — the project sidebar roots at the startup cwd and only moves
-    // on an explicit open — a project, the wizard, or a folder pick.
+    // on an explicit open — a project, the wizard, or a folder pick. A cwd
+    // inside a project roots at that project's `forge.toml` instead, so a
+    // shell cwd like `~` never yields a bare dotfile listing.
     if let Ok(cwd) = std::env::current_dir() {
-        refresh_files(&mut view, &cwd, cx);
-        refresh_assets(&mut view, &cwd, cx);
+        let root = project_root(&cwd).unwrap_or(cwd);
+        refresh_files(&mut view, &root, cx);
+        refresh_assets(&mut view, &root, cx);
     }
     // After `set_state` — its replace wipes anything written earlier.
     refresh_recent_menu(&mut view, &load_recents(), cx);
@@ -721,12 +729,12 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "persist_preview_base",
         "persist_prefs",
         "files_pref_changed",
-        "hl_validate",
-        "hl_add",
-        "hl_remove",
-        "hl_reset",
-        "hl_changed",
-        "hl_commit",
+        "fa_validate",
+        "fa_add",
+        "fa_remove",
+        "fa_reset",
+        "fa_changed",
+        "fa_commit",
         "doc_open",
         "doc_save",
         "close_prefs",
@@ -755,6 +763,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "files_reveal",
         "files_rename",
         "files_add",
+        "files_expand",
         "catalog_add_project",
         "catalog_add_doc",
         "catalog_apply",
@@ -960,10 +969,11 @@ fn open_dialog(
             declared_h.unwrap_or(px(400.)),
         )
     });
-    // The prefs dialog edits `studio.hl_list` rows — rebuild them from the
-    // persisted shorthand before the dialog takes its state copy.
+    // The prefs dialog edits `studio.fa_list` rows — rebuild them from the
+    // persisted shorthand and `open_with.*` keys before the dialog takes
+    // its state copy.
     if name == "preferences" {
-        hl_seed(view, cx);
+        fa_seed(view, cx);
     }
     let catalogs = view.catalogs.clone();
     let libraries = view.libraries.clone();
@@ -1043,6 +1053,7 @@ fn open_dialog(
                 schema: None,
                 version: "1.0".into(),
                 base: None,
+                extends: None,
                 imports,
                 catalogs: vec![],
                 meta: vec![],
@@ -1641,7 +1652,7 @@ fn dispatch(
                 // Markdown rows — the docs folder's pages — open in the
                 // Docs tab, not the document editor.
                 if path.extension().is_some_and(|e| e == "md") {
-                    doc_open_path(view, &path, cx);
+                    doc_open_path(view, &path, false, cx);
                     return;
                 }
                 // The tree's `forge.toml` row opens the Project tab, not
@@ -1675,6 +1686,41 @@ fn dispatch(
                         view.update_state(&parse_path("studio.tab").unwrap(), Json::from(4), cx);
                     }
                     None => {
+                        let name_lc = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().to_lowercase())
+                            .unwrap_or_default();
+                        if !name_lc.ends_with(".forge.yaml") {
+                            let ext = path
+                                .extension()
+                                .map(|e| e.to_string_lossy().to_lowercase())
+                                .unwrap_or_default();
+                            // File associations first — the first matching
+                            // glob in `files_highlights` that carries an
+                            // action — then the per-ext `open_with` key,
+                            // then the built-in routes.
+                            if let Some(cmd) = fa_lookup(view, &name_lc) {
+                                match cmd.as_str() {
+                                    "source" => load_file(path, view, shared.clone(), cx),
+                                    "doc" => doc_open_path(view, &path, true, cx),
+                                    "image" => asset_view(view, &path.display().to_string(), cx),
+                                    c => open_external(c, &path),
+                                }
+                                return;
+                            }
+                            if let Some(cmd) = open_with_pref(&ext) {
+                                open_external(&cmd, &path);
+                                return;
+                            }
+                            if DOC_EXTS.contains(&ext.as_str()) {
+                                doc_open_path(view, &path, false, cx);
+                                return;
+                            }
+                            if !CODE_EXTS.contains(&ext.as_str()) {
+                                open_with_pick(view, &path, shared, cx);
+                                return;
+                            }
+                        }
                         load_file(path, view, shared.clone(), cx);
                         view.update_state(&parse_path("studio.tab").unwrap(), Json::from(1), cx);
                     }
@@ -1686,9 +1732,11 @@ fn dispatch(
         "files_reveal" => files_reveal(view, args, cx),
         "files_rename" => files_rename(view, args, shared, cx),
         "files_add" => files_add(view, args, shared, cx),
+        "files_expand" => files_expand(view, args, cx),
         "catalog_add_project" => catalog_add_project(view, args, shared, cx),
         "catalog_add_doc" => catalog_add_doc(view, args, shared, cx),
         "catalog_apply" => catalog_apply(view, shared, cx),
+        "open_with_apply" => open_with_apply(view, shared.clone(), cx),
         "rename_file" => rename_file(view, shared.clone(), cx),
         "close_dialog" => close_dialog(cx),
         "save_document" => save_document(view, shared, cx),
@@ -1742,17 +1790,17 @@ fn dispatch(
         "files_pref_changed" => files_pref_changed(view, cx),
         // Preferences → Highlights rows — scoped `bind` writes the row,
         // these check/sync/persist around it.
-        "hl_validate" => hl_validate(view, args, cx),
-        "hl_commit" => hl_commit(view, args, cx),
-        "hl_changed" => hl_changed(view, cx),
-        "hl_add" => hl_add(view, cx),
-        "hl_remove" => hl_remove(view, args, cx),
-        "hl_reset" => hl_reset(view, cx),
+        "fa_validate" => fa_validate(view, args, cx),
+        "fa_commit" => fa_commit(view, args, cx),
+        "fa_changed" => fa_changed(view, args, shared.clone(), cx),
+        "fa_add" => fa_add(view, cx),
+        "fa_remove" => fa_remove(view, args, cx),
+        "fa_reset" => fa_reset(view, cx),
         // Docs tab — the tree's doc icon fires `doc`, the Save button
         // `doc_save`.
         "doc_open" => {
             if let Some(path) = args.first().map(PathBuf::from) {
-                doc_open_path(view, &path, cx);
+                doc_open_path(view, &path, false, cx);
             }
         }
         "doc_save" => doc_save(view, cx),
@@ -3158,6 +3206,15 @@ static UPDATE_FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 /// `~/.gpui-forge/update/` — the background download's target dir.
 fn update_dir() -> PathBuf {
     home_dir().join(".gpui-forge/update")
+}
+
+/// The nearest enclosing project — climbs `dir`'s ancestors for a
+/// `forge.toml`, like `forge check`'s cwd lookup. Startup roots the Files
+/// browser at the project, not a bare cwd full of dotfiles.
+fn project_root(dir: &std::path::Path) -> Option<PathBuf> {
+    dir.ancestors()
+        .find(|a| a.join("forge.toml").is_file())
+        .map(|a| a.to_path_buf())
 }
 
 /// The running .app bundle on macOS — `Forge Studio.app` three levels
@@ -5204,6 +5261,14 @@ fn mark_active_app(view: &mut ForgeView, file: &std::path::Path, cx: &mut Contex
 /// `meta:`.
 struct ScannedDoc {
     path: std::path::PathBuf,
+    /// `meta.name` — names the app when this doc is a window.
+    name: Option<String>,
+    /// `meta.dir` — the app's file-browser root when this doc is a window.
+    /// Absent means the doc's own directory.
+    dir: Option<String>,
+    /// `meta.themes` — the app's themes directory when this doc is a
+    /// window. Falls back to the manifest's `[themes] dir`.
+    themes: Option<String>,
     window: Option<String>,
     include: Vec<String>,
     assets: Option<String>,
@@ -5361,6 +5426,18 @@ fn check_doc(
     if let Some(d) = &doc {
         let mut s = shared.borrow_mut();
         s.doc_catalog_files = d.catalogs.iter().map(|c| dir.join(c)).collect();
+        // Watch the `extends:` chain too — editing a target file, or a
+        // catalog a target declares, changes this doc's diagnostics.
+        if d.extends.is_some() {
+            let resolved = gpui_forge_runtime::forge_spec::extends::resolve(d, dir, |p| {
+                std::fs::read_to_string(p).map_err(|e| e.to_string())
+            });
+            s.doc_catalog_files.extend(resolved.chain);
+            for layer in &resolved.layers {
+                s.doc_catalog_files
+                    .extend(layer.catalogs.iter().map(|c| dir.join(c)));
+            }
+        }
     }
     (doc, diagnostics)
 }
@@ -5409,6 +5486,32 @@ fn enrich_catalog_hints(
     }
 }
 
+/// `*.forge.yaml` and `*.catalog.yaml` under `dir` -> (path, mtime). The
+/// watcher's change feed — metadata only, no file reads. Paths canon so
+/// they key the same way `ScannedDoc.path` does.
+fn project_file_mtimes(
+    dir: &std::path::Path,
+) -> std::collections::HashMap<PathBuf, std::time::SystemTime> {
+    let mut budget = 400usize;
+    let filters = vec!["*.forge.yaml".to_owned(), "*.catalog.yaml".to_owned()];
+    let entries = gpui_forge_runtime::render::scan_files(dir, &filters, 8, false, &mut budget);
+    let mut out = std::collections::HashMap::new();
+    let mut stack = entries;
+    while let Some(e) = stack.pop() {
+        if e["dir"].as_bool() == Some(true) {
+            stack.extend(e["children"].as_array().cloned().unwrap_or_default());
+        } else if let Some(p) = e["path"].as_str() {
+            let p = PathBuf::from(p)
+                .canonicalize()
+                .unwrap_or_else(|_| PathBuf::from(p));
+            if let Some(m) = mtime_of(&p) {
+                out.insert(p, m);
+            }
+        }
+    }
+    out
+}
+
 fn scan_docs(dir: &std::path::Path) -> Vec<ScannedDoc> {
     let mut budget = 400usize;
     let filters = vec!["*.forge.yaml".to_owned()];
@@ -5454,6 +5557,9 @@ fn scan_docs(dir: &std::path::Path) -> Vec<ScannedDoc> {
                 .unwrap_or_default();
             ScannedDoc {
                 path: canon(&path),
+                name: meta("name"),
+                dir: meta("dir"),
+                themes: meta("themes"),
                 window: meta("window"),
                 include,
                 assets: meta("assets"),
@@ -5479,8 +5585,16 @@ struct ProjectApp {
     icon: String,
     docs: Vec<std::path::PathBuf>,
     doc_files: Vec<std::path::PathBuf>,
+    /// The Files folder's root — the window doc's `meta.dir` resolved, or
+    /// the doc's own directory when unset.
+    files_root: std::path::PathBuf,
     assets_dir: Option<std::path::PathBuf>,
     assets_linker: Option<std::path::PathBuf>,
+    /// The window doc's `meta.themes`, else the manifest's `[themes] dir`.
+    themes_dir: Option<std::path::PathBuf>,
+    themes_linker: Option<std::path::PathBuf>,
+    /// The window doc's declared `catalogs:` paths, resolved.
+    catalogs: Vec<std::path::PathBuf>,
 }
 
 /// The sidebar's default app glyph per base — a spec icon
@@ -5609,6 +5723,7 @@ fn project_groups(dir: &std::path::Path, src: &str) -> ProjectGroups {
             .map(|d| canon(&dir.join(d)))
             .collect();
     let manifest_assets = manifest_section(src, "assets", "dir");
+    let manifest_themes = manifest_section(src, "themes", "dir");
     let manifest_base = manifest_section(src, "forge", "base");
     let package_icon = manifest_section(src, "package", "icon");
     let make_app = |(ix, name, window): (usize, &String, &std::path::PathBuf)| -> ProjectApp {
@@ -5630,6 +5745,48 @@ fn project_groups(dir: &std::path::Path, src: &str) -> ProjectGroups {
             )
         };
         let assets_dir = assets_dir.filter(|p| p.is_dir());
+        // `meta.themes` on the window doc wins. `[themes] dir` fills the
+        // gap — the same precedence `meta.assets`/`[assets] dir` follows.
+        let meta_themes = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.themes.clone());
+        let (themes_dir, themes_linker) = if let Some(t) = meta_themes {
+            (
+                Some(window.parent().unwrap_or(std::path::Path::new(".")).join(t)),
+                window.clone(),
+            )
+        } else {
+            (
+                manifest_themes.clone().map(|t| dir.join(t)),
+                manifest.clone(),
+            )
+        };
+        let themes_dir = themes_dir.filter(|p| p.is_dir());
+        // The Files folder roots at the window doc's `meta.dir` — absent,
+        // the doc's own directory.
+        let window_parent = window
+            .parent()
+            .unwrap_or(std::path::Path::new("."))
+            .to_path_buf();
+        let files_root = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.dir.clone())
+            .map(|dd| canon(&window_parent.join(dd)))
+            .unwrap_or_else(|| canon(&window_parent));
+        // The window doc's `catalogs:` paths — the app's declared
+        // catalogs. They resolve against the doc's directory.
+        let catalogs = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .map(|d| {
+                d.catalogs
+                    .iter()
+                    .map(|c| canon(&window_parent.join(c)))
+                    .collect()
+            })
+            .unwrap_or_default();
         // Base: the window doc's own `base:`, then `[forge] base`,
         // then the runtime default — `forge package`'s precedence.
         let base = docs
@@ -5662,13 +5819,24 @@ fn project_groups(dir: &std::path::Path, src: &str) -> ProjectGroups {
                     .map(|r| r.display().to_string().replace('\\', "/"))
             })
             .unwrap_or_else(|| base_icon(&base).to_owned());
+        // `meta.name` on the window doc names the app — the same
+        // precedence `meta.title`, `meta.icon` and `meta.assets` follow.
+        let name = docs
+            .iter()
+            .find(|d| d.path == *window)
+            .and_then(|d| d.name.clone())
+            .unwrap_or_else(|| name.clone());
         ProjectApp {
-            name: name.clone(),
+            name,
             icon,
             docs: vec![window.clone()],
             doc_files: md_of.get(window).cloned().unwrap_or_default(),
+            files_root,
             assets_dir: assets_dir.clone(),
             assets_linker: assets_dir.map(|_| assets_linker),
+            themes_dir: themes_dir.clone(),
+            themes_linker: themes_dir.map(|_| themes_linker),
+            catalogs,
         }
     };
     let mut groups: Vec<ProjectApp> = windows
@@ -5756,6 +5924,21 @@ fn rel_of(root: &std::path::Path, p: &std::path::Path) -> String {
 /// `<path> - linked by <declarer>` — the project-view tooltip shape.
 fn link_tip(root: &std::path::Path, name: &str, linker: &std::path::Path) -> String {
     format!("{name} - linked by {}", rel_of(root, linker))
+}
+
+/// A muted placeholder row — "no assets", "no documents". The tooltip
+/// says how to populate the folder. `path` is a synthetic id under
+/// `.forge-studio`, so `open_path` ignores it and the render layer drops
+/// its handlers.
+fn ghost_item(path: std::path::PathBuf, label: &str, tip: &str) -> Json {
+    json!({
+        "name": label,
+        "path": path.display().to_string(),
+        "dir": false,
+        "children": [],
+        "tip": tip,
+        "ghost": true,
+    })
 }
 
 /// File rows nested by their folders under `root` — an app's docs keep
@@ -5864,93 +6047,52 @@ fn project_items(dir: &std::path::Path, src: &str, hidden: bool) -> Vec<Json> {
         folder["icon"] = Json::String("library".to_owned());
         folder
     };
-    let mut out = vec![file_item(
-        &dir.join("forge.toml"),
-        "forge.toml - the project manifest",
-        true,
-    )];
-    if manifest_docs.len() > 1 {
-        out.push(doc_folder(
-            "Project Docs",
-            &manifest_docs,
-            synth(&["docs"]),
-            &base.join("forge.toml"),
-        ));
-    }
-    // Project-level assets: the declared `[assets] dir`, or `<root>/assets`
-    // when that folder exists — the same root the Assets tab resolves.
+    let toml = dir.join("forge.toml");
+    // A resource folder — the directory's scan, or one ghost row naming
+    // how to populate it. Always emitted: an unshown folder is a feature
+    // the user never learns about.
+    let res_folder = |label: &str,
+                      icon: &str,
+                      parts: &[&str],
+                      root: Option<&std::path::Path>,
+                      linker: &std::path::Path,
+                      ghost_label: &str,
+                      ghost_tip: &str|
+     -> Json {
+        let kids = match root {
+            Some(r) => {
+                let scan = scan_assets(r, linker);
+                if scan.is_empty() {
+                    vec![ghost_item(synth(parts), ghost_label, ghost_tip)]
+                } else {
+                    scan
+                }
+            }
+            None => vec![ghost_item(synth(parts), ghost_label, ghost_tip)],
+        };
+        let mut folder = dir_item(label, synth(parts), kids, &link_tip(&base, label, linker));
+        folder["icon"] = Json::String(icon.to_owned());
+        folder
+    };
+    // Project-scope resource roots.
     let manifest_assets_dir = manifest_section(src, "assets", "dir")
         .map(|a| dir.join(a))
         .filter(|d| d.is_dir())
         .or_else(|| dir.join("assets").is_dir().then(|| dir.join("assets")));
-    if let Some(ad) = manifest_assets_dir {
-        let scan = scan_assets(&ad, &base.join("forge.toml"));
-        if !scan.is_empty() {
-            let mut folder = dir_item(
-                "Project Assets",
-                synth(&["assets"]),
-                scan,
-                &link_tip(&base, "assets", &base.join("forge.toml")),
-            );
-            folder["icon"] = Json::String("images".to_owned());
-            out.push(folder);
-        }
-    }
-    for app in &mut apps {
-        let window = app.docs[0].clone();
-        app.docs[1..].sort();
-        let app_linker = links
-            .get(&window)
-            .cloned()
-            .unwrap_or_else(|| base.join("forge.toml"));
-        let mut kids = Vec::new();
-        if app.doc_files.len() > 1 {
-            kids.push(doc_folder(
-                "App Docs",
-                &app.doc_files,
-                synth(&[&app.name, "docs"]),
-                &window,
-            ));
-        }
-        let mut files_folder = dir_item(
-            "App Files",
-            synth(&[&app.name, "files"]),
-            doc_tree(&base, &app.docs, &links, &window),
-            &link_tip(&base, "files", &window),
-        );
-        files_folder["icon"] = Json::String("files".to_owned());
-        kids.push(files_folder);
-        if let (Some(ad), Some(linker)) = (&app.assets_dir, &app.assets_linker) {
-            let scan = scan_assets(ad, linker);
-            if !scan.is_empty() {
-                let mut folder = dir_item(
-                    "App Assets",
-                    synth(&[&app.name, "assets"]),
-                    scan,
-                    &link_tip(&base, "assets", linker),
-                );
-                folder["icon"] = Json::String("images".to_owned());
-                kids.push(folder);
-            }
-        }
-        let mut app_row = dir_item(
-            &format!("App: {}", app.name),
-            synth(&[&app.name]),
-            kids,
-            &link_tip(&base, &app.name, &app_linker),
-        );
-        app_row["icon"] = Json::String(app.icon.clone());
-        // The doc icon opens the window doc's pages, not the synthetic id.
-        app_row["doc"] = Json::String(window.display().to_string());
-        out.push(app_row);
-    }
+    let manifest_themes_dir = manifest_section(src, "themes", "dir")
+        .map(|t| dir.join(t))
+        .filter(|d| d.is_dir());
+    let manifest_icons_dir = manifest_assets_dir
+        .as_ref()
+        .map(|a| a.join("icons"))
+        .filter(|d| d.is_dir());
     // The Catalogs folder — every manifest a doc or the project references,
     // then a Discovered subfolder of `*.catalog.yaml` files nothing claims.
     // Doc entries name their declaring doc in the tooltip. Project entries
     // name the manifest.
     let mut referenced: Vec<(std::path::PathBuf, std::path::PathBuf)> = Vec::new();
     for entry in manifest::manifest_list_section(src, "forge", "catalogs") {
-        referenced.push((canon(&dir.join(&entry)), base.join("forge.toml")));
+        referenced.push((canon(&dir.join(&entry)), toml.clone()));
     }
     for d in &scanned {
         let parent = d.path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -5965,39 +6107,222 @@ fn project_items(dir: &std::path::Path, src: &str, hidden: bool) -> Vec<Json> {
         .map(|(p, _)| canon(&p))
         .filter(|p| !referenced.iter().any(|(r, _)| r == p))
         .collect::<Vec<_>>();
-    if !referenced.is_empty() || !discovered.is_empty() {
-        let mut kids: Vec<Json> = referenced
+    // `forge.toml` heads the view and doubles as the project scope's
+    // folder — its children are the project-level resources. The row
+    // toggles. The trailing doc icon opens the Project tab.
+    let mut toml_kids: Vec<Json> = Vec::new();
+    toml_kids.push(if manifest_docs.is_empty() {
+        dir_item(
+            "Docs",
+            synth(&["docs"]),
+            vec![ghost_item(
+                synth(&["docs", "empty"]),
+                "no documents",
+                "set [forge] docs in forge.toml",
+            )],
+            "[forge] docs pages",
+        )
+    } else {
+        doc_folder("Docs", &manifest_docs, synth(&["docs"]), &toml)
+    });
+    toml_kids.push(res_folder(
+        "Assets",
+        "images",
+        &["assets"],
+        manifest_assets_dir.as_deref(),
+        &toml,
+        "no assets",
+        "set [assets] dir in forge.toml",
+    ));
+    toml_kids.push(res_folder(
+        "Themes",
+        "palette",
+        &["themes"],
+        manifest_themes_dir.as_deref(),
+        &toml,
+        "no themes",
+        "set [themes] dir in forge.toml",
+    ));
+    toml_kids.push(res_folder(
+        "Icons",
+        "star",
+        &["icons"],
+        manifest_icons_dir.as_deref(),
+        &toml,
+        "no icons",
+        "drop SVGs under <assets>/icons/<set>/",
+    ));
+    let mut cat_kids: Vec<Json> = referenced
+        .iter()
+        .map(|(p, linker)| file_item(p, &link_tip(&base, &rel_of(&base, p), linker), false))
+        .collect();
+    if cat_kids.is_empty() && discovered.is_empty() {
+        cat_kids.push(ghost_item(
+            synth(&["catalogs", "empty"]),
+            "no catalogs",
+            "declare catalogs: on a doc or [forge] catalogs in forge.toml",
+        ));
+    }
+    if !discovered.is_empty() {
+        let found: Vec<Json> = discovered
             .iter()
-            .map(|(p, linker)| file_item(p, &link_tip(&base, &rel_of(&base, p), linker), false))
+            .map(|p| {
+                file_item(
+                    p,
+                    &format!("{} - discovered, not referenced", rel_of(&base, p)),
+                    false,
+                )
+            })
             .collect();
-        if !discovered.is_empty() {
-            let found: Vec<Json> = discovered
-                .iter()
-                .map(|p| {
-                    file_item(
-                        p,
-                        &format!("{} - discovered, not referenced", rel_of(&base, p)),
-                        false,
-                    )
-                })
-                .collect();
-            let mut folder = dir_item(
-                "Discovered",
-                synth(&["catalogs", "discovered"]),
-                found,
-                "scanned *.catalog.yaml files nothing references yet — right-click to add",
-            );
-            folder["icon"] = Json::String("search".to_owned());
-            kids.push(folder);
-        }
         let mut folder = dir_item(
-            "Catalogs",
-            synth(&["catalogs"]),
-            kids,
-            "catalog manifests the project and its documents resolve `use:` from",
+            "Discovered",
+            synth(&["catalogs", "discovered"]),
+            found,
+            "scanned *.catalog.yaml files nothing references yet — right-click to add",
         );
-        folder["icon"] = Json::String("library".to_owned());
-        out.push(folder);
+        folder["icon"] = Json::String("search".to_owned());
+        cat_kids.push(folder);
+    }
+    let mut cat_folder = dir_item(
+        "Catalogs",
+        synth(&["catalogs"]),
+        cat_kids,
+        "catalog manifests the project and its documents resolve `use:` from",
+    );
+    cat_folder["icon"] = Json::String("library".to_owned());
+    toml_kids.push(cat_folder);
+    let mut toml_row = dir_item(
+        "forge.toml",
+        toml.clone(),
+        toml_kids,
+        "the project manifest — folders hold the project's resources",
+    );
+    toml_row["icon"] = Json::String("file-cog".to_owned());
+    toml_row["doc"] = Json::String(toml.display().to_string());
+    let mut out = vec![toml_row];
+    for app in &mut apps {
+        let window = app.docs[0].clone();
+        app.docs[1..].sort();
+        let app_linker = links.get(&window).cloned().unwrap_or_else(|| toml.clone());
+        let mut kids = Vec::new();
+        // Documents — the app's *.forge.yaml set: the window doc, then
+        // member/include claims.
+        let mut docs_folder = dir_item(
+            "Documents",
+            synth(&[&app.name, "documents"]),
+            doc_tree(&base, &app.docs, &links, &window),
+            &link_tip(&base, "documents", &window),
+        );
+        docs_folder["icon"] = Json::String("files".to_owned());
+        kids.push(docs_folder);
+        // Files — the mini browser rooted at the window doc's `meta.dir`,
+        // its own directory by default.
+        let mut budget = 400usize;
+        let mut file_scan =
+            gpui_forge_runtime::render::scan_files(&app.files_root, &[], 6, hidden, &mut budget);
+        tip_scan(&base, &window, &mut file_scan);
+        if file_scan.is_empty() {
+            file_scan.push(ghost_item(
+                synth(&[&app.name, "files", "empty"]),
+                "no files",
+                &format!(
+                    "nothing under {} — set meta.dir on the window doc to point elsewhere",
+                    rel_of(&base, &app.files_root)
+                ),
+            ));
+        }
+        let mut files_folder = dir_item(
+            "Files",
+            synth(&[&app.name, "files"]),
+            file_scan,
+            &format!(
+                "files under {} — meta.dir on the window doc",
+                rel_of(&base, &app.files_root)
+            ),
+        );
+        files_folder["icon"] = Json::String("folder-search".to_owned());
+        kids.push(files_folder);
+        // Docs — `meta.docs` pages.
+        kids.push(if app.doc_files.is_empty() {
+            dir_item(
+                "Docs",
+                synth(&[&app.name, "docs"]),
+                vec![ghost_item(
+                    synth(&[&app.name, "docs", "empty"]),
+                    "no documents",
+                    "set meta.docs on the window doc",
+                )],
+                &link_tip(&base, "docs", &window),
+            )
+        } else {
+            doc_folder("Docs", &app.doc_files, synth(&[&app.name, "docs"]), &window)
+        });
+        // Assets — `meta.assets` on the window doc, else `[assets] dir`.
+        kids.push(res_folder(
+            "Assets",
+            "images",
+            &[&app.name, "assets"],
+            app.assets_dir.as_deref(),
+            app.assets_linker.as_deref().unwrap_or(&window),
+            "no assets",
+            "set meta.assets on the window doc (or [assets] dir in forge.toml)",
+        ));
+        // Themes — `meta.themes` on the window doc, else `[themes] dir`.
+        kids.push(res_folder(
+            "Themes",
+            "palette",
+            &[&app.name, "themes"],
+            app.themes_dir.as_deref(),
+            app.themes_linker.as_deref().unwrap_or(&window),
+            "no themes",
+            "set meta.themes on the window doc (or [themes] dir in forge.toml)",
+        ));
+        // Icons — `icons/` under the app's assets root.
+        let app_icons_dir = app
+            .assets_dir
+            .as_ref()
+            .map(|a| a.join("icons"))
+            .filter(|d| d.is_dir());
+        kids.push(res_folder(
+            "Icons",
+            "star",
+            &[&app.name, "icons"],
+            app_icons_dir.as_deref(),
+            app.assets_linker.as_deref().unwrap_or(&window),
+            "no icons",
+            "drop SVGs under <assets>/icons/<set>/",
+        ));
+        // Catalogs — the window doc's `catalogs:` declarations.
+        let app_cat_kids: Vec<Json> = if app.catalogs.is_empty() {
+            vec![ghost_item(
+                synth(&[&app.name, "catalogs", "empty"]),
+                "no catalogs",
+                "declare catalogs: paths on the window doc",
+            )]
+        } else {
+            app.catalogs
+                .iter()
+                .map(|p| file_item(p, &link_tip(&base, &rel_of(&base, p), &window), false))
+                .collect()
+        };
+        let mut app_cat_folder = dir_item(
+            "Catalogs",
+            synth(&[&app.name, "catalogs"]),
+            app_cat_kids,
+            "catalogs the window doc's `use:` resolves from",
+        );
+        app_cat_folder["icon"] = Json::String("library".to_owned());
+        kids.push(app_cat_folder);
+        let mut app_row = dir_item(
+            &format!("App: {}", app.name),
+            synth(&[&app.name]),
+            kids,
+            &link_tip(&base, &app.name, &app_linker),
+        );
+        app_row["icon"] = Json::String(app.icon.clone());
+        // The doc icon opens the window doc's pages, not the synthetic id.
+        app_row["doc"] = Json::String(window.display().to_string());
+        out.push(app_row);
     }
     // Project view opens collapsed — every folder closed until clicked.
     for item in &mut out {
@@ -6077,6 +6402,9 @@ fn load_project(
                 .or_insert_with(|| mtime_of(&p).unwrap_or(std::time::SystemTime::UNIX_EPOCH));
         }
     }
+    // Seed the project-file mtime map — `watch_manifest` polls it so doc
+    // and catalog edits rebuild the project tree between manifest saves.
+    shared.borrow_mut().doc_mtimes = project_file_mtimes(&dir);
     rebuild_catalogs(&shared);
     // The assets root serves `icons/<set>/` iconsets. The project root
     // itself joins the roots so a spec icon (`meta.icon`, `package.icon`)
@@ -6191,6 +6519,24 @@ fn load_project(
 
 /// Reads `path` into the editor, updates recents + the menu, starts the
 /// external-change watcher.
+/// `studio.open_files` — `{src, doc, asset}` path slots for every surface
+/// that holds a file open. `forge.Files` `loaded:` marks each row whose
+/// path sits in a slot. The source file, the doc page and the viewed
+/// asset can all stay lit in the tree at once.
+fn mark_open(
+    view: &mut ForgeView,
+    slot: &str,
+    path: &std::path::Path,
+    cx: &mut Context<ForgeView>,
+) {
+    let mut open = view.state()["studio"]["open_files"].clone();
+    if !open.is_object() {
+        open = json!({});
+    }
+    open[slot] = Json::String(path.display().to_string());
+    view.update_state(&parse_path("studio.open_files").unwrap(), open, cx);
+}
+
 fn load_file(
     path: PathBuf,
     view: &mut ForgeView,
@@ -6220,7 +6566,11 @@ fn load_file(
                 Json::String(path.display().to_string()),
                 cx,
             );
-            view.update_state(&parse_path("studio.tab").unwrap(), Json::from(2), cx);
+            // A forge doc lands on the canvas, anything else on the source
+            // editor — the canvas only renders forge documents.
+            let tab = if name.ends_with(".forge.yaml") { 2 } else { 1 };
+            view.update_state(&parse_path("studio.tab").unwrap(), Json::from(tab), cx);
+            mark_open(view, "src", &path, cx);
         }
         Err(e) => status(view, &format!("cannot read {}: {e}", path.display()), cx),
     }
@@ -6394,32 +6744,82 @@ const HL_STYLE_WORDS: &[&str] = &[
     "black",
 ];
 
-/// `studio.hl_list` — the editable rows `{id, glob, color, bold, error}` behind
-/// the `files_highlights` shorthand. `bind $h.glob` writes rows directly
-/// (scope origins), `hl_validate`/`hl_add`/`hl_remove` mutate the list.
-fn hl_rows(view: &ForgeView) -> Vec<Json> {
-    view.state()["studio"]["hl_list"]
+/// `studio.fa_list` — the editable rows `{id, glob, color, bold, action,
+/// cmd, ow, error}` behind the `files_highlights` shorthand. `action` is
+/// the label the row's Select shows, `cmd` the token the shorthand keeps.
+/// Rows imported from `open_with.<ext>` prefs carry `ow: true`. The next
+/// sync writes them into the shorthand and removes the old key.
+fn fa_rows(view: &ForgeView) -> Vec<Json> {
+    view.state()["studio"]["fa_list"]
         .as_array()
         .cloned()
         .unwrap_or_default()
 }
 
-/// Rebuilds `studio.files_highlights` — `glob = color` joined by `.` —
-/// from the row list. Empty globs drop out. The rest round-trips to the
-/// prefs file verbatim.
-fn hl_sync(view: &mut ForgeView, rows: &[Json], cx: &mut Context<ForgeView>) {
+/// The surfaces an association can point at — the Select's fixed options.
+const FA_ACTIONS: &[(&str, &str)] = &[
+    ("Open in Source View", "source"),
+    ("Open in Doc Editor", "doc"),
+    ("Open in Image Viewer", "image"),
+];
+
+/// The Select's last option is a command, not a state: `fa_changed` opens
+/// the app chooser and restores the row's label instead of storing it.
+const FA_BROWSE: &str = "Open With\u{2026}";
+
+/// A shorthand token is an action when it names a surface or a command —
+/// colors and style words pass it by.
+fn fa_is_action(t: &str) -> bool {
+    matches!(t, "source" | "doc" | "image" | "default" | "openas")
+        || t.starts_with("gio:")
+        || t.starts_with("cmd:")
+}
+
+/// The label a stored command shows in the row's Select and in the
+/// open-with dialog. `cmd:` values keep their arguments readable.
+fn fa_cmd_label(cmd: &str) -> String {
+    FA_ACTIONS
+        .iter()
+        .find(|(_, t)| *t == cmd)
+        .map(|(l, _)| l.to_string())
+        .unwrap_or_else(|| match cmd {
+            "" => String::new(),
+            "default" => "System default".to_owned(),
+            "openas" => "the platform's Open With dialog".to_owned(),
+            c if c.starts_with("gio:") => c[4..]
+                .rsplit('/')
+                .next()
+                .unwrap_or(c)
+                .trim_end_matches(".desktop")
+                .to_owned(),
+            c => c
+                .strip_prefix("cmd:")
+                .unwrap_or(c)
+                .replace("%20", " ")
+                .to_owned(),
+        })
+}
+
+/// Rebuilds `studio.files_highlights` — `glob = color bold action` joined
+/// by `;` — from the row list. Empty globs drop out. The rest round-trips
+/// to the prefs file verbatim. A `*.ext` row carrying an action supersedes
+/// the older `open_with.<ext>` line, which the sync then removes.
+fn fa_sync(view: &mut ForgeView, rows: &[Json], cx: &mut Context<ForgeView>) {
     let spec = rows
         .iter()
         .filter_map(|row| {
             let glob = row["glob"].as_str()?.trim();
             (!glob.is_empty()).then(|| {
-                let color = row["color"].as_str().unwrap_or_default();
-                let bold = if row["bold"].as_bool().unwrap_or(false) {
-                    " bold"
-                } else {
-                    ""
-                };
-                format!("{glob} = {color}{bold}")
+                let mut spec = row["color"].as_str().unwrap_or_default().to_owned();
+                if row["bold"].as_bool().unwrap_or(false) {
+                    spec.push_str(" bold");
+                }
+                let cmd = row["cmd"].as_str().unwrap_or_default();
+                if !cmd.is_empty() {
+                    spec.push(' ');
+                    spec.push_str(cmd);
+                }
+                format!("{glob} = {}", spec.trim())
             })
         })
         .collect::<Vec<_>>()
@@ -6429,18 +6829,32 @@ fn hl_sync(view: &mut ForgeView, rows: &[Json], cx: &mut Context<ForgeView>) {
         Json::String(spec),
         cx,
     );
+    let prefs = load_prefs();
+    for row in rows {
+        let cmd = row["cmd"].as_str().unwrap_or_default();
+        let ext = row["glob"]
+            .as_str()
+            .and_then(|g| g.strip_prefix("*."))
+            .unwrap_or_default();
+        if !cmd.is_empty() && !ext.is_empty() && prefs.get(format!("open_with.{ext}")).is_some() {
+            remove_pref(&format!("open_with.{ext}"));
+        }
+    }
 }
 
-/// Parses `files_highlights` shorthand (`glob = spec` pairs) into `hl_list`
-/// rows. A spec's color is its last non-style word. A style-only spec
-/// falls back to a palette color. Runs when prefs load and before the
-/// dialog takes its `studio` copy.
-fn hl_seed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+/// Parses `files_highlights` shorthand (`glob = spec` pairs) into `fa_list`
+/// rows, then folds in every `open_with.<ext>` key not already covered by
+/// a `*.ext` row. A spec's color is its last word that is neither a style
+/// nor an action. Runs when prefs load and before the dialog takes its
+/// `studio` copy. `fa_cmds` maps every pickable label to its token. The
+/// Select's options are `fa_actions`.
+fn fa_seed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     let spec = view.state()["studio"]["files_highlights"]
         .as_str()
         .unwrap_or_default()
         .to_owned();
     let mut rows = Vec::new();
+    let mut globs = Vec::new();
     for (i, part) in spec.split([';', '\n']).enumerate() {
         let Some((glob, spec)) = part.split_once('=') else {
             continue;
@@ -6449,27 +6863,119 @@ fn hl_seed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
         if glob.is_empty() {
             continue;
         }
-        let color = spec
+        let words: Vec<&str> = spec
             .split(|c: char| c.is_whitespace() || c == ',')
-            .rfind(|w| !w.is_empty() && !HL_STYLE_WORDS.contains(w))
-            .unwrap_or(HL_PALETTE[i % HL_PALETTE.len()])
-            .to_owned();
-        let bold = spec
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .any(|w| matches!(w, "bold" | "semibold" | "black"));
+            .filter(|w| !w.is_empty())
+            .collect();
+        let cmd = words
+            .iter()
+            .find(|w| fa_is_action(w))
+            .map(|s| s.to_string())
+            .unwrap_or_default();
+        let color = words
+            .iter()
+            .rfind(|w| !HL_STYLE_WORDS.contains(*w) && !fa_is_action(w))
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| HL_PALETTE[i % HL_PALETTE.len()].to_owned());
+        let bold = words
+            .iter()
+            .any(|w| matches!(*w, "bold" | "semibold" | "black"));
+        globs.push(glob.to_owned());
         rows.push(json!({
             "id": i.to_string(),
             "glob": glob,
             "color": color,
             "bold": bold,
+            "action": fa_cmd_label(&cmd),
+            "cmd": cmd,
             "error": "",
         }));
     }
-    view.update_state(
-        &parse_path("studio.hl_list").unwrap(),
-        Json::Array(rows),
-        cx,
-    );
+    let mut next = rows
+        .iter()
+        .filter_map(|r| r["id"].as_str()?.parse::<usize>().ok())
+        .max()
+        .map(|m| m + 1)
+        .unwrap_or(0);
+    if let Json::Object(m) = load_prefs() {
+        let mut ow: Vec<(&str, &str)> = m
+            .iter()
+            .filter_map(|(k, v)| {
+                k.strip_prefix("open_with.")
+                    .and_then(|e| v.as_str().map(|c| (e, c)))
+            })
+            .collect();
+        ow.sort();
+        for (ext, cmd) in ow {
+            let glob = format!("*.{ext}");
+            if globs.contains(&glob) {
+                continue;
+            }
+            globs.push(glob.clone());
+            rows.push(json!({
+                "id": next.to_string(),
+                "glob": glob,
+                "color": "",
+                "bold": false,
+                "action": fa_cmd_label(cmd),
+                "cmd": cmd,
+                "error": "",
+            }));
+            next += 1;
+        }
+    }
+    // Options: the three surfaces, then "pick an app", then every label a
+    // row already shows — a Select shows only what its options contain.
+    let mut actions: Vec<String> = FA_ACTIONS.iter().map(|(l, _)| l.to_string()).collect();
+    actions.push(FA_BROWSE.to_owned());
+    for r in &rows {
+        let a = r["action"].as_str().unwrap_or_default();
+        if !a.is_empty() && !actions.iter().any(|x| x == a) {
+            actions.push(a.to_owned());
+        }
+    }
+    let cmds: serde_json::Map<String, Json> = FA_ACTIONS
+        .iter()
+        .map(|(l, c)| (l.to_string(), Json::String(c.to_string())))
+        .chain(rows.iter().filter_map(|r| {
+            let a = r["action"].as_str().unwrap_or_default();
+            let c = r["cmd"].as_str().unwrap_or_default();
+            (!a.is_empty() && !c.is_empty()).then(|| (a.to_owned(), Json::String(c.to_owned())))
+        }))
+        .collect();
+    for (key, val) in [
+        ("studio.fa_list", Json::Array(rows)),
+        (
+            "studio.fa_actions",
+            Json::Array(actions.into_iter().map(Json::String).collect()),
+        ),
+        ("studio.fa_cmds", Json::Object(cmds)),
+    ] {
+        view.update_state(&parse_path(key).unwrap(), val, cx);
+    }
+}
+
+/// The first association in `files_highlights` whose glob matches `name`
+/// and carries an action — the same token the row's Select writes.
+/// `open_path` asks before the built-in routes.
+fn fa_lookup(view: &ForgeView, name: &str) -> Option<String> {
+    let spec = view.state()["studio"]["files_highlights"].as_str()?;
+    for part in spec.split([';', '\n']) {
+        let Some((glob, spec)) = part.split_once('=') else {
+            continue;
+        };
+        let glob = glob.trim();
+        if glob.is_empty() || !gpui_forge_runtime::render::glob_match(glob, name) {
+            continue;
+        }
+        if let Some(cmd) = spec
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .find(|w| !w.is_empty() && fa_is_action(w))
+        {
+            return Some(cmd.to_owned());
+        }
+    }
+    None
 }
 
 /// A glob the highlighter can match — `*`, `?` and literal text. Other
@@ -6490,14 +6996,14 @@ fn valid_glob(glob: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `hl_validate(id)` — a row's glob input wrote its value already. Check
+/// `fa_validate(id)` — a row's glob input wrote its value already. Check
 /// it, flag `error`, resync the shorthand. Persistence waits for submit,
 /// add/remove, or close — not every keystroke.
-fn hl_validate(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
+fn fa_validate(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
     let Some(id) = args.first() else {
         return;
     };
-    let mut rows = hl_rows(view);
+    let mut rows = fa_rows(view);
     if let Some(row) = rows
         .iter_mut()
         .find(|r| r["id"].as_str() == Some(id.as_str()))
@@ -6506,17 +7012,72 @@ fn hl_validate(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView
         row["error"] = Json::String(valid_glob(&glob).err().unwrap_or_default());
     }
     view.update_state(
-        &parse_path("studio.hl_list").unwrap(),
+        &parse_path("studio.fa_list").unwrap(),
         Json::Array(rows.clone()),
         cx,
     );
-    hl_sync(view, &rows, cx);
+    fa_sync(view, &rows, cx);
 }
 
-/// `hl_add` — a new row with a palette color the list isn't using yet,
+/// `fa_commit(id)` — Enter on a glob field — check, resync, persist.
+fn fa_commit(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
+    fa_validate(view, args, cx);
+    save_prefs(view);
+}
+
+/// `fa_changed(id)` — a color pick, the bold box or the action Select
+/// wrote its row already. Resync and persist. "Open With…" is not stored:
+/// the previous label goes back and the app chooser opens for this row.
+fn fa_changed(
+    view: &mut ForgeView,
+    args: &[String],
+    shared: SharedState,
+    cx: &mut Context<ForgeView>,
+) {
+    let Some(id) = args.first() else {
+        return;
+    };
+    let mut rows = fa_rows(view);
+    let Some(ix) = rows
+        .iter()
+        .position(|r| r["id"].as_str() == Some(id.as_str()))
+    else {
+        return;
+    };
+    let action = rows[ix]["action"].as_str().unwrap_or_default().to_owned();
+    if action == FA_BROWSE {
+        let prev = fa_cmd_label(rows[ix]["cmd"].as_str().unwrap_or_default());
+        rows[ix]["action"] = Json::String(prev);
+        view.update_state(
+            &parse_path("studio.fa_list").unwrap(),
+            Json::Array(rows),
+            cx,
+        );
+        fa_browse(view, id, &shared, cx);
+        return;
+    }
+    let cmd = if action.is_empty() {
+        String::new()
+    } else {
+        view.state()["studio"]["fa_cmds"][&action]
+            .as_str()
+            .unwrap_or(&action)
+            .to_owned()
+    };
+    rows[ix]["cmd"] = Json::String(cmd);
+    view.update_state(
+        &parse_path("studio.fa_list").unwrap(),
+        Json::Array(rows.clone()),
+        cx,
+    );
+    fa_sync(view, &rows, cx);
+    save_prefs(view);
+}
+
+/// `fa_add` — a new row with a palette color the list isn't using yet,
 /// wrapping when the list holds all twelve.
-fn hl_add(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
-    let mut rows = hl_rows(view);
+fn fa_add(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    let mut rows = fa_rows(view);
     let used: Vec<&str> = rows.iter().filter_map(|r| r["color"].as_str()).collect();
     let color = HL_PALETTE
         .iter()
@@ -6534,56 +7095,56 @@ fn hl_add(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
         "glob": "*.forge.yaml",
         "color": color,
         "bold": false,
+        "action": "",
+        "cmd": "",
         "error": "",
     }));
     view.update_state(
-        &parse_path("studio.hl_list").unwrap(),
+        &parse_path("studio.fa_list").unwrap(),
         Json::Array(rows.clone()),
         cx,
     );
-    hl_sync(view, &rows, cx);
+    fa_sync(view, &rows, cx);
     save_prefs(view);
 }
 
-/// `hl_reset` — restores the factory highlight list and persists it.
-fn hl_reset(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+/// `fa_remove(id)` — drops the row, resyncs, persists.
+fn fa_remove(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
+    let Some(id) = args.first() else {
+        return;
+    };
+    let rows: Vec<Json> = fa_rows(view)
+        .into_iter()
+        .filter(|r| r["id"].as_str() != Some(id.as_str()))
+        .collect();
+    view.update_state(
+        &parse_path("studio.fa_list").unwrap(),
+        Json::Array(rows.clone()),
+        cx,
+    );
+    fa_sync(view, &rows, cx);
+    save_prefs(view);
+}
+
+/// `fa_reset` — restores the factory list and persists it. `open_with.*`
+/// lines the dialog wrote go with the rest.
+fn fa_reset(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     view.update_state(
         &parse_path("studio.files_highlights").unwrap(),
         Json::String(HL_DEFAULT.to_owned()),
         cx,
     );
-    hl_seed(view, cx);
-    save_prefs(view);
-}
-
-/// `hl_remove(id)` — drops the row, resyncs, persists.
-fn hl_remove(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
-    let Some(id) = args.first() else {
-        return;
-    };
-    let rows: Vec<Json> = hl_rows(view)
-        .into_iter()
-        .filter(|r| r["id"].as_str() != Some(id.as_str()))
-        .collect();
-    view.update_state(
-        &parse_path("studio.hl_list").unwrap(),
-        Json::Array(rows.clone()),
-        cx,
-    );
-    hl_sync(view, &rows, cx);
-    save_prefs(view);
-}
-
-/// `hl_changed` — a color pick wrote its row already. Resync and persist.
-fn hl_changed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
-    let rows = hl_rows(view);
-    hl_sync(view, &rows, cx);
-    save_prefs(view);
-}
-
-/// `hl_commit(id)` — Enter on a glob field — check, resync, persist.
-fn hl_commit(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
-    hl_validate(view, args, cx);
+    if let Json::Object(m) = load_prefs() {
+        for key in m
+            .keys()
+            .filter(|k| k.starts_with("open_with."))
+            .cloned()
+            .collect::<Vec<_>>()
+        {
+            remove_pref(&key);
+        }
+    }
+    fa_seed(view, cx);
     save_prefs(view);
 }
 
@@ -6640,9 +7201,43 @@ fn doc_list_for(path: &std::path::Path) -> Vec<std::path::PathBuf> {
 /// The Docs tab loader — an `.md` opens directly, a forge file or the
 /// manifest resolves its first associated page. No page yet means an
 /// unsaved buffer that `doc_save` creates and associates.
-fn doc_open_path(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<ForgeView>) {
-    let is_md = path.extension().is_some_and(|e| e == "md");
-    let (file, text) = if is_md {
+/// `force_text` is the open-with dialog's "Studio — open as text" pick —
+/// the file loads verbatim whatever its extension. The normal route keeps
+/// the forge-doc association (a `.forge.yaml` resolves `meta.docs` instead).
+fn doc_open_path(
+    view: &mut ForgeView,
+    path: &std::path::Path,
+    force_text: bool,
+    cx: &mut Context<ForgeView>,
+) {
+    // The tree highlights the open doc too — a `.md` row stays lit while
+    // the Docs tab shows it.
+    view.update_state(
+        &parse_path("studio.file_selected").unwrap(),
+        Json::String(path.display().to_string()),
+        cx,
+    );
+    mark_open(view, "doc", path, cx);
+    // The manifest's doc icon opens the Project tab — same route the
+    // `forge.toml` file row takes through `open_path`.
+    if path.file_name().is_some_and(|n| n == "forge.toml") {
+        let src = std::fs::read_to_string(path).unwrap_or_default();
+        view.update_state(
+            &parse_path("studio.toml_source").unwrap(),
+            Json::String(src),
+            cx,
+        );
+        view.update_state(&parse_path("studio.tab").unwrap(), Json::from(8), cx);
+        return;
+    }
+    // `.md` pages and plain-text docs open straight. Anything else (a
+    // `.forge.yaml`) resolves its `meta.docs` pages instead.
+    let is_text = force_text
+        || path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| DOC_EXTS.contains(&e.to_lowercase().as_str()));
+    let (file, text) = if is_text {
         (
             path.display().to_string(),
             std::fs::read_to_string(path).unwrap_or_default(),
@@ -6672,7 +7267,7 @@ fn doc_open_path(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<
     );
     view.update_state(
         &parse_path("studio.doc_source").unwrap(),
-        Json::String(if is_md {
+        Json::String(if is_text {
             String::new()
         } else {
             path.display().to_string()
@@ -7108,6 +7703,47 @@ fn watch_manifest(toml: PathBuf, shared: SharedState, cx: &mut Context<ForgeView
                     }
                 }
             }
+            // The whole project file set polls too — a doc's `meta` or
+            // `catalogs:` edits move the tree rows, and a new
+            // `*.catalog.yaml` joins the discovered set.
+            let dir = toml.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+            let scan = project_file_mtimes(&dir);
+            let (docs_changed, cats_moved) = {
+                let mut s = shared.borrow_mut();
+                let mut changed = false;
+                let mut cats = false;
+                for (p, m) in &scan {
+                    match s.doc_mtimes.get(p) {
+                        Some(old) if *old == *m => {}
+                        _ => {
+                            changed = true;
+                            if p.to_string_lossy().ends_with(".catalog.yaml") {
+                                cats = true;
+                            }
+                        }
+                    }
+                }
+                if s.doc_mtimes.keys().any(|p| !scan.contains_key(p)) {
+                    changed = true;
+                }
+                if changed {
+                    s.doc_mtimes = scan;
+                }
+                (changed, cats)
+            };
+            if docs_changed {
+                let shared = shared.clone();
+                let dir = dir.clone();
+                view.update(cx, move |view, cx| {
+                    if cats_moved {
+                        let mut s = shared.borrow_mut();
+                        s.discovered_catalogs = scan_catalogs(&dir);
+                        s.discovered_scanned = true;
+                    }
+                    emit_project_items(view, &dir, cx);
+                })
+                .ok();
+            }
             if new.is_none() || (new == mtime && cat_changed.is_empty()) {
                 continue;
             }
@@ -7157,13 +7793,27 @@ fn load_source(
     // Trust belongs to the source, not the parse — record it even when the
     // doc fails to load, or `reload` installs the fix under a stale flag.
     shared.borrow_mut().doc_trusted = trusted;
-    let (doc, diagnostics) = check_doc(
-        src,
-        &doc_base(src, BASE_ID),
-        &dir.map(|d| d.to_path_buf()).unwrap_or_default(),
-        shared,
-    );
+    // Only a `.forge.yaml` gets the forge check — the source editor doubles
+    // as the code editor for every other text file the project tree opens.
+    // A `.rs` or `.toml` does not want forge diagnostics.
+    let (doc, diagnostics) = if name.ends_with(".forge.yaml") {
+        check_doc(
+            src,
+            &doc_base(src, BASE_ID),
+            &dir.map(|d| d.to_path_buf()).unwrap_or_default(),
+            shared,
+        )
+    } else {
+        (None, Vec::new())
+    };
     let mut state = view.state().clone();
+    // The source editor's grammar follows the open file's extension —
+    // `Editor#source` binds `language:` to this state key.
+    set_path(
+        &mut state,
+        &parse_path("studio.editor_lang").unwrap(),
+        Json::String(editor_language(name).to_owned()),
+    );
     set_path(
         &mut state,
         &parse_path("editor.source").unwrap(),
@@ -7173,6 +7823,13 @@ fn load_source(
         &mut state,
         &parse_path("studio.file").unwrap(),
         Json::String(name.to_owned()),
+    );
+    // The Canvas tab disables itself while a non-forge file is open — it
+    // has nothing to render.
+    set_path(
+        &mut state,
+        &parse_path("studio.canvas_disabled").unwrap(),
+        Json::Bool(!name.ends_with(".forge.yaml")),
     );
     set_path(
         &mut state,
@@ -7451,6 +8108,14 @@ fn asset_view(view: &mut ForgeView, path: &str, cx: &mut Context<ForgeView>) {
         Json::String(path.to_owned()),
         cx,
     );
+    // The tree highlights whatever surface has focus — same row the
+    // document editor writes through `load_file`.
+    view.update_state(
+        &parse_path("studio.file_selected").unwrap(),
+        Json::String(path.to_owned()),
+        cx,
+    );
+    mark_open(view, "asset", std::path::Path::new(path), cx);
     view.update_state(
         &parse_path("studio.app_icon").unwrap(),
         Json::String(String::new()),
@@ -7867,6 +8532,457 @@ fn catalog_apply(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<Fo
     } else {
         reload(view, shared, cx);
     }
+    // The doc's `catalogs:` set changed — so did its linked-by row in the
+    // Catalogs folder.
+    let p = doc_path.canonicalize().unwrap_or_else(|_| doc_path.clone());
+    if let Some(m) = mtime_of(&p) {
+        shared.borrow_mut().doc_mtimes.insert(p, m);
+    }
+    if let Some(dir) = shared.borrow().project_dir.clone() {
+        emit_project_items(view, &dir, cx);
+    }
+}
+
+/// File name → the `Editor` component's `language:` — a tree-sitter grammar
+/// name. Anything unmapped gets `plaintext` — no highlighting, no guesses.
+fn editor_language(name: &str) -> &'static str {
+    if name.ends_with(".forge.yaml") {
+        return "yaml";
+    }
+    match name.rsplit('.').next().unwrap_or_default() {
+        "rs" => "rust",
+        "py" | "pyi" => "python",
+        "js" | "jsx" | "mjs" | "cjs" => "javascript",
+        "ts" => "typescript",
+        "tsx" => "tsx",
+        "go" => "go",
+        "c" | "h" => "c",
+        "cc" | "cpp" | "cxx" | "hpp" | "hh" => "cpp",
+        "cs" => "c-sharp",
+        "java" => "java",
+        "kt" | "kts" => "kotlin",
+        "rb" => "ruby",
+        "php" => "php",
+        "swift" => "swift",
+        "scala" => "scala",
+        "dart" => "dart",
+        "lua" => "lua",
+        "sh" | "bash" | "zsh" => "bash",
+        "toml" => "toml",
+        "yaml" | "yml" => "yaml",
+        "json" | "jsonc" => "json",
+        "xml" => "xml",
+        "html" | "htm" => "html",
+        "css" => "css",
+        "scss" | "less" => "scss",
+        "sql" => "sql",
+        "md" | "markdown" => "markdown",
+        "graphql" => "graphql",
+        "proto" => "proto",
+        "diff" | "patch" => "diff",
+        _ => "plaintext",
+    }
+}
+
+/// Extensions the built-in editors own: `CODE_EXTS` loads into the source
+/// editor, `DOC_EXTS` into the Docs tab. Media (`ASSET_GLOBS`), `forge.toml`,
+/// theme `.json` and `.forge.yaml` route before this table is ever read.
+const CODE_EXTS: &[&str] = &[
+    "rs", "py", "js", "jsx", "ts", "tsx", "mjs", "cjs", "go", "c", "cc", "cpp", "cxx", "h", "hpp",
+    "cs", "java", "kt", "kts", "scala", "rb", "php", "swift", "m", "mm", "dart", "lua", "vim",
+    "sh", "bash", "zsh", "fish", "ps1", "toml", "yaml", "yml", "jsonc", "xml", "html", "css",
+    "scss", "less", "sql", "graphql", "proto", "ini", "cfg", "conf", "env", "lock", "diff",
+    "patch",
+];
+const DOC_EXTS: &[&str] = &["md", "markdown", "txt", "rst", "adoc", "text", "log"];
+
+/// The user's `open_with.<ext>` association from `~/.gpui-forge/settings.toml`
+/// — beats every built-in route in `open_path`.
+fn open_with_pref(ext: &str) -> Option<String> {
+    if ext.is_empty() {
+        return None;
+    }
+    load_prefs()
+        .get(format!("open_with.{ext}"))
+        .and_then(|j| j.as_str())
+        .map(str::to_owned)
+}
+
+/// Removes a `key = …` line from `~/.gpui-forge/settings.toml` — the
+/// removal half of `write_pref`.
+fn remove_pref(key: &str) {
+    let Some(f) = prefs_file() else {
+        return;
+    };
+    let mut lines: Vec<String> = std::fs::read_to_string(&f)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let prefix = format!("{key} =");
+    let before = lines.len();
+    lines.retain(|l| !l.trim_start().starts_with(&prefix));
+    if lines.len() != before {
+        std::fs::write(&f, format!("{}\n", lines.join("\n"))).ok();
+    }
+}
+
+/// The extension→mime lookup `gio mime` needs — `/etc/mime.types` maps
+/// suffixes without touching the file's contents, so it works for a type
+/// no real file exists for.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn mime_for_ext(ext: &str) -> Option<String> {
+    let text = std::fs::read_to_string("/etc/mime.types").ok()?;
+    text.lines().find_map(|l| {
+        let l = l.trim();
+        if l.is_empty() || l.starts_with('#') {
+            return None;
+        }
+        let mut parts = l.split_whitespace();
+        let mime = parts.next()?;
+        parts.any(|e| e == ext).then(|| mime.to_owned())
+    })
+}
+
+/// `gio mime <type>`'s registered `*.desktop` ids → `(label, cmd)` rows —
+/// the enumeration half of `open_with_candidates`.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn gio_candidates(mime: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    if let Ok(o) = std::process::Command::new("gio")
+        .args(["mime", mime])
+        .output()
+    {
+        for line in String::from_utf8_lossy(&o.stdout).lines() {
+            let id = line.trim();
+            if !id.ends_with(".desktop") {
+                continue;
+            }
+            if let Some(file) = desktop_file(id) {
+                out.push((
+                    id.trim_end_matches(".desktop").to_owned(),
+                    format!("gio:{}", file.display()),
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// Writes one `key = "value"` line to `~/.gpui-forge/settings.toml`,
+/// replacing any earlier line for the key. `load_prefs` reads it back.
+fn write_pref(key: &str, val: &str) {
+    let Some(f) = prefs_file() else {
+        return;
+    };
+    let mut lines: Vec<String> = std::fs::read_to_string(&f)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let prefix = format!("{key} =");
+    lines.retain(|l| !l.trim_start().starts_with(&prefix));
+    lines.push(format!("{key} = \"{}\"", val.replace('"', "\\\"")));
+    if let Some(p) = f.parent() {
+        std::fs::create_dir_all(p).ok();
+    }
+    std::fs::write(&f, format!("{}\n", lines.join("\n"))).ok();
+}
+
+/// The platform's default handler — `xdg-open`, `open`, `start`.
+fn open_default(path: &std::path::Path) {
+    #[cfg(target_os = "windows")]
+    let (prog, args) = (
+        "cmd",
+        vec![
+            "/c".to_owned(),
+            "start".to_owned(),
+            "".to_owned(),
+            path.display().to_string(),
+        ],
+    );
+    #[cfg(target_os = "macos")]
+    let (prog, args) = ("open", vec![path.display().to_string()]);
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let (prog, args) = ("xdg-open", vec![path.display().to_string()]);
+    std::process::Command::new(prog).args(&args).spawn().ok();
+}
+
+/// A `.desktop` id → its file under the usual applications dirs — `gio
+/// launch` wants the file, not the id.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn desktop_file(id: &str) -> Option<PathBuf> {
+    let home = home_dir();
+    let dirs = [
+        "/usr/share/applications".to_owned(),
+        "/usr/local/share/applications".to_owned(),
+        home.join(".local/share/applications").display().to_string(),
+        "/var/lib/flatpak/exports/share/applications".to_owned(),
+        "/var/lib/snapd/desktop/applications".to_owned(),
+    ];
+    dirs.iter()
+        .map(|d| std::path::Path::new(d).join(id))
+        .find(|p| p.is_file())
+}
+
+/// Apps that can open `path` — `(label, cmd)` rows for the open-with
+/// dialog. `cmd` is a tagged string: `internal`, `default`, `gio:<file>`,
+/// `openas`, `cmd:<text>`. Linux enumerates `gio mime`'s registered
+/// applications. Windows offers its own Open With dialog. macOS and
+/// everything else get the default plus the custom-command field.
+fn open_with_candidates(path: &std::path::Path) -> Vec<(String, String)> {
+    let mut out = vec![
+        (
+            "Studio — open as text (Docs tab)".to_owned(),
+            "internal:doc".to_owned(),
+        ),
+        (
+            "Studio — open as source code".to_owned(),
+            "internal:code".to_owned(),
+        ),
+        ("System default".to_owned(), "default".to_owned()),
+    ];
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let mime = std::process::Command::new("file")
+            .args(["--mime-type", "-b"])
+            .arg(path)
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+            .filter(|m| !m.is_empty());
+        if let Some(mime) = mime {
+            out.extend(gio_candidates(&mime));
+        }
+    }
+    #[cfg(target_os = "windows")]
+    out.push(("Choose an application…".to_owned(), "openas".to_owned()));
+    let _ = path;
+    out
+}
+
+/// Spawns `cmd` on `path` — the tagged strings `open_with_candidates`
+/// produces plus `cmd:<text>` for the dialog's custom field.
+fn open_external(cmd: &str, path: &std::path::Path) {
+    match cmd {
+        "default" => open_default(path),
+        "openas" => {
+            #[cfg(target_os = "windows")]
+            std::process::Command::new("rundll32")
+                .args(["shell32.dll,OpenAs_RunDLL", &path.display().to_string()])
+                .spawn()
+                .ok();
+        }
+        c if c.starts_with("gio:") => {
+            std::process::Command::new("gio")
+                .args(["launch", &c[4..], &path.display().to_string()])
+                .spawn()
+                .ok();
+        }
+        c if c.starts_with("open -a ") => {
+            std::process::Command::new("open")
+                .args(["-a", &c[8..], &path.display().to_string()])
+                .spawn()
+                .ok();
+        }
+        c => {
+            let c = c.strip_prefix("cmd:").unwrap_or(c);
+            let mut parts = c.split_whitespace();
+            if let Some(prog) = parts.next() {
+                std::process::Command::new(prog)
+                    .args(parts)
+                    .arg(path)
+                    .spawn()
+                    .ok();
+            }
+        }
+    }
+}
+
+/// An extension no built-in or association claims — seed the open-with
+/// dialog's rows and state, then show it.
+fn open_with_pick(
+    view: &mut ForgeView,
+    path: &std::path::Path,
+    shared: &SharedState,
+    cx: &mut Context<ForgeView>,
+) {
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let rows: Vec<Json> = open_with_candidates(path)
+        .into_iter()
+        .map(|(label, cmd)| json!({"label": label, "cmd": cmd}))
+        .collect();
+    for (key, val) in [
+        (
+            "studio.open_with_file",
+            Json::String(path.display().to_string()),
+        ),
+        ("studio.open_with_ext", Json::String(ext)),
+        ("studio.open_with_rows", Json::Array(rows)),
+        ("studio.open_with_sel", Json::from(0)),
+        ("studio.open_with_cmd", Json::String(String::new())),
+        ("studio.open_with_remember", Json::Bool(false)),
+        ("studio.open_with_mode", Json::String("file".to_owned())),
+    ] {
+        view.update_state(&parse_path(key).unwrap(), val, cx);
+    }
+    open_dialog(view, &["open-with".to_owned()], shared, cx);
+}
+
+/// `fa_changed` sends "Open With\u{2026}" picks here — the app chooser
+/// re-seeded for the row's glob. `studio.fa_row` holds the row id until
+/// `open_with_apply` mode `assoc` writes the pick back.
+fn fa_browse(view: &mut ForgeView, id: &str, shared: &SharedState, cx: &mut Context<ForgeView>) {
+    let glob = fa_rows(view)
+        .iter()
+        .find(|r| r["id"].as_str() == Some(id))
+        .and_then(|r| r["glob"].as_str())
+        .unwrap_or_default()
+        .to_owned();
+    let ext = glob.strip_prefix("*.").unwrap_or_default().to_owned();
+    let mut rows = vec![
+        json!({"label": "Studio — open as source code", "cmd": "source"}),
+        json!({"label": "Studio — open as text", "cmd": "doc"}),
+        json!({"label": "Studio — image viewer", "cmd": "image"}),
+        json!({"label": "System default", "cmd": "default"}),
+    ];
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(mime) = mime_for_ext(&ext) {
+        for (label, cmd) in gio_candidates(&mime) {
+            rows.push(json!({"label": label, "cmd": cmd}));
+        }
+    }
+    #[cfg(target_os = "windows")]
+    rows.push(json!({"label": "Choose an application…", "cmd": "openas"}));
+    for (key, val) in [
+        (
+            "studio.open_with_file",
+            Json::String(format!("(pattern: {glob})")),
+        ),
+        ("studio.open_with_ext", Json::String(ext)),
+        ("studio.open_with_rows", Json::Array(rows)),
+        ("studio.open_with_sel", Json::from(0)),
+        ("studio.open_with_cmd", Json::String(String::new())),
+        ("studio.open_with_remember", Json::Bool(false)),
+        ("studio.open_with_mode", Json::String("assoc".to_owned())),
+        ("studio.fa_row", Json::String(id.to_owned())),
+    ] {
+        view.update_state(&parse_path(key).unwrap(), val, cx);
+    }
+    open_dialog(view, &["open-with".to_owned()], shared, cx);
+}
+
+/// `on click: open_with_apply()` — the picked row (or the custom command
+/// field) opens the file. "Always use" writes `open_with.<ext>` to
+/// `~/.gpui-forge/settings.toml`.
+fn open_with_apply(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
+    let (file, ext, cmd, remember, mode) = {
+        let state = view.state();
+        let file = state["studio"]["open_with_file"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        let ext = state["studio"]["open_with_ext"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        let sel = state["studio"]["open_with_sel"].as_u64().unwrap_or(0) as usize;
+        let picked = state["studio"]["open_with_rows"]
+            .as_array()
+            .and_then(|rows| rows.get(sel))
+            .and_then(|r| r["cmd"].as_str())
+            .unwrap_or("default")
+            .to_owned();
+        let custom = state["studio"]["open_with_cmd"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        let cmd = if custom.is_empty() {
+            picked
+        } else {
+            format!("cmd:{custom}")
+        };
+        let remember = state["studio"]["open_with_remember"]
+            .as_bool()
+            .unwrap_or(false);
+        let mode = state["studio"]["open_with_mode"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        (file, ext, cmd, remember, mode)
+    };
+    close_dialog(cx);
+    // `assoc` mode comes from a file-association row's "Open With…" pick:
+    // the command lands in the row and in the shorthand — no file opens.
+    if mode == "assoc" {
+        let row_id = {
+            let state = view.state();
+            state["studio"]["fa_row"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let cmd = match cmd.as_str() {
+            "internal:code" => "source".to_owned(),
+            "internal:doc" => "doc".to_owned(),
+            "internal:image" => "image".to_owned(),
+            c => c.to_owned(),
+        };
+        let label = fa_cmd_label(&cmd);
+        let mut rows = fa_rows(view);
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|r| r["id"].as_str() == Some(row_id.as_str()))
+        {
+            row["action"] = Json::String(label.clone());
+            row["cmd"] = Json::String(cmd.clone());
+        }
+        // The picked app's label joins the Select's options and the
+        // label→token map, so the row shows the name just chosen.
+        let mut actions = view.state()["studio"]["fa_actions"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        if !label.is_empty() && !actions.iter().any(|a| a.as_str() == Some(label.as_str())) {
+            actions.push(Json::String(label.clone()));
+        }
+        let mut cmds = view.state()["studio"]["fa_cmds"].clone();
+        if !cmds.is_object() {
+            cmds = json!({});
+        }
+        cmds[&label] = Json::String(cmd);
+        view.update_state(
+            &parse_path("studio.fa_list").unwrap(),
+            Json::Array(rows.clone()),
+            cx,
+        );
+        view.update_state(
+            &parse_path("studio.fa_actions").unwrap(),
+            Json::Array(actions),
+            cx,
+        );
+        view.update_state(&parse_path("studio.fa_cmds").unwrap(), cmds, cx);
+        fa_sync(view, &rows, cx);
+        save_prefs(view);
+        return;
+    }
+    if file.is_empty() {
+        return;
+    }
+    let path = PathBuf::from(&file);
+    let internal = cmd.starts_with("internal");
+    if remember && !ext.is_empty() && !internal {
+        write_pref(&format!("open_with.{ext}"), &cmd);
+    }
+    match cmd.as_str() {
+        "internal:doc" => doc_open_path(view, &path, true, cx),
+        "internal:code" => load_file(path, view, shared, cx),
+        _ => open_external(&cmd, &path),
+    }
 }
 
 /// `on change: grep_project($studio.project_grep)` — finds the query text
@@ -7994,19 +9110,179 @@ fn emit_project_items(view: &mut ForgeView, dir: &std::path::Path, cx: &mut Cont
     let project = state["studio"]["project"].as_str().unwrap_or_default();
     let browse = state["studio"]["files_mode"].as_str().unwrap_or_default() == "files";
     let canon = |p: &std::path::Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
-    let items =
+    let mut items =
         if !browse && !project.is_empty() && canon(dir) == canon(std::path::Path::new(project)) {
             let src = std::fs::read_to_string(dir.join("forge.toml")).unwrap_or_default();
             project_items(dir, &src, hidden)
         } else {
+            // Browse mode ships one level — folders get children on
+            // expand. Dirs the user already expanded keep their contents
+            // across re-emits (a watcher tick, a file open).
+            let old = state["studio"]["project_items"].clone();
             let mut budget = 400usize;
-            gpui_forge_runtime::render::scan_files(dir, &[], 6, hidden, &mut budget)
+            let mut scan = gpui_forge_runtime::render::scan_files(dir, &[], 1, hidden, &mut budget);
+            if let Json::Array(old_rows) = &old {
+                carry_fetched_dirs(&mut scan, old_rows, hidden);
+            }
+            scan
         };
+    decorate_file_icons(&mut items);
     view.update_state(
         &parse_path("studio.project_items").unwrap(),
         Json::Array(items),
         cx,
     );
+}
+
+/// Stamps `icon` on file rows the name or content marks as forge-related —
+/// catalog, base, document, project and settings shapes. Recurses through
+/// folder `children`. Rows that already carry `icon` keep it.
+fn decorate_file_icons(entries: &mut [Json]) {
+    for e in entries.iter_mut() {
+        if e["dir"].as_bool() == Some(true) {
+            if let Some(kids) = e["children"].as_array_mut() {
+                decorate_file_icons(kids);
+            }
+            continue;
+        }
+        if e.get("icon").is_some() {
+            continue;
+        }
+        let Some(path) = e["path"].as_str() else {
+            continue;
+        };
+        if let Some(icon) = forge_file_icon(std::path::Path::new(path)) {
+            e["icon"] = Json::String(icon.to_owned());
+        }
+    }
+}
+
+/// The forge-flavored icon for a file row — name conventions first, then a
+/// 4 KiB head sniff for yaml and json signatures.
+fn forge_file_icon(path: &std::path::Path) -> Option<&'static str> {
+    let name = path.file_name()?.to_string_lossy().to_lowercase();
+    if name == "forge.toml" {
+        return Some("package");
+    }
+    if name.ends_with(".forge.yaml") {
+        return Some("app-window");
+    }
+    if name.ends_with(".catalog.yaml") {
+        return Some("library");
+    }
+    if name.ends_with(".base.yaml") {
+        return Some("layers");
+    }
+    let head = || -> String {
+        std::fs::read(path).ok().map_or(String::new(), |b| {
+            String::from_utf8_lossy(&b[..b.len().min(4096)]).into_owned()
+        })
+    };
+    if name.ends_with(".yaml") || name.ends_with(".yml") {
+        let src = head();
+        let has = |key: &str| src.lines().any(|l| l.starts_with(key));
+        if has("catalog:") {
+            return Some("library");
+        }
+        if has("base:") && has("id:") {
+            return Some("layers");
+        }
+        if has("forge:") {
+            return Some("app-window");
+        }
+        // An extends-target or shared settings file — forge keys with no
+        // document marker.
+        if has("extends:") || has("use:") || has("libraries:") || has("catalogs:") {
+            return Some("file-cog");
+        }
+        return None;
+    }
+    if name.ends_with(".json") && head().contains("\"themes\"") {
+        return Some("palette");
+    }
+    None
+}
+
+/// Re-scans every dir the old listing populated and merges it into the
+/// fresh one. Expanded folders keep their contents across re-emits
+/// instead of snapping back to a lazy stub.
+fn carry_fetched_dirs(new_items: &mut [Json], old_items: &[Json], hidden: bool) {
+    let mut populated = Vec::new();
+    let mut stack: Vec<&Json> = old_items.iter().collect();
+    while let Some(e) = stack.pop() {
+        if e["dir"].as_bool() != Some(true) {
+            continue;
+        }
+        let kids = e["children"].as_array();
+        if let Some(kids) = kids {
+            stack.extend(kids.iter());
+        }
+        if e["lazy"].as_bool() == Some(true) || kids.is_none_or(|k| k.is_empty()) {
+            continue;
+        }
+        if let Some(path) = e["path"].as_str() {
+            populated.push(path.to_owned());
+        }
+    }
+    // Parents first — a nested dir's merge lands inside children its
+    // parent's scan just delivered.
+    populated.sort_by_key(|p| p.len());
+    for dir in populated {
+        let mut budget = 400usize;
+        let mut children = gpui_forge_runtime::render::scan_files(
+            std::path::Path::new(&dir),
+            &[],
+            1,
+            hidden,
+            &mut budget,
+        );
+        decorate_file_icons(&mut children);
+        merge_lazy_children(new_items, &dir, &children);
+    }
+}
+
+/// Fills a `lazy` folder's children inside an emitted `scan_files` listing
+/// — the `expand` event's host half. Returns true when it finds the row.
+fn merge_lazy_children(items: &mut [Json], dir: &str, children: &[Json]) -> bool {
+    for e in items.iter_mut() {
+        if e["dir"].as_bool() != Some(true) {
+            continue;
+        }
+        if e["path"].as_str() == Some(dir) {
+            e["children"] = Json::Array(children.to_vec());
+            e["lazy"] = Json::Bool(false);
+            return true;
+        }
+        if let Some(kids) = e["children"].as_array_mut()
+            && merge_lazy_children(kids, dir, children)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// `on expand:` — the lazy folder's single-level scan, merged into the
+/// emitted listing under its `path` row.
+fn files_expand(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
+    let Some(raw) = args.first() else {
+        return;
+    };
+    let dir = PathBuf::from(raw.trim_end_matches('/'));
+    if !dir.is_dir() {
+        return;
+    }
+    let hidden = view.state()["studio"]["files_hidden"]
+        .as_bool()
+        .unwrap_or_default();
+    let mut budget = 400usize;
+    let mut children = gpui_forge_runtime::render::scan_files(&dir, &[], 1, hidden, &mut budget);
+    decorate_file_icons(&mut children);
+    let mut items = view.state()["studio"]["project_items"].clone();
+    if let Json::Array(rows) = &mut items {
+        merge_lazy_children(rows, &dir.display().to_string(), &children);
+    }
+    view.update_state(&parse_path("studio.project_items").unwrap(), items, cx);
 }
 
 /// `on change: source_changed()` — re-check the source on every edit and keep the
@@ -8019,7 +9295,18 @@ fn reload(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView
         .unwrap_or(BASE_ID)
         .to_owned();
     let dir = shared.borrow().dir.clone().unwrap_or_default();
-    let (doc, diagnostics) = check_doc(&src, &doc_base(&src, &current_base), &dir, shared);
+    // The open file governs the check — a `.rs` or `.toml` in the source
+    // editor is plain text, not a malformed forge doc. `studio.file` is the
+    // shown name, so unsaved forge docs still check.
+    let is_forge = view.state()["studio"]["file"]
+        .as_str()
+        .unwrap_or_default()
+        .ends_with(".forge.yaml");
+    let (doc, diagnostics) = if is_forge {
+        check_doc(&src, &doc_base(&src, &current_base), &dir, shared)
+    } else {
+        (None, Vec::new())
+    };
     view.update_state(
         &parse_path("studio.diagnostics").unwrap(),
         Json::String(problems(&diagnostics)),
@@ -8059,6 +9346,12 @@ fn reload(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView
 }
 
 fn save_document(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView>) {
+    // Ctrl+S follows the visible surface: the Docs tab writes its markdown
+    // page through `doc_save`, everything else the source file.
+    if view.state()["studio"]["tab"].as_u64() == Some(7) {
+        doc_save(view, cx);
+        return;
+    }
     let Some(path) = shared.borrow().file.clone() else {
         save_as(shared.clone(), cx);
         return;
@@ -8067,6 +9360,15 @@ fn save_document(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<Fo
         Ok(()) => {
             view.update_state(&parse_path("studio.dirty").unwrap(), Json::Bool(false), cx);
             status(view, &format!("saved {}", path.display()), cx);
+            // `meta`/`catalogs:`/`include` edits move project tree rows —
+            // refresh now, not at the watcher's next tick.
+            let p = path.canonicalize().unwrap_or_else(|_| path.clone());
+            if let Some(m) = mtime_of(&p) {
+                shared.borrow_mut().doc_mtimes.insert(p, m);
+            }
+            if let Some(dir) = shared.borrow().project_dir.clone() {
+                emit_project_items(view, &dir, cx);
+            }
         }
         Err(e) => status(view, &format!("cannot save {}: {e}", path.display()), cx),
     }
@@ -8750,9 +10052,15 @@ fn problems(diagnostics: &[Diagnostic]) -> String {
     }
     diagnostics
         .iter()
-        .map(|d| match &d.hint {
-            Some(hint) => format!("{}:{}: {} — {hint}", d.pos.line, d.pos.col, d.message),
-            None => format!("{}:{}: {}", d.pos.line, d.pos.col, d.message),
+        .map(|d| {
+            let sev = match d.severity {
+                gpui_forge_runtime::forge_spec::diagnostic::Severity::Info => "info: ",
+                _ => "",
+            };
+            match &d.hint {
+                Some(hint) => format!("{}:{}: {sev}{} — {hint}", d.pos.line, d.pos.col, d.message),
+                None => format!("{}:{}: {sev}{}", d.pos.line, d.pos.col, d.message),
+            }
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -8767,12 +10075,18 @@ fn problem_count(diagnostics: &[Diagnostic]) -> String {
 }
 
 /// `studio.problem_variant` — the Diagnostics panel renders an `Alert` bound
-/// to this: `Success` (green) clean, `Error` (red) with any diagnostic.
+/// to this: `Error` with any error diagnostic, `Info` when only advisories
+/// remain, `Success` clean.
 fn problem_variant(diagnostics: &[Diagnostic]) -> String {
-    if diagnostics.is_empty() {
+    if diagnostics
+        .iter()
+        .any(|d| d.severity == gpui_forge_runtime::forge_spec::diagnostic::Severity::Error)
+    {
+        "Error".into()
+    } else if diagnostics.is_empty() {
         "Success".into()
     } else {
-        "Error".into()
+        "Info".into()
     }
 }
 
@@ -9128,7 +10442,14 @@ mod tests {
         .unwrap();
         let src = "[package]\nname = \"demo\"\n\n[forge]\ndocument = \"main.forge.yaml\"\ncatalogs = [\"cats/proj.catalog.yaml\"]\n";
         let items = project_items(&dir, src, false);
-        let cat_folder = items
+        // Project resources nest under the `forge.toml` row now.
+        let toml_row = items
+            .iter()
+            .find(|i| i["name"].as_str() == Some("forge.toml"))
+            .expect("forge.toml row");
+        let cat_folder = toml_row["children"]
+            .as_array()
+            .unwrap()
             .iter()
             .find(|i| i["name"].as_str() == Some("Catalogs"))
             .expect("Catalogs folder");
@@ -9183,6 +10504,117 @@ mod tests {
         assert!(!scan.non_empty);
         assert!(!scan.existing);
         assert!(scan.found.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A depth-1 emit marks folders `lazy` with no children — the
+    /// `expand` event's host half fills them on demand.
+    #[test]
+    fn scan_depth_one_marks_dirs_lazy() {
+        let dir = std::env::temp_dir().join(format!("forge-lazy-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("a.txt"), "x").unwrap();
+        std::fs::write(dir.join("sub/inner.txt"), "y").unwrap();
+        let mut budget = 400usize;
+        let items = gpui_forge_runtime::render::scan_files(&dir, &[], 1, false, &mut budget);
+        let sub = items
+            .iter()
+            .find(|i| i["name"].as_str() == Some("sub"))
+            .expect("sub dir");
+        assert_eq!(sub["lazy"].as_bool(), Some(true));
+        assert_eq!(sub["children"].as_array().unwrap().len(), 0);
+        assert_eq!(sub["expanded"].as_bool(), Some(false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `merge_lazy_children` fills a folder's stub and clears `lazy`.
+    /// `carry_fetched_dirs` re-scans populated folders into a fresh emit
+    /// so a re-emit does not wipe expanded contents.
+    #[test]
+    fn lazy_children_merge_and_carry() {
+        let dir = std::env::temp_dir().join(format!("forge-carry-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub/deep")).unwrap();
+        std::fs::write(dir.join("sub/inner.txt"), "y").unwrap();
+        std::fs::write(dir.join("sub/deep/leaf.txt"), "z").unwrap();
+        let mut budget = 400usize;
+        let mut listing = gpui_forge_runtime::render::scan_files(&dir, &[], 1, false, &mut budget);
+        // The expand handler loads one level of `sub`.
+        let sub_path = dir.join("sub").display().to_string();
+        let mut kids =
+            gpui_forge_runtime::render::scan_files(&dir.join("sub"), &[], 1, false, &mut budget);
+        super::decorate_file_icons(&mut kids);
+        assert!(super::merge_lazy_children(&mut listing, &sub_path, &kids));
+        let sub = listing
+            .iter()
+            .find(|i| i["name"].as_str() == Some("sub"))
+            .unwrap();
+        assert_eq!(sub["lazy"].as_bool(), Some(false));
+        let names: Vec<&str> = sub["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|k| k["name"].as_str())
+            .collect();
+        assert!(
+            names.contains(&"inner.txt") && names.contains(&"deep"),
+            "{names:?}"
+        );
+        // A re-emit ships fresh stubs. Carry restores the populated level.
+        let mut fresh = gpui_forge_runtime::render::scan_files(&dir, &[], 1, false, &mut budget);
+        super::carry_fetched_dirs(&mut fresh, &listing, false);
+        let sub = fresh
+            .iter()
+            .find(|i| i["name"].as_str() == Some("sub"))
+            .unwrap();
+        assert_eq!(sub["lazy"].as_bool(), Some(false));
+        assert!(
+            sub["children"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|k| k["name"].as_str() == Some("inner.txt"))
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Forge-file icons — name conventions first, then a head sniff
+    /// marks a content-detected catalog and a theme-set json.
+    #[test]
+    fn forge_file_icon_names_and_sniffs() {
+        let dir = std::env::temp_dir().join(format!("forge-icon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = |n: &str| {
+            let p = dir.join(n);
+            std::fs::write(&p, "x").unwrap();
+            p
+        };
+        assert_eq!(super::forge_file_icon(&name("forge.toml")), Some("package"));
+        assert_eq!(
+            super::forge_file_icon(&name("app.forge.yaml")),
+            Some("app-window")
+        );
+        assert_eq!(
+            super::forge_file_icon(&name("kit.catalog.yaml")),
+            Some("library")
+        );
+        assert_eq!(
+            super::forge_file_icon(&name("gpui.base.yaml")),
+            Some("layers")
+        );
+        // No conventional suffix — the head sniff decides.
+        let cat = dir.join("manifest.yaml");
+        std::fs::write(&cat, "catalog: \"1.0\"\nlibrary: x\n").unwrap();
+        assert_eq!(super::forge_file_icon(&cat), Some("library"));
+        let settings = dir.join("shared.yaml");
+        std::fs::write(&settings, "use: [widgets]\nmeta:\n").unwrap();
+        assert_eq!(super::forge_file_icon(&settings), Some("file-cog"));
+        let theme = dir.join("tokyo.json");
+        std::fs::write(&theme, "{\"name\": \"t\", \"themes\": []}").unwrap();
+        assert_eq!(super::forge_file_icon(&theme), Some("palette"));
+        // Plain data files keep the extension-table glyph.
+        let plain = dir.join("data.yaml");
+        std::fs::write(&plain, "items: [1]\n").unwrap();
+        assert_eq!(super::forge_file_icon(&plain), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

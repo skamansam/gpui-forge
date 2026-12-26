@@ -26,8 +26,11 @@ The left rail is a file viewer rooted at the open document's folder — the
 last-opened project root, or Studio's launch directory before anything
 loads. It filters out VCS and build noise (`target`, `node_modules`,
 dot-files), and caps the scan's depth and entry count so a huge tree can't
-stall the UI. The panel is resizable. Clicking a file opens it in the
-**Document** tab.
+stall the UI. The panel is resizable. A double-click opens the file on
+the tab that fits its type. Markdown lands on **Docs**, a theme JSON on
+**Theme**, a `*.forge.yaml` on **Canvas**, code on **Document**. A
+matching [file association](studio-themes.md) wins over the built-in
+routes. An unknown type asks through the app chooser.
 
 With a project open the rail shows the project hierarchy, not a raw
 filesystem scan. `forge.toml` sits first — a double-click opens the
@@ -54,6 +57,15 @@ The **project** button flips the rail into **files** mode — a plain
 filesystem listing of the same folder, strays and all. Right-clicking a
 `*.forge.yaml` row there offers **Add to project**, which appends it to
 `[forge] documents` (the primary app's member list) and reloads.
+
+Both modes browse lazily. Folders open collapsed, and expanding one scans
+just that level, so a deep tree never stalls the listing. Forge files
+get their own glyphs — `forge.toml` shows a package, `*.forge.yaml` an
+app window, `*.catalog.yaml` a library, `*.base.yaml` layers. Other yaml
+files get sniffed for a signature (`catalog:`, `base:`, `extends:`) and
+a settings icon. A file open in any surface marks its rows bold with a
+trailing accent dot. A doc open on Docs and a source open on Document
+can both show at once.
 
 The box above the tree searches file *contents* — type text and the rail
 lists `file:line` match rows across the project instead of the tree.

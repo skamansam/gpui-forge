@@ -2,8 +2,8 @@
 
 use forge_spec::base::Base;
 use forge_spec::catalog::{self, Catalog};
-use forge_spec::diagnostic::Pos;
-use forge_spec::{Diagnostic, Document, validate, yaml};
+use forge_spec::diagnostic::{Pos, Severity};
+use forge_spec::{Diagnostic, Document, extends, validate, yaml};
 
 /// The catalogs bundled with this build: the active base's library plus the
 /// Forge runtime library (`forge.` elements such as `forge.Preview`).
@@ -206,10 +206,54 @@ pub fn check_dir(
 ) -> (Option<Document>, Vec<Diagnostic>) {
     match yaml::from_str_with_source_map(src) {
         Ok((doc, map)) => {
-            let mut pool = Vec::with_capacity(doc.catalogs.len() + catalogs.len());
+            // `extends:` — resolve the declared chain and validate the
+            // merged clone. The returned doc stays pristine so writers that
+            // re-serialize it never leak inherited keys into the file.
+            let mut effective = doc.clone();
             let mut diags = Vec::new();
-            for p in &doc.catalogs {
-                let at = map.catalogs.get(p).copied().unwrap_or_else(Pos::start);
+            if doc.extends.is_some() {
+                let at = map.extends.unwrap_or_else(Pos::start);
+                let resolved = extends::resolve(&doc, dir, |p| read(p));
+                if let Some(message) = &resolved.error {
+                    let mut d = Diagnostic::new(at, message.clone());
+                    if let Some(hint) = &resolved.error_hint {
+                        d = d.with_hint(hint.clone());
+                    }
+                    diags.push(d);
+                }
+                // A loop is advisory — the walked layers still merge, each
+                // file contributing its keys once. A `forge.toml` target
+                // is terminal, so a project claiming the doc can never
+                // complete the loop.
+                if let Some(message) = &resolved.cycle {
+                    let mut d = Diagnostic::info(at, message.clone());
+                    if let Some(hint) = &resolved.cycle_hint {
+                        d = d.with_hint(hint.clone());
+                    }
+                    diags.push(d);
+                }
+                let mut added = 0usize;
+                for layer in &resolved.layers {
+                    added += extends::inherit(&mut effective, layer, dir);
+                }
+                if added == 0 && resolved.error.is_none() && resolved.cycle.is_none() {
+                    diags.push(
+                        Diagnostic::info(
+                            at,
+                            "`extends` supplies nothing the doc does not already declare",
+                        )
+                        .with_hint("remove the `extends:` line"),
+                    );
+                }
+            }
+            let mut pool = Vec::with_capacity(effective.catalogs.len() + catalogs.len());
+            for p in &effective.catalogs {
+                let at = map
+                    .catalogs
+                    .get(p)
+                    .or(map.extends.as_ref())
+                    .copied()
+                    .unwrap_or_else(Pos::start);
                 match read(&dir.join(p)) {
                     Err(e) => diags.push(
                         Diagnostic::new(at, format!("cannot read catalog `{p}`")).with_hint(e),
@@ -231,11 +275,27 @@ pub fn check_dir(
                 }
             }
             pool.extend(catalogs.iter().cloned());
-            diags.extend(validate::validate(&doc, base, &pool, Some(&map)));
+            diags.extend(validate::validate(&effective, base, &pool, Some(&map)));
             (Some(doc), diags)
         }
         Err(errors) => (None, errors.0),
     }
+}
+
+/// `check_dir`'s merged-doc half without the validation — for build paths
+/// that need the effective `use:`/`state:`/`meta:` set
+/// (docs/design/extends.md). Chain errors drop: callers that want them
+/// run `check_dir`.
+pub fn resolve_doc(
+    doc: &Document,
+    dir: &std::path::Path,
+    read: impl Fn(&std::path::Path) -> Result<String, String>,
+) -> Document {
+    let mut effective = doc.clone();
+    for layer in &extends::resolve(doc, dir, |p| read(p)).layers {
+        extends::inherit(&mut effective, layer, dir);
+    }
+    effective
 }
 
 /// Loads the catalogs `doc` declares through `catalogs:`, joined against `dir`
@@ -266,6 +326,10 @@ pub fn diagnostics_json(diagnostics: &[Diagnostic]) -> serde_json::Value {
                     "col": d.pos.col,
                     "message": d.message,
                     "hint": d.hint,
+                    "severity": match d.severity {
+                        Severity::Error => "error",
+                        Severity::Info => "info",
+                    },
                 })
             })
             .collect(),

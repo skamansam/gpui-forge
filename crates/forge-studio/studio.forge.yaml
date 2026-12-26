@@ -86,6 +86,23 @@ state:
   studio.pick_dir: string
   studio.pick_rows: list
   studio.pick_sel: number
+  studio.catalog_pick: string
+  studio.catalog_docs: list
+  studio.catalog_sel: number
+  studio.open_with_file: string
+  studio.open_with_ext: string
+  studio.open_with_rows: list
+  studio.open_with_sel: number
+  studio.open_with_cmd: string
+  studio.open_with_remember: bool
+  studio.open_with_mode: string
+  studio.editor_lang: string
+  studio.canvas_disabled: bool
+  studio.open_files: object
+  studio.fa_list: list
+  studio.fa_actions: list
+  studio.fa_cmds: object
+  studio.fa_row: string
   studio.help_root: string
   studio.help_sel: string
   studio.help_text: string
@@ -863,10 +880,9 @@ sourceTab: &sourceTab
       style: {grow: true, min-height: 0, gap: 8px}
       children:
         - Editor#source:
-          language: yaml
+          language: "{$studio.editor_lang}"
           highlighting:
-            languages: [yaml]
-            default: yaml
+            default: "{$studio.editor_lang}"
             show-selection: true
           value: bind $editor.source
           diagnostics: $studio.markers
@@ -1304,6 +1320,205 @@ docsTab: &docsTab
                   format: markdown
                   style: {grow: true, min-height: 0, border: 1px}
 
+# ============================================================================
+# THE PROJECT TAB
+# ============================================================================
+# Only when a forge.toml project is open — edits the manifest itself. The
+# Editor sub-tab is a form over the manifest keys. Source edits the TOML
+# directly. Apply writes the active mode and re-loads the project
+# (document/icons/assets/themes re-derive).
+projectTab: &projectTab
+  if: $studio.project
+  children:
+    - VStack:
+      style: {grow: true, min-height: 0, padding: 12px, gap: 8px}
+      children:
+        - Text: "{$studio.project}/forge.toml"
+          style: {size: sm, color: $theme.muted_foreground}
+        - Tabs#project_mode:
+          variant: Segmented
+          selected: bind $studio.project_mode
+          style: {grow: true, min-height: 0}
+          children:
+            - Tab: Editor
+              children:
+                - Settings:
+                  style: {grow: true, min-height: 0}
+                  children:
+                    - SettingPage: Application
+                      children:
+                        - SettingsGroup: Package
+                          children:
+                            - SettingItem: Name
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_name
+                                  placeholder: package name
+                            - SettingItem: Version
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_version
+                                  placeholder: 0.1.0
+                            - SettingItem: Identifier
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_id
+                                  placeholder: dev.example.app
+                            - SettingItem: Title
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_title
+                                  placeholder: window title
+                            - SettingItem: Icon
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_icon
+                                  placeholder: icon file in assets
+                            - SettingItem: Binary
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_binary
+                                  placeholder: existing workspace binary
+                        - SettingsGroup: Build
+                          children:
+                            - SettingItem: Base
+                              children:
+                                - Select:
+                                  options: $bases
+                                  value: bind $studio.proj_base
+                                  placeholder: gpui-kit
+                            - SettingItem: Entry document
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_document
+                                  placeholder: main.forge.yaml
+                            - SettingItem: Watch for changes
+                              children:
+                                - Switch:
+                                  checked: bind $studio.proj_watch
+                            - SettingItem: Member documents
+                              children:
+                                - VStack:
+                                  style: {gap: 4px}
+                                  children:
+                                    - Text: one document path per line
+                                      style: {size: xs, color: $theme.muted_foreground}
+                                    - Editor#proj_documents:
+                                      value: bind $studio.proj_documents
+                                      style: {height: 96px, border: 1px}
+                            - SettingItem: Documentation pages
+                              children:
+                                - VStack:
+                                  style: {gap: 4px}
+                                  children:
+                                    - Text: one markdown page per line
+                                      style: {size: xs, color: $theme.muted_foreground}
+                                    - Editor#proj_docs:
+                                      value: bind $studio.proj_docs
+                                      style: {height: 96px, border: 1px}
+                        - SettingsGroup: Applications
+                          children:
+                            - SettingItem: Additional apps
+                              children:
+                                - VStack:
+                                  style: {gap: 4px}
+                                  children:
+                                    - Text: "one app per line: name = document.forge.yaml"
+                                      style: {size: xs, color: $theme.muted_foreground}
+                                    - Editor#proj_apps:
+                                      value: bind $studio.proj_apps
+                                      style: {height: 96px, border: 1px}
+                    - SettingPage: Assets
+                      children:
+                        - SettingsGroup: Directories
+                          children:
+                            - SettingItem: Assets dir
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_assets_dir
+                                  placeholder: assets
+                            - SettingItem: Themes dir
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_themes_dir
+                                  placeholder: themes
+                            - SettingItem: Icon set
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_iconset
+                                  placeholder: lucide
+            - Tab: Source
+              children:
+                - Editor#project_toml:
+                  language: toml
+                  value: bind $studio.toml_source
+                  style: {grow: true, min-height: 0, border: 1px}
+        - HStack:
+          style: {justify: end}
+          children:
+            - Button: Apply
+              variant: Primary
+              on click: save_project()
+
+# ============================================================================
+# THE MAIN SIDEBAR
+# ============================================================================
+# The project tree panel — `of:` binds `studio.project_items`, which main.rs
+# emits as the application hierarchy (project view) or a folder scan (files
+# view). Double-click opens through `open_path`.
+mainSidebar: &mainSidebar
+  size: 250
+  min-size: 160
+  # `fixed` keeps the width across window resizes — the flexible
+  # workspace panel absorbs the difference. Its own handle still drags.
+  fixed: true
+  children:
+    - VStack#project:
+      style:
+        grow: true
+        height: full
+        min-height: 0
+        padding: 8px
+        gap: 8px
+      children:
+        - Tabs#files_view:
+          variant: Segmented
+          selected: bind $studio.files_view
+          # project shows declared membership, files browses the
+          # whole folder.
+          on change: files_scope()
+          if: $studio.project
+          children:
+            - Tab: project
+            - Tab: files
+        - Text: "{$studio.project_dir}"
+          style: {size: xs, color: $theme.muted_foreground}
+        - Input#project_grep:
+          value: bind $studio.project_grep
+          placeholder: search file contents…
+          on change: grep_project($studio.project_grep)
+        - forge.Files#files:
+          # `of:` — the host emits the listing. A project root gets
+          # the application hierarchy, anything else a plain scan,
+          # and a content query swaps in `file:line` match rows.
+          of: studio.project_items
+          nonce: $studio.files_nonce
+          search: $studio.files_search
+          icons: $studio.files_icons
+          highlights: $studio.files_highlights
+          loaded: $studio.open_files
+          selected: bind $studio.file_selected
+          # Single click selects/highlights. Double-click (`open`) loads.
+          on open: open_path($studio.file_selected)
+          # A collapsed lazy folder fires `expand` — the host scans one
+          # level and merges the children into the listing.
+          on expand: files_expand($studio.file_selected)
+          # The row's trailing book icon — opens the forge file's
+          # associated markdown page in the Docs tab.
+          on doc: doc_open($studio.file_selected)
+          placeholder: no files in the directory
+          style: {grow: true, min-height: 0, min-width: 0}
+
 
 # ============================================================================
 # THE MAIN BODY
@@ -1320,48 +1535,7 @@ body: &body
         # #148 — project sidebar: the folder of the open document, scanned by
         # main.rs into `studio.files`. Clicking a file opens it.
         - ResizablePanel:
-          size: 250
-          min-size: 160
-          children:
-            - VStack#project:
-              style:
-                grow: true
-                height: full
-                min-height: 0
-                padding: 8px
-                gap: 8px
-              children:
-                - Tabs#files_view:
-                  variant: Segmented
-                  selected: bind $studio.files_view
-                  # project shows declared membership, files browses the
-                  # whole folder.
-                  on change: files_scope()
-                  if: $studio.project
-                  children:
-                    - Tab: project
-                    - Tab: files
-                - Input#project_grep:
-                  value: bind $studio.project_grep
-                  placeholder: search file contents…
-                  on change: grep_project($studio.project_grep)
-                - forge.Files#files:
-                  # `of:` — the host emits the listing. A project root gets
-                  # the application hierarchy, anything else a plain scan,
-                  # and a content query swaps in `file:line` match rows.
-                  of: studio.project_items
-                  nonce: $studio.files_nonce
-                  search: $studio.files_search
-                  icons: $studio.files_icons
-                  highlights: $studio.files_highlights
-                  selected: bind $studio.file_selected
-                  # Single click selects/highlights. Double-click (`open`) loads.
-                  on open: open_path($studio.file_selected)
-                  # The row's trailing book icon — opens the forge file's
-                  # associated markdown page in the Docs tab.
-                  on doc: doc_open($studio.file_selected)
-                  placeholder: no files in the directory
-                  style: {grow: true, min-height: 0, min-width: 0}
+          <<: *mainSidebar
         - ResizablePanel:
           children:
             - HStack#workspace:
@@ -1387,6 +1561,7 @@ body: &body
                       <<: *sourceTab
                     - Tab: Canvas
                       <<: *previewTab
+                      disabled: $studio.canvas_disabled
                     - Tab: State
                       <<: *varsTab
                     - Tab: Theme
@@ -1397,143 +1572,8 @@ body: &body
                       <<: *iconsTab
                     - Tab: Docs
                       <<: *docsTab
-                    # Only when a forge.toml project is open — edits the
-                    # manifest itself. The Editor sub-tab is a form over
-                    # the manifest keys. Source edits the TOML directly.
-                    # Apply writes the active mode and re-loads the project
-                    # (document/icons/assets/themes re-derive).
                     - Tab: Project
-                      if: $studio.project
-                      children:
-                        - VStack:
-                          style: {grow: true, min-height: 0, padding: 12px, gap: 8px}
-                          children:
-                            - Text: "{$studio.project}/forge.toml"
-                              style: {size: sm, color: $theme.muted_foreground}
-                            - Tabs#project_mode:
-                              variant: Segmented
-                              selected: bind $studio.project_mode
-                              style: {grow: true, min-height: 0}
-                              children:
-                                - Tab: Editor
-                                  children:
-                                    - Settings:
-                                      style: {grow: true, min-height: 0}
-                                      children:
-                                        - SettingPage: Application
-                                          children:
-                                            - SettingsGroup: Package
-                                              children:
-                                                - SettingItem: Name
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_name
-                                                      placeholder: package name
-                                                - SettingItem: Version
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_version
-                                                      placeholder: 0.1.0
-                                                - SettingItem: Identifier
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_id
-                                                      placeholder: dev.example.app
-                                                - SettingItem: Title
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_title
-                                                      placeholder: window title
-                                                - SettingItem: Icon
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_icon
-                                                      placeholder: icon file in assets
-                                                - SettingItem: Binary
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_binary
-                                                      placeholder: existing workspace binary
-                                            - SettingsGroup: Build
-                                              children:
-                                                - SettingItem: Base
-                                                  children:
-                                                    - Select:
-                                                      options: $bases
-                                                      value: bind $studio.proj_base
-                                                      placeholder: gpui-kit
-                                                - SettingItem: Entry document
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_document
-                                                      placeholder: main.forge.yaml
-                                                - SettingItem: Watch for changes
-                                                  children:
-                                                    - Switch:
-                                                      checked: bind $studio.proj_watch
-                                                - SettingItem: Member documents
-                                                  children:
-                                                    - VStack:
-                                                      style: {gap: 4px}
-                                                      children:
-                                                        - Text: one document path per line
-                                                          style: {size: xs, color: $theme.muted_foreground}
-                                                        - Editor#proj_documents:
-                                                          value: bind $studio.proj_documents
-                                                          style: {height: 96px, border: 1px}
-                                                - SettingItem: Documentation pages
-                                                  children:
-                                                    - VStack:
-                                                      style: {gap: 4px}
-                                                      children:
-                                                        - Text: one markdown page per line
-                                                          style: {size: xs, color: $theme.muted_foreground}
-                                                        - Editor#proj_docs:
-                                                          value: bind $studio.proj_docs
-                                                          style: {height: 96px, border: 1px}
-                                            - SettingsGroup: Applications
-                                              children:
-                                                - SettingItem: Additional apps
-                                                  children:
-                                                    - VStack:
-                                                      style: {gap: 4px}
-                                                      children:
-                                                        - Text: "one app per line: name = document.forge.yaml"
-                                                          style: {size: xs, color: $theme.muted_foreground}
-                                                        - Editor#proj_apps:
-                                                          value: bind $studio.proj_apps
-                                                          style: {height: 96px, border: 1px}
-                                        - SettingPage: Assets
-                                          children:
-                                            - SettingsGroup: Directories
-                                              children:
-                                                - SettingItem: Assets dir
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_assets_dir
-                                                      placeholder: assets
-                                                - SettingItem: Themes dir
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_themes_dir
-                                                      placeholder: themes
-                                                - SettingItem: Icon set
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_iconset
-                                                      placeholder: lucide
-                                - Tab: Source
-                                  children:
-                                    - Editor#project_toml:
-                                      language: toml
-                                      value: bind $studio.toml_source
-                                      style: {grow: true, min-height: 0, border: 1px}
-                            - HStack:
-                              style: {justify: end}
-                              children:
-                                - Button: Apply
-                                  variant: Primary
-                                  on click: save_project()
+                      <<: *projectTab
 
 
 # ============================================================================
@@ -1594,12 +1634,12 @@ Dialog#preferences:
                       - Switch:
                         checked: bind $studio.files_hidden
                         on change: files_pref_changed()
-                  - SettingItem: Highlights
+                  - SettingItem: File associations
                     children:
                       - VStack:
                         style: {gap: 8px, width: full}
                         children:
-                          - for: $studio.hl_list
+                          - for: $studio.fa_list
                             each: h
                             key: h.id
                             children:
@@ -1609,38 +1649,44 @@ Dialog#preferences:
                                   - HStack:
                                     style: {gap: 8px, align: center}
                                     children:
-                                      - ColorPicker:
-                                        value: bind $h.color
-                                        colors: $studio.hl_palette
-                                        on change: hl_changed()
                                       - Input:
                                         value: bind $h.glob
                                         invalid: $h.error
                                         placeholder: "*.forge.yaml"
                                         style: {grow: true}
-                                        on change: hl_validate($h.id)
-                                        on submit: hl_commit($h.id)
+                                        on change: fa_validate($h.id)
+                                        on submit: fa_commit($h.id)
+                                      - ColorPicker:
+                                        value: bind $h.color
+                                        colors: $studio.hl_palette
+                                        on change: fa_changed($h.id)
                                       - Checkbox:
                                         label: bold
                                         checked: bind $h.bold
-                                        on change: hl_changed()
+                                        on change: fa_changed($h.id)
+                                      - Select:
+                                        options: $studio.fa_actions
+                                        value: bind $h.action
+                                        placeholder: highlight only
+                                        style: {width: 200px}
+                                        on change: fa_changed($h.id)
                                       - Button:
                                         variant: Ghost
                                         icon: x
                                         compact: true
-                                        on click: hl_remove($h.id)
+                                        on click: fa_remove($h.id)
                                   - Text: "{$h.error}"
                                     if: $h.error
                                     style: {size: xs, color: $theme.danger}
                           - HStack:
                             style: {justify: between, width: full}
                             children:
-                              - Button: "+ add highlight"
+                              - Button: "+ add association"
                                 variant: Ghost
-                                on click: hl_add()
+                                on click: fa_add()
                               - Button: reset to defaults
                                 variant: Ghost
-                                on click: hl_reset()
+                                on click: fa_reset()
           - SettingPage: Window
             children:
               - SettingsGroup: Decorations
@@ -1961,6 +2007,47 @@ Dialog#catalog-add:
         - Button: Add
           variant: Primary
           on click: catalog_apply()
+
+# The unhandled-extension picker — `open_with_pick` seeds
+# `studio.open_with_*` when a file's extension claims no built-in or
+# association. Apply spawns the pick. "Always use" writes
+# `open_with.<ext>` to `~/.gpui-forge/settings.toml`.
+Dialog#open-with:
+  style:
+    width: 420px
+    padding: 16px
+    gap: 12px
+    radius: 8px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - Text: Open with…
+      style: {size: lg, weight: semibold}
+    - Text: "{$studio.open_with_file}"
+      style: {size: xs, color: $theme.muted_foreground}
+    - RadioGroup:
+      selected: bind $studio.open_with_sel
+      children:
+        - for: $studio.open_with_rows
+          each: r
+          children:
+            - Radio: "{$r.label}"
+    - Input:
+      value: bind $studio.open_with_cmd
+      placeholder: or a custom command — the file path is appended
+    - Checkbox: "always use this for .{$studio.open_with_ext} files"
+      checked: bind $studio.open_with_remember
+    - HStack:
+      style: {justify: end, gap: 8px}
+      children:
+        - Button: Cancel
+          variant: Ghost
+          on click: close_dialog()
+        - Button: Open
+          variant: Primary
+          on click: open_with_apply()
 
 # The folder open path's multi-doc picker — `open_project_pick` seeds
 # `studio.pick_rows` with {name, doc, path} per `*.forge.yaml` found.

@@ -17,6 +17,7 @@ Document
   schema  : String?                // JSON Schema URL for editors (`$schema`)
   version : SpecVersion            // "1.0"
   base    : BaseId?                // "gpui-kit" | "bezel" | "adabraka" | "gpui-0.2" | "ratatui" | "iced" | …; inherited from forge.toml when absent
+  extends : String?                // a `forge.toml` or settings yaml to inherit from; merge semantics in design/extends.md
   imports : [Import]               // ordered
   meta    : Map<String, String>    // free-form: title, description, author, ...
   state   : OrderedMap<String, String>  // declared state vars: `path -> type`

@@ -44,6 +44,7 @@ const CATEGORY_ORDER: [id: string, title: string, blurb: string][] = [
 	['tutorials', 'Tutorials', 'Learn Forge by building — guided lessons from your first document to a full multi-library app.'],
 	['how-to', 'How-to guides', 'Task-oriented recipes — validate documents in your editor, write adapters, drive Studio.'],
 	['reference', 'Reference', 'The technical specs — document format, style model, catalogs, built-ins, CLI, manifest.'],
+	['cheatsheet', 'Cheat sheets', 'Complete, working example files with every key commented — .forge.yaml, forge.toml and catalog manifests.'],
 	['explanation', 'Explanation', 'Why Forge works the way it does — Studio internals, preview hosts, the web canvas.']
 ];
 
@@ -88,6 +89,7 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'forge-cli',
 		'forge-toml'
 	],
+	cheatsheet: ['myApp.forge.yaml', 'my.project.toml', 'myWidgets.catalog.yaml', 'glossary'],
 	explanation: ['studio', 'studio-preview', 'studio-tui', 'preview', 'web-examples']
 };
 

@@ -231,6 +231,10 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
                 "description": "Forge spec version — quote it: `forge: \"1.0\"`.",
             },
             "base": base_prop,
+            "extends": {
+                "type": "string",
+                "description": "A `forge.toml` or settings yaml this document inherits from — relative to the document's own directory. The doc wins every key it declares (docs/design/extends.md).",
+            },
             "use": {
                 "type": "object",
                 "description": "Import alias → `<library-id> [<version-req>]`.",

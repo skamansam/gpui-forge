@@ -14,7 +14,7 @@ forge-lib-ely = { path = "../forge-lib-ely" }
 forge-hooks = { path = "../forge-hooks" }
 forge-hooks-macros = { path = "../forge-hooks-macros" }
 gpui-forge-runtime = { workspace = true, features = ["base-gpui-kit", "ratatui-embed"] }
-gpui-kit = { workspace = true, features = ["tree-sitter-yaml"] }
+gpui-kit = { workspace = true, features = ["tree-sitter-languages"] }
 jiff = "0.2"
 serde_json = "1"
 toml_edit = "0.22"

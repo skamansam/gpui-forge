@@ -15,9 +15,11 @@ Studio runs `forge check` on every edit:
 - **Problems panel** — below the editor, `Problems` lists every
   diagnostic `check::check` finds (unknown elements, missing props,
   `forge.*` intrinsic errors, base-namespace mismatches). It updates
-  live as you type. When a document previews in an out-of-process host,
-  the host's own diagnostics (validated against *its* base's catalogs)
-  replace Studio's.
+  live as you type. Diagnostics carry a severity — errors and warnings
+  flag real problems, while `info:` lines advise (a dead `extends:`
+  line, a stale hint) and never count as failures. When a document
+  previews in an out-of-process host, the host's own diagnostics
+  (validated against *its* base's catalogs) replace Studio's.
 - **Problem count** — the status bar shows `ok` / `n problems`.
 
 No setup — it's built in.

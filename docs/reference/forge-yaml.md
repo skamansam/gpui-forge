@@ -47,6 +47,7 @@ root:
 | `$schema` | no | Schema URL (also accepted as a `# yaml-language-server: $schema=…` comment) |
 | `forge` | yes | Spec version, as a string (`"1.0"`) — see Versioning below |
 | `base` | no | Base component system (`gpui-kit`, `ratatui`, `bezel`, `adabraka`, `gpui-0.2`, and the scaffolded `iced`). Defaults to the project's `forge.toml` |
+| `extends` | no | A `forge.toml` or settings yaml this document inherits from, relative to the document's directory. The doc wins every key it declares — see [extends](../design/extends.md) |
 | `use` | no | Map of import alias → `"<library-id> [<version-req>]"` |
 | `catalogs` | no | Catalog manifest paths this document resolves `use:` from. Paths are relative to the document's directory. They load ahead of the project's `forge.catalogs` and the bundled catalogs |
 | `meta` | no | Map of string → string (title, description, …). `meta: {watch: "true"}` opts the document into Studio hot reload. Edits on disk re-validate and re-render it, and a parse failure keeps the last-good copy (diagnostics land in the status bar + markers). `meta.title` names the app. The skeleton bakes it into the window title. A remote preview host sets its window title to it when the document loads. Build-level keys: `meta.assets` names the app's asset directory, `meta.include` lists sibling documents the build pulls in, and `meta.window` points a member document at its application's entry document. |

@@ -21,12 +21,21 @@ impl fmt::Display for Pos {
     }
 }
 
+/// How loud a diagnostic is — `Info` is advisory, never a failure.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Severity {
+    #[default]
+    Error,
+    Info,
+}
+
 /// One problem found in a document, with an optional fix hint.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     pub pos: Pos,
     pub message: String,
     pub hint: Option<String>,
+    pub severity: Severity,
 }
 
 impl Diagnostic {
@@ -35,6 +44,17 @@ impl Diagnostic {
             pos,
             message: message.into(),
             hint: None,
+            severity: Severity::Error,
+        }
+    }
+
+    /// Advisory — surfaces in panels and JSON but does not fail a check.
+    pub fn info(pos: Pos, message: impl Into<String>) -> Self {
+        Self {
+            pos,
+            message: message.into(),
+            hint: None,
+            severity: Severity::Info,
         }
     }
 

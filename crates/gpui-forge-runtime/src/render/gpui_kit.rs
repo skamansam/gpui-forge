@@ -3891,11 +3891,31 @@ impl ForgeView {
             .prop(node, "highlights")
             .map(|v| self.highlights(v, cx))
             .unwrap_or_default();
+        // `loaded:` — ids of files open in some surface (a state array of
+        // paths, or an object whose values are paths). Marked rows get a
+        // bold label and a trailing dot so several open files can display
+        // at once where `selected` only paints one.
+        let loaded: std::collections::HashSet<String> = self
+            .prop(node, "loaded")
+            .map(|v| match self.resolve(v) {
+                Json::Object(m) => m
+                    .values()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect(),
+                Json::Array(a) => a
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect(),
+                _ => std::collections::HashSet::new(),
+            })
+            .unwrap_or_default();
         let mut items = Vec::new();
         let mut tips = HashMap::new();
         let mut row_icons = HashMap::new();
         let mut row_imgs = HashMap::new();
         let mut doc_rows = HashMap::new();
+        let mut ghosts = std::collections::HashSet::new();
+        let mut lazy_dirs = std::collections::HashSet::new();
         Self::files_data(
             &entries,
             &mut items,
@@ -3903,6 +3923,8 @@ impl ForgeView {
             &mut row_icons,
             &mut row_imgs,
             &mut doc_rows,
+            &mut ghosts,
+            &mut lazy_dirs,
         );
 
         // Search field + refresh button — the field is a real `InputState`
@@ -3990,7 +4012,7 @@ impl ForgeView {
         } else {
             self.files_tree(
                 node, key, sel, sel_value, show_icons, icon_map, highlights, navigate, items, tips,
-                row_icons, row_imgs, doc_rows, cx,
+                row_icons, row_imgs, doc_rows, ghosts, lazy_dirs, loaded, cx,
             )
         };
         // The `Tree` virtualizes rows off a uniform_list — it needs a
@@ -4035,13 +4057,22 @@ impl ForgeView {
         row_icons: HashMap<String, String>,
         row_imgs: HashMap<String, String>,
         doc_rows: HashMap<String, String>,
+        ghosts: std::collections::HashSet<String>,
+        lazy_dirs: std::collections::HashSet<String>,
+        loaded: std::collections::HashSet<String>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let skey = format!("{key}|{}", bind_salt(node));
         let state = match self.trees.get(&skey) {
             Some(state) => {
                 state.update(cx, |state, cx| {
-                    *state = std::mem::replace(state, TreeState::new(cx)).items(items.clone());
+                    // Carry expansion across the rebuild — a fresh emit (a
+                    // file open, a watcher tick) must not snap every folder
+                    // shut.
+                    let previous = tree_expansion(state);
+                    let mut items = items.clone();
+                    carry_expansion(&mut items, &previous);
+                    *state = std::mem::replace(state, TreeState::new(cx)).items(items);
                 });
                 state.clone()
             }
@@ -4058,10 +4089,20 @@ impl ForgeView {
         let row_icons = std::sync::Arc::new(row_icons);
         let row_imgs = std::sync::Arc::new(row_imgs);
         let doc_rows = std::sync::Arc::new(doc_rows);
+        let ghosts = std::sync::Arc::new(ghosts);
+        let lazy_dirs = std::sync::Arc::new(lazy_dirs);
+        let loaded = std::sync::Arc::new(loaded);
+        let muted = cx.theme().muted_foreground;
+        let accent = cx.theme().accent;
         Tree::new(&state, move |ix, entry, selected, _, _cx| {
             let mut item = ListItem::new(ix);
             let path = entry.item().id.to_string();
             let is_dir = path.ends_with('/');
+            let ghost = ghosts.contains(&path);
+            let loaded = loaded.contains(&path);
+            // A lazy dir with no children yet asks the host for them when
+            // the row expands — single click only, while collapsed.
+            let lazy_row = is_dir && !navigate && !entry.is_expanded() && lazy_dirs.contains(&path);
             let tip = tips.get(&path).cloned();
             let row_icon = row_icons.get(&path).cloned();
             let row_img = row_imgs.get(&path).cloned();
@@ -4085,6 +4126,10 @@ impl ForgeView {
             let dir_node = files_node.clone();
             let dir_sel = sel.clone();
             let dir_path = path.clone();
+            let lazy_weak = weak.clone();
+            let lazy_node = files_node.clone();
+            let lazy_sel = sel.clone();
+            let lazy_path = path.clone();
             let highlight = highlights
                 .iter()
                 .find(|(pattern, _)| glob_match(pattern, entry.item().label.as_str()))
@@ -4110,6 +4155,21 @@ impl ForgeView {
                         Some(c) => d.text_color(c),
                         None => d,
                     }
+                })
+                .child(if is_dir {
+                    // The disclosure chevron — the folder glyph alone does
+                    // not read as expandable. Its click rides the Tree's own
+                    // row toggle.
+                    icon(if entry.is_expanded() {
+                        "chevron-down"
+                    } else {
+                        "chevron-right"
+                    })
+                    .with_size(size("XSmall"))
+                    .into_any_element()
+                } else {
+                    // Leaf spacer aligns file labels with folder labels.
+                    div().w(px(12.)).into_any_element()
                 })
                 .when(show_icons, |d| {
                     // `icon` on the listing entry overrides the glyph — a
@@ -4140,7 +4200,7 @@ impl ForgeView {
                         d.child(glyph.with_size(size("small")))
                     }
                 })
-                .when(!is_dir, |d| {
+                .when(!is_dir && !ghost, |d| {
                     d.on_mouse_down(MouseButton::Left, move |e, _, cx| {
                         let clicks = e.click_count;
                         try_update(&weak, cx, "event", |this, cx| {
@@ -4155,6 +4215,23 @@ impl ForgeView {
                             } else {
                                 this.fire(&files_node, "select", cx);
                             }
+                        })
+                        .ok();
+                    })
+                })
+                // Lazy folder — the host's `on expand:` hook reads the
+                // `selected:` path we write and merges children into the
+                // listing.
+                .when(lazy_row, |d| {
+                    d.on_mouse_down(MouseButton::Left, move |e, _, cx| {
+                        if e.click_count >= 2 {
+                            return;
+                        }
+                        try_update(&lazy_weak, cx, "event", |this, cx| {
+                            if let Some(p) = &lazy_sel {
+                                this.write(p, Json::String(lazy_path.clone()), cx);
+                            }
+                            this.fire(&lazy_node, "expand", cx);
                         })
                         .ok();
                     })
@@ -4190,11 +4267,15 @@ impl ForgeView {
                 // #148 nice-to-haves — right-click file ops. The items call
                 // shell hooks (`files_new`/`files_reveal`/`files_rename`)
                 // with the row's path. A host without those hooks sees no
-                // action (the sink no-ops unknown calls).
+                // action (the sink no-ops unknown calls). Ghosts are
+                // placeholders — no menu.
                 .context_menu({
                     let weak = menu_weak.clone();
                     let raw = entry.item().id.to_string();
                     move |menu, _, _| {
+                        if ghost {
+                            return menu;
+                        }
                         let path = raw.trim_end_matches('/').to_owned();
                         let hook_item = |label: &'static str, hook: &'static str| {
                             let weak = weak.clone();
@@ -4232,8 +4313,21 @@ impl ForgeView {
                         .whitespace_nowrap()
                         .overflow_hidden()
                         .text_ellipsis()
+                        .when(ghost, |d| d.text_color(muted).italic())
+                        .when(loaded, |d| d.font_weight(FontWeight::BOLD))
                         .child(entry.item().label.to_string()),
                 )
+                // `loaded:` rows — open in some editor/view surface — get a
+                // trailing accent dot so every loaded file displays at once.
+                .when(loaded, |d| {
+                    d.child(
+                        div().flex_none().child(
+                            icon("circle-dot")
+                                .with_size(size("small"))
+                                .text_color(accent),
+                        ),
+                    )
+                })
                 // `doc` rows — a forge file or the manifest — get a trailing
                 // doc icon. Its click selects the row and fires `doc`. The
                 // row's own open handler must not run too.
@@ -4266,6 +4360,7 @@ impl ForgeView {
     /// Studio writes to `studio.files`. Directories expand by default and get
     /// the `/` marker the row handler checks. `tip`/`icon` rows feed per-id
     /// maps so the row can attach a tooltip or swap the glyph.
+    #[allow(clippy::too_many_arguments)]
     fn files_data(
         entries: &[Json],
         items: &mut Vec<TreeItem>,
@@ -4273,6 +4368,8 @@ impl ForgeView {
         icons: &mut HashMap<String, String>,
         imgs: &mut HashMap<String, String>,
         doc_rows: &mut HashMap<String, String>,
+        ghosts: &mut std::collections::HashSet<String>,
+        lazy_dirs: &mut std::collections::HashSet<String>,
     ) {
         for e in entries {
             let name = e["name"].as_str().unwrap_or_default();
@@ -4280,6 +4377,16 @@ impl ForgeView {
             let is_dir = e["dir"].as_bool().unwrap_or(false);
             if is_dir {
                 path.push('/');
+            }
+            // `lazy` marks a dir whose children the host gets on expand —
+            // the row then fires the `expand` event.
+            if is_dir && e["lazy"].as_bool().unwrap_or(false) {
+                lazy_dirs.insert(path.clone());
+            }
+            // `ghost` marks a placeholder row — muted, inert, no open or
+            // context handlers. Emitters use it for "no assets" hints.
+            if e["ghost"].as_bool().unwrap_or(false) {
+                ghosts.insert(path.clone());
             }
             if let Some(tip) = e["tip"].as_str() {
                 tips.insert(path.clone(), tip.to_owned());
@@ -4312,7 +4419,9 @@ impl ForgeView {
             let mut data = TreeItem::new(&path, name);
             let mut subs = Vec::new();
             if let Some(children) = e["children"].as_array() {
-                Self::files_data(children, &mut subs, tips, icons, imgs, doc_rows);
+                Self::files_data(
+                    children, &mut subs, tips, icons, imgs, doc_rows, ghosts, lazy_dirs,
+                );
             }
             if !subs.is_empty() {
                 // `expanded` lets an emitter close folders on load. Plain
@@ -4793,10 +4902,11 @@ impl ForgeView {
     }
 
     /// `nodes` flattened to plain elements — `for:`/`if:`/`with:`/`match:`
-    /// blocks resolve to their payload nodes with scope vars baked. Menu
-    /// arms consume `children` directly instead of `expand`, so control
-    /// blocks need this node-level pass first.
-    fn menu_children(&mut self, nodes: &[Node]) -> Vec<Node> {
+    /// blocks resolve to their payload nodes with scope vars baked.
+    /// Elements that consume `children` as typed components (menus,
+    /// RadioGroup, Tabs, …) can't render control blocks themselves, so
+    /// they need this node-level pass first.
+    fn concrete_children(&mut self, nodes: &[Node]) -> Vec<Node> {
         let mut out = Vec::new();
         for node in nodes {
             match &node.control {
@@ -4806,9 +4916,9 @@ impl ForgeView {
                     otherwise,
                 }) => {
                     if self.condition(when, test) {
-                        self.menu_target(node, &mut out);
+                        self.concrete_target(node, &mut out);
                     } else {
-                        out.extend(self.menu_children(otherwise));
+                        out.extend(self.concrete_children(otherwise));
                     }
                 }
                 Some(Control::For {
@@ -4820,7 +4930,7 @@ impl ForgeView {
                 }) => {
                     let items = self.for_items(source);
                     if items.is_empty() {
-                        out.extend(self.menu_children(otherwise));
+                        out.extend(self.concrete_children(otherwise));
                         continue;
                     }
                     for (i, item) in items.into_iter().enumerate() {
@@ -4829,7 +4939,7 @@ impl ForgeView {
                         if let Some(index) = index {
                             self.scopes.push((index.clone(), Json::from(i), None));
                         }
-                        self.menu_target(node, &mut out);
+                        self.concrete_target(node, &mut out);
                         let pop = 1 + usize::from(index.is_some());
                         self.scopes.truncate(self.scopes.len() - pop);
                     }
@@ -4838,7 +4948,7 @@ impl ForgeView {
                     let value = self.resolve(source);
                     let origin = self.source_origin(source);
                     self.scopes.push((name.clone(), value, origin));
-                    self.menu_target(node, &mut out);
+                    self.concrete_target(node, &mut out);
                     self.scopes.pop();
                 }
                 Some(Control::Match {
@@ -4854,7 +4964,7 @@ impl ForgeView {
                         Some(case) => &case.children,
                         None => otherwise,
                     };
-                    out.extend(self.menu_children(kids));
+                    out.extend(self.concrete_children(kids));
                 }
                 None => {
                     let mut node = node.clone();
@@ -4868,9 +4978,9 @@ impl ForgeView {
 
     /// A menu control node's payload — a bare block recurses into
     /// `children`, an element emits once with its control consumed.
-    fn menu_target(&mut self, node: &Node, out: &mut Vec<Node>) {
+    fn concrete_target(&mut self, node: &Node, out: &mut Vec<Node>) {
         if node.is_block() {
-            out.extend(self.menu_children(&node.children));
+            out.extend(self.concrete_children(&node.children));
         } else {
             let mut node = node.clone();
             node.control = None;
@@ -5371,8 +5481,8 @@ impl ForgeView {
             .prop_text(node, "title")
             .or_else(|| self.prop_text(node, "text"))
             .unwrap_or_default();
-        let groups = node
-            .children
+        let groups = self
+            .concrete_children(&node.children)
             .iter()
             .enumerate()
             .map(|(i, c)| self.setting_group(c, &format!("{key}/{i}"), window, cx))
@@ -5392,8 +5502,8 @@ impl ForgeView {
             .prop_text(node, "title")
             .or_else(|| self.prop_text(node, "text"))
             .unwrap_or_default();
-        let items = node
-            .children
+        let items = self
+            .concrete_children(&node.children)
             .iter()
             .enumerate()
             .map(|(i, c)| self.setting_item(c, &format!("{key}/{i}"), window, cx))
@@ -6252,7 +6362,13 @@ impl ForgeView {
         let state = match self.trees.get(&skey) {
             Some(state) => {
                 state.update(cx, |state, cx| {
-                    *state = std::mem::replace(state, TreeState::new(cx)).items(items.clone());
+                    // Carry expansion across the rebuild — a fresh emit (a
+                    // file open, a watcher tick) must not snap every folder
+                    // shut.
+                    let previous = tree_expansion(state);
+                    let mut items = items.clone();
+                    carry_expansion(&mut items, &previous);
+                    *state = std::mem::replace(state, TreeState::new(cx)).items(items);
                 });
                 state.clone()
             }
@@ -6413,8 +6529,8 @@ impl ForgeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> SidebarMenuItem {
-        let kids: Vec<SidebarMenuItem> = node
-            .children
+        let kids: Vec<SidebarMenuItem> = self
+            .concrete_children(&node.children)
             .iter()
             .enumerate()
             .filter(|(_, c)| c.element.name.as_str() == "SidebarMenuItem")
@@ -7408,7 +7524,7 @@ impl ForgeView {
                 if let Some(name) = self.prop_text(node, "icon") {
                     button = button.icon(self.doc_icon(&name, cx));
                 }
-                let flat = self.menu_children(&node.children);
+                let flat = self.concrete_children(&node.children);
                 let items: Vec<(String, Option<String>, bool, bool, Node)> = flat
                     .iter()
                     .map(|c| {
@@ -7720,8 +7836,8 @@ impl ForgeView {
                 let path = self.two_way(node, "selected");
                 let changed = node.clone();
                 let horizontal = self.prop_text(node, "layout").as_deref() == Some("Horizontal");
-                let radios: Vec<Radio> = node
-                    .children
+                let radios: Vec<Radio> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .enumerate()
                     .map(|(i, child)| {
@@ -7835,8 +7951,8 @@ impl ForgeView {
                 let path = self.two_way(node, "selected");
                 let changed = node.clone();
                 let tab_key = key.to_owned();
-                let tabs: Vec<Tab> = node
-                    .children
+                let tab_nodes = self.concrete_children(&node.children);
+                let tabs: Vec<Tab> = tab_nodes
                     .iter()
                     .map(|child| {
                         Tab::new()
@@ -7844,7 +7960,7 @@ impl ForgeView {
                             .disabled(self.prop_bool(child, "disabled"))
                     })
                     .collect();
-                let content = node.children.get(selected).map(|tab| {
+                let content = tab_nodes.get(selected).map(|tab| {
                     let mut out = Vec::with_capacity(tab.children.len());
                     for (i, child) in tab.children.iter().enumerate() {
                         out.extend(self.expand(
@@ -8118,8 +8234,8 @@ impl ForgeView {
             },
             "Settings" => {
                 let id = format!("settings-{key}");
-                let pages = node
-                    .children
+                let pages = self
+                    .concrete_children(&node.children)
                     .iter()
                     .enumerate()
                     .map(|(i, c)| self.setting_page(c, &format!("{key}/{i}"), window, cx))
@@ -8152,8 +8268,8 @@ impl ForgeView {
                 .when(self.prop_bool(node, "secondary"), |s| s.secondary())
                 .into_any_element(),
             "Breadcrumb" => {
-                let items: Vec<BreadcrumbItem> = node
-                    .children
+                let items: Vec<BreadcrumbItem> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .map(|child| {
                         BreadcrumbItem::new(self.prop_text(child, "label").unwrap_or_default())
@@ -8255,8 +8371,8 @@ impl ForgeView {
                 circle.into_any_element()
             }
             "DescriptionList" => {
-                let items: Vec<DescriptionItem> = node
-                    .children
+                let items: Vec<DescriptionItem> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .map(|child| {
                         let mut item = DescriptionItem::new(
@@ -8301,8 +8417,8 @@ impl ForgeView {
             }
             "Avatar" => self.avatar(node, cx).into_any_element(),
             "AvatarGroup" => {
-                let avatars: Vec<Avatar> = node
-                    .children
+                let avatars: Vec<Avatar> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .map(|child| self.avatar(child, cx))
                     .collect();
@@ -8316,8 +8432,8 @@ impl ForgeView {
                     .into_any_element()
             }
             "Stepper" => {
-                let items: Vec<StepperItem> = node
-                    .children
+                let items: Vec<StepperItem> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .map(|child| {
                         let mut item =
@@ -8427,8 +8543,8 @@ impl ForgeView {
                         .map(|v| v as usize)
                         .collect(),
                     _ => {
-                        let seeded: Vec<usize> = node
-                            .children
+                        let seeded: Vec<usize> = self
+                            .concrete_children(&node.children)
                             .iter()
                             .enumerate()
                             .filter(|(_, c)| self.prop_bool(c, "open"))
@@ -8479,8 +8595,8 @@ impl ForgeView {
                     .into_any_element()
             }
             "Form" => {
-                let fields: Vec<Field> = node
-                    .children
+                let fields: Vec<Field> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .enumerate()
                     .map(|(i, child)| self.form_field(child, &format!("{key}/{i}"), window, cx))
@@ -8713,7 +8829,8 @@ impl ForgeView {
                 if let Some(name) = self.prop_text(node, "avatar") {
                     message = message.avatar(self.doc_icon(&name, cx));
                 }
-                for (i, child) in node.children.iter().enumerate() {
+                let slots = self.concrete_children(&node.children);
+                for (i, child) in slots.iter().enumerate() {
                     let kids = self.slot_children(child, &format!("{key}/{i}"), window, cx);
                     match child.element.name.as_str() {
                         "MessageAvatar" => {
@@ -8735,21 +8852,28 @@ impl ForgeView {
             }
             "Table" | "DataTable" => {
                 let mut table = Table::new();
-                for (i, child) in node.children.iter().enumerate() {
+                let sections = self.concrete_children(&node.children);
+                for (i, child) in sections.iter().enumerate() {
                     let key = format!("{key}/{i}");
                     match child.element.name.as_str() {
                         "TableHeader" => {
-                            let heads: Vec<TableHead> =
-                                child.children.iter().map(|h| self.table_head(h)).collect();
+                            let heads: Vec<TableHead> = self
+                                .concrete_children(&child.children)
+                                .iter()
+                                .map(|h| self.table_head(h))
+                                .collect();
                             table = table.child(TableHeader::new().children(heads));
                         }
                         "TableBody" | "TableFooter" => {
-                            let rows: Vec<gpui_kit::component::table::TableRow> = child
-                                .children
+                            let rows: Vec<gpui_kit::component::table::TableRow> = self
+                                .concrete_children(&child.children)
                                 .iter()
                                 .map(|r| {
-                                    let cells: Vec<TableCell> =
-                                        r.children.iter().map(|c| self.table_cell(c)).collect();
+                                    let cells: Vec<TableCell> = self
+                                        .concrete_children(&r.children)
+                                        .iter()
+                                        .map(|c| self.table_cell(c))
+                                        .collect();
                                     gpui_kit::component::table::TableRow::new().children(cells)
                                 })
                                 .collect();
@@ -8849,15 +8973,18 @@ impl ForgeView {
                 area.clone().into_any_element()
             }
             "Resizable" => {
-                let panels: Vec<ResizablePanel> = node
-                    .children
+                let panels: Vec<ResizablePanel> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .enumerate()
                     .map(|(i, child)| {
                         let kids = self.slot_children(child, &format!("{key}/{i}"), window, cx);
                         let mut panel = resizable_panel().children(kids);
                         if let Some(n) = self.prop(child, "size").and_then(|v| self.number(v)) {
-                            panel = panel.size(px(n as f32));
+                            // Sized panels opt out of flex growth — the
+                            // declared width holds while siblings take the
+                            // leftover. Panels without `size:` stay flex.
+                            panel = panel.size(px(n as f32)).flex_none();
                         }
                         let min = self.prop(child, "min-size").and_then(|v| self.number(v));
                         let max = self.prop(child, "max-size").and_then(|v| self.number(v));
@@ -8912,8 +9039,8 @@ impl ForgeView {
                 }
                 // Layout wrappers pass through — docs often group the slots in
                 // a VStack, and a wrapped header/menu is still a header/menu.
-                let mut queue: VecDeque<(&Node, String)> = node
-                    .children
+                let slots = self.concrete_children(&node.children);
+                let mut queue: VecDeque<(&Node, String)> = slots
                     .iter()
                     .enumerate()
                     .map(|(i, child)| (child, format!("{}/{}", key, i)))
@@ -8929,8 +9056,8 @@ impl ForgeView {
                             sidebar = sidebar.footer(v_flex().children(kids));
                         }
                         "SidebarMenu" => {
-                            let items: Vec<SidebarMenuItem> = child
-                                .children
+                            let items: Vec<SidebarMenuItem> = self
+                                .concrete_children(&child.children)
                                 .iter()
                                 .enumerate()
                                 .map(|(j, item)| {
@@ -9000,8 +9127,8 @@ impl ForgeView {
                 // Nodes live in `nodes` by their `TreeItem` id so the paint-time
                 // `render_item` can rebuild rows — it runs several times per row.
                 let mut nodes: HashMap<String, Node> = HashMap::new();
-                let items: Vec<TreeItem> = node
-                    .children
+                let items: Vec<TreeItem> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .enumerate()
                     .map(|(i, child)| self.tree_data(child, &format!("{key}/{i}"), &mut nodes))
@@ -9010,8 +9137,12 @@ impl ForgeView {
                 let state = match self.trees.get(&skey) {
                     Some(state) => {
                         state.update(cx, |state, cx| {
-                            *state =
-                                std::mem::replace(state, TreeState::new(cx)).items(items.clone());
+                            // Carry expansion across the rebuild — same
+                            // rule as `forge.Files`' emit path.
+                            let previous = tree_expansion(state);
+                            let mut items = items.clone();
+                            carry_expansion(&mut items, &previous);
+                            *state = std::mem::replace(state, TreeState::new(cx)).items(items);
                         });
                         state.clone()
                     }
@@ -9303,7 +9434,7 @@ impl ForgeView {
             }
             "ContextMenu" => {
                 let kids = children(self, window, cx);
-                let flat = self.menu_children(&node.children);
+                let flat = self.concrete_children(&node.children);
                 let items: Vec<(String, Option<String>, bool, bool, Node)> = flat
                     .iter()
                     .filter(|c| {
@@ -9546,7 +9677,8 @@ impl ForgeView {
                     item
                 };
                 let mut command = Command::new(&state);
-                for child in &node.children {
+                let items = self.concrete_children(&node.children);
+                for child in &items {
                     match child.element.name.as_str() {
                         "CommandItem" | "MenuItem" => {
                             command = command.item(command_item(self, child));
@@ -9557,8 +9689,7 @@ impl ForgeView {
                                 group = group.label(t);
                             }
                             group = group.items(
-                                child
-                                    .children
+                                self.concrete_children(&child.children)
                                     .iter()
                                     .filter(|c| c.element.name == "CommandItem")
                                     .map(|c| command_item(self, c)),
@@ -9586,8 +9717,8 @@ impl ForgeView {
                     .into_any_element()
             }
             "Questionnaire" => {
-                let items: Vec<QuestionnaireItemDefinition> = node
-                    .children
+                let items: Vec<QuestionnaireItemDefinition> = self
+                    .concrete_children(&node.children)
                     .iter()
                     .filter(|c| c.element.name == "QuestionnaireItem")
                     .enumerate()
@@ -9735,12 +9866,9 @@ impl ForgeView {
                 if let Some(r) = self.prop(node, "resize-hit").and_then(|v| self.number(v)) {
                     b = b.resize_hit_size(px(r as f32));
                 }
-                b.extend(
-                    node.children
-                        .iter()
-                        .enumerate()
-                        .map(|(i, c)| self.render_node(c, &format!("{key}/{i}"), window, cx)),
-                );
+                for (i, c) in node.children.iter().enumerate() {
+                    b.extend(self.expand(c, &format!("{key}/{i}"), window, cx));
+                }
                 b.into_any_element()
             }
             "InputGroup" => {
@@ -9748,7 +9876,8 @@ impl ForgeView {
                 let mut group = InputGroup::new(id.clone())
                     .disabled(self.prop_bool(node, "disabled"))
                     .invalid(self.prop_bool(node, "invalid"));
-                for (i, child) in node.children.iter().enumerate() {
+                let group_kids = self.concrete_children(&node.children);
+                for (i, child) in group_kids.iter().enumerate() {
                     let ckey = format!("{key}/{i}");
                     match child.element.name.as_str() {
                         "Input" | "InputGroupInput" => {
@@ -11181,6 +11310,10 @@ impl ForgeView {
                 "thin" | "light" | "medium" | "normal" | "semibold" | "bold" | "black" => {
                     hl.weight = Some(font_weight(word))
                 }
+                // Action tokens (file associations) are not styles — hosts
+                // route opens on them. The highlighter ignores them.
+                "source" | "doc" | "image" | "default" | "openas" => {}
+                w if w.starts_with("gio:") || w.starts_with("cmd:") => {}
                 _ => hl.color = hl.color.or(self.highlight_color(word, cx)),
             }
         }
@@ -11349,15 +11482,24 @@ pub fn scan_files(
                 return None;
             }
             *budget -= 1;
+            // Depth-1 dirs ship `lazy` — children load when the row
+            // expands (`expand` event), not eagerly scanned. Scanned dirs
+            // start collapsed. `carry_expansion` reopens what the user had
+            // open across emits.
+            let (children, lazy) = if is_dir && depth > 1 {
+                (scan_files(&path, filters, depth - 1, hidden, budget), false)
+            } else if is_dir {
+                (Vec::<Json>::new(), true)
+            } else {
+                (Vec::<Json>::new(), false)
+            };
             Some(serde_json::json!({
                 "name": name,
                 "path": path.display().to_string(),
                 "dir": is_dir,
-                "children": if is_dir {
-                    scan_files(&path, filters, depth - 1, hidden, budget)
-                } else {
-                    Vec::<Json>::new()
-                },
+                "expanded": false,
+                "lazy": lazy,
+                "children": children,
             }))
         })
         .collect()
@@ -11587,156 +11729,162 @@ fn color(value: &Value, cx: &App) -> Option<Hsla> {
 
 /// Applies a node's `style:` map (`docs/reference/style-layout.md`).
 fn style<E: Styled>(element: E, entries: &Entries, cx: &App) -> E {
-    entries.iter().fold(element, |e, (key, value)| {
-        let word = match value {
-            Value::Enum(s) | Value::String(s) => s.as_str(),
-            _ => "",
-        };
-        let flag = matches!(value, Value::Bool(true));
-        match (key.as_str(), length(value), color(value, cx)) {
-            ("gap", Some(l), _) => e.gap(l),
-            ("gap-x", Some(l), _) => e.gap_x(l),
-            ("gap-y", Some(l), _) => e.gap_y(l),
-            ("width", Some(l), _) => e.w(l),
-            ("height", Some(l), _) => e.h(l),
-            ("min-width", Some(l), _) => e.min_w(l),
-            ("max-width", Some(l), _) => e.max_w(l),
-            ("min-height", Some(l), _) => e.min_h(l),
-            ("max-height", Some(l), _) => e.max_h(l),
-            ("basis", Some(l), _) => e.flex_basis(l),
-            ("line-height", Some(l), _) => e.line_height(l),
-            ("width", _, _) if word == "full" => e.w_full(),
-            ("height", _, _) if word == "full" => e.h_full(),
-            ("padding", _, _) => match edges(value) {
-                Some([t, r, b, l]) => e.pt(t).pr(r).pb(b).pl(l),
-                None => e,
-            },
-            ("margin", _, _) => match edges(value) {
-                Some([t, r, b, l]) => e.mt(t).mr(r).mb(b).ml(l),
-                None => e,
-            },
-            ("background", _, Some(c)) => e.bg(c),
-            ("color", _, Some(c)) => e.text_color(c),
-            ("border-color", _, Some(c)) => e.border_color(c),
-            ("border", Some(_), _) => e.border_1(),
-            ("border-style", _, _) if word == "dashed" => e.border_dashed(),
-            ("radius", Some(_), _) | ("radius", _, _) => match (word, value) {
-                ("sm", _) => e.rounded_sm(),
-                ("md", _) => e.rounded_md(),
-                ("lg", _) => e.rounded_lg(),
-                ("full", _) => e.rounded_full(),
-                (
-                    _,
-                    Value::Number {
-                        value,
-                        unit: None | Some(Unit::Px),
-                    },
-                ) => e.rounded(px(*value as f32)),
-                (
-                    _,
-                    Value::Number {
-                        value,
-                        unit: Some(Unit::Rem),
-                    },
-                ) => e.rounded(rems(*value as f32)),
-                _ => e,
-            },
-            ("direction", _, _) => match word {
-                "row" => e.flex_row(),
-                "column" => e.flex_col(),
-                "row-reverse" => e.flex_row_reverse(),
-                "column-reverse" => e.flex_col_reverse(),
-                _ => e,
-            },
-            ("align", _, _) => match word {
-                "start" => e.items_start(),
-                "center" => e.items_center(),
-                "end" => e.items_end(),
-                "stretch" => e.items_stretch(),
-                "baseline" => e.items_baseline(),
-                _ => e,
-            },
-            ("align-self", _, _) => match word {
-                "start" => e.self_start(),
-                "center" => e.self_center(),
-                "end" => e.self_end(),
-                "stretch" => e.self_stretch(),
-                "baseline" => e.self_baseline(),
-                _ => e,
-            },
-            ("justify", _, _) => match word {
-                "start" => e.justify_start(),
-                "center" => e.justify_center(),
-                "end" => e.justify_end(),
-                "between" => e.justify_between(),
-                "around" => e.justify_around(),
-                "evenly" => e.justify_evenly(),
-                _ => e,
-            },
-            ("wrap", _, _) => {
-                if flag {
-                    e.flex_wrap()
-                } else {
-                    e.flex_nowrap()
-                }
-            }
-            ("grow", _, _) => match value {
-                Value::Number { value, .. } => e.flex_grow(*value as f32),
-                Value::Bool(b) => e.flex_grow(if *b { 1.0 } else { 0.0 }),
-                _ => e,
-            },
-            ("shrink", _, _) => match value {
-                Value::Number { value, .. } => e.flex_shrink(*value as f32),
-                Value::Bool(b) => e.flex_shrink(if *b { 1.0 } else { 0.0 }),
-                _ => e,
-            },
-            // `scroll` needs an element id. `container`/`wrap` apply it instead.
-            ("overflow", _, _) if !matches!(word, "visible" | "scroll") => e.overflow_hidden(),
-            ("opacity", _, _) => match value {
-                Value::Number { value, .. } => e.opacity(*value as f32),
-                _ => e,
-            },
-            ("shadow", _, _) => match word {
-                "sm" => e.shadow_sm(),
-                "md" => e.shadow_md(),
-                "lg" => e.shadow_lg(),
-                "xl" => e.shadow_xl(),
-                _ => e,
-            },
-            ("size", _, _) => match word {
-                "xs" => e.text_xs(),
-                "sm" => e.text_sm(),
-                "base" | "md" => e.text_base(),
-                "lg" => e.text_lg(),
-                "xl" => e.text_xl(),
-                "2xl" => e.text_2xl(),
-                "3xl" => e.text_3xl(),
-                _ => match value {
-                    Value::Number { value, .. } => e.text_size(px(*value as f32)),
+    // `min-width: 0`/`min-height: 0` by default. A flex item's `auto`
+    // minimum is its min-content size. A long unbreakable line (editor,
+    // code block) otherwise floors the shrink and pushes the item past its
+    // slot. Declared `min-width`/`min-height` entries override below.
+    entries
+        .iter()
+        .fold(element.min_w_0().min_h_0(), |e, (key, value)| {
+            let word = match value {
+                Value::Enum(s) | Value::String(s) => s.as_str(),
+                _ => "",
+            };
+            let flag = matches!(value, Value::Bool(true));
+            match (key.as_str(), length(value), color(value, cx)) {
+                ("gap", Some(l), _) => e.gap(l),
+                ("gap-x", Some(l), _) => e.gap_x(l),
+                ("gap-y", Some(l), _) => e.gap_y(l),
+                ("width", Some(l), _) => e.w(l),
+                ("height", Some(l), _) => e.h(l),
+                ("min-width", Some(l), _) => e.min_w(l),
+                ("max-width", Some(l), _) => e.max_w(l),
+                ("min-height", Some(l), _) => e.min_h(l),
+                ("max-height", Some(l), _) => e.max_h(l),
+                ("basis", Some(l), _) => e.flex_basis(l),
+                ("line-height", Some(l), _) => e.line_height(l),
+                ("width", _, _) if word == "full" => e.w_full(),
+                ("height", _, _) if word == "full" => e.h_full(),
+                ("padding", _, _) => match edges(value) {
+                    Some([t, r, b, l]) => e.pt(t).pr(r).pb(b).pl(l),
+                    None => e,
+                },
+                ("margin", _, _) => match edges(value) {
+                    Some([t, r, b, l]) => e.mt(t).mr(r).mb(b).ml(l),
+                    None => e,
+                },
+                ("background", _, Some(c)) => e.bg(c),
+                ("color", _, Some(c)) => e.text_color(c),
+                ("border-color", _, Some(c)) => e.border_color(c),
+                ("border", Some(_), _) => e.border_1(),
+                ("border-style", _, _) if word == "dashed" => e.border_dashed(),
+                ("radius", Some(_), _) | ("radius", _, _) => match (word, value) {
+                    ("sm", _) => e.rounded_sm(),
+                    ("md", _) => e.rounded_md(),
+                    ("lg", _) => e.rounded_lg(),
+                    ("full", _) => e.rounded_full(),
+                    (
+                        _,
+                        Value::Number {
+                            value,
+                            unit: None | Some(Unit::Px),
+                        },
+                    ) => e.rounded(px(*value as f32)),
+                    (
+                        _,
+                        Value::Number {
+                            value,
+                            unit: Some(Unit::Rem),
+                        },
+                    ) => e.rounded(rems(*value as f32)),
                     _ => e,
                 },
-            },
-            ("weight", _, _) => e.font_weight(match word {
-                "thin" => FontWeight::THIN,
-                "light" => FontWeight::LIGHT,
-                "medium" => FontWeight::MEDIUM,
-                "semibold" => FontWeight::SEMIBOLD,
-                "bold" => FontWeight::BOLD,
-                "black" => FontWeight::BLACK,
-                _ => FontWeight::NORMAL,
-            }),
-            ("text-align", _, _) => match word {
-                "left" => e.text_left(),
-                "center" => e.text_center(),
-                "right" => e.text_right(),
+                ("direction", _, _) => match word {
+                    "row" => e.flex_row(),
+                    "column" => e.flex_col(),
+                    "row-reverse" => e.flex_row_reverse(),
+                    "column-reverse" => e.flex_col_reverse(),
+                    _ => e,
+                },
+                ("align", _, _) => match word {
+                    "start" => e.items_start(),
+                    "center" => e.items_center(),
+                    "end" => e.items_end(),
+                    "stretch" => e.items_stretch(),
+                    "baseline" => e.items_baseline(),
+                    _ => e,
+                },
+                ("align-self", _, _) => match word {
+                    "start" => e.self_start(),
+                    "center" => e.self_center(),
+                    "end" => e.self_end(),
+                    "stretch" => e.self_stretch(),
+                    "baseline" => e.self_baseline(),
+                    _ => e,
+                },
+                ("justify", _, _) => match word {
+                    "start" => e.justify_start(),
+                    "center" => e.justify_center(),
+                    "end" => e.justify_end(),
+                    "between" => e.justify_between(),
+                    "around" => e.justify_around(),
+                    "evenly" => e.justify_evenly(),
+                    _ => e,
+                },
+                ("wrap", _, _) => {
+                    if flag {
+                        e.flex_wrap()
+                    } else {
+                        e.flex_nowrap()
+                    }
+                }
+                ("grow", _, _) => match value {
+                    Value::Number { value, .. } => e.flex_grow(*value as f32),
+                    Value::Bool(b) => e.flex_grow(if *b { 1.0 } else { 0.0 }),
+                    _ => e,
+                },
+                ("shrink", _, _) => match value {
+                    Value::Number { value, .. } => e.flex_shrink(*value as f32),
+                    Value::Bool(b) => e.flex_shrink(if *b { 1.0 } else { 0.0 }),
+                    _ => e,
+                },
+                // `scroll` needs an element id. `container`/`wrap` apply it instead.
+                ("overflow", _, _) if !matches!(word, "visible" | "scroll") => e.overflow_hidden(),
+                ("opacity", _, _) => match value {
+                    Value::Number { value, .. } => e.opacity(*value as f32),
+                    _ => e,
+                },
+                ("shadow", _, _) => match word {
+                    "sm" => e.shadow_sm(),
+                    "md" => e.shadow_md(),
+                    "lg" => e.shadow_lg(),
+                    "xl" => e.shadow_xl(),
+                    _ => e,
+                },
+                ("size", _, _) => match word {
+                    "xs" => e.text_xs(),
+                    "sm" => e.text_sm(),
+                    "base" | "md" => e.text_base(),
+                    "lg" => e.text_lg(),
+                    "xl" => e.text_xl(),
+                    "2xl" => e.text_2xl(),
+                    "3xl" => e.text_3xl(),
+                    _ => match value {
+                        Value::Number { value, .. } => e.text_size(px(*value as f32)),
+                        _ => e,
+                    },
+                },
+                ("weight", _, _) => e.font_weight(match word {
+                    "thin" => FontWeight::THIN,
+                    "light" => FontWeight::LIGHT,
+                    "medium" => FontWeight::MEDIUM,
+                    "semibold" => FontWeight::SEMIBOLD,
+                    "bold" => FontWeight::BOLD,
+                    "black" => FontWeight::BLACK,
+                    _ => FontWeight::NORMAL,
+                }),
+                ("text-align", _, _) => match word {
+                    "left" => e.text_left(),
+                    "center" => e.text_center(),
+                    "right" => e.text_right(),
+                    _ => e,
+                },
+                ("italic", _, _) if flag => e.italic(),
+                ("underline", _, _) if flag => e.underline(),
+                ("truncate", _, _) if flag => e.truncate(),
                 _ => e,
-            },
-            ("italic", _, _) if flag => e.italic(),
-            ("underline", _, _) if flag => e.underline(),
-            ("truncate", _, _) if flag => e.truncate(),
-            _ => e,
-        }
-    })
+            }
+        })
 }
 
 /// Apply the flex geometry of `entries` to an overlay wrapper. Selection,
@@ -12064,7 +12212,7 @@ mod tests {
     }
 
     #[test]
-    fn menu_children_expands_for_and_if() {
+    fn concrete_children_expands_for_and_if() {
         use forge_spec::Value;
         use serde_json::json;
 
@@ -12099,7 +12247,7 @@ root:
             json!(true),
         );
 
-        let flat = view.menu_children(&doc.root.children);
+        let flat = view.concrete_children(&doc.root.children);
         assert_eq!(flat.len(), 3);
         assert_eq!(flat[0].element.name.as_str(), "MenuSeparator");
         assert_eq!(flat[1].element.name.as_str(), "MenuItem");
@@ -12122,6 +12270,6 @@ root:
             &parse_path("studio.has_recents").unwrap(),
             json!(false),
         );
-        assert!(view.menu_children(&doc.root.children).is_empty());
+        assert!(view.concrete_children(&doc.root.children).is_empty());
     }
 }

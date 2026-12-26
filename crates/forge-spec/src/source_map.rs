@@ -15,6 +15,8 @@ pub struct SourceMap {
     pub nodes: HashMap<NodePath, NodeSpans>,
     /// Position of the `base:` value.
     pub base: Option<Pos>,
+    /// Position of the `extends:` value.
+    pub extends: Option<Pos>,
     /// Import alias -> position of its key under `use:`.
     pub imports: HashMap<String, Pos>,
     /// `catalogs:` path -> position of its entry.
