@@ -1402,7 +1402,9 @@ fn license_cmd(rest: &[String]) -> i32 {
         "base",
     );
     for i in &doc.imports {
-        push(i.library.clone(), "import");
+        if !i.library.is_empty() {
+            push(i.library.clone(), "import");
+        }
     }
     println!(
         "{}",
@@ -1513,7 +1515,7 @@ fn migrate_cmd(rest: &[String]) -> i32 {
     let incompatible: Vec<String> = doc
         .imports
         .iter()
-        .filter(|i| !target.libraries.contains(&i.library))
+        .filter(|i| !i.library.is_empty() && !target.libraries.contains(&i.library))
         .map(|i| i.library.clone())
         .collect();
     let out = gpui_forge_runtime::forge_spec::yaml::to_string_preserving(
@@ -2246,8 +2248,14 @@ fn codegen_doc(doc: &gpui_forge_runtime::forge_spec::Document) -> String {
         .iter()
         .map(|i| {
             format!(
-                "Import {{ alias: {:?}.into(), library: {:?}.into(), version: {:?} }}",
-                i.alias, i.library, i.version
+                "Import {{ alias: {:?}.into(), library: {:?}.into(), version: {:?}, path: {} }}",
+                i.alias,
+                i.library,
+                i.version,
+                i.path
+                    .as_ref()
+                    .map(|p| format!("Some({p:?}.into())"))
+                    .unwrap_or_else(|| "None".into())
             )
         })
         .collect::<Vec<_>>()
@@ -2739,6 +2747,9 @@ fn build_cmd(rest: &[String]) -> i32 {
             // Only adapter libraries the base manifest marks compatible link
             // into a foreign-base app (#100). Declared catalogs answer
             // through their own `bases:` map (#216).
+            if import.library.is_empty() {
+                continue;
+            }
             if !lib_compatible(base, &pool, &import.library) {
                 eprintln!(
                     "forge: `{}` is not compatible with base `{}` — skipped",
@@ -3347,6 +3358,9 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
             );
             pool.extend(catalogs.iter().cloned());
             for import in &file.doc.imports {
+                if import.library.is_empty() {
+                    continue;
+                }
                 if !lib_compatible(base, &pool, &import.library) {
                     eprintln!(
                         "forge: `{}` is not compatible with base `{}` — skipped",

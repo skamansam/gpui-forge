@@ -262,15 +262,7 @@ fn emit_pending_top(
     if !doc.imports.is_empty() && seen.insert("use".to_owned()) {
         write::line(out, 0, "use:");
         for import in &doc.imports {
-            let spec = match &import.version {
-                Some(version) => format!("{} {version}", import.library),
-                None => import.library.clone(),
-            };
-            write::line(
-                out,
-                2,
-                &format!("{}: {}", import.alias, write::text_scalar(&spec)),
-            );
+            write::line(out, 2, &write::import_line(import));
         }
     }
     if !doc.catalogs.is_empty() && seen.insert("catalogs".to_owned()) {
@@ -363,11 +355,7 @@ fn splice_top_field(
                 if !doc.imports.is_empty() {
                     write::line(out, 0, "use:");
                     for import in &doc.imports {
-                        let spec = match &import.version {
-                            Some(version) => format!("{} {version}", import.library),
-                            None => import.library.clone(),
-                        };
-                        write::line(out, 2, &format!("{}: {spec}", import.alias));
+                        write::line(out, 2, &write::import_line(import));
                     }
                 }
             }

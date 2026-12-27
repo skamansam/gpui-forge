@@ -246,11 +246,22 @@ pub fn check_dir(
                     );
                 }
             }
-            let mut pool = Vec::with_capacity(effective.catalogs.len() + catalogs.len());
-            for p in &effective.catalogs {
+            // `catalogs:` paths and `use:` file targets load the same way —
+            // first into the pool wins (docs/design/imports.md).
+            let paths: Vec<String> = effective
+                .catalogs
+                .iter()
+                .cloned()
+                .chain(effective.imports.iter().filter_map(|i| i.path.clone()))
+                .collect();
+            let mut pool = Vec::with_capacity(paths.len() + catalogs.len());
+            let mut by_path: std::collections::HashMap<std::path::PathBuf, usize> =
+                std::collections::HashMap::new();
+            for p in &paths {
                 let at = map
                     .catalogs
                     .get(p)
+                    .or_else(|| map.imports.get(p))
                     .or(map.extends.as_ref())
                     .copied()
                     .unwrap_or_else(Pos::start);
@@ -259,7 +270,10 @@ pub fn check_dir(
                         Diagnostic::new(at, format!("cannot read catalog `{p}`")).with_hint(e),
                     ),
                     Ok(text) => match catalog::from_yaml(&text) {
-                        Ok(cat) => pool.push(cat),
+                        Ok(cat) => {
+                            by_path.insert(dir.join(p), pool.len());
+                            pool.push(cat);
+                        }
                         Err(errs) => {
                             let first = errs
                                 .0
@@ -275,6 +289,20 @@ pub fn check_dir(
                 }
             }
             pool.extend(catalogs.iter().cloned());
+            // Deferred `use:` path targets take the loaded catalog's
+            // `library:` as their identity and, unless the entry carried an
+            // alias, as their namespace.
+            for import in &mut effective.imports {
+                let Some(p) = &import.path else { continue };
+                if let Some(cat) = by_path.get(&dir.join(p)).map(|i| &pool[*i]) {
+                    if import.library.is_empty() {
+                        import.library = cat.library.clone();
+                    }
+                    if import.alias.is_empty() {
+                        import.alias = cat.library.clone();
+                    }
+                }
+            }
             diags.extend(validate::validate(&effective, base, &pool, Some(&map)));
             (Some(doc), diags)
         }
@@ -295,13 +323,29 @@ pub fn resolve_doc(
     for layer in &extends::resolve(doc, dir, |p| read(p)).layers {
         extends::inherit(&mut effective, layer, dir);
     }
+    // `use:` path targets take the loaded catalog's `library:` — build
+    // paths need the real id for adapter wiring (docs/design/imports.md).
+    for import in &mut effective.imports {
+        if let Some(p) = &import.path
+            && let Ok(text) = read(&dir.join(p))
+            && let Ok(cat) = catalog::from_yaml(&text)
+        {
+            if import.library.is_empty() {
+                import.library = cat.library.clone();
+            }
+            if import.alias.is_empty() {
+                import.alias = cat.library.clone();
+            }
+        }
+    }
     effective
 }
 
-/// Loads the catalogs `doc` declares through `catalogs:`, joined against `dir`
-/// and read through `read`. Unreadable or invalid paths drop out silently —
-/// `check_dir` already reported them. Callers that already validated a document
-/// use this to get the same merged pool for follow-up lookups.
+/// Loads the catalogs `doc` declares — through `catalogs:` and `use:` path
+/// targets — joined against `dir` and read through `read`. Unreadable or
+/// invalid paths drop out silently — `check_dir` already reported them.
+/// Callers that already validated a document use this to get the same
+/// merged pool for follow-up lookups.
 pub fn doc_pool(
     doc: &Document,
     dir: &std::path::Path,
@@ -309,6 +353,7 @@ pub fn doc_pool(
 ) -> Vec<Catalog> {
     doc.catalogs
         .iter()
+        .chain(doc.imports.iter().filter_map(|i| i.path.as_ref()))
         .filter_map(|p| read(&dir.join(p)))
         .filter_map(|text| catalog::from_yaml(&text).ok())
         .collect()

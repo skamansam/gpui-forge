@@ -73,7 +73,10 @@ pub fn inherit(doc: &mut Document, parent: &Settings, doc_dir: &Path) -> usize {
     added += new_imports.len();
     doc.imports.extend(new_imports);
     for import in &mut doc.imports {
-        if import.version.is_none()
+        // Path imports take no requirement — pins fill library targets only.
+        if import.path.is_none()
+            && import.version.is_none()
+            && !import.library.is_empty()
             && let Some(pin) = parent
                 .imports
                 .iter()
@@ -240,6 +243,7 @@ pub fn manifest_settings(src: &str, dir: &Path) -> Settings {
             alias: id.clone(),
             library: id,
             version: Some(ver),
+            path: None,
         });
     }
     out

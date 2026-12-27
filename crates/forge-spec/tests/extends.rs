@@ -53,11 +53,13 @@ root:
                 alias: "widgets".into(),
                 library: "parent-widgets".into(),
                 version: None,
+                path: None,
             },
             forge_spec::Import {
                 alias: "charts".into(),
                 library: "acme-charts".into(),
                 version: None,
+                path: None,
             },
         ],
         catalogs: vec!["shared.catalog.yaml".into()],

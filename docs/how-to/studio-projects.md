@@ -28,7 +28,8 @@ loads. It filters out VCS and build noise (`target`, `node_modules`,
 dot-files), and caps the scan's depth and entry count so a huge tree can't
 stall the UI. The panel is resizable. A double-click opens the file on
 the tab that fits its type. Markdown lands on **Docs**, a theme JSON on
-**Theme**, a `*.forge.yaml` on **Canvas**, code on **Document**. A
+**Theme**, a `*.forge.yaml` on **Canvas**, a `*.catalog.yaml` on
+**Catalog**, code on **Document**. A
 matching [file association](studio-themes.md) wins over the built-in
 routes. An unknown type asks through the app chooser.
 
@@ -101,6 +102,19 @@ tabs (`if: $studio.project`). It edits the manifest itself in two views:
 `document`/`icons`/`assets`/`themes` changes take effect without
 reopening. The Editor patches the file's named keys — comments and
 untouched sections survive, and an emptied field removes its key.
+
+## The Catalog editor
+
+A `*.catalog.yaml` that parses as a catalog manifest opens the **Catalog**
+tab. The tab is a form over the file instead of its text. The left column
+lists the manifest's elements. The right edits the `library`/`name`/`version`/
+`license`/`bases` fields plus the selected element's `summary`/`icon`/
+`group`/`component`/`content`/`children`/`canvas`/`feature`, its props
+(name, type, enum values, default, `required`/`bindable`, summary) and
+its events. Add and remove rows with the list buttons. **Save** writes
+the manifest back — it checks before writing and reports a broken
+model in the status bar instead of saving it. Saving rewrites the file in
+canonical form: comments and custom formatting do not survive.
 
 ## Watching for external changes
 

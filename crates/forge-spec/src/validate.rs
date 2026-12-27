@@ -74,10 +74,20 @@ impl<'a> Validator<'a> {
             return;
         };
         for import in &doc.imports {
+            // A `use:` path target whose file failed to load stays empty —
+            // the load diagnostic already reported it.
+            if import.library.is_empty() {
+                continue;
+            }
             let pos = self
                 .map
-                .and_then(|m| m.imports.get(&import.alias))
-                .copied()
+                .and_then(|m| {
+                    m.imports
+                        .get(&import.alias)
+                        .or_else(|| m.imports.get(&import.library))
+                        .or_else(|| import.path.as_ref().and_then(|p| m.imports.get(p)))
+                        .copied()
+                })
                 .unwrap_or_else(Pos::start);
             match catalogs.iter().find(|c| c.library == import.library) {
                 None => self.hint(
@@ -94,6 +104,28 @@ impl<'a> Validator<'a> {
                     );
                 }
                 Some(catalog) => {
+                    // The alias wins the namespace — advise when it also
+                    // names a different library in the search set
+                    // (docs/design/imports.md).
+                    if import.alias != import.library
+                        && catalogs
+                            .iter()
+                            .any(|c| c.library == import.alias && c.library != import.library)
+                    {
+                        self.diags.push(
+                            Diagnostic::info(
+                                pos,
+                                format!(
+                                    "import alias `{}` shadows library `{}`",
+                                    import.alias, import.alias
+                                ),
+                            )
+                            .with_hint(format!(
+                                "`{}.Name` resolves to `{}` — pick an alias that is no library id",
+                                import.alias, import.library
+                            )),
+                        );
+                    }
                     if self.imports.insert(&import.alias, catalog).is_some() {
                         self.error(pos, format!("duplicate import alias `{}`", import.alias));
                     }

@@ -26,7 +26,7 @@ use std::rc::Rc;
 use gpui_forge_runtime::base::BASE_ID;
 use gpui_forge_runtime::check;
 use gpui_forge_runtime::forge_spec::Document;
-use gpui_forge_runtime::forge_spec::catalog::Catalog;
+use gpui_forge_runtime::forge_spec::catalog::{self, Catalog};
 use gpui_forge_runtime::forge_spec::value::parse_path;
 use gpui_forge_runtime::forge_spec::{
     Control, Diagnostic, ElementRef, Entries, Node, Unit, Value, path_steps, path_string, yaml,
@@ -1655,6 +1655,15 @@ fn dispatch(
                     doc_open_path(view, &path, false, cx);
                     return;
                 }
+                // `*.catalog.yaml` — the Catalog tab edits the manifest as a
+                // form. A file that does not parse keeps the text route.
+                if path
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().ends_with(".catalog.yaml"))
+                    && catalog_open(view, &path, cx)
+                {
+                    return;
+                }
                 // The tree's `forge.toml` row opens the Project tab, not
                 // the document editor — re-read so Source shows the file.
                 if path.file_name().is_some_and(|n| n == "forge.toml") {
@@ -1736,6 +1745,15 @@ fn dispatch(
         "catalog_add_project" => catalog_add_project(view, args, shared, cx),
         "catalog_add_doc" => catalog_add_doc(view, args, shared, cx),
         "catalog_apply" => catalog_apply(view, shared, cx),
+        "cat_select" => cat_select_id(view, args.first().map(String::as_str).unwrap_or(""), cx),
+        "cat_changed" => cat_changed(view, cx),
+        "cat_el_add" => cat_el_add(view, cx),
+        "cat_el_remove" => cat_el_remove(view, args, cx),
+        "cat_prop_add" => cat_row_add(view, "cat_props", cx),
+        "cat_prop_remove" => cat_row_remove(view, "cat_props", args, cx),
+        "cat_event_add" => cat_row_add(view, "cat_events", cx),
+        "cat_event_remove" => cat_row_remove(view, "cat_events", args, cx),
+        "cat_apply" => cat_apply_editor(view, cx),
         "open_with_apply" => open_with_apply(view, shared.clone(), cx),
         "rename_file" => rename_file(view, shared.clone(), cx),
         "close_dialog" => close_dialog(cx),
@@ -9617,6 +9635,7 @@ fn place_component(
                 alias: ns.clone(),
                 library,
                 version: None,
+                path: None,
             });
         }
         let target = target
@@ -9773,6 +9792,7 @@ fn insert_at(
                 alias: ns.clone(),
                 library,
                 version: None,
+                path: None,
             });
         }
         let target = target
@@ -10221,6 +10241,506 @@ fn echo_selected(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
             p.update_state(&path, value.clone(), cx);
         }
     });
+}
+
+// ============================================================================
+// THE CATALOG EDITOR — `*.catalog.yaml` opens as a form. `studio.cat_*`
+// state mirrors the manifest. `cat_apply` checks and writes it back.
+// ============================================================================
+
+const CAT_TYPES: &[&str] = &[
+    "string",
+    "number",
+    "length",
+    "bool",
+    "color",
+    "icon",
+    "enum",
+    "map",
+    "list<string>",
+    "list<number>",
+];
+
+const CAT_CHILDREN_OPTS: &[&str] = &["none", "any", "list"];
+
+fn cat_rows(view: &ForgeView, key: &str) -> Vec<Json> {
+    view.state()["studio"][key]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn cat_get(view: &ForgeView, key: &str) -> Json {
+    view.state()["studio"][key].clone()
+}
+
+fn cat_set(view: &mut ForgeView, key: &str, value: Json, cx: &mut Context<ForgeView>) {
+    view.update_state(&parse_path(&format!("studio.{key}")).unwrap(), value, cx);
+}
+
+/// Prop type → the `type` field's word plus the enum `values` field.
+fn cat_prop_fields(ty: &catalog::PropType) -> (String, String) {
+    match ty {
+        catalog::PropType::Enum(values) => ("enum".to_owned(), values.join(", ")),
+        catalog::PropType::List(item) => (format!("list<{item}>"), String::new()),
+        other => (other.to_string(), String::new()),
+    }
+}
+
+/// A `default:` back to its scalar spelling — mirrors `catalog::to_yaml`'s.
+fn cat_default_field(value: &Value) -> String {
+    match value {
+        Value::String(s) | Value::Enum(s) => s.clone(),
+        Value::Number { value, unit } => match unit {
+            Some(unit) => format!("{value}{}", unit.as_str()),
+            None => value.to_string(),
+        },
+        Value::Bool(b) => b.to_string(),
+        Value::Color(c) => c.to_string(),
+        Value::List(items) => items
+            .iter()
+            .map(cat_default_field)
+            .collect::<Vec<_>>()
+            .join(", "),
+        other => format!("{other:?}"),
+    }
+}
+
+/// Loads `path` into the Catalog tab. Returns false when the file does not
+/// parse as a catalog manifest — the caller falls back to the text route.
+fn catalog_open(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<ForgeView>) -> bool {
+    let Ok(src) = std::fs::read_to_string(path) else {
+        return false;
+    };
+    let Ok(cat) = catalog::from_yaml(&src) else {
+        return false;
+    };
+    mark_open(view, "catalog", path, cx);
+    let elements: Vec<Json> = cat
+        .elements
+        .iter()
+        .enumerate()
+        .map(|(i, el)| {
+            let (children, child_list) = match &el.children {
+                catalog::Children::None => ("none", String::new()),
+                catalog::Children::Any => ("any", String::new()),
+                catalog::Children::Only(names) => ("list", names.join(", ")),
+            };
+            json!({
+                "id": format!("el-{i}"),
+                "name": el.name,
+                "summary": el.summary.as_deref().unwrap_or(""),
+                "icon": el.icon.as_deref().unwrap_or(""),
+                "group": el.group.as_deref().unwrap_or(""),
+                "component": el.component.as_deref().unwrap_or(""),
+                "content": el.content.as_deref().unwrap_or(""),
+                "children": children,
+                "child_list": child_list,
+                "canvas": el.canvas.as_ref().map(|c| c.element.clone()).unwrap_or_default(),
+                "feature": el.feature.as_deref().unwrap_or(""),
+                "props": el.props.iter().enumerate().map(|(j, p)| {
+                    let (ty, values) = cat_prop_fields(&p.ty);
+                    json!({
+                        "id": format!("p-{i}-{j}"),
+                        "name": p.name,
+                        "type": ty,
+                        "values": values,
+                        "default": p.default.as_ref().map(cat_default_field).unwrap_or_default(),
+                        "required": p.required,
+                        "bindable": p.bindable,
+                        "summary": p.summary.as_deref().unwrap_or(""),
+                    })
+                }).collect::<Vec<_>>(),
+                "events": el.events.iter().enumerate().map(|(j, ev)| json!({
+                    "id": format!("e-{i}-{j}"),
+                    "name": ev.name,
+                    "payload": ev.payload.as_deref().unwrap_or(""),
+                    "summary": ev.summary.as_deref().unwrap_or(""),
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let bases = cat
+        .bases
+        .iter()
+        .map(|(id, req)| format!("{id}: {req}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    cat_set(view, "cat_path", path.display().to_string().into(), cx);
+    cat_set(view, "cat_dirty", false.into(), cx);
+    cat_set(view, "cat_library", cat.library.clone().into(), cx);
+    cat_set(view, "cat_name", cat.name.unwrap_or_default().into(), cx);
+    cat_set(view, "cat_version", cat.version.into(), cx);
+    cat_set(
+        view,
+        "cat_license",
+        cat.license.unwrap_or_default().into(),
+        cx,
+    );
+    cat_set(view, "cat_bases", bases.into(), cx);
+    cat_set(view, "cat_seq", Json::from(cat.elements.len()), cx);
+    cat_set(
+        view,
+        "cat_types",
+        CAT_TYPES
+            .iter()
+            .map(|t| Json::from(*t))
+            .collect::<Vec<_>>()
+            .into(),
+        cx,
+    );
+    cat_set(
+        view,
+        "cat_children_opts",
+        CAT_CHILDREN_OPTS
+            .iter()
+            .map(|t| Json::from(*t))
+            .collect::<Vec<_>>()
+            .into(),
+        cx,
+    );
+    cat_set(view, "cat_sel", Json::String(String::new()), cx);
+    cat_set(view, "cat_elements", Json::Array(elements), cx);
+    if !cat.elements.is_empty() {
+        cat_select_id(view, "el-0", cx);
+    }
+    view.update_state(&parse_path("studio.tab").unwrap(), Json::from(9), cx);
+    true
+}
+
+/// Writes the form fields back onto the selected element row.
+fn cat_flush(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    let sel = cat_get(view, "cat_sel")
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    if sel.is_empty() {
+        return;
+    }
+    let mut rows = cat_rows(view, "cat_elements");
+    let Some(ix) = rows
+        .iter()
+        .position(|r| r["id"].as_str() == Some(sel.as_str()))
+    else {
+        return;
+    };
+    for key in [
+        "name",
+        "summary",
+        "icon",
+        "group",
+        "component",
+        "content",
+        "children",
+        "child_list",
+        "canvas",
+        "feature",
+    ] {
+        rows[ix][key] = cat_get(view, &format!("cat_el_{key}"));
+    }
+    rows[ix]["props"] = Json::Array(cat_rows(view, "cat_props"));
+    rows[ix]["events"] = Json::Array(cat_rows(view, "cat_events"));
+    cat_set(view, "cat_elements", Json::Array(rows), cx);
+}
+
+/// Flushes the current form, then loads element `id` into it.
+fn cat_select_id(view: &mut ForgeView, id: &str, cx: &mut Context<ForgeView>) {
+    cat_flush(view, cx);
+    let rows = cat_rows(view, "cat_elements");
+    let Some(el) = rows.iter().find(|r| r["id"].as_str() == Some(id)).cloned() else {
+        cat_set(view, "cat_sel", Json::String(String::new()), cx);
+        return;
+    };
+    cat_set(view, "cat_sel", Json::String(id.to_owned()), cx);
+    for key in [
+        "name",
+        "summary",
+        "icon",
+        "group",
+        "component",
+        "content",
+        "children",
+        "child_list",
+        "canvas",
+        "feature",
+    ] {
+        cat_set(view, &format!("cat_el_{key}"), el[key].clone(), cx);
+    }
+    cat_set(view, "cat_props", el["props"].clone(), cx);
+    cat_set(view, "cat_events", el["events"].clone(), cx);
+}
+
+/// The next row id — `cat_seq` counts every row ever added.
+fn cat_next_id(view: &mut ForgeView, prefix: &str, cx: &mut Context<ForgeView>) -> String {
+    let seq = cat_get(view, "cat_seq").as_u64().unwrap_or_default() + 1;
+    cat_set(view, "cat_seq", Json::from(seq), cx);
+    format!("{prefix}-{seq}")
+}
+
+fn cat_changed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    // Flush so a renamed element relabels in the left list on the spot.
+    cat_flush(view, cx);
+    cat_set(view, "cat_dirty", true.into(), cx);
+}
+
+fn cat_el_add(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    let id = cat_next_id(view, "el", cx);
+    let mut rows = cat_rows(view, "cat_elements");
+    rows.push(json!({
+        "id": id,
+        "name": "NewElement",
+        "summary": "", "icon": "", "group": "", "component": "", "content": "",
+        "children": "none", "child_list": "", "canvas": "", "feature": "",
+        "props": [], "events": [],
+    }));
+    cat_set(view, "cat_elements", Json::Array(rows), cx);
+    cat_select_id(view, &id, cx);
+    cat_changed(view, cx);
+}
+
+fn cat_el_remove(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeView>) {
+    let Some(id) = args.first() else { return };
+    let mut rows = cat_rows(view, "cat_elements");
+    rows.retain(|r| r["id"].as_str() != Some(id.as_str()));
+    let sel = cat_get(view, "cat_sel")
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    let next = if sel == *id {
+        rows.first()
+            .and_then(|r| r["id"].as_str())
+            .unwrap_or_default()
+            .to_owned()
+    } else {
+        sel
+    };
+    cat_set(view, "cat_sel", Json::String(String::new()), cx);
+    cat_set(view, "cat_elements", Json::Array(rows), cx);
+    if !next.is_empty() {
+        cat_select_id(view, &next, cx);
+    }
+    cat_changed(view, cx);
+}
+
+fn cat_row_add(view: &mut ForgeView, key: &str, cx: &mut Context<ForgeView>) {
+    let id = cat_next_id(view, "row", cx);
+    let mut rows = cat_rows(view, key);
+    rows.push(if key == "cat_props" {
+        json!({
+            "id": id, "name": "", "type": "string", "values": "",
+            "default": "", "required": false, "bindable": false, "summary": "",
+        })
+    } else {
+        json!({"id": id, "name": "", "payload": "", "summary": ""})
+    });
+    cat_set(view, key, Json::Array(rows), cx);
+    cat_changed(view, cx);
+}
+
+fn cat_row_remove(view: &mut ForgeView, key: &str, args: &[String], cx: &mut Context<ForgeView>) {
+    let Some(id) = args.first() else { return };
+    let mut rows = cat_rows(view, key);
+    rows.retain(|r| r["id"].as_str() != Some(id.as_str()));
+    cat_set(view, key, Json::Array(rows), cx);
+    cat_changed(view, cx);
+}
+
+/// `type`/`values` field pair → `PropType`. `enum` needs values.
+fn cat_prop_type(ty: &str, values: &str) -> Result<catalog::PropType, String> {
+    use catalog::PropType as T;
+    match ty {
+        "string" => Ok(T::String),
+        "number" => Ok(T::Number),
+        "length" => Ok(T::Length),
+        "bool" => Ok(T::Bool),
+        "color" => Ok(T::Color),
+        "icon" => Ok(T::Icon),
+        "map" => Ok(T::Map),
+        "enum" => {
+            let vals: Vec<String> = values
+                .split([',', ' ', '\n'])
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned)
+                .collect();
+            if vals.is_empty() {
+                Err("`enum` needs values".to_owned())
+            } else {
+                Ok(T::Enum(vals))
+            }
+        }
+        other => match other
+            .strip_prefix("list<")
+            .and_then(|t| t.strip_suffix('>'))
+        {
+            Some(inner) => cat_prop_type(inner, "").map(|t| T::List(Box::new(t))),
+            None => Err(format!("unknown prop type `{other}`")),
+        },
+    }
+}
+
+/// Rebuilds the manifest from `studio.cat_*` state.
+fn cat_collect(view: &ForgeView) -> Result<Catalog, String> {
+    let library = cat_get(view, "cat_library")
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    if library.is_empty() {
+        return Err("`library` is required".to_owned());
+    }
+    let bases: Vec<(String, String)> = cat_get(view, "cat_bases")
+        .as_str()
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .map(|(id, req)| (id.trim().to_owned(), req.trim().to_owned()))
+        .filter(|(id, _)| !id.is_empty())
+        .collect();
+    if bases.is_empty() {
+        return Err("`bases` needs at least one `id: requirement` line".to_owned());
+    }
+    let mut elements = Vec::new();
+    for row in cat_rows(view, "cat_elements") {
+        let text = |key: &str| -> Option<String> {
+            row[key]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+        };
+        let name = text("name").unwrap_or_default();
+        if name.is_empty() {
+            return Err("an element needs a name".to_owned());
+        }
+        let children = match row["children"].as_str().unwrap_or("none") {
+            "any" => catalog::Children::Any,
+            "list" => catalog::Children::Only(
+                row["child_list"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .split([',', ' ', '\n'])
+                    .filter(|n| !n.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+            ),
+            _ => catalog::Children::None,
+        };
+        let canvas = text("canvas").map(|element| catalog::CanvasMap {
+            element,
+            props: Default::default(),
+        });
+        let mut props = Vec::new();
+        for p in row["props"].as_array().cloned().unwrap_or_default() {
+            let field = |key: &str| p[key].as_str().unwrap_or_default().trim().to_owned();
+            let ty = cat_prop_type(&field("type"), &field("values"))
+                .map_err(|e| format!("{}: {e}", field("name")))?;
+            let default_text = field("default");
+            let default = if default_text.is_empty() {
+                None
+            } else {
+                match gpui_forge_runtime::forge_spec::value::parse_value(
+                    &default_text,
+                    gpui_forge_runtime::forge_spec::value::Quoting::Plain,
+                ) {
+                    Ok(v) => Some(v),
+                    Err(e) => return Err(format!("{}: {e}", field("name"))),
+                }
+            };
+            props.push(catalog::PropDef {
+                name: field("name"),
+                ty,
+                default,
+                required: p["required"].as_bool().unwrap_or_default(),
+                bindable: p["bindable"].as_bool().unwrap_or_default(),
+                summary: p["summary"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned),
+            });
+        }
+        let events = row["events"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|e| {
+                let field = |key: &str| {
+                    e[key]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                };
+                catalog::EventDef {
+                    name: e["name"].as_str().unwrap_or_default().trim().to_owned(),
+                    payload: field("payload"),
+                    summary: field("summary"),
+                }
+            })
+            .collect();
+        elements.push(catalog::ElementDef {
+            name,
+            summary: text("summary"),
+            component: text("component"),
+            content: text("content"),
+            icon: text("icon"),
+            group: text("group"),
+            canvas,
+            feature: text("feature"),
+            props,
+            events,
+            children,
+        });
+    }
+    let opt = |key: &str| {
+        cat_get(view, key)
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    };
+    Ok(Catalog {
+        library,
+        name: opt("cat_name"),
+        version: opt("cat_version").unwrap_or_else(|| "0.1.0".to_owned()),
+        license: opt("cat_license"),
+        bases,
+        elements,
+    })
+}
+
+/// Checks the serialized manifest, then writes it back to `cat_path`.
+fn cat_apply_editor(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    cat_flush(view, cx);
+    let cat = match cat_collect(view) {
+        Ok(cat) => cat,
+        Err(e) => {
+            status(view, &format!("catalog: {e}"), cx);
+            return;
+        }
+    };
+    let out = catalog::to_yaml(&cat);
+    if let Err(errs) = catalog::from_yaml(&out) {
+        let first = errs
+            .0
+            .first()
+            .map(|d| d.message.clone())
+            .unwrap_or_default();
+        status(view, &format!("catalog did not validate — {first}"), cx);
+        return;
+    }
+    let path = cat_get(view, "cat_path")
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    match std::fs::write(&path, &out) {
+        Ok(()) => {
+            cat_set(view, "cat_dirty", false.into(), cx);
+            status(view, "catalog saved", cx);
+        }
+        Err(e) => status(view, &format!("catalog: {e}"), cx),
+    }
 }
 
 #[cfg(test)]

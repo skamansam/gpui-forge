@@ -49,7 +49,7 @@ widget set like `ely`) or a `.forge.yaml` path to open.
 │             Edit: Undo · Redo · Project: Build Skeleton · Demo App · Help: logs · updates · about
 │
 │ project      Tabs: Start | Document | Canvas | State | Theme |        inspector
-│ (resizable)        Assets | Icons | Docs | Project                  (280px)
+│ (resizable)        Assets | Icons | Docs | Project | Catalog      (280px)
 │              ┌─────────────────────────────────────────────────────┐
 │ .forge.yaml  │  the document — source text, live canvas, state,    │   Structure outline
 │ files, click │  theme editor                                        │   typed props

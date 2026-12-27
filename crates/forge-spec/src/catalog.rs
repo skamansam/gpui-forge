@@ -615,3 +615,164 @@ impl Loader {
         }
     }
 }
+
+/// Serializes a catalog manifest — the canonical longhand `from_yaml` reads
+/// back to the same model. `default:` values keep their scalar spelling.
+pub fn to_yaml(catalog: &Catalog) -> String {
+    let mut out = String::new();
+    let mut line = |indent: usize, text: &str| {
+        for _ in 0..indent {
+            out.push(' ');
+        }
+        out.push_str(text);
+        out.push('\n');
+    };
+    line(0, &format!("catalog: \"{CATALOG_VERSION}\""));
+    line(0, &format!("library: {}", catalog.library));
+    if let Some(name) = &catalog.name {
+        line(0, &format!("name: {}", crate::yaml::text_scalar(name)));
+    }
+    line(0, &format!("version: {}", catalog.version));
+    if let Some(license) = &catalog.license {
+        line(0, &format!("license: {}", license));
+    }
+    line(0, "bases:");
+    for (id, req) in &catalog.bases {
+        line(4, &format!("{id}: {}", crate::yaml::text_scalar(req)));
+    }
+    if !catalog.elements.is_empty() {
+        line(0, "");
+        line(0, "elements:");
+        for el in &catalog.elements {
+            line(4, &format!("{}:", el.name));
+            if let Some(v) = &el.summary {
+                line(8, &format!("summary: {}", crate::yaml::text_scalar(v)));
+            }
+            if let Some(v) = &el.component {
+                line(8, &format!("component: {}", crate::yaml::text_scalar(v)));
+            }
+            if let Some(v) = &el.icon {
+                line(8, &format!("icon: {v}"));
+            }
+            if let Some(v) = &el.group {
+                line(8, &format!("group: {}", crate::yaml::text_scalar(v)));
+            }
+            if let Some(v) = &el.content {
+                line(8, &format!("content: {v}"));
+            }
+            if let Some(canvas) = &el.canvas {
+                if canvas.props.is_empty() {
+                    line(8, &format!("canvas: {}", canvas.element));
+                } else {
+                    line(8, "canvas:");
+                    line(12, &format!("element: {}", canvas.element));
+                    line(12, "props:");
+                    for (from, to) in &canvas.props {
+                        line(16, &format!("{from}: {to}"));
+                    }
+                }
+            }
+            if let Some(v) = &el.feature {
+                line(8, &format!("feature: {v}"));
+            }
+            if !el.props.is_empty() {
+                line(8, "props:");
+                for prop in &el.props {
+                    let (ty, values) = prop_type_text(&prop.ty);
+                    let shorthand = prop.default.is_none()
+                        && !prop.required
+                        && !prop.bindable
+                        && prop.summary.is_none()
+                        && values.is_none();
+                    if shorthand {
+                        line(12, &format!("{}: {ty}", prop.name));
+                        continue;
+                    }
+                    line(12, &format!("{}:", prop.name));
+                    line(16, &format!("type: {ty}"));
+                    if let Some(values) = values {
+                        line(16, &format!("values: [{}]", values.join(", ")));
+                    }
+                    if let Some(default) = &prop.default {
+                        line(16, &format!("default: {}", default_text(default)));
+                    }
+                    if prop.required {
+                        line(16, "required: true");
+                    }
+                    if prop.bindable {
+                        line(16, "bindable: true");
+                    }
+                    if let Some(v) = &prop.summary {
+                        line(16, &format!("summary: {}", crate::yaml::text_scalar(v)));
+                    }
+                }
+            }
+            if !el.events.is_empty() {
+                line(8, "events:");
+                for ev in &el.events {
+                    match (&ev.payload, &ev.summary) {
+                        (None, None) => line(12, &format!("{}:", ev.name)),
+                        (Some(payload), None) => line(12, &format!("{}: {payload}", ev.name)),
+                        (payload, summary) => {
+                            line(12, &format!("{}:", ev.name));
+                            if let Some(payload) = payload {
+                                line(16, &format!("payload: {payload}"));
+                            }
+                            line(
+                                16,
+                                &format!(
+                                    "summary: {}",
+                                    crate::yaml::text_scalar(summary.as_deref().unwrap_or(""))
+                                ),
+                            );
+                        }
+                    }
+                }
+            }
+            match &el.children {
+                Children::None => line(8, "children: none"),
+                Children::Any => line(8, "children: any"),
+                Children::Only(names) => {
+                    line(8, "children:");
+                    for name in names {
+                        line(12, &format!("- {name}"));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `(type word, enum values)` — `enum` splits so `values:` writes beside it.
+fn prop_type_text(ty: &PropType) -> (String, Option<Vec<String>>) {
+    match ty {
+        PropType::Enum(values) => ("enum".to_owned(), Some(values.clone())),
+        other => (other.to_string(), None),
+    }
+}
+
+/// A `default:` scalar — strings quote when they need to.
+fn default_text(value: &Value) -> String {
+    match value {
+        Value::String(s) => crate::yaml::text_scalar(s),
+        Value::Enum(s) => s.clone(),
+        Value::Number { value, unit } => match unit {
+            Some(unit) => format!("{value}{}", unit.as_str()),
+            None => format!("{value}"),
+        },
+        Value::Bool(b) => b.to_string(),
+        Value::Color(c) => format!("'{c}'"),
+        Value::List(items) => {
+            format!(
+                "[{}]",
+                items
+                    .iter()
+                    .map(default_text)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        }
+        other => format!("{:?}", other),
+    }
+}

@@ -50,15 +50,7 @@ pub fn to_string(doc: &Document, options: &WriteOptions) -> String {
     if !doc.imports.is_empty() {
         line(&mut out, 0, "use:");
         for import in &doc.imports {
-            let spec = match &import.version {
-                Some(version) => format!("{} {version}", import.library),
-                None => import.library.clone(),
-            };
-            line(
-                &mut out,
-                2,
-                &format!("{}: {}", import.alias, text_scalar(&spec)),
-            );
+            line(&mut out, 2, &import_line(import));
         }
     }
     if !doc.catalogs.is_empty() {
@@ -416,6 +408,24 @@ fn handler_arg(value: &Value) -> String {
         }
         Value::String(s) => single_quoted(s),
         other => inline(other, true),
+    }
+}
+
+/// One `use:` list entry — `- target` lets the reader infer the alias
+/// (empty or the lib-id), `- alias: target` sets it. Path targets emit
+/// the path. Library targets emit `id` or `id@version`.
+pub(crate) fn import_line(import: &crate::model::Import) -> String {
+    let target = match &import.path {
+        Some(path) => path.clone(),
+        None => match &import.version {
+            Some(version) => format!("{}@{version}", import.library),
+            None => import.library.clone(),
+        },
+    };
+    if import.alias.is_empty() || import.alias == import.library {
+        format!("- {}", text_scalar(&target))
+    } else {
+        format!("- {}: {}", import.alias, text_scalar(&target))
     }
 }
 

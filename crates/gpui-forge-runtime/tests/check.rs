@@ -239,3 +239,146 @@ fn extends_cycle_and_missing_target_are_errors() {
         "{diags:?}"
     );
 }
+
+const DOC_PATH_IMPORT: &str = r#"forge: "1.0"
+base: gpui-kit
+use:
+  - w.catalog.yaml
+
+root:
+  w-widgets.Gauge:
+  value: 3
+"#;
+
+#[test]
+fn use_path_import_loads_and_namespaces_by_library() {
+    // `- w.catalog.yaml` — the file's `library:` becomes the alias.
+    let (doc, diags) = gpui_forge_runtime::check::check_dir(
+        DOC_PATH_IMPORT,
+        "gpui-kit",
+        &gpui_forge_runtime::check::catalogs(),
+        std::path::Path::new("/doc"),
+        |p| {
+            assert_eq!(p, std::path::Path::new("/doc/w.catalog.yaml"));
+            Ok(CATALOG.to_string())
+        },
+    );
+    assert!(doc.is_some());
+    assert!(diags.is_empty(), "{diags:?}");
+}
+
+const DOC_PATH_ALIAS: &str = r#"forge: "1.0"
+base: gpui-kit
+use:
+  - foo: w.catalog.yaml
+
+root:
+  foo.Gauge:
+  value: 3
+"#;
+
+#[test]
+fn use_path_import_with_explicit_alias() {
+    let (doc, diags) = gpui_forge_runtime::check::check_dir(
+        DOC_PATH_ALIAS,
+        "gpui-kit",
+        &gpui_forge_runtime::check::catalogs(),
+        std::path::Path::new("/doc"),
+        |_| Ok(CATALOG.to_string()),
+    );
+    assert!(doc.is_some());
+    assert!(diags.is_empty(), "{diags:?}");
+}
+
+#[test]
+fn missing_use_path_reports_the_entry() {
+    let (_, diags) = gpui_forge_runtime::check::check_dir(
+        DOC_PATH_IMPORT,
+        "gpui-kit",
+        &gpui_forge_runtime::check::catalogs(),
+        std::path::Path::new("/doc"),
+        |_| Err("no such file".to_string()),
+    );
+    assert!(
+        diags
+            .iter()
+            .any(|d| d.message.contains("cannot read catalog `w.catalog.yaml`")),
+        "{diags:?}"
+    );
+    // The element ref through the unloaded import reports too.
+    assert!(
+        diags
+            .iter()
+            .any(|d| d.message.contains("unknown library alias `w-widgets`")),
+        "{diags:?}"
+    );
+}
+
+const DOC_SHADOW: &str = r#"forge: "1.0"
+base: gpui-kit
+use:
+  - gpui-kit: w.catalog.yaml
+
+root:
+  gpui-kit.Gauge:
+  value: 3
+"#;
+
+#[test]
+fn alias_shadowing_a_library_id_is_info() {
+    // `gpui-kit:` bound to w-widgets' catalog — the alias shadows the real
+    // gpui-kit library in the pool.
+    let (_, diags) = gpui_forge_runtime::check::check_dir(
+        DOC_SHADOW,
+        "gpui-kit",
+        &gpui_forge_runtime::check::catalogs(),
+        std::path::Path::new("/doc"),
+        |_| Ok(CATALOG.to_string()),
+    );
+    assert!(
+        diags.iter().any(|d| {
+            d.severity == forge_spec::diagnostic::Severity::Info
+                && d.message.contains("shadows library `gpui-kit`")
+        }),
+        "{diags:?}"
+    );
+    // Advisory only — the element still resolves through the alias.
+    assert!(
+        !diags
+            .iter()
+            .any(|d| d.severity == forge_spec::diagnostic::Severity::Error),
+        "{diags:?}"
+    );
+}
+
+const DOC_DUP_ALIAS: &str = r#"forge: "1.0"
+base: gpui-kit
+use:
+  - w.catalog.yaml
+  - w-widgets: w-widgets
+
+root:
+  w-widgets.Gauge:
+  value: 3
+"#;
+
+#[test]
+fn duplicate_effective_alias_errors() {
+    // The file's `library:` infers `w-widgets`. The explicit entry repeats it.
+    let (_, diags) = gpui_forge_runtime::check::check_dir(
+        DOC_DUP_ALIAS,
+        "gpui-kit",
+        &gpui_forge_runtime::check::catalogs(),
+        std::path::Path::new("/doc"),
+        |p| match p.to_str().unwrap() {
+            "/doc/w.catalog.yaml" => Ok(CATALOG.to_string()),
+            other => Err(format!("no such file {other}")),
+        },
+    );
+    assert!(
+        diags
+            .iter()
+            .any(|d| d.message.contains("duplicate import alias `w-widgets`")),
+        "{diags:?}"
+    );
+}

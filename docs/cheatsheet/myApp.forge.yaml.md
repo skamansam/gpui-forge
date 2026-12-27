@@ -31,16 +31,18 @@ base: gpui-kit
 # info diagnostics, and a project manifest can never complete one
 extends: my.project.toml
 
-# component libraries to import — alias → "lib-id [version]"
+# component libraries to import. the format is `<doc alias>: "<lib-id> [version]"`
 use:
-  # the runtime's own elements (forge.Preview & co.)
+  # Forge has a bunch of builtin widget sets to choose from. 
+  # This one allows us to use Forge's custom elements (forge.Preview, forge.Inspector, etc.)
   forge: forge
-  # no version here — the `[libraries]` pin in the manifest fills it
-  # when extends: resolves
-  my-widgets: my-widgets
+  # The version can be omitted if it is defined in the project manifest in the [libraries] section
+  fooWidgets: my-widgets
+  # specify a version for gpui-kit. uses standard node/rust/poetry/etc. version specifiers
+  gpui: gpui-kit ^0.8
 
-# catalog manifests this doc resolves `use:` from — ahead of the project's
-# [forge] catalogs and the bundled set. Paths are relative to this file
+# catalog manifests that provide components for this document and allow validation of elements.
+# The `library` key in each catalog file defines the library id that can be used in the `use` section.
 catalogs:
   - myWidgets.catalog.yaml
 
@@ -211,9 +213,9 @@ root:
         # `Element .id` — the dot id form
         - Button .ghost: Cancel
         # `alias.Element` — an element from an imported library
-        - my-widgets.Badge:
+        - fooWidgets.Badge:
           label: beta
-          # a `required` prop in the my-widgets catalog
+          # a `required` prop in the fooWidgets (my-widgets) catalog
           count: 3
 
     # VALUES — quoting picks the rules: plain types fully, double-quoted
@@ -378,7 +380,7 @@ root:
     # ALIASED ELEMENTS — `alias.Element` resolves through `use:` + catalogs.
     - if: $ui.show_custom
       children:
-        - my-widgets.Badge:
+        - fooWidgets.Badge:
           label: experimental
           level: High
           count: 3

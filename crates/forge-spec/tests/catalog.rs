@@ -139,3 +139,49 @@ fn rejects_bad_names() {
     assert!(e.contains("7:3: element names are PascalCase"), "{e}");
     assert!(e.contains("9:16: invalid element name `tab`"), "{e}");
 }
+
+#[test]
+fn to_yaml_round_trips() {
+    let src = r#"catalog: "1.0"
+library: w-widgets
+name: Widgets
+version: 0.1.0
+license: MIT
+bases:
+    gpui-kit: "*"
+elements:
+    Gauge:
+        summary: A gauge.
+        component: wwidgets::Gauge
+        icon: gauge
+        group: Data
+        content: text
+        canvas:
+            element: Button
+            props:
+                label: text
+        feature: widgets
+        props:
+            value:
+                type: number
+                default: 0
+                required: true
+                bindable: true
+                summary: The reading.
+            text: string
+            level:
+                type: enum
+                values: [low, high]
+        events:
+            change: number
+            tap:
+                payload: bool
+                summary: Tapped.
+        children:
+            - Tab
+"#;
+    let cat = catalog::from_yaml(src).unwrap();
+    let out = forge_spec::catalog::to_yaml(&cat);
+    let again = catalog::from_yaml(&out).unwrap_or_else(|e| panic!("{e}\n---\n{out}"));
+    assert_eq!(again, cat);
+}

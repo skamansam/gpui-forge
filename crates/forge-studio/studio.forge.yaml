@@ -148,6 +148,31 @@ state:
   studio.icon_meta: object
   studio.icon_status: object
   studio.icon_attribution: bool
+  # the catalog editor tab — the open file plus every editable field
+  studio.cat_path: string
+  studio.cat_dirty: boolean
+  studio.cat_library: string
+  studio.cat_name: string
+  studio.cat_version: string
+  studio.cat_license: string
+  studio.cat_bases: multiline
+  studio.cat_elements: list
+  studio.cat_sel: string
+  studio.cat_seq: number
+  studio.cat_el_name: string
+  studio.cat_el_summary: string
+  studio.cat_el_icon: string
+  studio.cat_el_group: string
+  studio.cat_el_component: string
+  studio.cat_el_content: string
+  studio.cat_el_children: string
+  studio.cat_el_child_list: string
+  studio.cat_el_canvas: string
+  studio.cat_el_feature: string
+  studio.cat_props: list
+  studio.cat_events: list
+  studio.cat_types: list
+  studio.cat_children_opts: list
 
 # ============================================================================
 # THE APP MENU
@@ -1461,6 +1486,256 @@ projectTab: &projectTab
               on click: save_project()
 
 # ============================================================================
+# THE CATALOG EDITOR TAB
+# ============================================================================
+# A `*.catalog.yaml` form: elements listed left, the manifest fields and the
+# selected element's props/events right. Field writes bind straight into
+# `studio.cat_*` state. `cat_apply` serializes the model back to the file.
+catalogTab: &catalogTab
+  if: $studio.cat_path
+  children:
+    - HStack:
+      style: {grow: true, min-height: 0}
+      children:
+        - VStack:
+          style: {width: 220px, overflow: scroll, gap: 2px, padding: 8px}
+          children:
+            - Text: "{$studio.cat_path}"
+              style: {size: xs, color: $theme.muted_foreground}
+            - for: $studio.cat_elements
+              each: el
+              key: el.id
+              children:
+                - HStack:
+                  style: {gap: 6px, align: center}
+                  children:
+                    - Text: "›"
+                      if: $el.id
+                      is: $studio.cat_sel
+                      style: {color: $theme.accent}
+                    - Button: "{$el.name}"
+                      variant: Ghost
+                      style: {grow: true}
+                      on click: cat_select($el.id)
+            - HStack:
+              style: {gap: 8px}
+              children:
+                - Button: "+ add element"
+                  variant: Ghost
+                  on click: cat_el_add()
+        - Scrollable:
+          style: {grow: true, min-height: 0}
+          children:
+            - VStack:
+              style: {padding: 12px, gap: 8px, min-width: 0}
+              children:
+                - HStack:
+                  style: {justify: between, align: center}
+                  children:
+                    - Text: "{$studio.cat_library}"
+                      style: {weight: semibold}
+                    - HStack:
+                      style: {gap: 8px, align: center}
+                      children:
+                        - Text: unsaved changes
+                          if: $studio.cat_dirty
+                          style: {size: xs, color: $theme.warning}
+                        - Button: Save
+                          on click: cat_apply()
+                - Settings:
+                  style: {grow: true, min-height: 0}
+                  children:
+                    - SettingPage: Manifest
+                      children:
+                        - SettingsGroup: Catalog
+                          children:
+                            - SettingItem: Library
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_library
+                                  placeholder: my-widgets
+                                  on change: cat_changed()
+                            - SettingItem: Name
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_name
+                                  placeholder: display name
+                                  on change: cat_changed()
+                            - SettingItem: Version
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_version
+                                  placeholder: 0.1.0
+                                  on change: cat_changed()
+                            - SettingItem: License
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_license
+                                  placeholder: MIT
+                                  on change: cat_changed()
+                            - SettingItem: Bases
+                              children:
+                                - VStack:
+                                  style: {gap: 4px}
+                                  children:
+                                    - Text: "one `base: requirement` pair per line"
+                                      style: {size: xs, color: $theme.muted_foreground}
+                                    - Editor#cat_bases:
+                                      value: bind $studio.cat_bases
+                                      style: {height: 96px, border: 1px}
+                                      on change: cat_changed()
+                    - SettingPage: Element
+                      children:
+                        - SettingsGroup: "{$studio.cat_el_name}"
+                          children:
+                            - SettingItem: Name
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_name
+                                  on change: cat_changed()
+                            - SettingItem: Summary
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_summary
+                                  on change: cat_changed()
+                            - SettingItem: Icon
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_icon
+                                  on change: cat_changed()
+                            - SettingItem: Group
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_group
+                                  on change: cat_changed()
+                            - SettingItem: Component
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_component
+                                  placeholder: mywidgets::Badge
+                                  on change: cat_changed()
+                            - SettingItem: Content prop
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_content
+                                  placeholder: prop that takes the text
+                                  on change: cat_changed()
+                            - SettingItem: Children
+                              children:
+                                - HStack:
+                                  style: {gap: 8px}
+                                  children:
+                                    - Select:
+                                      options: $studio.cat_children_opts
+                                      value: bind $studio.cat_el_children
+                                      style: {width: 120px}
+                                      on change: cat_changed()
+                                    - Input:
+                                      value: bind $studio.cat_el_child_list
+                                      placeholder: Tab, Panel
+                                      if: $studio.cat_el_children
+                                      is: list
+                                      on change: cat_changed()
+                            - SettingItem: Canvas analogue
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_canvas
+                                  placeholder: gpui-kit element
+                                  on change: cat_changed()
+                            - SettingItem: Feature
+                              children:
+                                - Input:
+                                  value: bind $studio.cat_el_feature
+                                  placeholder: cargo feature
+                                  on change: cat_changed()
+                        - SettingsGroup: Props
+                          children:
+                            - for: $studio.cat_props
+                              each: p
+                              key: p.id
+                              children:
+                                - SettingItem: "{$p.name}"
+                                  children:
+                                    - HStack:
+                                      style: {gap: 6px, align: center}
+                                      children:
+                                        - Input:
+                                          value: bind $p.name
+                                          placeholder: name
+                                          style: {width: 140px}
+                                          on change: cat_changed()
+                                        - Select:
+                                          options: $studio.cat_types
+                                          value: bind $p.type
+                                          placeholder: type
+                                          style: {width: 120px}
+                                          on change: cat_changed()
+                                        - Input:
+                                          value: bind $p.values
+                                          placeholder: enum values
+                                          style: {width: 140px}
+                                          on change: cat_changed()
+                                        - Input:
+                                          value: bind $p.default
+                                          placeholder: default
+                                          style: {width: 100px}
+                                          on change: cat_changed()
+                                        - Checkbox:
+                                          label: required
+                                          checked: bind $p.required
+                                          on change: cat_changed()
+                                        - Checkbox:
+                                          label: bindable
+                                          checked: bind $p.bindable
+                                          on change: cat_changed()
+                                        - Button:
+                                          icon: x
+                                          variant: Ghost
+                                          compact: true
+                                          on click: cat_prop_remove($p.id)
+                              else:
+                                - Text: no props — the element takes no arguments
+                                  style: {size: xs, color: $theme.muted_foreground}
+                            - Button: "+ add prop"
+                              variant: Ghost
+                              on click: cat_prop_add()
+                        - SettingsGroup: Events
+                          children:
+                            - for: $studio.cat_events
+                              each: e
+                              key: e.id
+                              children:
+                                - SettingItem: "{$e.name}"
+                                  children:
+                                    - HStack:
+                                      style: {gap: 6px, align: center}
+                                      children:
+                                        - Input:
+                                          value: bind $e.name
+                                          placeholder: name
+                                          style: {width: 140px}
+                                          on change: cat_changed()
+                                        - Input:
+                                          value: bind $e.payload
+                                          placeholder: payload type
+                                          style: {width: 120px}
+                                          on change: cat_changed()
+                                        - Input:
+                                          value: bind $e.summary
+                                          placeholder: summary
+                                          style: {grow: true}
+                                          on change: cat_changed()
+                                        - Button:
+                                          icon: x
+                                          variant: Ghost
+                                          compact: true
+                                          on click: cat_event_remove($e.id)
+                            - Button: "+ add event"
+                              variant: Ghost
+                              on click: cat_event_add()
+
+
+# ============================================================================
 # THE MAIN SIDEBAR
 # ============================================================================
 # The project tree panel — `of:` binds `studio.project_items`, which main.rs
@@ -1574,6 +1849,8 @@ body: &body
                       <<: *docsTab
                     - Tab: Project
                       <<: *projectTab
+                    - Tab: Catalog
+                      <<: *catalogTab
 
 
 # ============================================================================

@@ -49,7 +49,7 @@ them.
 | Term | Meaning |
 |---|---|
 | `extends:` | the settings-inheritance link — doc wins every key it declares |
-| `use:` | library imports — `alias: "lib-id [version]"` |
+| `use:` | library imports — `target` or `alias: target` list entries. Targets are `lib-id[@version]` or a catalog file |
 | import alias | the doc-chosen name an element prefix uses — `my-widgets.Badge` |
 | library id | the `library:` field inside a catalog manifest |
 | `catalogs:` | the catalog manifests a doc or project resolves `use:` from |

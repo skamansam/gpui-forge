@@ -124788,15 +124788,39 @@
       "type": "object"
     },
     "use": {
-      "additionalProperties": {
-        "pattern": "^(gpui-video-player|gpui-whiteboard|bezel-markdown|bezel-terminal|gpui-apple-hig|bezel-canvas|bezel-editor|bezel-motion|gpui-symbols|template-lib|bezel-chart|bezel-icons|ferrum-flow|rhythm-gpui|ratex-gpui|base-gpui|gpui-flow|adabraka|ely-core|gpui-kit|gpui-pdf|ratatui|bezel|forge|guise|iced)(\\s+\\S+)?$",
-        "type": "string"
-      },
-      "description": "Import alias → `<library-id> [<version-req>]`.",
-      "propertyNames": {
-        "pattern": "^[a-z][\\w-]*$"
-      },
-      "type": "object"
+      "description": "Element imports — a list of `<lib-id>[@<version>]` targets, catalog paths, or `alias: target` entries (docs/design/imports.md). The `alias → \"<lib-id> [version]\"` mapping form still parses.",
+      "oneOf": [
+        {
+          "additionalProperties": {
+            "pattern": "^(gpui-video-player|gpui-whiteboard|bezel-markdown|bezel-terminal|gpui-apple-hig|bezel-canvas|bezel-editor|bezel-motion|gpui-symbols|template-lib|bezel-chart|bezel-icons|ferrum-flow|rhythm-gpui|ratex-gpui|base-gpui|gpui-flow|adabraka|ely-core|gpui-kit|gpui-pdf|ratatui|bezel|forge|guise|iced)(\\s+\\S+|@\\S+)?$",
+            "type": "string"
+          },
+          "propertyNames": {
+            "pattern": "^[a-z][\\w-]*$"
+          },
+          "type": "object"
+        },
+        {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "maxProperties": 1,
+                "propertyNames": {
+                  "pattern": "^[a-z][\\w-]*$"
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      ]
     },
     "windows": {
       "description": "Extra OS windows the document declares (#176) — each opens as its own view with its own state root.",
