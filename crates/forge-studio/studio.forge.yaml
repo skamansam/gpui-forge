@@ -121,6 +121,8 @@ state:
   editor.source: multiline
   studio.recent_files: list
   studio.has_recents: boolean
+  studio.recent_projects: list
+  studio.has_recent_projects: boolean
   document.selected: string
   base: string
   bases: list
@@ -226,6 +228,14 @@ projectMenu: &projectMenu
     - MenuItem: Open Project…
       icon: package-open
       on click: open_project()
+    - MenuSeparator:
+      if: $studio.has_recent_projects
+    - for: $studio.recent_projects
+      each: r
+      children:
+        - MenuItem: "{$r.label}"
+          icon: package
+          on click: open_recent_project("{$r.path}")
     - MenuItem: Save Project
       icon: save
       on click: save_project()

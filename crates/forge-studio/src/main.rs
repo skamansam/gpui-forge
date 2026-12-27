@@ -670,6 +670,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
     }
     // After `set_state` — its replace wipes anything written earlier.
     refresh_recent_menu(&mut view, &load_recents(), cx);
+    refresh_project_recent_menu(&mut view, &load_project_recents(), cx);
 
     for name in [
         "new_document",
@@ -677,6 +678,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "open_project",
         "open_path",
         "open_recent",
+        "open_recent_project",
         "files_scope",
         "assets_scope",
         "pane_selected",
@@ -1618,8 +1620,21 @@ fn dispatch(
             }
         }
         "open_recent" => {
-            if let Some(path) = args.first().map(PathBuf::from) {
+            if let Some(path) = args
+                .first()
+                .map(|a| a.trim_matches(|c| c == '"' || c == '\''))
+                .map(PathBuf::from)
+            {
                 load_file(path, view, shared.clone(), cx);
+            }
+        }
+        "open_recent_project" => {
+            if let Some(path) = args
+                .first()
+                .map(|a| a.trim_matches(|c| c == '"' || c == '\''))
+                .map(PathBuf::from)
+            {
+                open_project_pick(path, view, shared.clone(), cx);
             }
         }
         // #148 — project tree clicks open into the Document tab (index 1),
@@ -6382,6 +6397,10 @@ fn load_project(
             return;
         }
     };
+    // Project recents record the manifest — the menu reopens through
+    // `open_project_pick`, which routes it straight back here.
+    let recents = record_project_recent(&toml);
+    refresh_project_recent_menu(view, &recents, cx);
     // The project's applications: `forge.document` is the primary entry,
     // every `[[apps]]` document follows — same order `forge skeleton` uses.
     let apps = project_apps(&src);
@@ -6633,8 +6652,21 @@ fn recents_file() -> Option<PathBuf> {
     Some(home_dir().join(".local/share/gpui-forge/recent.txt"))
 }
 
+/// Recent-projects list — same store shape, own file so the File and
+/// Project menus track their opens apart.
+fn recent_projects_file() -> Option<PathBuf> {
+    Some(home_dir().join(".local/share/gpui-forge/recent-projects.txt"))
+}
+
 fn load_recents() -> Vec<PathBuf> {
     recents_file()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .map(|s| s.lines().map(PathBuf::from).collect())
+        .unwrap_or_default()
+}
+
+fn load_project_recents() -> Vec<PathBuf> {
+    recent_projects_file()
         .and_then(|f| std::fs::read_to_string(f).ok())
         .map(|s| s.lines().map(PathBuf::from).collect())
         .unwrap_or_default()
@@ -7519,6 +7551,26 @@ fn record_recent(path: &PathBuf) -> Vec<PathBuf> {
     recents
 }
 
+/// Same prepend/dedup/cap for `forge.toml` paths — the Project menu's
+/// recents feed off this store.
+fn record_project_recent(path: &PathBuf) -> Vec<PathBuf> {
+    let recents: Vec<PathBuf> = std::iter::once(path.clone())
+        .chain(load_project_recents().into_iter().filter(|p| p != path))
+        .take(8)
+        .collect();
+    if let Some(f) = recent_projects_file() {
+        let _ = std::fs::create_dir_all(f.parent().unwrap());
+        let mut body = recents
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        body.push('\n');
+        let _ = std::fs::write(f, body);
+    }
+    recents
+}
+
 /// `studio.recent_files`/`has_recents` — `DropdownMenu#file-menu` lists
 /// the rows through a `for:` block, so the menu needs no doc surgery.
 fn refresh_recent_menu(view: &mut ForgeView, recents: &[PathBuf], cx: &mut Context<ForgeView>) {
@@ -7540,6 +7592,44 @@ fn refresh_recent_menu(view: &mut ForgeView, recents: &[PathBuf], cx: &mut Conte
             ),
             (
                 parse_path("studio.has_recents").unwrap(),
+                Json::Bool(!recents.is_empty()),
+            ),
+        ],
+        cx,
+    );
+}
+
+/// `studio.recent_projects`/`has_recent_projects` — the Project menu's
+/// recents list. Labels show the project directory, not `forge.toml`.
+fn refresh_project_recent_menu(
+    view: &mut ForgeView,
+    recents: &[PathBuf],
+    cx: &mut Context<ForgeView>,
+) {
+    let rows: Vec<Json> = recents
+        .iter()
+        .map(|p| {
+            let label = if p.file_name().is_some_and(|n| n == "forge.toml") {
+                p.parent()
+                    .and_then(|d| d.file_name())
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| p.display().to_string())
+            } else {
+                p.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| p.display().to_string())
+            };
+            json!({"label": label, "path": p.display().to_string()})
+        })
+        .collect();
+    view.update_state_batch(
+        &[
+            (
+                parse_path("studio.recent_projects").unwrap(),
+                Json::Array(rows),
+            ),
+            (
+                parse_path("studio.has_recent_projects").unwrap(),
                 Json::Bool(!recents.is_empty()),
             ),
         ],
