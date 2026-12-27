@@ -5559,6 +5559,8 @@ impl ForgeView {
         let title = self
             .prop_text(node, "title")
             .or_else(|| self.prop_text(node, "text"));
+        // `desc:` — a muted help line under the label.
+        let desc = self.prop_text(node, "desc");
         let weak = cx.entity().downgrade();
         let node = node.clone();
         let key = key.to_owned();
@@ -5568,15 +5570,28 @@ impl ForgeView {
             })
             .unwrap_or_default();
             let field = div().children(kids);
+            let desc_el = desc.as_ref().map(|d| {
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(d.clone())
+            });
             match &title {
                 Some(title) => div()
                     .flex()
                     .flex_col()
                     .gap_1()
                     .child(Label::new(title.clone()))
+                    .children(desc_el)
                     .child(field)
                     .into_any_element(),
-                None => field.into_any_element(),
+                None => div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .children(desc_el)
+                    .child(field)
+                    .into_any_element(),
             }
         })
     }

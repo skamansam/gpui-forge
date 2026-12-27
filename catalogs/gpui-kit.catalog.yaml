@@ -85,6 +85,7 @@ elements:
     content: text
     props:
       text: string
+      desc: string
     children: any
 
   Text:

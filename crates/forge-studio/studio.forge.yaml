@@ -1506,35 +1506,40 @@ catalogTab: &catalogTab
         - Settings:
           style: {grow: true, min-height: 0}
           children:
-            - SettingPage: Manifest
+            - SettingPage: Catalog Info
               children:
                 - SettingsGroup: Catalog
                   children:
                     - SettingItem: Library
+                      desc: "The namespace `use:` imports — `lib.Element` refs resolve against it."
                       children:
                         - Input:
                           value: bind $studio.cat_library
                           placeholder: my-widgets
                           on change: cat_changed()
                     - SettingItem: Name
+                      desc: Display name for the catalog.
                       children:
                         - Input:
                           value: bind $studio.cat_name
                           placeholder: display name
                           on change: cat_changed()
                     - SettingItem: Version
+                      desc: "Semver — `use:` version requirements check against it."
                       children:
                         - Input:
                           value: bind $studio.cat_version
                           placeholder: 0.1.0
                           on change: cat_changed()
                     - SettingItem: License
+                      desc: SPDX id — MIT, Apache-2.0, and so on.
                       children:
                         - Input:
                           value: bind $studio.cat_license
                           placeholder: MIT
                           on change: cat_changed()
                     - SettingItem: Bases
+                      desc: "Base libraries the catalog extends — one `id: requirement` per line."
                       children:
                         - VStack:
                           style: {gap: 4px}
@@ -1554,38 +1559,45 @@ catalogTab: &catalogTab
                     - SettingsGroup:
                       children:
                         - SettingItem: Name
+                          desc: The element name — `lib.Name` refs use it.
                           children:
                             - Input:
                               value: bind $el.name
                               on change: cat_changed()
                         - SettingItem: Summary
+                          desc: One line shown in pickers and generated docs.
                           children:
                             - Input:
                               value: bind $el.summary
                               on change: cat_changed()
                         - SettingItem: Icon
+                          desc: Icon shown in pickers and the canvas.
                           children:
                             - Input:
                               value: bind $el.icon
                               on change: cat_changed()
                         - SettingItem: Group
+                          desc: Sidebar section the element appears under.
                           children:
                             - Input:
                               value: bind $el.group
                               on change: cat_changed()
                         - SettingItem: Component
+                          desc: The Rust type that renders the element.
                           children:
                             - Input:
                               value: bind $el.component
                               placeholder: mywidgets::Badge
                               on change: cat_changed()
                         - SettingItem: Content prop
+                          desc: Prop that takes the element's positional text or children.
                           children:
                             - Input:
                               value: bind $el.content
                               placeholder: prop that takes the text
                               on change: cat_changed()
                         - SettingItem: Children
+                          desc: "What the element may nest — `none`, `any`, or `list` of names."
                           children:
                             - HStack:
                               style: {gap: 8px}
@@ -1602,12 +1614,14 @@ catalogTab: &catalogTab
                                   is: list
                                   on change: cat_changed()
                         - SettingItem: Canvas analogue
+                          desc: gpui-kit element the canvas substitutes in previews.
                           children:
                             - Input:
                               value: bind $el.canvas
                               placeholder: gpui-kit element
                               on change: cat_changed()
                         - SettingItem: Feature
+                          desc: Cargo feature that gates the element — optional.
                           children:
                             - Input:
                               value: bind $el.feature
@@ -1732,6 +1746,7 @@ catalogTab: &catalogTab
                 - SettingsGroup: Elements
                   children:
                     - SettingItem: New element
+                      desc: Adds a blank element to the catalog.
                       children:
                         - Button: "+ add element"
                           on click: cat_el_add()
