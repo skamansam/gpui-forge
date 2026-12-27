@@ -64,6 +64,7 @@ elements:
     content: text
     props:
       text: string
+      open: bool
     children: any
 
   SettingsGroup:

@@ -5146,9 +5146,13 @@ impl ForgeView {
         }
         match &mut node.control {
             Some(Control::Match {
-                cases, otherwise, ..
+                source,
+                cases,
+                otherwise,
             }) => {
+                self.bake_value(source);
                 for case in cases {
+                    self.bake_value(&mut case.value);
                     for child in &mut case.children {
                         self.bake_scope(child);
                     }
@@ -5157,11 +5161,33 @@ impl ForgeView {
                     self.bake_scope(child);
                 }
             }
-            Some(Control::If { otherwise, .. }) | Some(Control::For { otherwise, .. }) => {
+            Some(Control::If {
+                when,
+                test,
+                otherwise,
+            }) => {
+                // Control inputs bake too — `if: $el.id` inside a `for:` must
+                // resolve against the row, not a bare `el` key, once the
+                // scope pops.
+                self.bake_value(when);
+                if let Some(Compare::Is(operand) | Compare::Not(operand)) = test {
+                    self.bake_value(operand);
+                }
                 for child in otherwise {
                     self.bake_scope(child);
                 }
             }
+            Some(Control::For {
+                source, otherwise, ..
+            }) => {
+                // Same for a nested `for: $el.props` — its source resolves
+                // after the outer scope pops, so absolutize it now.
+                self.bake_value(source);
+                for child in otherwise {
+                    self.bake_scope(child);
+                }
+            }
+            Some(Control::With { source, .. }) => self.bake_value(source),
             _ => {}
         }
     }
@@ -5487,7 +5513,10 @@ impl ForgeView {
             .enumerate()
             .map(|(i, c)| self.setting_group(c, &format!("{key}/{i}"), window, cx))
             .collect::<Vec<_>>();
-        SettingPage::new(title).groups(groups)
+        // `open: true` expands the page's group children in the sidebar nav.
+        SettingPage::new(title)
+            .groups(groups)
+            .default_open(self.prop_bool(node, "open"))
     }
 
     /// A `SettingGroup` node — children are `SettingItem`s.
@@ -5508,7 +5537,14 @@ impl ForgeView {
             .enumerate()
             .map(|(i, c)| self.setting_item(c, &format!("{key}/{i}"), window, cx))
             .collect::<Vec<_>>();
-        SettingGroup::new().title(title).items(items)
+        // Only titled groups appear as children in the sidebar nav — an
+        // empty title must stay `None`, not `Some("")`.
+        let group = SettingGroup::new().items(items);
+        if title.is_empty() {
+            group
+        } else {
+            group.title(title)
+        }
     }
 
     /// A `SettingItem` node — `title`/`text` names the row. Children render as

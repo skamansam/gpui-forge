@@ -767,7 +767,6 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "catalog_add_project",
         "catalog_add_doc",
         "catalog_apply",
-        "cat_select",
         "cat_changed",
         "cat_el_add",
         "cat_el_remove",
@@ -1754,14 +1753,13 @@ fn dispatch(
         "catalog_add_project" => catalog_add_project(view, args, shared, cx),
         "catalog_add_doc" => catalog_add_doc(view, args, shared, cx),
         "catalog_apply" => catalog_apply(view, shared, cx),
-        "cat_select" => cat_select_id(view, args.first().map(String::as_str).unwrap_or(""), cx),
         "cat_changed" => cat_changed(view, cx),
         "cat_el_add" => cat_el_add(view, cx),
         "cat_el_remove" => cat_el_remove(view, args, cx),
-        "cat_prop_add" => cat_row_add(view, "cat_props", cx),
-        "cat_prop_remove" => cat_row_remove(view, "cat_props", args, cx),
-        "cat_event_add" => cat_row_add(view, "cat_events", cx),
-        "cat_event_remove" => cat_row_remove(view, "cat_events", args, cx),
+        "cat_prop_add" => cat_row_add(view, "props", args, cx),
+        "cat_prop_remove" => cat_row_remove(view, "props", args, cx),
+        "cat_event_add" => cat_row_add(view, "events", args, cx),
+        "cat_event_remove" => cat_row_remove(view, "events", args, cx),
         "cat_apply" => cat_apply_editor(view, cx),
         "open_with_apply" => open_with_apply(view, shared.clone(), cx),
         "rename_file" => rename_file(view, shared.clone(), cx),
@@ -10421,11 +10419,7 @@ fn catalog_open(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<F
             .into(),
         cx,
     );
-    cat_set(view, "cat_sel", Json::String(String::new()), cx);
     cat_set(view, "cat_elements", Json::Array(elements), cx);
-    if !cat.elements.is_empty() {
-        cat_select_id(view, "el-0", cx);
-    }
     // `if:`-gated tabs leave no pane slot. Catalog is last — index 8
     // when the Project tab is hidden, index 9 when it shows.
     let tab = if cat_get(view, "project")
@@ -10441,68 +10435,6 @@ fn catalog_open(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<F
     true
 }
 
-/// Writes the form fields back onto the selected element row.
-fn cat_flush(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
-    let sel = cat_get(view, "cat_sel")
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
-    if sel.is_empty() {
-        return;
-    }
-    let mut rows = cat_rows(view, "cat_elements");
-    let Some(ix) = rows
-        .iter()
-        .position(|r| r["id"].as_str() == Some(sel.as_str()))
-    else {
-        return;
-    };
-    for key in [
-        "name",
-        "summary",
-        "icon",
-        "group",
-        "component",
-        "content",
-        "children",
-        "child_list",
-        "canvas",
-        "feature",
-    ] {
-        rows[ix][key] = cat_get(view, &format!("cat_el_{key}"));
-    }
-    rows[ix]["props"] = Json::Array(cat_rows(view, "cat_props"));
-    rows[ix]["events"] = Json::Array(cat_rows(view, "cat_events"));
-    cat_set(view, "cat_elements", Json::Array(rows), cx);
-}
-
-/// Flushes the current form, then loads element `id` into it.
-fn cat_select_id(view: &mut ForgeView, id: &str, cx: &mut Context<ForgeView>) {
-    cat_flush(view, cx);
-    let rows = cat_rows(view, "cat_elements");
-    let Some(el) = rows.iter().find(|r| r["id"].as_str() == Some(id)).cloned() else {
-        cat_set(view, "cat_sel", Json::String(String::new()), cx);
-        return;
-    };
-    cat_set(view, "cat_sel", Json::String(id.to_owned()), cx);
-    for key in [
-        "name",
-        "summary",
-        "icon",
-        "group",
-        "component",
-        "content",
-        "children",
-        "child_list",
-        "canvas",
-        "feature",
-    ] {
-        cat_set(view, &format!("cat_el_{key}"), el[key].clone(), cx);
-    }
-    cat_set(view, "cat_props", el["props"].clone(), cx);
-    cat_set(view, "cat_events", el["events"].clone(), cx);
-}
-
 /// The next row id — `cat_seq` counts every row ever added.
 fn cat_next_id(view: &mut ForgeView, prefix: &str, cx: &mut Context<ForgeView>) -> String {
     let seq = cat_get(view, "cat_seq").as_u64().unwrap_or_default() + 1;
@@ -10511,8 +10443,8 @@ fn cat_next_id(view: &mut ForgeView, prefix: &str, cx: &mut Context<ForgeView>) 
 }
 
 fn cat_changed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
-    // Flush so a renamed element relabels in the left list on the spot.
-    cat_flush(view, cx);
+    // Field binds write straight into `cat_elements` — a rename relabels
+    // the element's nav page on the next render. Mark dirty only.
     cat_set(view, "cat_dirty", true.into(), cx);
 }
 
@@ -10527,7 +10459,6 @@ fn cat_el_add(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
         "props": [], "events": [],
     }));
     cat_set(view, "cat_elements", Json::Array(rows), cx);
-    cat_select_id(view, &id, cx);
     cat_changed(view, cx);
 }
 
@@ -10535,46 +10466,51 @@ fn cat_el_remove(view: &mut ForgeView, args: &[String], cx: &mut Context<ForgeVi
     let Some(id) = args.first() else { return };
     let mut rows = cat_rows(view, "cat_elements");
     rows.retain(|r| r["id"].as_str() != Some(id.as_str()));
-    let sel = cat_get(view, "cat_sel")
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
-    let next = if sel == *id {
-        rows.first()
-            .and_then(|r| r["id"].as_str())
-            .unwrap_or_default()
-            .to_owned()
-    } else {
-        sel
-    };
-    cat_set(view, "cat_sel", Json::String(String::new()), cx);
     cat_set(view, "cat_elements", Json::Array(rows), cx);
-    if !next.is_empty() {
-        cat_select_id(view, &next, cx);
-    }
     cat_changed(view, cx);
 }
 
-fn cat_row_add(view: &mut ForgeView, key: &str, cx: &mut Context<ForgeView>) {
-    let id = cat_next_id(view, "row", cx);
-    let mut rows = cat_rows(view, key);
-    rows.push(if key == "cat_props" {
+/// Pushes a blank row onto element `el_id`'s `props` or `events` list.
+fn cat_row_add(view: &mut ForgeView, kind: &str, args: &[String], cx: &mut Context<ForgeView>) {
+    let Some(el_id) = args.first() else { return };
+    let row_id = cat_next_id(view, "row", cx);
+    let mut rows = cat_rows(view, "cat_elements");
+    let Some(el) = rows
+        .iter_mut()
+        .find(|r| r["id"].as_str() == Some(el_id.as_str()))
+    else {
+        return;
+    };
+    let mut list = el[kind].as_array().cloned().unwrap_or_default();
+    list.push(if kind == "props" {
         json!({
-            "id": id, "name": "", "type": "string", "values": "",
+            "id": row_id, "name": "", "type": "string", "values": "",
             "default": "", "required": false, "bindable": false, "summary": "",
         })
     } else {
-        json!({"id": id, "name": "", "payload": "", "summary": ""})
+        json!({"id": row_id, "name": "", "payload": "", "summary": ""})
     });
-    cat_set(view, key, Json::Array(rows), cx);
+    el[kind] = Json::Array(list);
+    cat_set(view, "cat_elements", Json::Array(rows), cx);
     cat_changed(view, cx);
 }
 
-fn cat_row_remove(view: &mut ForgeView, key: &str, args: &[String], cx: &mut Context<ForgeView>) {
-    let Some(id) = args.first() else { return };
-    let mut rows = cat_rows(view, key);
-    rows.retain(|r| r["id"].as_str() != Some(id.as_str()));
-    cat_set(view, key, Json::Array(rows), cx);
+/// Drops row `row_id` from element `el_id`'s `props` or `events` list.
+fn cat_row_remove(view: &mut ForgeView, kind: &str, args: &[String], cx: &mut Context<ForgeView>) {
+    let (Some(el_id), Some(row_id)) = (args.first(), args.get(1)) else {
+        return;
+    };
+    let mut rows = cat_rows(view, "cat_elements");
+    let Some(el) = rows
+        .iter_mut()
+        .find(|r| r["id"].as_str() == Some(el_id.as_str()))
+    else {
+        return;
+    };
+    let mut list = el[kind].as_array().cloned().unwrap_or_default();
+    list.retain(|r| r["id"].as_str() != Some(row_id.as_str()));
+    el[kind] = Json::Array(list);
+    cat_set(view, "cat_elements", Json::Array(rows), cx);
     cat_changed(view, cx);
 }
 
@@ -10745,7 +10681,6 @@ fn cat_collect(view: &ForgeView) -> Result<Catalog, String> {
 
 /// Checks the serialized manifest, then writes it back to `cat_path`.
 fn cat_apply_editor(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
-    cat_flush(view, cx);
     let cat = match cat_collect(view) {
         Ok(cat) => cat,
         Err(e) => {
