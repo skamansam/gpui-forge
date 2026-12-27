@@ -767,6 +767,15 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "catalog_add_project",
         "catalog_add_doc",
         "catalog_apply",
+        "cat_select",
+        "cat_changed",
+        "cat_el_add",
+        "cat_el_remove",
+        "cat_prop_add",
+        "cat_prop_remove",
+        "cat_event_add",
+        "cat_event_remove",
+        "cat_apply",
         "rename_file",
         "test_error",
         "quit",
@@ -6569,6 +6578,19 @@ fn load_file(
                 .unwrap_or_else(|| path.display().to_string());
             let dir = path.parent().map(|p| p.to_path_buf());
             shared.borrow_mut().file = Some(path.clone());
+            // `*.catalog.yaml` that parses as a manifest opens on the
+            // Catalog tab as a form — the same route the file tree takes.
+            if name.ends_with(".catalog.yaml") && catalog_open(view, &path, cx) {
+                mark_active_app(view, &path, cx);
+                let recents = record_recent(&path);
+                refresh_recent_menu(view, &recents, cx);
+                view.update_state(
+                    &parse_path("studio.file_selected").unwrap(),
+                    Json::String(path.display().to_string()),
+                    cx,
+                );
+                return;
+            }
             load_source(view, &name, &src, dir.as_deref(), &shared, false, cx);
             mark_active_app(view, &path, cx);
             let recents = record_recent(&path);
@@ -10404,7 +10426,18 @@ fn catalog_open(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<F
     if !cat.elements.is_empty() {
         cat_select_id(view, "el-0", cx);
     }
-    view.update_state(&parse_path("studio.tab").unwrap(), Json::from(9), cx);
+    // `if:`-gated tabs leave no pane slot. Catalog is last — index 8
+    // when the Project tab is hidden, index 9 when it shows.
+    let tab = if cat_get(view, "project")
+        .as_str()
+        .unwrap_or_default()
+        .is_empty()
+    {
+        8
+    } else {
+        9
+    };
+    view.update_state(&parse_path("studio.tab").unwrap(), Json::from(tab), cx);
     true
 }
 
