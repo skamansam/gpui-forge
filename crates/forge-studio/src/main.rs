@@ -10420,6 +10420,7 @@ fn catalog_open(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<F
         cx,
     );
     cat_set(view, "cat_elements", Json::Array(elements), cx);
+    cat_sort(view, cx);
     // `if:`-gated tabs leave no pane slot. Catalog is last — index 8
     // when the Project tab is hidden, index 9 when it shows.
     let tab = if cat_get(view, "project")
@@ -10442,9 +10443,18 @@ fn cat_next_id(view: &mut ForgeView, prefix: &str, cx: &mut Context<ForgeView>) 
     format!("{prefix}-{seq}")
 }
 
+/// Sorts `cat_elements` by name — the sidebar stays alphabetical as the
+/// user adds and renames rows.
+fn cat_sort(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
+    let mut rows = cat_rows(view, "cat_elements");
+    rows.sort_by_key(|r| r["name"].as_str().unwrap_or_default().to_lowercase());
+    cat_set(view, "cat_elements", Json::Array(rows), cx);
+}
+
 fn cat_changed(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     // Field binds write straight into `cat_elements` — a rename relabels
     // the element's nav page on the next render. Mark dirty only.
+    cat_sort(view, cx);
     cat_set(view, "cat_dirty", true.into(), cx);
 }
 

@@ -1550,7 +1550,6 @@ catalogTab: &catalogTab
               key: el.id
               children:
                 - SettingPage: "{$el.name}"
-                  open: true
                   children:
                     - SettingsGroup:
                       children:
@@ -1619,8 +1618,12 @@ catalogTab: &catalogTab
                             - Button: remove element
                               variant: Ghost
                               on click: cat_el_remove($el.id)
-                    - SettingsGroup: Props
+                    - SettingsGroup:
                       children:
+                        - SettingItem:
+                          children:
+                            - Text: Props
+                              style: {weight: semibold}
                         - for: $el.props
                           each: p
                           key: p.id
@@ -1672,8 +1675,12 @@ catalogTab: &catalogTab
                             - Button: "+ add prop"
                               variant: Ghost
                               on click: cat_prop_add($el.id)
-                    - SettingsGroup: Events
+                    - SettingsGroup:
                       children:
+                        - SettingItem:
+                          children:
+                            - Text: Events
+                              style: {weight: semibold}
                         - for: $el.events
                           each: e
                           key: e.id
