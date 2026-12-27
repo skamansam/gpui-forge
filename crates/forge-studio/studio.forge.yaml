@@ -173,9 +173,6 @@ appMenu: &appMenu
     - MenuItem: New
       icon: file-plus
       on click: new_document()
-    - MenuItem: New Project…
-      icon: package-plus
-      on click: wizard_open()
     - MenuItem: Open…
       icon: folder-open
       on click: open_document()
@@ -187,23 +184,14 @@ appMenu: &appMenu
         - MenuItem: "{$r.label}"
           icon: file
           on click: open_recent("{$r.path}")
-    - MenuItem: Open Project…
-      icon: package-open
-      on click: open_project()
-    - MenuItem: Preview in Host…
-      icon: app-window
-      on click: preview_in_host()
-    - MenuItem: Format
-      icon: sparkles
-      on click: format_document()
     - MenuSeparator:
     - MenuItem: Save
       icon: save
       on click: save_document()
     - MenuSeparator:
-    - MenuItem: Preferences...
-      icon: settings
-      on click: open_dialog("preferences")
+    - MenuItem: Quit
+      icon: log-out
+      on click: quit()
 
 editMenu: &editMenu
   icon: pencil
@@ -218,9 +206,9 @@ editMenu: &editMenu
       icon: redo-2
       on click: redo()
     - MenuSeparator:
-    - MenuItem: Save
-      icon: save
-      on click: save_document()
+    - MenuItem: Format
+      icon: sparkles
+      on click: format_document()
     - MenuSeparator:
     - MenuItem: Preferences...
       icon: settings
@@ -232,6 +220,16 @@ projectMenu: &projectMenu
   size: Small
   variant: Ghost
   children:
+    - MenuItem: New Project…
+      icon: package-plus
+      on click: wizard_open()
+    - MenuItem: Open Project…
+      icon: package-open
+      on click: open_project()
+    - MenuItem: Save Project
+      icon: save
+      on click: save_project()
+    - MenuSeparator:
     - MenuItem: Build Skeleton
       icon: hammer
       on click: build_skeleton()
@@ -242,17 +240,6 @@ projectMenu: &projectMenu
     - MenuItem: Preview in Host…
       icon: app-window
       on click: preview_in_host()
-    - MenuItem: Format
-      icon: sparkles
-      on click: format_document()
-    - MenuSeparator:
-    - MenuItem: Preferences...
-      icon: settings
-      on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 helpMenu: &helpMenu
   icon: circle-question-mark
@@ -263,17 +250,20 @@ helpMenu: &helpMenu
     - MenuItem: Forge Studio Help
       icon: book-open
       on click: help_open()
+    - MenuSeparator:
     - MenuItem: View Logs…
       icon: file-text
       on click: logs_open()
     - MenuItem: Reveal Logs Folder
       icon: folder-open
       on click: logs_reveal()
+    - MenuSeparator:
     - MenuItem: Check for Updates…
       icon: refresh-cw
       on click: check_updates()
     - MenuItem: Install Update
       icon: download
+      if: $studio.update_ready
       on click: install_update()
     - MenuItem: View Release on GitHub
       icon: external-link
