@@ -7571,7 +7571,8 @@ impl ForgeView {
                         &self.prop_text(node, "variant").unwrap_or_default(),
                     ))
                     .with_size(size(&self.prop_text(node, "size").unwrap_or_default()))
-                    .disabled(self.prop_bool(node, "disabled"));
+                    .disabled(self.prop_bool(node, "disabled"))
+                    .when_some(self.prop_text(node, "tooltip"), |b, t| b.tooltip(t));
                 if let Some(name) = self.prop_text(node, "icon") {
                     button = button.icon(self.doc_icon(&name, cx));
                 }
@@ -8009,6 +8010,9 @@ impl ForgeView {
                         Tab::new()
                             .label(self.prop_text(child, "label").unwrap_or_default())
                             .disabled(self.prop_bool(child, "disabled"))
+                            .when_some(self.prop_text(child, "tooltip"), |t, tip| {
+                                t.tooltip(move |_, cx| cx.new(|_| Tooltip::new(tip.clone())).into())
+                            })
                     })
                     .collect();
                 let content = tab_nodes.get(selected).map(|tab| {

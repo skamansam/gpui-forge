@@ -1,6 +1,6 @@
 # Previewing in Studio
 
-The Canvas tab hosts `forge.Preview#canvas` — it can paint the document
+The Mold tab hosts `forge.Preview#canvas` — it can paint the document
 itself or act as a window into a separate preview process.
 
 ## Embedded canvas
@@ -44,9 +44,9 @@ document. Edit a scalar and watch the app react — it's the same state the
 `state:` declaration seeds and `bind $path` writes. The **View state** group
 in the inspector shows the raw JSON.
 
-## Preview in Host — `forge-preview-<base>`
+## Proof in Host — `forge-preview-<base>`
 
-**File → Preview in Host…** spawns the out-of-process preview binary for the
+**Project → Proof in Host…** spawns the out-of-process preview binary for the
 document's base. Studio talks to it over a JSON channel on stdin/stdout:
 
 - Studio sends `source` (the buffer — so *unsaved* documents preview too) or
@@ -105,7 +105,7 @@ the pane enters the document and dies when the pane leaves it. Panes with
 `remote:` but no `id:` log a status note and spawn nothing. See
 `examples/demos/previews-demo.forge.yaml` for a working selector.
 
-Studio's own Theme tab uses the same mechanism — `studio.forge.yaml`'s
+Studio's own Oxide tab uses the same mechanism — `studio.forge.yaml`'s
 `previewSelector` binds a `Select` to `$studio.theme_preview` and each
 `case` picks one of three presentations:
 
@@ -134,7 +134,7 @@ path. It demos the renderer, not the wire.
 
 The Rust side only maintains state and plumbing. The document decides
 which bases exist and which preview is live. Panes are also gated behind
-the Theme tab (`if: $studio.tab / is: 4`), so no host spawns before its
+the Oxide tab (`if: $studio.tab / is: 4`), so no host spawns before its
 preview is on screen.
 
 ## Theme propagation
@@ -164,7 +164,7 @@ A pane can pin its own appearance instead of following Studio. The
 `preview.panes.<id>.mode` state is `follow` (default), `dark`, or
 `light`. A pinned pane receives a bare `{"cmd":"theme","dark":…}` — no
 name or palette, which would paint the wrong mode's colors anyway. The
-Theme tab's bezel and adabraka cards bind a small selector to that
+Oxide tab's bezel and adabraka cards bind a small selector to that
 state. The per-pane pin is plain document markup —
 `preview.panes.preview_bezel.mode` (pane ids sanitize `-` to `_` in
 state paths). The fidelity

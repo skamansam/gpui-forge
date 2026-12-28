@@ -9,16 +9,22 @@ is only needed once you do something that requires one.
 | Item | What it does |
 |---|---|
 | **New** | An empty gpui-kit document, unsaved. |
-| **New Project…** | A four-step wizard: base, name and location, template, optional libraries. It runs `forge new` into the folder you pick — the project lands on disk at once. |
 | **Open…** | A `.forge.yaml` document. |
-| **Open Project…** | A `forge.toml` — its [`forge.document`](../reference/forge-toml.md) resolves the doc, and the manifest dir becomes the project dir for `src:` and `base_dir` resolution. |
-| **Preview in Host…** | Spawn the [native preview host](../explanation/studio-preview.md) for the document's base. |
-| **Format** | Canonical formatting of the current source. |
+| *recents* | Recently opened documents. The list persists at `~/.local/share/gpui-forge/recent.txt`. |
 | **Save** | Writes in place. On an unsaved document it becomes Save As and asks for a location. |
-| **Preferences…** | The [preferences dialog](studio-themes.md). |
+| **Quit** | Stops proof hosts and exits. |
 
-Recent files live in the menu too — the list persists at
-`~/.local/share/gpui-forge/recent.txt`.
+## The Project menu
+
+| Item | What it does |
+|---|---|
+| **New Project…** | A four-step wizard: base, name and location, template, optional libraries. It runs `forge new` into the folder you pick — the project lands on disk at once. |
+| **Open Project…** | A `forge.toml` — its [`forge.document`](../reference/forge-toml.md) resolves the doc, and the manifest dir becomes the project dir for `src:` and `base_dir` resolution. |
+| *recents* | Recently opened projects. The list persists at `~/.local/share/gpui-forge/recent-projects.txt`. |
+| **Save Project** | Writes the open project's `forge.toml` in place. |
+| **Blank** | Generates a skeleton app into the project. |
+| **Demo App** | Generates the demo app into the project. |
+| **Proof in Host…** | Spawn the [native preview host](../explanation/studio-preview.md) for the document's base. |
 
 ## The project sidebar
 
@@ -27,15 +33,15 @@ last-opened project root, or Studio's launch directory before anything
 loads. It filters out VCS and build noise (`target`, `node_modules`,
 dot-files), and caps the scan's depth and entry count so a huge tree can't
 stall the UI. The panel is resizable. A double-click opens the file on
-the tab that fits its type. Markdown lands on **Docs**, a theme JSON on
-**Theme**, a `*.forge.yaml` on **Canvas**, a `*.catalog.yaml` on
-**Catalog**, code on **Document**. A
+the tab that fits its type. Markdown lands on **Ledger**, a theme JSON on
+**Oxide**, a `*.forge.yaml` on **Mold**, a `*.catalog.yaml` on
+**Rack**, code on **Anvil**. A
 matching [file association](studio-themes.md) wins over the built-in
 routes. An unknown type asks through the app chooser.
 
 With a project open the rail shows the project hierarchy, not a raw
 filesystem scan. `forge.toml` sits first — a double-click opens the
-**Project** tab. One folder per application follows: `files` holds the
+**Workbench** tab. One folder per application follows: `files` holds the
 documents the app claims (`meta.window` members, `meta.include` pulls,
 `forge.documents` entries), and `assets` shows its asset directory when
 one exists. This is the same grouping `forge skeleton` applies — a
@@ -65,7 +71,7 @@ get their own glyphs — `forge.toml` shows a package, `*.forge.yaml` an
 app window, `*.catalog.yaml` a library, `*.base.yaml` layers. Other yaml
 files get sniffed for a signature (`catalog:`, `base:`, `extends:`) and
 a settings icon. A file open in any surface marks its rows bold with a
-trailing accent dot. A doc open on Docs and a source open on Document
+trailing accent dot. A doc open on Ledger and a source open on Anvil
 can both show at once.
 
 The box above the tree searches file *contents* — type text and the rail
@@ -86,9 +92,9 @@ Save writes the *preserving* writer's output — your anchors, comments, and
 formatting stay put wherever the writer can prove they're unchanged. The
 status bar shows the open `file` path and `project` dir.
 
-## The Project tab
+## The Workbench tab
 
-With a `forge.toml` open, a **Project** tab appears next to the document
+With a `forge.toml` open, a **Workbench** tab appears next to the document
 tabs (`if: $studio.project`). It edits the manifest itself in two views:
 
 - **Editor** — a form over the manifest keys. Package identity
@@ -103,18 +109,20 @@ tabs (`if: $studio.project`). It edits the manifest itself in two views:
 reopening. The Editor patches the file's named keys — comments and
 untouched sections survive, and an emptied field removes its key.
 
-## The Catalog editor
+## The Rack editor
 
-A `*.catalog.yaml` that parses as a catalog manifest opens the **Catalog**
-tab. The tab is a form over the file instead of its text. The left column
-lists the manifest's elements. The right edits the `library`/`name`/`version`/
-`license`/`bases` fields plus the selected element's `summary`/`icon`/
-`group`/`component`/`content`/`children`/`canvas`/`feature`, its props
-(name, type, enum values, default, `required`/`bindable`, summary) and
-its events. Add and remove rows with the list buttons. **Save** writes
-the manifest back — it checks before writing and reports a broken
-model in the status bar instead of saving it. Saving rewrites the file in
-canonical form: comments and custom formatting do not survive.
+A `*.catalog.yaml` that parses as a catalog manifest opens the **Rack**
+tab. The tab is a form over the file instead of its text. A sidebar
+lists **Catalog Info** and one page per element, sorted by name. Catalog
+Info edits the `library`/`name`/`version`/`license`/`bases` fields. Each
+element page edits its `summary`/`icon`/`group`/`component`/`content`/
+`children`/`canvas`/`feature` fields, plus props (name, type, enum
+values, default, `required`/`bindable`, summary) and events. **+ Add**
+in the sidebar adds an element. List buttons add and remove prop and
+event rows. **Save** writes the manifest back — it checks before writing
+and reports a broken model in the status bar instead of saving it.
+Saving rewrites the file in canonical form: comments and custom
+formatting do not survive.
 
 ## Watching for external changes
 

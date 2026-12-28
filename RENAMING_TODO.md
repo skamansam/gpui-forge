@@ -47,18 +47,22 @@ Some of these (Ore, Temper, Tongs, Proof) won't be obvious to new users. I'd sho
 
 
 ## Final Decision
+The tabs in the main window should all have tooltips that show more about the function of that tab. 
 
-| Current | Suggested | Backups | Final Decision
-|---|---|---|---|
-| Project | **Ingot** | Workpiece, Billet | Keep Project |
-| Start | **Hearth** | Kindle | Hearth |
-| Icons | **Stamps** | Hallmarks, Punches | Stamps |
-| Document | **Anvil** | Hammer | Anvil |
-| Canvas | **Mold** | Pattern, Swage | Mold |
-| State | **Temper** | Bellows, Heat | Temper |
-| Theme | **Patina** | Oxide, Finish | Oxide |
-| Assets | **Ore** | Stock, Stockpile | Stockpile |
-| Docs | **Lore** | Ledger, Grimoire | Ledger |
-| Project (section) | **Tongs** | Workbench, Manifest | Workbench |
-| Skeleton App | **Casting** | Bloom, Blank | Blank |
-| Preview | **Proof** | Quench, Assay | Proof |
+| Current | Suggested | Backups | Final Decision | Tooltip / Description |
+|---|---|---|---|---|
+| Project | **Ingot** | Workpiece, Billet | Project | A way to manage multiple apps |
+| Start | **Hearth** | Kindle | Hearth | Welcome. Load a demo app |
+| Icons | **Stamps** | Hallmarks, Punches | Stamps | View Icons and import icons from Iconify |
+| Document | **Anvil** | Hammer | Anvil | Edit the loaded document's Forge YAML, and other source files |
+| Canvas | **Mold** | Pattern, Swage | Mold | Design the UI Visually |
+| State | **Temper** | Bellows, Heat | Temper | Manage the reactive application state here so you can see how it affected the UI in the Canvas |
+| Theme | **Patina** | Oxide, Finish | Oxide | Customize the app theme. Not all widget sets support themes |
+| Assets | **Ore** | Stock, Stockpile | Stockpile | Manage project assets like images, fonts, and other media. |
+| Docs | **Lore** | Ledger, Grimoire | Ledger | Access and write markdown documentation |
+| Project (section) | **Tongs** | Workbench, Manifest | Workbench | Manage the current project |
+| Skeleton App | **Casting** | Bloom, Blank | Blank | Generate a skeleton app |
+| Preview | **Proof** | Quench, Assay | Proof | Preview the app |
+| Catalog | **Stock** | Rack, Assay, Inventory, Pattern Book, Alloy | Rack | View and add custom components (widget catalogs)
+
+We should create a ticket for v2.0 where we rename the crates. I'm not sure if I really want to do this, but it would be a breaking change.

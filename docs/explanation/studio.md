@@ -16,7 +16,7 @@ so every panel in the window doubles as a living example of the format:
 
 - the canvas is `forge.Preview` — a live document render nested inside
   another document.
-- the palette, outline, inspector, project sidebar, and state tab are
+- the palette, outline, inspector, project sidebar, and Temper tab are
   `forge.Palette`, `forge.Outline`, `forge.Inspector`, `forge.Files` and
   `forge.Vars` — the same catalog elements any document can use.
 - the showcase tabs nest more `forge.Preview` elements, so other bases'
@@ -45,23 +45,25 @@ widget set like `ely`) or a `.forge.yaml` path to open.
 ## The window
 
 ```
-┌─ menu bar ─ File: New · New Project… · Open… · Open Project… · Preview in Host… · Format · Save · Preferences…
-│             Edit: Undo · Redo · Project: Build Skeleton · Demo App · Help: logs · updates · about
+┌─ menu bar ─ File: New · Open… · Save · Quit
+│             Edit: Undo · Redo · Format · Preferences…
+│             Project: New Project… · Open Project… · Save Project · Blank · Demo App · Proof in Host…
+│             Help: help · logs · updates · about
 │
-│ project      Tabs: Start | Document | Canvas | State | Theme |        inspector
-│ (resizable)        Assets | Icons | Docs | Project | Catalog      (280px)
+│ project      Tabs: Hearth | Anvil | Mold | Temper | Oxide |         inspector
+│ (resizable)        Stockpile | Stamps | Ledger | Workbench | Rack    (280px)
 │              ┌─────────────────────────────────────────────────────┐
 │ .forge.yaml  │  the document — source text, live canvas, state,    │   Structure outline
 │ files, click │  theme editor                                        │   typed props
-│ to open      │  (the palette docks beside the Canvas tab now)       │   Diagnostics
+│ to open      │  (the palette docks beside the Mold tab now)         │   Diagnostics
 │              └─────────────────────────────────────────────────────┘   View state
 └─ status bar ── message · project dir · host · file · spec/base tags
 ```
 
 - **[Editing](../how-to/studio-editing.md)** — palette, outline, inspector, source pane,
   diagnostics, undo/redo, pick mode.
-- **[Preview](studio-preview.md)** — the embedded canvas vs *Preview in Host*,
-  remote bases, the State tab.
+- **[Preview](studio-preview.md)** — the embedded canvas vs *Proof in Host*,
+  remote bases, the Temper tab.
 - **[Themes & preferences](../how-to/studio-themes.md)** — theme picker, the theme JSON
   editor, persisted settings.
 - **[Projects & files](../how-to/studio-projects.md)** — New vs New Project, `forge.toml`,
@@ -69,7 +71,7 @@ widget set like `ely`) or a `.forge.yaml` path to open.
 
 ## Entry points
 
-The Start tab offers starters: the Start screen, the gpui-kit component
+The Hearth tab offers starters: the welcome screen, the gpui-kit component
 gallery, and a blank document. A widget-set Select opens the showcase for
 any registered set (`ely`, `gc`, `gflow`, `base`, `video`, `hig`, `pdf`, `wb`,
 `math`). The other bases' demos (`ratatui`, `iced`, `bezel`, `guise`,

@@ -376,6 +376,7 @@ elements:
       disabled:
         type: bool
         default: false
+      tooltip: string
     children: any
 
   Separator:
@@ -413,6 +414,7 @@ elements:
       disabled:
         type: bool
         default: false
+      tooltip: string
     children: [MenuItem, MenuSeparator]
 
   MenuItem:
@@ -1529,6 +1531,7 @@ elements:
       disabled:
         type: bool
         default: false
+      tooltip: string
     children: [MenuItem, MenuSeparator]
 
   Combobox:

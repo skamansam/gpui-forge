@@ -23,7 +23,7 @@ project context, per-document project data, and multi-application builds.
 | `forge.base` | expected base — `skeleton` skips docs targeting other bases | no — it's a project-wide *policy*, docs only declare their own `base:` |
 | `libraries` | extra dependency pins → generated `Cargo.toml` | mostly — `use:` imports already carry versions (`ely: ely-core ^0.2`) |
 | `hooks.krate` | **declared, never consumed** | dead field today |
-| `assets.dir` | `forge package` copies it next to the binary. Studio's Assets tab browses it | no — a directory tree can't live in a doc |
+| `assets.dir` | `forge package` copies it next to the binary. Studio's Stockpile tab browses it | no — a directory tree can't live in a doc |
 | `themes.dir` | project theme JSONs merge into the bundled catalog (project wins name collisions). Studio loads them into the live registry | no — theme files, not markup |
 
 ## Case for dropping it

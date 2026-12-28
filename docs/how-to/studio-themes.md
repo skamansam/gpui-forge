@@ -10,10 +10,10 @@ The title-bar **Select** lists every registered theme, grouped under
 `--- Light Themes ---` / `--- Dark Themes ---` separators. Choosing one calls
 `apply_theme_name` and repaints everything live — no restart.
 
-The Preferences dialog (**File → Preferences…**) has a Theme page with the
+The Preferences dialog (**Edit → Preferences…**) has a Theme page with the
 same picker, which is also where theme choice gets persisted.
 
-## The Theme tab
+## The Oxide tab
 
 A live theme workbench:
 

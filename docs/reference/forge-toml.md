@@ -54,7 +54,7 @@ document = "app.forge.yaml"
 | `watch` | `true` opts the project into hot reload in Studio. Documents opened under it re-render on save (even without their own `meta.watch`), and Studio polls the manifest itself: edits to `document`/`icons`/`assets`/`themes` re-apply live. |
 | `features` | `gpui-forge-runtime` feature flags to enable — the wizard's library picks land here. Each app keeps the flags its base declares and skips the rest. |
 | `catalogs` | Project catalog manifests, relative to the manifest. They resolve `use:` below a document's own `catalogs:` and above the bundled catalogs. |
-| `docs` | Markdown folder(s) Studio's Docs tab lists — browse and edit project docs in-app. |
+| `docs` | Markdown folder(s) Studio's Ledger tab lists — browse and edit project docs in-app. |
 
 ## `[[apps]]` — multiple applications
 

@@ -95,7 +95,7 @@ const EXAMPLE_ICED: &str = include_str!("../../../examples/showcases/iced-showca
 const EXAMPLE_ADABRAKA: &str =
     include_str!("../../../examples/showcases/adabraka-showcase.forge.yaml");
 
-/// Bases the Theme tab's preview selector offers — `studio.preview_bases`
+/// Bases the Oxide tab's preview selector offers — `studio.preview_bases`
 /// carries them to the `Select`, and `cycle_preview_base` walks the list.
 const PREVIEW_BASES: &[&str] = &[
     "gpui-kit",
@@ -112,7 +112,7 @@ const PREVIEW_BASES: &[&str] = &[
     "ratatui",
 ];
 
-/// Widget sets the Start tab offers in its showcase picker (#129): the
+/// Widget sets the Hearth tab offers in its showcase picker (#129): the
 /// gpui-kit base, the `forge` intrinsics, every registered `forge-lib-*`.
 /// Then the foreign-base showcases (they start their preview host).
 const WIDGET_SETS: &[&str] = &[
@@ -160,7 +160,7 @@ struct Shared {
     /// The `forge.toml` `watch_manifest` currently polls — it exits
     /// when this no longer matches its path (project switched).
     manifest_watching: Option<PathBuf>,
-    /// The open project's `forge.toml` — the Project tab edits this file.
+    /// The open project's `forge.toml` — the Workbench tab edits this file.
     /// `save_project` writes `studio.toml_source` back here.
     project_toml: Option<PathBuf>,
     /// Undo/redo — snapshots of `(document, editor source)` taken before each
@@ -592,7 +592,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         // path hides in-app title rows when the WM draws them.
                         "native_decorations": native_decorations(&prefs),
                         "file": "welcome.forge.yaml",
-                        // Assets tab — `refresh_assets` rewrites dir + listing when a
+                        // Stockpile tab — `refresh_assets` rewrites dir + listing when a
                         // document/project loads. Grid is the default view.
                         // `assets_all` widens the listing to the whole project.
                         // `asset_step` (16–512) × `asset_pct` (continuous
@@ -641,7 +641,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "app_version": env!("CARGO_PKG_VERSION"),
                         // Files sidebar "project" toggle — the document's folder.
                         "doc_dir": "",
-                        // Docs tab — `doc_file` is the markdown page being
+                        // Ledger tab — `doc_file` is the markdown page being
                         // edited ("" = unsaved), `doc_source` the forge
                         // file or manifest it associates with.
                         "doc_file": "",
@@ -864,7 +864,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         }
     }
     // FORGE_DEBUG_TAB=<n> forces the initial tab — headless harnesses have
-    // no clicks to reach the Theme tab, whose `if: $studio.tab` guard gates
+    // no clicks to reach the Oxide tab, whose `if: $studio.tab` guard gates
     // pane spawn.
     if let Some(n) = std::env::var("FORGE_DEBUG_TAB")
         .ok()
@@ -1278,7 +1278,7 @@ fn apply_theme_name(
     host_send_theme(view, cx);
 }
 
-/// `reset_theme()` — the Theme tab's reset icon — restores the registry's
+/// `reset_theme()` — the Oxide tab's reset icon — restores the registry's
 /// default light/dark theme for the current mode.
 #[forge_hooks_macros::forge_hook]
 fn reset_theme(
@@ -1637,7 +1637,7 @@ fn dispatch(
                 open_project_pick(path, view, shared.clone(), cx);
             }
         }
-        // #148 — project tree clicks open into the Document tab (index 1),
+        // #148 — project tree clicks open into the Anvil tab (index 1),
         // unlike recent/menu opens which land on the Canvas (index 2). A
         // `.json` that parses as a `ThemeSet` opens in the Theme editor
         // (index 4) instead — loaded, not applied. Apply stays explicit.
@@ -1648,7 +1648,7 @@ fn dispatch(
                 if path.components().any(|c| c.as_os_str() == ".forge-studio") {
                     return;
                 }
-                // A media folder opens the Assets tab's grid as a flat
+                // A media folder opens the Stockpile tab's grid as a flat
                 // listing of supported media. A media file opens the
                 // Application sheet — just the picked asset at every size.
                 let ext = path
@@ -1673,12 +1673,12 @@ fn dispatch(
                     return;
                 }
                 // Markdown rows — the docs folder's pages — open in the
-                // Docs tab, not the document editor.
+                // Ledger tab, not the document editor.
                 if path.extension().is_some_and(|e| e == "md") {
                     doc_open_path(view, &path, false, cx);
                     return;
                 }
-                // `*.catalog.yaml` — the Catalog tab edits the manifest as a
+                // `*.catalog.yaml` — the Rack tab edits the manifest as a
                 // form. A file that does not parse keeps the text route.
                 if path
                     .file_name()
@@ -1687,7 +1687,7 @@ fn dispatch(
                 {
                     return;
                 }
-                // The tree's `forge.toml` row opens the Project tab, not
+                // The tree's `forge.toml` row opens the Workbench tab, not
                 // the document editor — re-read so Source shows the file.
                 if path.file_name().is_some_and(|n| n == "forge.toml") {
                     let src = std::fs::read_to_string(&path).unwrap_or_default();
@@ -1836,7 +1836,7 @@ fn dispatch(
         "fa_add" => fa_add(view, cx),
         "fa_remove" => fa_remove(view, args, cx),
         "fa_reset" => fa_reset(view, cx),
-        // Docs tab — the tree's doc icon fires `doc`, the Save button
+        // Ledger tab — the tree's doc icon fires `doc`, the Save button
         // `doc_save`.
         "doc_open" => {
             if let Some(path) = args.first().map(PathBuf::from) {
@@ -3568,7 +3568,7 @@ fn context_dir(arg: Option<&String>, shared: &SharedState) -> Option<PathBuf> {
 
 /// `files_new(path)` — the tree's "New document here". Creates the first free
 /// `untitled{,-N}.forge.yaml` in the folder seeded with the open document's
-/// base, then opens it in the Document tab.
+/// base, then opens it in the Anvil tab.
 fn files_new(
     view: &mut ForgeView,
     args: &[String],
@@ -3603,7 +3603,7 @@ fn files_new(
     }
     status(view, &format!("created {}", candidate.display()), cx);
     // `load_file` refreshes the tree via `load_source`. It lands on Canvas,
-    // so re-point at the Document tab like `open_path` does.
+    // so re-point at the Anvil tab like `open_path` does.
     load_file(candidate, view, shared, cx);
     view.update_state(&parse_path("studio.tab").unwrap(), Json::from(1), cx);
 }
@@ -3763,7 +3763,7 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
     let Some(binary) = find_preview_binary(&base) else {
         status(
             view,
-            &format!("no preview host for base `{base}` — build `forge-preview-{base}`"),
+            &format!("no proof host for base `{base}` — build `forge-preview-{base}`"),
             cx,
         );
         return;
@@ -3926,7 +3926,7 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
         }
     })
     .detach();
-    status(view, "preview host launched", cx);
+    status(view, "proof host launched", cx);
 }
 
 /// A line decoded from the host's stdout — the out-of-process twin of the
@@ -3944,7 +3944,7 @@ fn host_event(
                 Json::String(format!("preview host: {base}")),
                 cx,
             );
-            status(view, &format!("preview host ready ({base})"), cx);
+            status(view, &format!("proof host ready ({base})"), cx);
             // #120 — `FORGE_EMBED` / `?mode=embedded` marks the canvas
             // card embedded: the host floats over it via frame_rect.
             let mode = if std::env::var_os("FORGE_EMBED").is_some() {
@@ -4045,7 +4045,7 @@ fn host_event(
                 }
                 drop(guard);
                 view.update_state(&parse_path("studio.host").unwrap(), Json::Null, cx);
-                status(view, "preview host exited", cx);
+                status(view, "proof host exited", cx);
             }
         }
         // Stream-pane DnD events — only pane hosts emit them. The pane
@@ -4137,7 +4137,7 @@ fn host_send_theme(view: &ForgeView, cx: &App) {
     host_send(&theme_cmd(view, cx.theme()));
 }
 
-/// Media globs the Assets tab lists — images, video, fonts. Keep the
+/// Media globs the Stockpile tab lists — images, video, fonts. Keep the
 /// `forge.Files` `filter:` in `studio.forge.yaml` in sync.
 const ASSET_GLOBS: &[&str] = &[
     "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.svg", "*.ico", "*.bmp", "*.avif", "*.mp4",
@@ -4148,7 +4148,7 @@ const IMAGE_EXTS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "bmp", "avif",
 ];
 
-/// The directory the Assets tab browses for `root`: the project's
+/// The directory the Stockpile tab browses for `root`: the project's
 /// `[assets] dir` when the manifest names one, else `<root>/assets` when it
 /// exists, else the root itself.
 fn assets_root(root: &std::path::Path) -> PathBuf {
@@ -4166,7 +4166,7 @@ fn assets_root(root: &std::path::Path) -> PathBuf {
     })
 }
 
-/// Seeds the Assets tab: `studio.assets_dir` names the browsed root and
+/// Seeds the Stockpile tab: `studio.assets_dir` names the browsed root and
 /// `studio.asset_files` is the flattened media listing the zooms iterate.
 /// `assets_all` widens the listing to every supported file under the
 /// project directory — the declared assets dir otherwise.
@@ -4229,7 +4229,7 @@ fn assets_scope(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     refresh_assets(view, &root, cx);
 }
 
-/// `Tabs#panes` changed — a click into the Assets tab re-seeds the media
+/// `Tabs#panes` changed — a click into the Stockpile tab re-seeds the media
 /// listing so the grid never shows a folder the app left behind.
 fn pane_selected(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     let tab = view.state()["studio"]["tab"].as_i64().unwrap_or_default();
@@ -4249,7 +4249,7 @@ fn themes_root(root: &std::path::Path) -> PathBuf {
 }
 
 /// Loads the project's theme JSONs into the shared registry and re-seeds
-/// the Theme tab's select lists so project themes appear alongside the
+/// the Oxide tab's select lists so project themes appear alongside the
 /// shipped catalog. Theme names key the registry entries — a project
 /// theme with the same name replaces the shipped one, matching `forge
 /// build`'s project-wins merge.
@@ -6149,7 +6149,7 @@ fn project_items(dir: &std::path::Path, src: &str, hidden: bool) -> Vec<Json> {
         .collect::<Vec<_>>();
     // `forge.toml` heads the view and doubles as the project scope's
     // folder — its children are the project-level resources. The row
-    // toggles. The trailing doc icon opens the Project tab.
+    // toggles. The trailing doc icon opens the Workbench tab.
     let mut toml_kids: Vec<Json> = Vec::new();
     toml_kids.push(if manifest_docs.is_empty() {
         dir_item(
@@ -6596,7 +6596,7 @@ fn load_file(
             let dir = path.parent().map(|p| p.to_path_buf());
             shared.borrow_mut().file = Some(path.clone());
             // `*.catalog.yaml` that parses as a manifest opens on the
-            // Catalog tab as a form — the same route the file tree takes.
+            // Rack tab as a form — the same route the file tree takes.
             if name.ends_with(".catalog.yaml") && catalog_open(view, &path, cx) {
                 mark_active_app(view, &path, cx);
                 let recents = record_recent(&path);
@@ -7268,7 +7268,7 @@ fn doc_list_for(path: &std::path::Path) -> Vec<std::path::PathBuf> {
     raw.into_iter().map(|d| canon(&parent.join(d))).collect()
 }
 
-/// The Docs tab loader — an `.md` opens directly, a forge file or the
+/// The Ledger tab loader — an `.md` opens directly, a forge file or the
 /// manifest resolves its first associated page. No page yet means an
 /// unsaved buffer that `doc_save` creates and associates.
 /// `force_text` is the open-with dialog's "Studio — open as text" pick —
@@ -7281,14 +7281,14 @@ fn doc_open_path(
     cx: &mut Context<ForgeView>,
 ) {
     // The tree highlights the open doc too — a `.md` row stays lit while
-    // the Docs tab shows it.
+    // the Ledger tab shows it.
     view.update_state(
         &parse_path("studio.file_selected").unwrap(),
         Json::String(path.display().to_string()),
         cx,
     );
     mark_open(view, "doc", path, cx);
-    // The manifest's doc icon opens the Project tab — same route the
+    // The manifest's doc icon opens the Workbench tab — same route the
     // `forge.toml` file row takes through `open_path`.
     if path.file_name().is_some_and(|n| n == "forge.toml") {
         let src = std::fs::read_to_string(path).unwrap_or_default();
@@ -7456,7 +7456,7 @@ fn associate_doc(source: &std::path::Path, md: &std::path::Path) -> Result<(), S
     std::fs::write(source, out).map_err(|e| format!("cannot write {}: {e}", source.display()))
 }
 
-/// Docs tab Save — writes `studio.doc_text` to `studio.doc_file`. A new
+/// Ledger tab Save — writes `studio.doc_text` to `studio.doc_file`. A new
 /// buffer lands at its source's default spot and associates there.
 fn doc_save(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
     let state = view.state();
@@ -7952,7 +7952,7 @@ fn load_source(
         &parse_path("studio.file").unwrap(),
         Json::String(name.to_owned()),
     );
-    // The Canvas tab disables itself while a non-forge file is open — it
+    // The Mold tab disables itself while a non-forge file is open — it
     // has nothing to render.
     set_path(
         &mut state,
@@ -8713,7 +8713,7 @@ fn editor_language(name: &str) -> &'static str {
 }
 
 /// Extensions the built-in editors own: `CODE_EXTS` loads into the source
-/// editor, `DOC_EXTS` into the Docs tab. Media (`ASSET_GLOBS`), `forge.toml`,
+/// editor, `DOC_EXTS` into the Ledger tab. Media (`ASSET_GLOBS`), `forge.toml`,
 /// theme `.json` and `.forge.yaml` route before this table is ever read.
 const CODE_EXTS: &[&str] = &[
     "rs", "py", "js", "jsx", "ts", "tsx", "mjs", "cjs", "go", "c", "cc", "cpp", "cxx", "h", "hpp",
@@ -8863,7 +8863,7 @@ fn desktop_file(id: &str) -> Option<PathBuf> {
 fn open_with_candidates(path: &std::path::Path) -> Vec<(String, String)> {
     let mut out = vec![
         (
-            "Studio — open as text (Docs tab)".to_owned(),
+            "Studio — open as text (Ledger tab)".to_owned(),
             "internal:doc".to_owned(),
         ),
         (
@@ -9477,7 +9477,7 @@ fn reload(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView
 }
 
 fn save_document(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<ForgeView>) {
-    // Ctrl+S follows the visible surface: the Docs tab writes its markdown
+    // Ctrl+S follows the visible surface: the Ledger tab writes its markdown
     // page through `doc_save`, everything else the source file.
     if view.state()["studio"]["tab"].as_u64() == Some(7) {
         doc_save(view, cx);
@@ -9505,7 +9505,7 @@ fn save_document(view: &mut ForgeView, shared: &SharedState, cx: &mut Context<Fo
     }
 }
 
-/// `save_project` — the Project tab's Apply button: write `studio.toml_source`
+/// `save_project` — the Workbench tab's Apply button: write `studio.toml_source`
 /// back to `forge.toml` and re-run `load_project` so document/icons/assets/
 /// themes changes apply immediately (the manifest watcher re-detects it too).
 /// The Editor tab's form written back into the manifest text — `toml_edit`
@@ -10419,7 +10419,7 @@ fn cat_default_field(value: &Value) -> String {
     }
 }
 
-/// Loads `path` into the Catalog tab. Returns false when the file does not
+/// Loads `path` into the Rack tab. Returns false when the file does not
 /// parse as a catalog manifest — the caller falls back to the text route.
 fn catalog_open(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<ForgeView>) -> bool {
     let Ok(src) = std::fs::read_to_string(path) else {
@@ -10515,7 +10515,7 @@ fn catalog_open(view: &mut ForgeView, path: &std::path::Path, cx: &mut Context<F
     cat_set(view, "cat_elements", Json::Array(elements), cx);
     cat_sort(view, cx);
     // `if:`-gated tabs leave no pane slot. Catalog is last — index 8
-    // when the Project tab is hidden, index 9 when it shows.
+    // when the Workbench tab is hidden, index 9 when it shows.
     let tab = if cat_get(view, "project")
         .as_str()
         .unwrap_or_default()

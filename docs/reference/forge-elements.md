@@ -116,7 +116,7 @@ interpolate in text (`"{$item.name}"`), and bake into event args
 ```
 
 Leave `children:` off and the built-in glyph + name cell renders. This is
-exactly what Studio's Icons tab does — its cell layout is editable Forge
+exactly what Studio's Stamps tab does — its cell layout is editable Forge
 yaml.
 
 ### `Icon` — lazy icon element

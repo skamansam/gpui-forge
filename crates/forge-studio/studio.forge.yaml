@@ -221,6 +221,7 @@ projectMenu: &projectMenu
   label: Project
   size: Small
   variant: Ghost
+  tooltip: A way to manage multiple apps
   children:
     - MenuItem: New Project…
       icon: package-plus
@@ -240,14 +241,14 @@ projectMenu: &projectMenu
       icon: save
       on click: save_project()
     - MenuSeparator:
-    - MenuItem: Build Skeleton
+    - MenuItem: Blank
       icon: hammer
       on click: build_skeleton()
     - MenuItem: Demo App
       icon: play
       on click: demo_app()
     - MenuSeparator:
-    - MenuItem: Preview in Host…
+    - MenuItem: Proof in Host…
       icon: app-window
       on click: preview_in_host()
 
@@ -385,7 +386,7 @@ welcomeTab: &welcomeTab
               style: {size: xl, weight: bold}
             - Text: a visual builder for Forge documents
               style: {color: $theme.muted_foreground}
-        - Text: "Forge Studio edits .forge.yaml documents live — outline a document in Structure, tune it in the Inspector, and watch the preview rebuild. It manages multi-app projects end to end: project tree, docs, assets, icons, themes, skeleton builds and preview hosts, across every registered base from GPUI to terminal."
+        - Text: "Forge Studio edits .forge.yaml documents live — outline a document in Structure, tune it in the Inspector, and watch the preview rebuild. It manages multi-app projects end to end: project tree, docs, assets, icons, themes, blank builds and proof hosts, across every registered base from GPUI to terminal."
           style: {size: sm, color: $theme.muted_foreground, width: 560px}
         - Button: New Project…
           icon: package-plus
@@ -1845,26 +1846,36 @@ body: &body
                   selected: bind $studio.tab
                   on change: pane_selected()
                   children:
-                    - Tab: Start
+                    - Tab: Hearth
+                      tooltip: Welcome. Load a demo app
                       <<: *welcomeTab
-                    - Tab: Document
+                    - Tab: Anvil
+                      tooltip: Edit the loaded document's Forge YAML, and other source files
                       <<: *sourceTab
-                    - Tab: Canvas
+                    - Tab: Mold
+                      tooltip: Design the UI visually
                       <<: *previewTab
                       disabled: $studio.canvas_disabled
-                    - Tab: State
+                    - Tab: Temper
+                      tooltip: Manage the reactive application state so you can see how it affects the UI in the Mold
                       <<: *varsTab
-                    - Tab: Theme
+                    - Tab: Oxide
+                      tooltip: Customize the app theme. Not all widget sets support themes
                       <<: *themesTab
-                    - Tab: Assets
+                    - Tab: Stockpile
+                      tooltip: Manage project assets like images, fonts, and other media
                       <<: *assetsTab
-                    - Tab: Icons
+                    - Tab: Stamps
+                      tooltip: View icons and import icons from Iconify
                       <<: *iconsTab
-                    - Tab: Docs
+                    - Tab: Ledger
+                      tooltip: Access and write markdown documentation
                       <<: *docsTab
-                    - Tab: Project
+                    - Tab: Workbench
+                      tooltip: Manage the current project
                       <<: *projectTab
-                    - Tab: Catalog
+                    - Tab: Rack
+                      tooltip: View and add custom components (widget catalogs)
                       <<: *catalogTab
 
 
