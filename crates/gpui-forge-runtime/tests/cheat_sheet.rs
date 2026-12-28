@@ -29,9 +29,12 @@ fn page(name: &str) -> String {
 }
 
 /// `myApp.forge.yaml` + `my.project.toml` + `myWidgets.catalog.yaml`, extracted into a
-/// fresh temp dir.
+/// fresh temp dir. The counter keeps each call's dir unique — tests run in
+/// parallel and a sibling test would wipe a shared dir mid-read.
 fn materialize() -> (PathBuf, String, String, String) {
-    let dir = std::env::temp_dir().join(format!("forge-cheat-sheet-{}", std::process::id()));
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("forge-cheat-sheet-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let app = fence(&page("myApp.forge.yaml.md"), "yaml");
