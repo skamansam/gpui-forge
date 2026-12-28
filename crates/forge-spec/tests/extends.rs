@@ -115,7 +115,13 @@ ely-core = "^0.2"
 "#,
         Path::new("/proj"),
     );
-    assert_eq!(s.catalogs, ["/proj/catalogs/team.catalog.yaml"]);
+    assert_eq!(
+        s.catalogs,
+        [Path::new("/proj")
+            .join("catalogs/team.catalog.yaml")
+            .display()
+            .to_string()]
+    );
     assert_eq!(s.imports.len(), 1);
     assert_eq!(s.imports[0].alias, "ely-core");
     assert_eq!(s.imports[0].version.as_deref(), Some("^0.2"));
@@ -148,7 +154,7 @@ fn resolve_chains_yaml_then_terminates_at_toml() {
         resolved.layers[2]
             .catalogs
             .iter()
-            .any(|c| c.ends_with("c/t.catalog.yaml"))
+            .any(|c| c.replace('\\', "/").ends_with("c/t.catalog.yaml"))
     );
 }
 
