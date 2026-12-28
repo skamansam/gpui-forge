@@ -10981,7 +10981,17 @@ fn container(
         // the offsets would clobber each other. A per-element id keeps them
         // distinct.
         let scrollbar_id = SharedString::from(format!("{id}-scrollbar"));
-        style(element.id(id).track_scroll(&handle), entries, cx)
+        let element = element.id(id).track_scroll(&handle);
+        // Scrolled content lays out unbounded, so an `auto` flex basis leaks
+        // the full content size as demand up the chain — ancestors shrink
+        // siblings to make room. `grow` still claims the slot. An explicit
+        // `basis:` in the style overrides this seed.
+        let element = if grows(entries) {
+            element.flex_basis(px(0.))
+        } else {
+            element
+        };
+        style(element, entries, cx)
             .overflow_y_scrollbar()
             .id(scrollbar_id)
             .children(kids)
@@ -11016,13 +11026,17 @@ fn wrap(
     // inside a row-flex parent, and the leaf's own slot must stay put.
     if scrollable(entries) {
         let handle = handles.entry(format!("{id}-scroll")).or_default().clone();
-        let mut wrapper = style(
-            v_flex()
-                .id(SharedString::from(format!("{id}-scroll")))
-                .track_scroll(&handle),
-            entries,
-            cx,
-        );
+        // Same basis fix as `container` — scrolled content must not size the
+        // flex item. `grow` still claims the slot.
+        let scroll_el = v_flex()
+            .id(SharedString::from(format!("{id}-scroll")))
+            .track_scroll(&handle);
+        let scroll_el = if grows(entries) {
+            scroll_el.flex_basis(px(0.))
+        } else {
+            scroll_el
+        };
+        let mut wrapper = style(scroll_el, entries, cx);
         if let Some(tip) = tooltip {
             wrapper = wrapper.tooltip(move |_, cx| cx.new(|_| Tooltip::new(tip.clone())).into());
         }
@@ -11059,6 +11073,18 @@ fn scrollable(entries: &Entries) -> bool {
     entries.iter().any(|(key, value)| {
         key == "overflow"
             && matches!(value, Value::Enum(word) | Value::String(word) if word == "scroll")
+    })
+}
+
+/// Whether a `style:` map asks the element to grow (`grow: true`, `grow: N`).
+fn grows(entries: &Entries) -> bool {
+    entries.iter().any(|(key, value)| {
+        key == "grow"
+            && match value {
+                Value::Bool(b) => *b,
+                Value::Number { value, .. } => *value > 0.0,
+                _ => false,
+            }
     })
 }
 
