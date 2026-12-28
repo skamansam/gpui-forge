@@ -8235,7 +8235,9 @@ impl ForgeView {
                     && path.extension().and_then(|e| e.to_str()) == Some("svg")
                     && let Some(tint) = color
                 {
-                    let element = svg().path(path.to_string_lossy().to_string());
+                    // `external_path` reads the file directly — `path` would
+                    // ask the asset source, which only serves relative keys.
+                    let element = svg().external_path(path.to_string_lossy().to_string());
                     match size {
                         Some(size) => element.w(size).h(size),
                         None => element,
