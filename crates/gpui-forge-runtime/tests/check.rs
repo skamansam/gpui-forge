@@ -1,5 +1,10 @@
 //! `check_dir` — a document's own `catalogs:` paths layer onto the pool.
 
+// Windows joins emit `\` — normalize before matching fixture keys.
+fn norm(p: &std::path::Path) -> String {
+    p.to_str().unwrap().replace('\\', "/")
+}
+
 const CATALOG: &str = r#"catalog: "1.0"
 library: w-widgets
 name: Widgets
@@ -131,7 +136,7 @@ fn extends_supplies_catalogs_and_imports() {
         "gpui-kit",
         &gpui_forge_runtime::check::catalogs(),
         std::path::Path::new("/doc"),
-        |p| match p.to_str().unwrap() {
+        |p| match norm(p).as_str() {
             "/doc/shared/settings.yaml" => Ok(SETTINGS.to_string()),
             "/doc/shared/w.catalog.yaml" => Ok(CATALOG.to_string()),
             other => Err(format!("no such file {other}")),
@@ -153,7 +158,7 @@ fn extends_toml_feeds_libraries_and_catalogs() {
         .replace("root:", "use:\n  w: w-widgets\n\nroot:");
     let manifest =
         "[forge]\ncatalogs = [\"shared/w.catalog.yaml\"]\n\n[libraries]\nw-widgets = \"^0.1\"\n";
-    let read = |p: &std::path::Path| match p.to_str().unwrap() {
+    let read = |p: &std::path::Path| match norm(p).as_str() {
         "/doc/forge.toml" => Ok(manifest.to_string()),
         "/doc/shared/w.catalog.yaml" => Ok(CATALOG.to_string()),
         other => Err(format!("no such file {other}")),
@@ -188,7 +193,7 @@ fn dead_extends_is_info_not_error() {
         "gpui-kit",
         &gpui_forge_runtime::check::catalogs(),
         std::path::Path::new("/doc"),
-        |p| match p.to_str().unwrap() {
+        |p| match norm(p).as_str() {
             "/doc/shared/settings.yaml" => Ok(SETTINGS.to_string()),
             "/doc/shared/w.catalog.yaml" => Ok(CATALOG.to_string()),
             other => Err(format!("no such file {other}")),
@@ -214,7 +219,7 @@ fn extends_cycle_and_missing_target_are_errors() {
         "gpui-kit",
         &gpui_forge_runtime::check::catalogs(),
         std::path::Path::new("/doc"),
-        |p| match p.to_str().unwrap() {
+        |p| match norm(p).as_str() {
             "/doc/a.yaml" => Ok("extends: b.yaml\n".to_string()),
             "/doc/b.yaml" => Ok("extends: a.yaml\n".to_string()),
             other => Err(format!("no such file {other}")),
@@ -370,7 +375,7 @@ fn duplicate_effective_alias_errors() {
         "gpui-kit",
         &gpui_forge_runtime::check::catalogs(),
         std::path::Path::new("/doc"),
-        |p| match p.to_str().unwrap() {
+        |p| match norm(p).as_str() {
             "/doc/w.catalog.yaml" => Ok(CATALOG.to_string()),
             other => Err(format!("no such file {other}")),
         },
