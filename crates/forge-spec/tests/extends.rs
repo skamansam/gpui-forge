@@ -116,12 +116,8 @@ ely-core = "^0.2"
         Path::new("/proj"),
     );
     assert_eq!(
-        s.catalogs,
-        [Path::new("/proj")
-            .join("catalogs/team.catalog.yaml")
-            .display()
-            .to_string()
-            .replace('\\', "/")]
+        s.catalogs[0].replace('\\', "/"),
+        "/proj/catalogs/team.catalog.yaml"
     );
     assert_eq!(s.imports.len(), 1);
     assert_eq!(s.imports[0].alias, "ely-core");
