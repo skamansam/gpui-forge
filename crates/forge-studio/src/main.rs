@@ -8858,6 +8858,8 @@ fn desktop_file(id: &str) -> Option<PathBuf> {
 /// `openas`, `cmd:<text>`. Linux enumerates `gio mime`'s registered
 /// applications. Windows offers its own Open With dialog. macOS and
 /// everything else get the default plus the custom-command field.
+// macOS adds no rows — the platform blocks below own the mutation.
+#[allow(unused_mut)]
 fn open_with_candidates(path: &std::path::Path) -> Vec<(String, String)> {
     let mut out = vec![
         (
@@ -8971,6 +8973,7 @@ fn fa_browse(view: &mut ForgeView, id: &str, shared: &SharedState, cx: &mut Cont
         .unwrap_or_default()
         .to_owned();
     let ext = glob.strip_prefix("*.").unwrap_or_default().to_owned();
+    #[allow(unused_mut)] // macOS adds no rows — `mut` only serves the platform blocks.
     let mut rows = vec![
         json!({"label": "Studio — open as source code", "cmd": "source"}),
         json!({"label": "Studio — open as text", "cmd": "doc"}),
