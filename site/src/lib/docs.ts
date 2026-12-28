@@ -137,7 +137,7 @@ export const docs: Doc[] = Object.entries(files)
 			})
 			.replace(
 			// Doc links stay in-app: `foo.md`, `./foo.md`, `../<category>/foo.md`.
-			/href="(?:\.\.?\/)*([a-z0-9-]+)\.md(#[^"]*)?"/g,
+			/href="(?:\.\.?\/)*([a-zA-Z0-9_.-]+)\.md(#[^"]*)?"/g,
 			(_, s, hash = '') => `href="${resolve('/docs/[slug]', { slug: s })}${hash}"`
 		).replace(
 			// Other relative links point at files in the repository.
