@@ -1847,34 +1847,44 @@ body: &body
                   on change: pane_selected()
                   children:
                     - Tab: Hearth
+                      icon: flame
                       tooltip: Welcome. Load a demo app
                       <<: *welcomeTab
                     - Tab: Anvil
+                      icon: anvil
                       tooltip: Edit the loaded document's Forge YAML, and other source files
                       <<: *sourceTab
                     - Tab: Mold
+                      icon: shapes
                       tooltip: Design the UI visually
                       <<: *previewTab
                       disabled: $studio.canvas_disabled
                     - Tab: Temper
+                      icon: database
                       tooltip: Manage the reactive application state so you can see how it affects the UI in the Mold
                       <<: *varsTab
                     - Tab: Oxide
+                      icon: palette
                       tooltip: Customize the app theme. Not all widget sets support themes
                       <<: *themesTab
                     - Tab: Stockpile
+                      icon: package
                       tooltip: Manage project assets like images, fonts, and other media
                       <<: *assetsTab
                     - Tab: Stamps
+                      icon: stamp
                       tooltip: View icons and import icons from Iconify
                       <<: *iconsTab
                     - Tab: Ledger
+                      icon: book-open
                       tooltip: Access and write markdown documentation
                       <<: *docsTab
                     - Tab: Workbench
+                      icon: hammer
                       tooltip: Manage the current project
                       <<: *projectTab
                     - Tab: Rack
+                      icon: library
                       tooltip: View and add custom components (widget catalogs)
                       <<: *catalogTab
 

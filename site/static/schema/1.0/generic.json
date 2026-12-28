@@ -102173,6 +102173,14 @@
                   }
                 ]
               },
+              "icon": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "keep_mounted": {
                 "anyOf": [
                   {
@@ -102236,7 +102244,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|keep_mounted|label|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|icon|keep_mounted|label|style|tooltip|value)$"
             }
           }
         },
@@ -102330,6 +102338,14 @@
                   }
                 ]
               },
+              "icon": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "keep_mounted": {
                 "anyOf": [
                   {
@@ -102393,7 +102409,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|keep_mounted|label|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|icon|keep_mounted|label|style|tooltip|value)$"
             }
           }
         },

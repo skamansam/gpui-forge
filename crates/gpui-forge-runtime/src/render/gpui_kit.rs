@@ -8007,12 +8007,27 @@ impl ForgeView {
                 let tabs: Vec<Tab> = tab_nodes
                     .iter()
                     .map(|child| {
-                        Tab::new()
-                            .label(self.prop_text(child, "label").unwrap_or_default())
+                        let label = self.prop_text(child, "label").unwrap_or_default();
+                        let tab = Tab::new()
                             .disabled(self.prop_bool(child, "disabled"))
                             .when_some(self.prop_text(child, "tooltip"), |t, tip| {
                                 t.tooltip(move |_, cx| cx.new(|_| Tooltip::new(tip.clone())).into())
-                            })
+                            });
+                        // `.icon()` is icon-only and `.prefix()` sits outside the
+                        // label's padding, so a flex child keeps icon + label
+                        // tight inside the tab's own horizontal padding.
+                        match self.prop_text(child, "icon") {
+                            Some(name) => tab.child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .child(self.doc_icon(&name, cx))
+                                    .child(label),
+                            ),
+                            None => tab.label(label),
+                        }
                     })
                     .collect();
                 let content = tab_nodes.get(selected).map(|tab| {

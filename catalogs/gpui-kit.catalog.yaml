@@ -373,6 +373,7 @@ elements:
       label:
         type: string
         required: true
+      icon: string
       disabled:
         type: bool
         default: false
