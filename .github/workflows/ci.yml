@@ -48,9 +48,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `macos-latest` jobs starve in queue — no runner picks them up.
-        # Pin macos-15 until GitHub's arm64 pool recovers.
-        os: [ubuntu-latest, macos-15, windows-latest]
+        # arm64 macOS jobs starve in queue — no runner picks them up, and
+        # macos-latest resolves to the same arm64 pool. macos-15-intel is
+        # the x86_64 pool, which still schedules.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
