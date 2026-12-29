@@ -111,7 +111,7 @@ fn canonical_output_is_stable() {
 forge: "1.0"
 base: gpui-kit
 use:
-  ely: ely-core ^0.2
+  - ely: ely-core@^0.2
 meta:
   title: 'Login: step 1'
 
@@ -788,4 +788,70 @@ fn preserving_writer_keeps_catalogs_block() {
     let src = "forge: \"1.0\"\n\ncatalogs:\n  - widgets/w.catalog.yaml   # vendored\n\nroot:\n  Text: hi\n";
     let doc = read(src);
     assert_eq!(preserve(&doc), src);
+}
+
+#[test]
+fn use_list_form_parses() {
+    let doc = read(
+        "forge: \"1.0\"\nuse:\n  - my-widgets@^0.8\n  - ./x.catalog.yaml\n  - foo: my-widgets@0.2\n  - bar: ./b.catalog.yaml\n  - forge\nroot:\n  Text: hi\n",
+    );
+    let imports = &doc.imports;
+    assert_eq!(imports[0].alias, "my-widgets");
+    assert_eq!(imports[0].library, "my-widgets");
+    assert_eq!(imports[0].version.as_deref(), Some("^0.8"));
+    assert!(imports[0].path.is_none());
+
+    // Bare path — alias and library stay empty until the file loads.
+    assert_eq!(imports[1].alias, "");
+    assert_eq!(imports[1].library, "");
+    assert_eq!(imports[1].path.as_deref(), Some("./x.catalog.yaml"));
+
+    assert_eq!(imports[2].alias, "foo");
+    assert_eq!(imports[2].library, "my-widgets");
+    assert_eq!(imports[2].version.as_deref(), Some("0.2"));
+
+    assert_eq!(imports[3].alias, "bar");
+    assert_eq!(imports[3].library, "");
+    assert_eq!(imports[3].path.as_deref(), Some("./b.catalog.yaml"));
+
+    // A bare lib-id infers its own alias.
+    assert_eq!(imports[4].alias, "forge");
+    assert_eq!(imports[4].library, "forge");
+}
+
+#[test]
+fn use_list_form_round_trips() {
+    let src = "forge: \"1.0\"\nuse:\n  - my-widgets@^0.8\n  - foo: my-widgets\n  - ./x.catalog.yaml\n  - bar: ./b.catalog.yaml\nroot:\n  Text: hi\n";
+    let doc = read(src);
+    let out = write(&doc);
+    assert_eq!(read(&out), doc);
+}
+
+#[test]
+fn use_map_form_still_parses() {
+    let doc = read("forge: \"1.0\"\nuse:\n  ely: ely-core ^0.2\nroot:\n  Text: hi\n");
+    assert_eq!(doc.imports[0].alias, "ely");
+    assert_eq!(doc.imports[0].library, "ely-core");
+    assert_eq!(doc.imports[0].version.as_deref(), Some("^0.2"));
+    assert!(doc.imports[0].path.is_none());
+}
+
+#[test]
+fn camel_case_alias_parses() {
+    // The schema's `[a-z][\w-]*` always allowed mid-string capitals — the
+    // reader accepts them too.
+    let doc = read(
+        "forge: \"1.0\"\nuse:\n  - fooWidgets: my-widgets\nroot:\n  fooWidgets.Badge:\n  count: 1\n",
+    );
+    assert_eq!(doc.imports[0].alias, "fooWidgets");
+    assert_eq!(doc.root.element.name, "Badge");
+    assert_eq!(doc.root.element.namespace.as_deref(), Some("fooWidgets"));
+}
+
+#[test]
+fn use_list_rejects_bad_entries() {
+    let out = errors("forge: \"1.0\"\nuse:\n  - Foo: my-widgets\nroot:\n  Text: hi\n");
+    assert!(out.contains("invalid import alias `Foo`"), "{out}");
+    let out = errors("forge: \"1.0\"\nuse:\n  - my-widgets@^0.8@1\nroot:\n  Text: hi\n");
+    assert!(out.contains("invalid import"), "{out}");
 }

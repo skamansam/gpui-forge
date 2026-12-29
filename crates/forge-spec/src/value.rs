@@ -261,10 +261,22 @@ pub(crate) fn is_prop_key(s: &str) -> bool {
     is_ident(s) && s.starts_with(|c: char| c.is_ascii_lowercase() || c == '_')
 }
 
+/// `[a-z][\w-]*` — the same shape the JSON schema publishes. Starts
+/// lower-case. Digits, `_`, `-` and capitals follow.
 pub(crate) fn is_namespace(s: &str) -> bool {
     let mut chars = s.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// Whether a `use:` target names a catalog file — leading `.`, a path
+/// separator or a `.yaml`/`.yml` tail (docs/design/imports.md).
+pub(crate) fn is_catalog_path(s: &str) -> bool {
+    s.starts_with('.')
+        || s.contains('/')
+        || s.contains('\\')
+        || s.ends_with(".yaml")
+        || s.ends_with(".yml")
 }
 
 pub(crate) fn is_element_name(s: &str) -> bool {

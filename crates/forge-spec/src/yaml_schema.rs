@@ -231,14 +231,36 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
                 "description": "Forge spec version — quote it: `forge: \"1.0\"`.",
             },
             "base": base_prop,
+            "extends": {
+                "type": "string",
+                "description": "A `forge.toml` or settings yaml this document inherits from — relative to the document's own directory. The doc wins every key it declares (docs/design/extends.md).",
+            },
             "use": {
-                "type": "object",
-                "description": "Import alias → `<library-id> [<version-req>]`.",
-                "propertyNames": { "pattern": format!("^{ALIAS}$") },
-                "additionalProperties": {
-                    "type": "string",
-                    "pattern": format!("^({})(\\s+\\S+)?$", alt(libraries.iter().copied())),
-                },
+                "description": "Element imports — a list of `<lib-id>[@<version>]` targets, catalog paths, or `alias: target` entries (docs/design/imports.md). The `alias → \"<lib-id> [version]\"` mapping form still parses.",
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "propertyNames": { "pattern": format!("^{ALIAS}$") },
+                        "additionalProperties": {
+                            "type": "string",
+                            "pattern": format!("^({})(\\s+\\S+|@\\S+)?$", alt(libraries.iter().copied())),
+                        },
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "anyOf": [
+                                { "type": "string" },
+                                {
+                                    "type": "object",
+                                    "maxProperties": 1,
+                                    "propertyNames": { "pattern": format!("^{ALIAS}$") },
+                                    "additionalProperties": { "type": "string" },
+                                },
+                            ],
+                        },
+                    },
+                ],
             },
             "catalogs": {
                 "type": "array",

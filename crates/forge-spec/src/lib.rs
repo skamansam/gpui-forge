@@ -6,6 +6,7 @@
 pub mod base;
 pub mod catalog;
 pub mod diagnostic;
+pub mod extends;
 pub mod json;
 pub mod model;
 pub mod source_map;

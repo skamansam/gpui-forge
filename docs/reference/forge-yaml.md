@@ -47,8 +47,9 @@ root:
 | `$schema` | no | Schema URL (also accepted as a `# yaml-language-server: $schema=…` comment) |
 | `forge` | yes | Spec version, as a string (`"1.0"`) — see Versioning below |
 | `base` | no | Base component system (`gpui-kit`, `ratatui`, `bezel`, `adabraka`, `gpui-0.2`, and the scaffolded `iced`). Defaults to the project's `forge.toml` |
-| `use` | no | Map of import alias → `"<library-id> [<version-req>]"` |
-| `catalogs` | no | Catalog manifest paths this document resolves `use:` from. Paths are relative to the document's directory. They load ahead of the project's `forge.catalogs` and the bundled catalogs |
+| `extends` | no | A `forge.toml` or settings yaml this document inherits from, relative to the document's directory. The doc wins every key it declares — see [extends](../design/extends.md) |
+| `use` | no | Element imports — a list of `target` or `alias: target` entries (see Imports below). The `alias → "<library-id> [<version-req>]"` mapping form still parses |
+| `catalogs` | no | Catalog manifest paths this document resolves `use:` from. Paths are relative to the document's directory. They load ahead of the project's `forge.catalogs` and the bundled catalogs. A `use:` path entry covers this for most documents |
 | `meta` | no | Map of string → string (title, description, …). `meta: {watch: "true"}` opts the document into Studio hot reload. Edits on disk re-validate and re-render it, and a parse failure keeps the last-good copy (diagnostics land in the status bar + markers). `meta.title` names the app. The skeleton bakes it into the window title. A remote preview host sets its window title to it when the document loads. Build-level keys: `meta.assets` names the app's asset directory, `meta.include` lists sibling documents the build pulls in, and `meta.window` points a member document at its application's entry document. |
 | `root` | yes | The root node |
 | `keymap` | no | Modal key bindings — `mode: $var` picks the state path holding the active mode (default: `mode`), and each other key is a mode group mapping `key: call()`. `*` binds in every mode |
@@ -74,6 +75,44 @@ and builds anywhere the base does.
 [ratatui-widgets.md](ratatui-widgets.md) documents the ratatui base's
 element set: core `ratatui::widgets` arms,
 Forge primitives, and the extension crates each widget wraps.
+
+## Imports — `use:`
+
+Each `use:` item is a scalar target or a single-pair `alias: target` map:
+
+```yaml
+forge: "1.0"
+use:
+  - ely-core@^0.2            # lib-id@version — alias defaults to the lib-id
+  - ./widgets.catalog.yaml   # catalog file — alias defaults to its `library:`
+  - foo: ./widgets.catalog.yaml
+  - kit: gpui-kit
+root:
+  ely-core.Badge: hi
+```
+
+Library ids resolve through the search set — the doc's `use:` paths and
+`catalogs:` first, the project's `forge.catalogs`, then the bundled
+catalogs. Anything starting with `.`, containing a path separator, or
+ending `.yaml`/`.yml` reads as a catalog file: it loads into the set and
+its `library:` supplies the identity. `@` separates the version
+requirement (`^0.8`, `~1.2`, `>=1 <2`). The space-separated
+`"lib-id version"` spelling parses too. Requirements carry as metadata —
+nothing enforces them yet. Aliases start lower-case (`fooWidgets` is
+fine) and win the namespace. An alias that also names another library in
+the set surfaces an `info` diagnostic. Two imports with the same
+effective alias are an error.
+
+[imports](../design/imports.md) covers the search order, alias rules and
+conflict notices. The mapping form from earlier drafts still parses:
+
+```yaml
+forge: "1.0"
+use:
+  ely: ely-core ^0.2
+root:
+  ely.Badge: hi
+```
 
 ## Fragments, anchors and merge keys
 

@@ -12,6 +12,8 @@ links, no redirect juggling.
   basics reaches a specific goal.
 - **Reference** (`reference/`) — information-oriented. The complete and
   accurate technical description.
+- **Cheat sheets** (`cheatsheet/`) — one complete, working file per
+  format, every key commented in place.
 - **Explanation** (`explanation/`) — understanding-oriented. Why the
   design works the way it does.
 
@@ -65,6 +67,15 @@ material for maintainers). `notes/` collects trackers.
 | [forge-cli.md](reference/forge-cli.md) | Every `forge` command |
 | [forge-toml.md](reference/forge-toml.md) | The `forge.toml` project manifest |
 
+## Cheat sheets
+
+| Page | Format |
+|---|---|
+| [myApp.forge.yaml.md](cheatsheet/myApp.forge.yaml.md) | `.forge.yaml` — every key and feature, commented, `forge check`-green |
+| [my.project.toml.md](cheatsheet/my.project.toml.md) | `forge.toml` — every manifest key, commented |
+| [myWidgets.catalog.yaml.md](cheatsheet/myWidgets.catalog.yaml.md) | `*.catalog.yaml` — every catalog-manifest key, commented |
+| [glossary.md](cheatsheet/glossary.md) | Every Forge term in one line — plus the terminology-moves table |
+
 ## Explanation
 
 | Page | Explains |
@@ -84,6 +95,7 @@ material for maintainers). `notes/` collects trackers.
 | [design/multi-base.md](design/multi-base.md) | RFC — the base + adapter architecture |
 | [design/hooks.md](design/hooks.md) | Design — the hook bridge between documents and Rust |
 | [design/canvas-embedding.md](design/canvas-embedding.md) | RFC — embedding foreign previews in the canvas |
+| [design/imports.md](design/imports.md) | Design — the `use:` grammar, catalog paths and conflict notices |
 | [notes/upstream-ports.md](notes/upstream-ports.md) | Tracker — library ports to registered bases |
 | [notes/adabraka-coverage.md](notes/adabraka-coverage.md) | Tracker — adabraka-ui widget coverage on the gpui-kit canvas |
 

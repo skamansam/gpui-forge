@@ -204,10 +204,9 @@ malevich = { version = "1.25", optional = true }
 ratatui-widgettable = { version = "0.1", optional = true }
 tui-input = { version = "0.15", optional = true, default-features = false }
 tui-markdown = { version = "0.3", optional = true, default-features = false }
-# `Diff` (#204, #213): navigable unified/split diff widget. Vendored —
-# crates.io holds only a 0.0.0 name reservation today. Unvendor when a
-# real release ships (drift.toml watches it).
-ratatui-diff = { path = "../../vendor/ratatui-diff", optional = true }
+# `Diff` (#204, #213): navigable unified/split diff widget. Upstream
+# shipped 0.2.1 on crates.io, so the vendored snapshot retired.
+ratatui-diff = { version = "0.2.1", optional = true }
 # Terminal emulation for `mode: stream` preview panes (#120) — alacritty's
 # vte parser folds host ANSI bytes into a styled cell grid the card paints.
 # wasm-safe through the vendored alacritty_terminal (vendor/alacritty-terminal

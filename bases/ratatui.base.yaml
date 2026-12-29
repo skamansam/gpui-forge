@@ -38,7 +38,7 @@ libraries:
   ratatui-cheese: {version: "0.7", feature: ratatui-cheese}
   ratatui-code-editor: {version: "0.0.6", feature: ratatui-code-editor}
   ratatui-comfy-toaster: {version: "0.6", feature: ratatui-comfy-toaster}
-  ratatui-diff: {version: "0.1", feature: ratatui-diff}
+  ratatui-diff: {version: "0.2", feature: ratatui-diff}
   ratatui-explorer: {version: "0.3", feature: ratatui-explorer}
   ratatui-hypertile: {version: "0.4", feature: ratatui-hypertile}
   ratatui-textarea: {version: "0.9", feature: ratatui-textarea}

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../schema/catalog-1.0.json
 # Catalog manifest for the Forge runtime's own elements.
-# These are provided by gpui-forge-runtime, not by a component library.
+# gpui-forge-runtime provides these — not a component library.
 catalog: "1.0"
 library: forge
 name: Forge
@@ -248,7 +248,10 @@ elements:
       of:
         type: string
         summary: State path holding the file listing — default `studio.files`.
-          Takes precedence over `root:` when set.
+          Takes precedence over `root:` when set. Entries are
+          `{name, path, dir, children}`; `icon`, `tip`, `doc`, `ghost`,
+          `expanded` and `lazy` tune a row. A `lazy` dir fires `expand`
+          when opened — the host fills its `children`.
       root:
         type: string
         summary: Directory to scan — literal or `{$binding}`; the element
@@ -283,7 +286,10 @@ elements:
           `italic`, `underline`, named colors, `#hex`, `$theme.*`), a map
           `{weight, italic, underline, color}`, or a bound JSON object /
           `\"glob = style\"` lines. First matching glob wins; styles the
-          label text, not the row background."
+          label text, not the row background. Host-level action tokens
+          (`source`, `doc`, `image`, `default`, `openas`, `gio:*`,
+          `cmd:*`) may appear in the shorthand — the highlighter skips
+          them."
       search:
         type: bool
         default: false
@@ -301,6 +307,12 @@ elements:
         type: map
         summary: "{extension-or-key: icon-name} overrides for the built-in
           icon table; `dir`, `dir-open` and `file` rename the structural glyphs."
+      loaded:
+        type: map
+        summary: Ids of files currently open in some surface — a bound JSON
+          array of row ids, or an object whose values are row ids. Matching
+          rows get a bold label and a trailing accent dot; `selected` still
+          paints the single active row.
       placeholder:
         type: string
         summary: Shown while the listing is empty.
@@ -312,6 +324,9 @@ elements:
       select: string
       open: string
       doc: string
+      # A `lazy`-marked folder expanding — the host's hook fills its
+      # children in the `of:` listing.
+      expand: string
     children: none
 
   Palette:

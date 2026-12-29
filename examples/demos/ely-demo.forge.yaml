@@ -3,6 +3,10 @@ forge: "1.0"
 base: gpui-kit
 use:
   ely: ely-core
+state:
+  pal_cmd: bool
+  pal_open: bool
+  pal_switch: bool
 
 root:
   WindowBorder:
@@ -546,9 +550,26 @@ root:
         - ely.InputAddon:
           children:
                 - Text: "in a InputAddon"
-        - ely.CommandPalette:
-        - ely.QuickOpen:
-        - ely.QuickSwitcher:
+        # Modal overlays — each is open while mounted, so a checkbox
+        # gates it. Toggle off to dismiss.
+        - Checkbox:
+          label: "open a CommandPalette"
+          checked: bind $pal_cmd
+        - Checkbox:
+          label: "open a QuickOpen"
+          checked: bind $pal_open
+        - Checkbox:
+          label: "open a QuickSwitcher"
+          checked: bind $pal_switch
+        - if: $pal_cmd
+          children:
+            - ely.CommandPalette:
+        - if: $pal_open
+          children:
+            - ely.QuickOpen:
+        - if: $pal_switch
+          children:
+            - ely.QuickSwitcher:
         - ely.AnsiText: "a AnsiText"
         - ely.LogViewer:
         - ely.Terminal:

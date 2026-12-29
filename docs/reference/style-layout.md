@@ -54,6 +54,11 @@ document correct in light and dark themes. Prefer them to literal colors.
 | `basis` | size | `flex_basis()` |
 | `align-self` | `start`, `center`, `end`, `stretch`, `baseline` | `self_*()` |
 
+Every styled element defaults to `min-width: 0`/`min-height: 0`. Without
+that floor a flex item refuses to shrink below its min-content size, the
+width of its longest unbreakable line. It then lays out past its slot.
+Declare `min-width`/`min-height` when a node must hold a real minimum.
+
 ### Size and spacing
 
 | Key | Values | GPUI |

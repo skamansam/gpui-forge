@@ -12,7 +12,8 @@ use crate::model::{
 use crate::source_map::{NodeSpans, SourceMap};
 use crate::value::Quoting;
 use crate::value::{
-    self, is_element_name, is_ident, is_namespace, is_prop_key, is_two_way, parse_handler,
+    self, is_catalog_path, is_element_name, is_ident, is_namespace, is_prop_key, is_two_way,
+    parse_handler,
 };
 
 const COLOR_HINT: &str = "quote colors, e.g. `\"#3b82f6\"` (an unquoted `#` starts a YAML comment)";
@@ -209,6 +210,7 @@ impl Reader<'_> {
         let mut refs = Vec::new();
         let (mut keymap, mut menus) = (None, Vec::new());
         let mut windows = Vec::new();
+        let mut extends = None;
         let (mut saw_version, mut saw_root) = (false, false);
         for (key, val) in entries {
             match key.text.as_str() {
@@ -230,6 +232,10 @@ impl Reader<'_> {
                 "base" => {
                     self.map.base = Some(val.pos());
                     base = self.text(val);
+                }
+                "extends" => {
+                    self.map.extends = Some(val.pos());
+                    extends = self.text(val);
                 }
                 "use" => imports = self.imports(val),
                 "catalogs" => catalog_paths = self.catalog_paths(val),
@@ -296,6 +302,7 @@ impl Reader<'_> {
             schema,
             version: version?,
             base,
+            extends,
             imports,
             catalogs: catalog_paths,
             meta,
@@ -358,37 +365,142 @@ impl Reader<'_> {
         }
     }
 
+    /// `use:` — a list of `target` or `alias: target` entries is the modern
+    /// form. The `alias: "lib-id [version]"` mapping still parses
+    /// (docs/design/imports.md).
     fn imports(&mut self, val: YNode) -> Vec<Import> {
-        let mut imports = Vec::new();
-        for (key, val) in self.mapping(val, "`use`") {
-            if !is_namespace(&key.text) {
-                self.hint(
-                    key.pos,
-                    format!("invalid import alias `{}`", key.text),
-                    "aliases are lower-case identifiers like `ely`",
-                );
-                continue;
-            }
-            let at = val.pos();
-            let Some(text) = self.text(val) else { continue };
-            let mut parts = text.split_whitespace();
-            match (parts.next(), parts.next(), parts.next()) {
-                (Some(library), version, None) => {
-                    self.map.imports.insert(key.text.clone(), key.pos);
-                    imports.push(Import {
-                        alias: key.text,
-                        library: library.to_owned(),
-                        version: version.map(str::to_owned),
-                    });
+        match val {
+            YNode::Seq(items, _) => items
+                .into_iter()
+                .flat_map(|item| self.import_entry(item))
+                .collect(),
+            other => self
+                .mapping(other, "`use`")
+                .into_iter()
+                .filter_map(|(key, val)| {
+                    let at = key.pos;
+                    if !is_namespace(&key.text) {
+                        self.hint(
+                            key.pos,
+                            format!("invalid import alias `{}`", key.text),
+                            "aliases start lower-case — `ely`, `fooWidgets`",
+                        );
+                        return None;
+                    }
+                    let val_at = val.pos();
+                    self.text(val)
+                        .and_then(|text| self.import_target(at, Some(&key.text), &text, val_at))
+                })
+                .collect(),
+        }
+    }
+
+    /// One `use:` list item — a scalar `target` or a single-pair
+    /// `alias: target` map.
+    fn import_entry(&mut self, item: YNode) -> Vec<Import> {
+        match item {
+            YNode::Map(entries, at) if entries.len() == 1 => {
+                let (key, val) = entries.into_iter().next().unwrap();
+                if !is_namespace(&key.text) {
+                    self.hint(
+                        key.pos,
+                        format!("invalid import alias `{}`", key.text),
+                        "aliases start lower-case — `ely`, `fooWidgets`",
+                    );
+                    return Vec::new();
                 }
-                _ => self.hint(
-                    at,
-                    format!("invalid import `{text}`"),
-                    "write `<library-id> [<version-req>]`, e.g. `ely-core ^0.2`",
-                ),
+                let at_val = val.pos();
+                match self.text(val) {
+                    Some(text) => self
+                        .import_target(at, Some(&key.text), &text, at_val)
+                        .into_iter()
+                        .collect(),
+                    None => Vec::new(),
+                }
+            }
+            YNode::Scalar(s) if !s.is_null() => self
+                .import_target(s.pos, None, &s.text, s.pos)
+                .into_iter()
+                .collect(),
+            other => {
+                self.hint(
+                    other.pos(),
+                    "invalid `use` entry",
+                    "write `- <lib-id>[@<version>]` or `- <alias>: <target>`",
+                );
+                Vec::new()
             }
         }
-        imports
+    }
+
+    /// Builds one `Import` from a target string — a catalog file path or a
+    /// `<lib-id>[@<version-req>]` (`"id version"` also parses). `alias` is
+    /// the explicit alias. Bare targets infer it (the lib-id, or later the
+    /// loaded catalog's `library:` for paths).
+    fn import_target(
+        &mut self,
+        at: Pos,
+        alias: Option<&str>,
+        text: &str,
+        text_at: Pos,
+    ) -> Option<Import> {
+        if is_catalog_path(text) {
+            // Key the source map under the path so pool loading can report
+            // against it. The alias joins it when the entry names one.
+            self.map.imports.insert(text.to_owned(), at);
+            if let Some(alias) = alias {
+                self.map.imports.insert(alias.to_owned(), at);
+            }
+            return Some(Import {
+                alias: alias.unwrap_or_default().to_owned(),
+                library: String::new(),
+                version: None,
+                path: Some(text.to_owned()),
+            });
+        }
+        let mut parts = text.split_whitespace();
+        let (id, version) = match (parts.next(), parts.next(), parts.next()) {
+            (Some(id), version, None) => (id, version),
+            _ => {
+                self.hint(
+                    text_at,
+                    format!("invalid import `{text}`"),
+                    "write `<lib-id>[@<version>]`, `alias: <target>` or a catalog path",
+                );
+                return None;
+            }
+        };
+        let (library, version) = match id.split_once('@') {
+            Some((id, v)) if version.is_none() && !v.is_empty() && !v.contains('@') => {
+                (id, Some(v))
+            }
+            Some(_) => {
+                self.hint(
+                    text_at,
+                    format!("invalid import `{text}`"),
+                    "write `<lib-id>@<version>` — one version only",
+                );
+                return None;
+            }
+            None => (id, version),
+        };
+        if !is_namespace(library) {
+            self.hint(
+                text_at,
+                format!("invalid library id `{library}`"),
+                "library ids start lower-case — `ely-core`, `my-widgets`",
+            );
+            return None;
+        }
+        self.map
+            .imports
+            .insert(alias.unwrap_or(library).to_owned(), at);
+        Some(Import {
+            alias: alias.unwrap_or(library).to_owned(),
+            library: library.to_owned(),
+            version: version.map(str::to_owned),
+            path: None,
+        })
     }
 
     fn catalog_paths(&mut self, val: YNode) -> Vec<String> {
@@ -1358,5 +1470,39 @@ fn subst_meta_refs(text: &str, meta: &[(String, String)]) -> String {
         rest = &rest[close + 1..];
     }
     out.push_str(rest);
+    out
+}
+
+/// Reads only the inheritable top-level keys — the `extends:` settings-file
+/// shape (docs/design/extends.md). `forge:` and `root:` are not required,
+/// and unknown keys drop quietly.
+pub(crate) fn settings(src: &str) -> crate::extends::Settings {
+    let Ok(Some((tree, _))) = tree::parse(src) else {
+        return Default::default();
+    };
+    let YNode::Map(entries, _) = tree else {
+        return Default::default();
+    };
+    let mut reader = Reader {
+        src,
+        diags: Vec::new(),
+        path: Vec::new(),
+        map: SourceMap::default(),
+        merges: Default::default(),
+    };
+    let mut out = crate::extends::Settings::default();
+    for (key, val) in entries {
+        match key.text.as_str() {
+            "base" => out.base = reader.text(val),
+            "extends" => out.next = reader.text(val),
+            "use" => out.imports = reader.imports(val),
+            "catalogs" => out.catalogs = reader.catalog_paths(val),
+            "meta" => out.meta = reader.meta(val),
+            "state" => out.state = reader.meta(val),
+            "menus" => out.menus = reader.menus(val),
+            "keymap" => out.keymap = reader.keymap(val),
+            _ => {}
+        }
+    }
     out
 }

@@ -37,9 +37,9 @@ source immediately.
 
 ## Source pane
 
-The Document tab is the YAML itself and edits both ways. Palette/inspector
+The Anvil tab is the YAML itself and edits both ways. Palette/inspector
 mutations rewrite the text (preserving anchors and comments where possible).
-Typing in the source re-checks and re-renders on the fly. **File →
+Typing in the source re-checks and re-renders on the fly. **Edit →
 Format** runs the canonical formatter over it.
 
 ## Diagnostics
@@ -57,4 +57,4 @@ Studio forwards the same mode to the host process.
 ## Undo/redo
 
 Every mutation pushes a snapshot of document *and* source before it lands, so
-**File → Undo** restores the editor text exactly — not just the model.
+**Edit → Undo** restores the editor text exactly — not just the model.

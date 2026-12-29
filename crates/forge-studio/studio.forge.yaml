@@ -86,6 +86,23 @@ state:
   studio.pick_dir: string
   studio.pick_rows: list
   studio.pick_sel: number
+  studio.catalog_pick: string
+  studio.catalog_docs: list
+  studio.catalog_sel: number
+  studio.open_with_file: string
+  studio.open_with_ext: string
+  studio.open_with_rows: list
+  studio.open_with_sel: number
+  studio.open_with_cmd: string
+  studio.open_with_remember: bool
+  studio.open_with_mode: string
+  studio.editor_lang: string
+  studio.canvas_disabled: bool
+  studio.open_files: object
+  studio.fa_list: list
+  studio.fa_actions: list
+  studio.fa_cmds: object
+  studio.fa_row: string
   studio.help_root: string
   studio.help_sel: string
   studio.help_text: string
@@ -104,6 +121,8 @@ state:
   editor.source: multiline
   studio.recent_files: list
   studio.has_recents: boolean
+  studio.recent_projects: list
+  studio.has_recent_projects: boolean
   document.selected: string
   base: string
   bases: list
@@ -131,6 +150,18 @@ state:
   studio.icon_meta: object
   studio.icon_status: object
   studio.icon_attribution: bool
+  # the catalog editor tab — the open file plus every editable field
+  studio.cat_path: string
+  studio.cat_dirty: boolean
+  studio.cat_library: string
+  studio.cat_name: string
+  studio.cat_version: string
+  studio.cat_license: string
+  studio.cat_bases: multiline
+  studio.cat_elements: list
+  studio.cat_seq: number
+  studio.cat_types: list
+  studio.cat_children_opts: list
 
 # ============================================================================
 # THE APP MENU
@@ -144,9 +175,6 @@ appMenu: &appMenu
     - MenuItem: New
       icon: file-plus
       on click: new_document()
-    - MenuItem: New Project…
-      icon: package-plus
-      on click: wizard_open()
     - MenuItem: Open…
       icon: folder-open
       on click: open_document()
@@ -158,23 +186,14 @@ appMenu: &appMenu
         - MenuItem: "{$r.label}"
           icon: file
           on click: open_recent("{$r.path}")
-    - MenuItem: Open Project…
-      icon: package-open
-      on click: open_project()
-    - MenuItem: Preview in Host…
-      icon: app-window
-      on click: preview_in_host()
-    - MenuItem: Format
-      icon: sparkles
-      on click: format_document()
     - MenuSeparator:
     - MenuItem: Save
       icon: save
       on click: save_document()
     - MenuSeparator:
-    - MenuItem: Preferences...
-      icon: settings
-      on click: open_dialog("preferences")
+    - MenuItem: Quit
+      icon: log-out
+      on click: quit()
 
 editMenu: &editMenu
   icon: pencil
@@ -189,9 +208,9 @@ editMenu: &editMenu
       icon: redo-2
       on click: redo()
     - MenuSeparator:
-    - MenuItem: Save
-      icon: save
-      on click: save_document()
+    - MenuItem: Format
+      icon: sparkles
+      on click: format_document()
     - MenuSeparator:
     - MenuItem: Preferences...
       icon: settings
@@ -202,28 +221,36 @@ projectMenu: &projectMenu
   label: Project
   size: Small
   variant: Ghost
+  tooltip: A way to manage multiple apps
   children:
-    - MenuItem: Build Skeleton
+    - MenuItem: New Project…
+      icon: package-plus
+      on click: wizard_open()
+    - MenuItem: Open Project…
+      icon: package-open
+      on click: open_project()
+    - MenuSeparator:
+      if: $studio.has_recent_projects
+    - for: $studio.recent_projects
+      each: r
+      children:
+        - MenuItem: "{$r.label}"
+          icon: package
+          on click: open_recent_project("{$r.path}")
+    - MenuItem: Save Project
+      icon: save
+      on click: save_project()
+    - MenuSeparator:
+    - MenuItem: Blank
       icon: hammer
       on click: build_skeleton()
     - MenuItem: Demo App
       icon: play
       on click: demo_app()
     - MenuSeparator:
-    - MenuItem: Preview in Host…
+    - MenuItem: Proof in Host…
       icon: app-window
       on click: preview_in_host()
-    - MenuItem: Format
-      icon: sparkles
-      on click: format_document()
-    - MenuSeparator:
-    - MenuItem: Preferences...
-      icon: settings
-      on click: open_dialog("preferences")
-    - MenuSeparator:
-    - MenuItem: Test error
-      icon: bug
-      on click: test_error()
 
 helpMenu: &helpMenu
   icon: circle-question-mark
@@ -234,17 +261,20 @@ helpMenu: &helpMenu
     - MenuItem: Forge Studio Help
       icon: book-open
       on click: help_open()
+    - MenuSeparator:
     - MenuItem: View Logs…
       icon: file-text
       on click: logs_open()
     - MenuItem: Reveal Logs Folder
       icon: folder-open
       on click: logs_reveal()
+    - MenuSeparator:
     - MenuItem: Check for Updates…
       icon: refresh-cw
       on click: check_updates()
     - MenuItem: Install Update
       icon: download
+      if: $studio.update_ready
       on click: install_update()
     - MenuItem: View Release on GitHub
       icon: external-link
@@ -356,7 +386,7 @@ welcomeTab: &welcomeTab
               style: {size: xl, weight: bold}
             - Text: a visual builder for Forge documents
               style: {color: $theme.muted_foreground}
-        - Text: "Forge Studio edits .forge.yaml documents live — outline a document in Structure, tune it in the Inspector, and watch the preview rebuild. It manages multi-app projects end to end: project tree, docs, assets, icons, themes, skeleton builds and preview hosts, across every registered base from GPUI to terminal."
+        - Text: "Forge Studio edits .forge.yaml documents live — outline a document in Structure, tune it in the Inspector, and watch the preview rebuild. It manages multi-app projects end to end: project tree, docs, assets, icons, themes, blank builds and proof hosts, across every registered base from GPUI to terminal."
           style: {size: sm, color: $theme.muted_foreground, width: 560px}
         - Button: New Project…
           icon: package-plus
@@ -863,10 +893,9 @@ sourceTab: &sourceTab
       style: {grow: true, min-height: 0, gap: 8px}
       children:
         - Editor#source:
-          language: yaml
+          language: "{$studio.editor_lang}"
           highlighting:
-            languages: [yaml]
-            default: yaml
+            default: "{$studio.editor_lang}"
             show-selection: true
           value: bind $editor.source
           diagnostics: $studio.markers
@@ -1304,6 +1333,483 @@ docsTab: &docsTab
                   format: markdown
                   style: {grow: true, min-height: 0, border: 1px}
 
+# ============================================================================
+# THE PROJECT TAB
+# ============================================================================
+# Only when a forge.toml project is open — edits the manifest itself. The
+# Editor sub-tab is a form over the manifest keys. Source edits the TOML
+# directly. Apply writes the active mode and re-loads the project
+# (document/icons/assets/themes re-derive).
+projectTab: &projectTab
+  if: $studio.project
+  children:
+    - VStack:
+      style: {grow: true, min-height: 0, padding: 12px, gap: 8px}
+      children:
+        - Text: "{$studio.project}/forge.toml"
+          style: {size: sm, color: $theme.muted_foreground}
+        - Tabs#project_mode:
+          variant: Segmented
+          selected: bind $studio.project_mode
+          style: {grow: true, min-height: 0}
+          children:
+            - Tab: Editor
+              children:
+                - Settings:
+                  style: {grow: true, min-height: 0}
+                  children:
+                    - SettingPage: Application
+                      children:
+                        - SettingsGroup: Package
+                          children:
+                            - SettingItem: Name
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_name
+                                  placeholder: package name
+                            - SettingItem: Version
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_version
+                                  placeholder: 0.1.0
+                            - SettingItem: Identifier
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_id
+                                  placeholder: dev.example.app
+                            - SettingItem: Title
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_title
+                                  placeholder: window title
+                            - SettingItem: Icon
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_icon
+                                  placeholder: icon file in assets
+                            - SettingItem: Binary
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_binary
+                                  placeholder: existing workspace binary
+                        - SettingsGroup: Build
+                          children:
+                            - SettingItem: Base
+                              children:
+                                - Select:
+                                  options: $bases
+                                  value: bind $studio.proj_base
+                                  placeholder: gpui-kit
+                            - SettingItem: Entry document
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_document
+                                  placeholder: main.forge.yaml
+                            - SettingItem: Watch for changes
+                              children:
+                                - Switch:
+                                  checked: bind $studio.proj_watch
+                            - SettingItem: Member documents
+                              children:
+                                - VStack:
+                                  style: {gap: 4px}
+                                  children:
+                                    - Text: one document path per line
+                                      style: {size: xs, color: $theme.muted_foreground}
+                                    - Editor#proj_documents:
+                                      value: bind $studio.proj_documents
+                                      style: {height: 96px, border: 1px}
+                            - SettingItem: Documentation pages
+                              children:
+                                - VStack:
+                                  style: {gap: 4px}
+                                  children:
+                                    - Text: one markdown page per line
+                                      style: {size: xs, color: $theme.muted_foreground}
+                                    - Editor#proj_docs:
+                                      value: bind $studio.proj_docs
+                                      style: {height: 96px, border: 1px}
+                        - SettingsGroup: Applications
+                          children:
+                            - SettingItem: Additional apps
+                              children:
+                                - VStack:
+                                  style: {gap: 4px}
+                                  children:
+                                    - Text: "one app per line: name = document.forge.yaml"
+                                      style: {size: xs, color: $theme.muted_foreground}
+                                    - Editor#proj_apps:
+                                      value: bind $studio.proj_apps
+                                      style: {height: 96px, border: 1px}
+                    - SettingPage: Assets
+                      children:
+                        - SettingsGroup: Directories
+                          children:
+                            - SettingItem: Assets dir
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_assets_dir
+                                  placeholder: assets
+                            - SettingItem: Themes dir
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_themes_dir
+                                  placeholder: themes
+                            - SettingItem: Icon set
+                              children:
+                                - Input:
+                                  value: bind $studio.proj_iconset
+                                  placeholder: lucide
+            - Tab: Source
+              children:
+                - Editor#project_toml:
+                  language: toml
+                  value: bind $studio.toml_source
+                  style: {grow: true, min-height: 0, border: 1px}
+        - HStack:
+          style: {justify: end}
+          children:
+            - Button: Apply
+              variant: Primary
+              on click: save_project()
+
+# ============================================================================
+# THE CATALOG EDITOR TAB
+# ============================================================================
+# A `*.catalog.yaml` form: the `Settings` sidebar lists the manifest plus one
+# page per element (Props and Events as nav children). Field writes bind
+# straight into `studio.cat_*` state. `cat_apply` serializes the model back
+# to the file.
+catalogTab: &catalogTab
+  if: $studio.cat_path
+  children:
+    - VStack:
+      style: {grow: true, min-height: 0, min-width: 0}
+      children:
+        - HStack:
+          style: {justify: between, align: center, padding: [8px, 12px]}
+          children:
+            - HStack:
+              style: {gap: 8px, align: center}
+              children:
+                - Text: "{$studio.cat_library}"
+                  style: {weight: semibold}
+                - Text: "{$studio.cat_path}"
+                  style: {size: xs, color: $theme.muted_foreground}
+            - HStack:
+              style: {gap: 8px, align: center}
+              children:
+                - Text: unsaved changes
+                  if: $studio.cat_dirty
+                  style: {size: xs, color: $theme.warning}
+                - Button: Save
+                  on click: cat_apply()
+        - Settings:
+          style: {grow: true, min-height: 0}
+          children:
+            - SettingPage: Catalog Info
+              children:
+                - SettingsGroup: Catalog
+                  children:
+                    - SettingItem: Library
+                      desc: "The namespace `use:` imports — `lib.Element` refs resolve against it."
+                      children:
+                        - Input:
+                          value: bind $studio.cat_library
+                          placeholder: my-widgets
+                          on change: cat_changed()
+                    - SettingItem: Name
+                      desc: Display name for the catalog.
+                      children:
+                        - Input:
+                          value: bind $studio.cat_name
+                          placeholder: display name
+                          on change: cat_changed()
+                    - SettingItem: Version
+                      desc: "Semver — `use:` version requirements check against it."
+                      children:
+                        - Input:
+                          value: bind $studio.cat_version
+                          placeholder: 0.1.0
+                          on change: cat_changed()
+                    - SettingItem: License
+                      desc: SPDX id — MIT, Apache-2.0, and so on.
+                      children:
+                        - Input:
+                          value: bind $studio.cat_license
+                          placeholder: MIT
+                          on change: cat_changed()
+                    - SettingItem: Bases
+                      desc: "Base libraries the catalog extends — one `id: requirement` per line."
+                      children:
+                        - VStack:
+                          style: {gap: 4px}
+                          children:
+                            - Text: "one `base: requirement` pair per line"
+                              style: {size: xs, color: $theme.muted_foreground}
+                            - Editor#cat_bases:
+                              value: bind $studio.cat_bases
+                              style: {height: 96px, border: 1px}
+                              on change: cat_changed()
+            - for: $studio.cat_elements
+              each: el
+              key: el.id
+              children:
+                - SettingPage: "{$el.name}"
+                  children:
+                    - SettingsGroup:
+                      children:
+                        - SettingItem: Name
+                          desc: The element name — `lib.Name` refs use it.
+                          children:
+                            - Input:
+                              value: bind $el.name
+                              on change: cat_changed()
+                        - SettingItem: Summary
+                          desc: One line shown in pickers and generated docs.
+                          children:
+                            - Input:
+                              value: bind $el.summary
+                              on change: cat_changed()
+                        - SettingItem: Icon
+                          desc: Icon shown in pickers and the canvas.
+                          children:
+                            - Input:
+                              value: bind $el.icon
+                              on change: cat_changed()
+                        - SettingItem: Group
+                          desc: Sidebar section the element appears under.
+                          children:
+                            - Input:
+                              value: bind $el.group
+                              on change: cat_changed()
+                        - SettingItem: Component
+                          desc: The Rust type that renders the element.
+                          children:
+                            - Input:
+                              value: bind $el.component
+                              placeholder: mywidgets::Badge
+                              on change: cat_changed()
+                        - SettingItem: Content prop
+                          desc: Prop that takes the element's positional text or children.
+                          children:
+                            - Input:
+                              value: bind $el.content
+                              placeholder: prop that takes the text
+                              on change: cat_changed()
+                        - SettingItem: Children
+                          desc: "What the element may nest — `none`, `any`, or `list` of names."
+                          children:
+                            - HStack:
+                              style: {gap: 8px}
+                              children:
+                                - Select:
+                                  options: $studio.cat_children_opts
+                                  value: bind $el.children
+                                  style: {width: 120px}
+                                  on change: cat_changed()
+                                - Input:
+                                  value: bind $el.child_list
+                                  placeholder: Tab, Panel
+                                  if: $el.children
+                                  is: list
+                                  on change: cat_changed()
+                        - SettingItem: Canvas analogue
+                          desc: gpui-kit element the canvas substitutes in previews.
+                          children:
+                            - Input:
+                              value: bind $el.canvas
+                              placeholder: gpui-kit element
+                              on change: cat_changed()
+                        - SettingItem: Feature
+                          desc: Cargo feature that gates the element — optional.
+                          children:
+                            - Input:
+                              value: bind $el.feature
+                              placeholder: cargo feature
+                              on change: cat_changed()
+                        - SettingItem:
+                          children:
+                            - Button: remove element
+                              variant: Ghost
+                              on click: cat_el_remove($el.id)
+                    - SettingsGroup:
+                      children:
+                        - SettingItem:
+                          children:
+                            - Text: Props
+                              style: {weight: semibold}
+                        - for: $el.props
+                          each: p
+                          key: p.id
+                          children:
+                            - SettingItem: "{$p.name}"
+                              children:
+                                - HStack:
+                                  style: {gap: 6px, align: center}
+                                  children:
+                                    - Input:
+                                      value: bind $p.name
+                                      placeholder: name
+                                      style: {width: 140px}
+                                      on change: cat_changed()
+                                    - Select:
+                                      options: $studio.cat_types
+                                      value: bind $p.type
+                                      placeholder: type
+                                      style: {width: 120px}
+                                      on change: cat_changed()
+                                    - Input:
+                                      value: bind $p.values
+                                      placeholder: enum values
+                                      style: {width: 140px}
+                                      on change: cat_changed()
+                                    - Input:
+                                      value: bind $p.default
+                                      placeholder: default
+                                      style: {width: 100px}
+                                      on change: cat_changed()
+                                    - Checkbox:
+                                      label: required
+                                      checked: bind $p.required
+                                      on change: cat_changed()
+                                    - Checkbox:
+                                      label: bindable
+                                      checked: bind $p.bindable
+                                      on change: cat_changed()
+                                    - Button:
+                                      icon: x
+                                      variant: Ghost
+                                      compact: true
+                                      on click: cat_prop_remove($el.id, $p.id)
+                          else:
+                            - Text: no props — the element takes no arguments
+                              style: {size: xs, color: $theme.muted_foreground}
+                        - SettingItem:
+                          children:
+                            - Button: "+ add prop"
+                              variant: Ghost
+                              on click: cat_prop_add($el.id)
+                    - SettingsGroup:
+                      children:
+                        - SettingItem:
+                          children:
+                            - Text: Events
+                              style: {weight: semibold}
+                        - for: $el.events
+                          each: e
+                          key: e.id
+                          children:
+                            - SettingItem: "{$e.name}"
+                              children:
+                                - HStack:
+                                  style: {gap: 6px, align: center}
+                                  children:
+                                    - Input:
+                                      value: bind $e.name
+                                      placeholder: name
+                                      style: {width: 140px}
+                                      on change: cat_changed()
+                                    - Input:
+                                      value: bind $e.payload
+                                      placeholder: payload type
+                                      style: {width: 120px}
+                                      on change: cat_changed()
+                                    - Input:
+                                      value: bind $e.summary
+                                      placeholder: summary
+                                      style: {grow: true}
+                                      on change: cat_changed()
+                                    - Button:
+                                      icon: x
+                                      variant: Ghost
+                                      compact: true
+                                      on click: cat_event_remove($el.id, $e.id)
+                          else:
+                            - Text: no events
+                              style: {size: xs, color: $theme.muted_foreground}
+                        - SettingItem:
+                          children:
+                            - Button: "+ add event"
+                              variant: Ghost
+                              on click: cat_event_add($el.id)
+              else:
+                - SettingPage: Elements
+                  children:
+                    - SettingsGroup:
+                      children:
+                        - SettingItem:
+                          children:
+                            - Text: "no elements yet — the `+ Add` page creates one"
+                              style: {size: xs, color: $theme.muted_foreground}
+            - SettingPage: "+ Add"
+              children:
+                - SettingsGroup: Elements
+                  children:
+                    - SettingItem: New element
+                      desc: Adds a blank element to the catalog.
+                      children:
+                        - Button: "+ add element"
+                          on click: cat_el_add()
+# ============================================================================
+# THE MAIN SIDEBAR
+# ============================================================================
+# The project tree panel — `of:` binds `studio.project_items`, which main.rs
+# emits as the application hierarchy (project view) or a folder scan (files
+# view). Double-click opens through `open_path`.
+mainSidebar: &mainSidebar
+  size: 250
+  min-size: 160
+  # `fixed` keeps the width across window resizes — the flexible
+  # workspace panel absorbs the difference. Its own handle still drags.
+  fixed: true
+  children:
+    - VStack#project:
+      style:
+        grow: true
+        height: full
+        min-height: 0
+        padding: 8px
+        gap: 8px
+      children:
+        - Tabs#files_view:
+          variant: Segmented
+          selected: bind $studio.files_view
+          # project shows declared membership, files browses the
+          # whole folder.
+          on change: files_scope()
+          if: $studio.project
+          children:
+            - Tab: project
+            - Tab: files
+        - Text: "{$studio.project_dir}"
+          style: {size: xs, color: $theme.muted_foreground}
+        - Input#project_grep:
+          value: bind $studio.project_grep
+          placeholder: search file contents…
+          on change: grep_project($studio.project_grep)
+        - forge.Files#files:
+          # `of:` — the host emits the listing. A project root gets
+          # the application hierarchy, anything else a plain scan,
+          # and a content query swaps in `file:line` match rows.
+          of: studio.project_items
+          nonce: $studio.files_nonce
+          search: $studio.files_search
+          icons: $studio.files_icons
+          highlights: $studio.files_highlights
+          loaded: $studio.open_files
+          selected: bind $studio.file_selected
+          # Single click selects/highlights. Double-click (`open`) loads.
+          on open: open_path($studio.file_selected)
+          # A collapsed lazy folder fires `expand` — the host scans one
+          # level and merges the children into the listing.
+          on expand: files_expand($studio.file_selected)
+          # The row's trailing book icon — opens the forge file's
+          # associated markdown page in the Docs tab.
+          on doc: doc_open($studio.file_selected)
+          placeholder: no files in the directory
+          style: {grow: true, min-height: 0, min-width: 0}
+
 
 # ============================================================================
 # THE MAIN BODY
@@ -1320,48 +1826,7 @@ body: &body
         # #148 — project sidebar: the folder of the open document, scanned by
         # main.rs into `studio.files`. Clicking a file opens it.
         - ResizablePanel:
-          size: 250
-          min-size: 160
-          children:
-            - VStack#project:
-              style:
-                grow: true
-                height: full
-                min-height: 0
-                padding: 8px
-                gap: 8px
-              children:
-                - Tabs#files_view:
-                  variant: Segmented
-                  selected: bind $studio.files_view
-                  # project shows declared membership, files browses the
-                  # whole folder.
-                  on change: files_scope()
-                  if: $studio.project
-                  children:
-                    - Tab: project
-                    - Tab: files
-                - Input#project_grep:
-                  value: bind $studio.project_grep
-                  placeholder: search file contents…
-                  on change: grep_project($studio.project_grep)
-                - forge.Files#files:
-                  # `of:` — the host emits the listing. A project root gets
-                  # the application hierarchy, anything else a plain scan,
-                  # and a content query swaps in `file:line` match rows.
-                  of: studio.project_items
-                  nonce: $studio.files_nonce
-                  search: $studio.files_search
-                  icons: $studio.files_icons
-                  highlights: $studio.files_highlights
-                  selected: bind $studio.file_selected
-                  # Single click selects/highlights. Double-click (`open`) loads.
-                  on open: open_path($studio.file_selected)
-                  # The row's trailing book icon — opens the forge file's
-                  # associated markdown page in the Docs tab.
-                  on doc: doc_open($studio.file_selected)
-                  placeholder: no files in the directory
-                  style: {grow: true, min-height: 0, min-width: 0}
+          <<: *mainSidebar
         - ResizablePanel:
           children:
             - HStack#workspace:
@@ -1381,159 +1846,47 @@ body: &body
                   selected: bind $studio.tab
                   on change: pane_selected()
                   children:
-                    - Tab: Start
+                    - Tab: Hearth
+                      icon: flame
+                      tooltip: Welcome. Load a demo app
                       <<: *welcomeTab
-                    - Tab: Document
+                    - Tab: Anvil
+                      icon: anvil
+                      tooltip: Edit the loaded document's Forge YAML, and other source files
                       <<: *sourceTab
-                    - Tab: Canvas
+                    - Tab: Mold
+                      icon: shapes
+                      tooltip: Design the UI visually
                       <<: *previewTab
-                    - Tab: State
+                      disabled: $studio.canvas_disabled
+                    - Tab: Temper
+                      icon: database
+                      tooltip: Manage the reactive application state so you can see how it affects the UI in the Mold
                       <<: *varsTab
-                    - Tab: Theme
+                    - Tab: Oxide
+                      icon: palette
+                      tooltip: Customize the app theme. Not all widget sets support themes
                       <<: *themesTab
-                    - Tab: Assets
+                    - Tab: Stockpile
+                      icon: package
+                      tooltip: Manage project assets like images, fonts, and other media
                       <<: *assetsTab
-                    - Tab: Icons
+                    - Tab: Stamps
+                      icon: stamp
+                      tooltip: View icons and import icons from Iconify
                       <<: *iconsTab
-                    - Tab: Docs
+                    - Tab: Ledger
+                      icon: book-open
+                      tooltip: Access and write markdown documentation
                       <<: *docsTab
-                    # Only when a forge.toml project is open — edits the
-                    # manifest itself. The Editor sub-tab is a form over
-                    # the manifest keys. Source edits the TOML directly.
-                    # Apply writes the active mode and re-loads the project
-                    # (document/icons/assets/themes re-derive).
-                    - Tab: Project
-                      if: $studio.project
-                      children:
-                        - VStack:
-                          style: {grow: true, min-height: 0, padding: 12px, gap: 8px}
-                          children:
-                            - Text: "{$studio.project}/forge.toml"
-                              style: {size: sm, color: $theme.muted_foreground}
-                            - Tabs#project_mode:
-                              variant: Segmented
-                              selected: bind $studio.project_mode
-                              style: {grow: true, min-height: 0}
-                              children:
-                                - Tab: Editor
-                                  children:
-                                    - Settings:
-                                      style: {grow: true, min-height: 0}
-                                      children:
-                                        - SettingPage: Application
-                                          children:
-                                            - SettingsGroup: Package
-                                              children:
-                                                - SettingItem: Name
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_name
-                                                      placeholder: package name
-                                                - SettingItem: Version
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_version
-                                                      placeholder: 0.1.0
-                                                - SettingItem: Identifier
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_id
-                                                      placeholder: dev.example.app
-                                                - SettingItem: Title
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_title
-                                                      placeholder: window title
-                                                - SettingItem: Icon
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_icon
-                                                      placeholder: icon file in assets
-                                                - SettingItem: Binary
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_binary
-                                                      placeholder: existing workspace binary
-                                            - SettingsGroup: Build
-                                              children:
-                                                - SettingItem: Base
-                                                  children:
-                                                    - Select:
-                                                      options: $bases
-                                                      value: bind $studio.proj_base
-                                                      placeholder: gpui-kit
-                                                - SettingItem: Entry document
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_document
-                                                      placeholder: main.forge.yaml
-                                                - SettingItem: Watch for changes
-                                                  children:
-                                                    - Switch:
-                                                      checked: bind $studio.proj_watch
-                                                - SettingItem: Member documents
-                                                  children:
-                                                    - VStack:
-                                                      style: {gap: 4px}
-                                                      children:
-                                                        - Text: one document path per line
-                                                          style: {size: xs, color: $theme.muted_foreground}
-                                                        - Editor#proj_documents:
-                                                          value: bind $studio.proj_documents
-                                                          style: {height: 96px, border: 1px}
-                                                - SettingItem: Documentation pages
-                                                  children:
-                                                    - VStack:
-                                                      style: {gap: 4px}
-                                                      children:
-                                                        - Text: one markdown page per line
-                                                          style: {size: xs, color: $theme.muted_foreground}
-                                                        - Editor#proj_docs:
-                                                          value: bind $studio.proj_docs
-                                                          style: {height: 96px, border: 1px}
-                                            - SettingsGroup: Applications
-                                              children:
-                                                - SettingItem: Additional apps
-                                                  children:
-                                                    - VStack:
-                                                      style: {gap: 4px}
-                                                      children:
-                                                        - Text: "one app per line: name = document.forge.yaml"
-                                                          style: {size: xs, color: $theme.muted_foreground}
-                                                        - Editor#proj_apps:
-                                                          value: bind $studio.proj_apps
-                                                          style: {height: 96px, border: 1px}
-                                        - SettingPage: Assets
-                                          children:
-                                            - SettingsGroup: Directories
-                                              children:
-                                                - SettingItem: Assets dir
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_assets_dir
-                                                      placeholder: assets
-                                                - SettingItem: Themes dir
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_themes_dir
-                                                      placeholder: themes
-                                                - SettingItem: Icon set
-                                                  children:
-                                                    - Input:
-                                                      value: bind $studio.proj_iconset
-                                                      placeholder: lucide
-                                - Tab: Source
-                                  children:
-                                    - Editor#project_toml:
-                                      language: toml
-                                      value: bind $studio.toml_source
-                                      style: {grow: true, min-height: 0, border: 1px}
-                            - HStack:
-                              style: {justify: end}
-                              children:
-                                - Button: Apply
-                                  variant: Primary
-                                  on click: save_project()
+                    - Tab: Workbench
+                      icon: hammer
+                      tooltip: Manage the current project
+                      <<: *projectTab
+                    - Tab: Rack
+                      icon: library
+                      tooltip: View and add custom components (widget catalogs)
+                      <<: *catalogTab
 
 
 # ============================================================================
@@ -1594,12 +1947,12 @@ Dialog#preferences:
                       - Switch:
                         checked: bind $studio.files_hidden
                         on change: files_pref_changed()
-                  - SettingItem: Highlights
+                  - SettingItem: File associations
                     children:
                       - VStack:
                         style: {gap: 8px, width: full}
                         children:
-                          - for: $studio.hl_list
+                          - for: $studio.fa_list
                             each: h
                             key: h.id
                             children:
@@ -1609,38 +1962,44 @@ Dialog#preferences:
                                   - HStack:
                                     style: {gap: 8px, align: center}
                                     children:
-                                      - ColorPicker:
-                                        value: bind $h.color
-                                        colors: $studio.hl_palette
-                                        on change: hl_changed()
                                       - Input:
                                         value: bind $h.glob
                                         invalid: $h.error
                                         placeholder: "*.forge.yaml"
                                         style: {grow: true}
-                                        on change: hl_validate($h.id)
-                                        on submit: hl_commit($h.id)
+                                        on change: fa_validate($h.id)
+                                        on submit: fa_commit($h.id)
+                                      - ColorPicker:
+                                        value: bind $h.color
+                                        colors: $studio.hl_palette
+                                        on change: fa_changed($h.id)
                                       - Checkbox:
                                         label: bold
                                         checked: bind $h.bold
-                                        on change: hl_changed()
+                                        on change: fa_changed($h.id)
+                                      - Select:
+                                        options: $studio.fa_actions
+                                        value: bind $h.action
+                                        placeholder: highlight only
+                                        style: {width: 200px}
+                                        on change: fa_changed($h.id)
                                       - Button:
                                         variant: Ghost
                                         icon: x
                                         compact: true
-                                        on click: hl_remove($h.id)
+                                        on click: fa_remove($h.id)
                                   - Text: "{$h.error}"
                                     if: $h.error
                                     style: {size: xs, color: $theme.danger}
                           - HStack:
                             style: {justify: between, width: full}
                             children:
-                              - Button: "+ add highlight"
+                              - Button: "+ add association"
                                 variant: Ghost
-                                on click: hl_add()
+                                on click: fa_add()
                               - Button: reset to defaults
                                 variant: Ghost
-                                on click: hl_reset()
+                                on click: fa_reset()
           - SettingPage: Window
             children:
               - SettingsGroup: Decorations
@@ -1961,6 +2320,47 @@ Dialog#catalog-add:
         - Button: Add
           variant: Primary
           on click: catalog_apply()
+
+# The unhandled-extension picker — `open_with_pick` seeds
+# `studio.open_with_*` when a file's extension claims no built-in or
+# association. Apply spawns the pick. "Always use" writes
+# `open_with.<ext>` to `~/.gpui-forge/settings.toml`.
+Dialog#open-with:
+  style:
+    width: 420px
+    padding: 16px
+    gap: 12px
+    radius: 8px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - Text: Open with…
+      style: {size: lg, weight: semibold}
+    - Text: "{$studio.open_with_file}"
+      style: {size: xs, color: $theme.muted_foreground}
+    - RadioGroup:
+      selected: bind $studio.open_with_sel
+      children:
+        - for: $studio.open_with_rows
+          each: r
+          children:
+            - Radio: "{$r.label}"
+    - Input:
+      value: bind $studio.open_with_cmd
+      placeholder: or a custom command — the file path is appended
+    - Checkbox: "always use this for .{$studio.open_with_ext} files"
+      checked: bind $studio.open_with_remember
+    - HStack:
+      style: {justify: end, gap: 8px}
+      children:
+        - Button: Cancel
+          variant: Ghost
+          on click: close_dialog()
+        - Button: Open
+          variant: Primary
+          on click: open_with_apply()
 
 # The folder open path's multi-doc picker — `open_project_pick` seeds
 # `studio.pick_rows` with {name, doc, path} per `*.forge.yaml` found.

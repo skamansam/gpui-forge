@@ -52,6 +52,9 @@ document = "app.forge.yaml"
 | `document` | Entry document, relative to the manifest — what bare `forge build`/`check`/`preview` resolve. |
 | `documents` | Extra documents for `forge skeleton`, relative to the manifest — the single-app form of `[[apps]]`-era grouping. Documents with no `meta.window` land on the entry document's application. |
 | `watch` | `true` opts the project into hot reload in Studio. Documents opened under it re-render on save (even without their own `meta.watch`), and Studio polls the manifest itself: edits to `document`/`icons`/`assets`/`themes` re-apply live. |
+| `features` | `gpui-forge-runtime` feature flags to enable — the wizard's library picks land here. Each app keeps the flags its base declares and skips the rest. |
+| `catalogs` | Project catalog manifests, relative to the manifest. They resolve `use:` below a document's own `catalogs:` and above the bundled catalogs. |
+| `docs` | Markdown folder(s) Studio's Ledger tab lists — browse and edit project docs in-app. |
 
 ## `[[apps]]` — multiple applications
 
@@ -89,6 +92,18 @@ absent.
 |---|---|
 | `dir` | Directory of assets bundled with the app. `src:` props resolve relative to it. |
 
+## `[themes]` — project themes
+
+| Key | Meaning |
+|---|---|
+| `dir` | Directory of gpui-kit theme JSONs the project ships. |
+
+## `[icons]` — icon set
+
+| Key | Meaning |
+|---|---|
+| `set` | A custom iconset served from `<assets>/icons/<set>/`. Lucide is the built-in default. The set scopes to documents under the project — a doc's `meta.iconset` wins for that doc. |
+
 ## `[hooks]` — Rust glue
 
 | Key | Meaning |
@@ -101,3 +116,8 @@ Version pins for external component libraries — map of library name →
 version requirement. `forge build` turns each entry into a Cargo dependency
 line in the scaffolded app and links the matching adapter crate for every
 `use:` import the document makes.
+
+When a document `extends:` this manifest (see
+[extends](../design/extends.md)), a `use:` entry that names no version
+inherits the pin from here. The manifest versions the shared libraries
+once, and every doc stays unpinned.

@@ -64,6 +64,7 @@ elements:
     content: text
     props:
       text: string
+      open: bool
     children: any
 
   SettingsGroup:
@@ -84,6 +85,7 @@ elements:
     content: text
     props:
       text: string
+      desc: string
     children: any
 
   Text:
@@ -371,9 +373,11 @@ elements:
       label:
         type: string
         required: true
+      icon: string
       disabled:
         type: bool
         default: false
+      tooltip: string
     children: any
 
   Separator:
@@ -411,6 +415,7 @@ elements:
       disabled:
         type: bool
         default: false
+      tooltip: string
     children: [MenuItem, MenuSeparator]
 
   MenuItem:
@@ -1527,6 +1532,7 @@ elements:
       disabled:
         type: bool
         default: false
+      tooltip: string
     children: [MenuItem, MenuSeparator]
 
   Combobox:

@@ -40972,7 +40972,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "{file-glob: text-style} — e.g. {\"*.forge.yaml\": bold, \"*.json\": green}. A style is a shorthand string (font weights, `italic`, `underline`, named colors, `#hex`, `$theme.*`), a map `{weight, italic, underline, color}`, or a bound JSON object / `\"glob = style\"` lines. First matching glob wins; styles the label text, not the row background."
+                "description": "{file-glob: text-style} — e.g. {\"*.forge.yaml\": bold, \"*.json\": green}. A style is a shorthand string (font weights, `italic`, `underline`, named colors, `#hex`, `$theme.*`), a map `{weight, italic, underline, color}`, or a bound JSON object / `\"glob = style\"` lines. First matching glob wins; styles the label text, not the row background. Host-level action tokens (`source`, `doc`, `image`, `default`, `openas`, `gio:*`, `cmd:*`) may appear in the shorthand — the highlighter skips them."
               },
               "icon-map": {
                 "anyOf": [
@@ -41003,6 +41003,21 @@
                 ],
                 "description": "Show file-type icons on rows."
               },
+              "loaded": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Ids of files currently open in some surface — a bound JSON array of row ids, or an object whose values are row ids. Matching rows get a bold label and a trailing accent dot; `selected` still paints the single active row."
+              },
               "nonce": {
                 "description": "Cache-bust token — any changing value (`{$path}` to a number or timestamp the host bumps) forces a rescan.",
                 "type": [
@@ -41013,7 +41028,7 @@
                 ]
               },
               "of": {
-                "description": "State path holding the file listing — default `studio.files`. Takes precedence over `root:` when set.",
+                "description": "State path holding the file listing — default `studio.files`. Takes precedence over `root:` when set. Entries are `{name, path, dir, children}`; `icon`, `tip`, `doc`, `ghost`, `expanded` and `lazy` tune a row. A `lazy` dir fires `expand` when opened — the host fills its `children`.",
                 "type": [
                   "string",
                   "number",
@@ -41022,6 +41037,12 @@
                 ]
               },
               "on doc": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on expand": {
                 "type": [
                   "string",
                   "null"
@@ -41103,7 +41124,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Files(#[\\w-]+| \\.[\\w-]+)?|children|depth|filter|folders|hidden|highlights|icon-map|icons|nonce|of|on (select|open|doc)|placeholder|query|root|search|selected|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Files(#[\\w-]+| \\.[\\w-]+)?|children|depth|filter|folders|hidden|highlights|icon-map|icons|loaded|nonce|of|on (expand|select|open|doc)|placeholder|query|root|search|selected|style|tooltip)$"
             }
           }
         },
@@ -41216,7 +41237,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "{file-glob: text-style} — e.g. {\"*.forge.yaml\": bold, \"*.json\": green}. A style is a shorthand string (font weights, `italic`, `underline`, named colors, `#hex`, `$theme.*`), a map `{weight, italic, underline, color}`, or a bound JSON object / `\"glob = style\"` lines. First matching glob wins; styles the label text, not the row background."
+                "description": "{file-glob: text-style} — e.g. {\"*.forge.yaml\": bold, \"*.json\": green}. A style is a shorthand string (font weights, `italic`, `underline`, named colors, `#hex`, `$theme.*`), a map `{weight, italic, underline, color}`, or a bound JSON object / `\"glob = style\"` lines. First matching glob wins; styles the label text, not the row background. Host-level action tokens (`source`, `doc`, `image`, `default`, `openas`, `gio:*`, `cmd:*`) may appear in the shorthand — the highlighter skips them."
               },
               "icon-map": {
                 "anyOf": [
@@ -41247,6 +41268,21 @@
                 ],
                 "description": "Show file-type icons on rows."
               },
+              "loaded": {
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "pattern": "^(\\$|\\{)",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Ids of files currently open in some surface — a bound JSON array of row ids, or an object whose values are row ids. Matching rows get a bold label and a trailing accent dot; `selected` still paints the single active row."
+              },
               "nonce": {
                 "description": "Cache-bust token — any changing value (`{$path}` to a number or timestamp the host bumps) forces a rescan.",
                 "type": [
@@ -41257,7 +41293,7 @@
                 ]
               },
               "of": {
-                "description": "State path holding the file listing — default `studio.files`. Takes precedence over `root:` when set.",
+                "description": "State path holding the file listing — default `studio.files`. Takes precedence over `root:` when set. Entries are `{name, path, dir, children}`; `icon`, `tip`, `doc`, `ghost`, `expanded` and `lazy` tune a row. A `lazy` dir fires `expand` when opened — the host fills its `children`.",
                 "type": [
                   "string",
                   "number",
@@ -41266,6 +41302,12 @@
                 ]
               },
               "on doc": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on expand": {
                 "type": [
                   "string",
                   "null"
@@ -41347,7 +41389,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Files(#[\\w-]+| \\.[\\w-]+)?|children|depth|filter|folders|hidden|highlights|icon-map|icons|nonce|of|on (select|open|doc)|placeholder|query|root|search|selected|style|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Files(#[\\w-]+| \\.[\\w-]+)?|children|depth|filter|folders|hidden|highlights|icon-map|icons|loaded|nonce|of|on (expand|select|open|doc)|placeholder|query|root|search|selected|style|tooltip)$"
             }
           }
         },
@@ -89146,6 +89188,14 @@
                 "items": true,
                 "type": "array"
               },
+              "desc": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -89168,7 +89218,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|SettingItem(#[\\w-]+| \\.[\\w-]+)?|children|style|text|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|SettingItem(#[\\w-]+| \\.[\\w-]+)?|children|desc|style|text|tooltip)$"
             }
           }
         },
@@ -89203,6 +89253,14 @@
                 "items": true,
                 "type": "array"
               },
+              "desc": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -89225,7 +89283,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.SettingItem(#[\\w-]+| \\.[\\w-]+)?|children|style|text|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.SettingItem(#[\\w-]+| \\.[\\w-]+)?|children|desc|style|text|tooltip)$"
             }
           }
         },
@@ -89260,6 +89318,19 @@
                 "items": true,
                 "type": "array"
               },
+              "open": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -89282,7 +89353,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|SettingPage(#[\\w-]+| \\.[\\w-]+)?|children|style|text|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|SettingPage(#[\\w-]+| \\.[\\w-]+)?|children|open|style|text|tooltip)$"
             }
           }
         },
@@ -89317,6 +89388,19 @@
                 "items": true,
                 "type": "array"
               },
+              "open": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "style": {
                 "$ref": "#/definitions/style"
               },
@@ -89339,7 +89423,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.SettingPage(#[\\w-]+| \\.[\\w-]+)?|children|style|text|tooltip)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.SettingPage(#[\\w-]+| \\.[\\w-]+)?|children|open|style|text|tooltip)$"
             }
           }
         },
@@ -102089,6 +102173,14 @@
                   }
                 ]
               },
+              "icon": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "keep_mounted": {
                 "anyOf": [
                   {
@@ -102152,7 +102244,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|keep_mounted|label|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|icon|keep_mounted|label|style|tooltip|value)$"
             }
           }
         },
@@ -102246,6 +102338,14 @@
                   }
                 ]
               },
+              "icon": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
               "keep_mounted": {
                 "anyOf": [
                   {
@@ -102309,7 +102409,7 @@
               }
             },
             "propertyNames": {
-              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|keep_mounted|label|style|tooltip|value)$"
+              "pattern": "^((if|for|with|match|else|each|index|key|as|is|not|case .+)|<<|[a-z][\\w-]*\\.Tab(#[\\w-]+| \\.[\\w-]+)?|children|disabled|icon|keep_mounted|label|style|tooltip|value)$"
             }
           }
         },
@@ -124683,6 +124783,10 @@
       },
       "type": "array"
     },
+    "extends": {
+      "description": "A `forge.toml` or settings yaml this document inherits from — relative to the document's own directory. The doc wins every key it declares (docs/design/extends.md).",
+      "type": "string"
+    },
     "forge": {
       "const": "1.0",
       "description": "Forge spec version — quote it: `forge: \"1.0\"`."
@@ -124742,15 +124846,39 @@
       "type": "object"
     },
     "use": {
-      "additionalProperties": {
-        "pattern": "^(gpui-video-player|gpui-whiteboard|bezel-markdown|bezel-terminal|gpui-apple-hig|bezel-canvas|bezel-editor|bezel-motion|gpui-symbols|template-lib|bezel-chart|bezel-icons|ferrum-flow|rhythm-gpui|ratex-gpui|base-gpui|gpui-flow|adabraka|ely-core|gpui-kit|gpui-pdf|ratatui|bezel|forge|guise|iced)(\\s+\\S+)?$",
-        "type": "string"
-      },
-      "description": "Import alias → `<library-id> [<version-req>]`.",
-      "propertyNames": {
-        "pattern": "^[a-z][\\w-]*$"
-      },
-      "type": "object"
+      "description": "Element imports — a list of `<lib-id>[@<version>]` targets, catalog paths, or `alias: target` entries (docs/design/imports.md). The `alias → \"<lib-id> [version]\"` mapping form still parses.",
+      "oneOf": [
+        {
+          "additionalProperties": {
+            "pattern": "^(gpui-video-player|gpui-whiteboard|bezel-markdown|bezel-terminal|gpui-apple-hig|bezel-canvas|bezel-editor|bezel-motion|gpui-symbols|template-lib|bezel-chart|bezel-icons|ferrum-flow|rhythm-gpui|ratex-gpui|base-gpui|gpui-flow|adabraka|ely-core|gpui-kit|gpui-pdf|ratatui|bezel|forge|guise|iced)(\\s+\\S+|@\\S+)?$",
+            "type": "string"
+          },
+          "propertyNames": {
+            "pattern": "^[a-z][\\w-]*$"
+          },
+          "type": "object"
+        },
+        {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "maxProperties": 1,
+                "propertyNames": {
+                  "pattern": "^[a-z][\\w-]*$"
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      ]
     },
     "windows": {
       "description": "Extra OS windows the document declares (#176) — each opens as its own view with its own state root.",

@@ -12,6 +12,11 @@ pub struct Document {
     pub version: String,
     /// Base component system. Inherited from `forge.toml` when absent.
     pub base: Option<String>,
+    /// Top-level `extends:` — a `forge.toml` or settings yaml this document
+    /// inherits from, relative to the document's own directory
+    /// (docs/design/extends.md). The caller resolves it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
     pub imports: Vec<Import>,
     /// Top-level `catalogs:` — catalog manifest paths the document's `use:`
     /// ids resolve from, relative to the document's own directory. The
@@ -69,9 +74,18 @@ impl PartialEq for Raw {
     serde::Serialize, serde::Deserialize, schemars::JsonSchema, Clone, Debug, PartialEq, Eq,
 )]
 pub struct Import {
+    /// The namespace `alias.Element` refs use. Empty until resolution fills
+    /// it: bare library targets take the lib-id at parse, path targets take
+    /// the loaded catalog's `library:` (docs/design/imports.md).
     pub alias: String,
+    /// The catalog's `library:` id. For `use: ./x.catalog.yaml` targets,
+    /// empty until the file loads.
     pub library: String,
     pub version: Option<String>,
+    /// A `use:` file target — a catalog manifest path relative to the
+    /// document, instead of a library id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
 }
 
 /// One step in a node path — into `children` (`0.2.1`), the `else:` list

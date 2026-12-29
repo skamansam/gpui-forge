@@ -4,7 +4,7 @@
 
 Every component set Forge understands, what each provides, and how to enable it. A document picks a rendering base with `base:` and pulls adapter libraries in through `use:` imports — see [adapters](../how-to/adapters.md).
 
-**1007 supported elements** across 21 sets. A deliberate review left 314 upstream exports unexposed. Each carries a reason below — value types, traits, engine handles, or runtime requirements a declarative document cannot express.
+**1038 supported elements** across 21 sets. A deliberate review left 314 upstream exports unexposed. Each carries a reason below — value types, traits, engine handles, or runtime requirements a declarative document cannot express.
 
 | Set | Enable | Supported | Reviewed — not widgets |
 | --- | --- | --- | --- |
@@ -23,7 +23,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 | [ratex Components](#ratex-components) | `use: math: ratex-gpui` | 2 | 2 |
 | [rhythm Components](#rhythm-components) | `use: rhythm: rhythm-gpui` | 1 | 3 |
 | [gpui-symbols Components](#gpui-symbols-components) | `use: symbols: gpui-symbols` | 1 | 3 |
-| [ratatui Components](#ratatui-components) | `base: ratatui` | 56 | 11 |
+| [ratatui Components](#ratatui-components) | `base: ratatui` | 87 | 11 |
 | [iced Components](#iced-components) | `base: iced` | 28 | 7 |
 | [bezel Components](#bezel-components) | `base: bezel` (scaffold) | 6 | 0 |
 | [adabraka Components](#adabraka-components) | `use: adabraka: adabraka` | 85 | 38 |
@@ -1378,7 +1378,7 @@ Every component set Forge understands, what each provides, and how to enable it.
 
 > placeholder on the WASM canvas.
 
-<details><summary><strong>56 supported elements</strong></summary>
+<details><summary><strong>87 supported elements</strong></summary>
 
 - `BarChart` (`data`/`labels`/`bar_width`/`max`)
 - `Block`
@@ -1417,12 +1417,13 @@ Every component set Forge understands, what each provides, and how to enable it.
 - [`Tree`](https://crates.io/crates/tui-tree-widget) (`items` or `TreeItem` children, `selected`/`expanded`)
 - `TreeItem` (`Tree` child — `id` + nested `TreeItem`s)
 - [`Spinner`](https://crates.io/crates/throbber-widgets-tui) (all symbol sets, `step` binds the frame)
-- [`Markdown`](https://crates.io/crates/ratatui-markdown) (native-only (ratatui crossterm default))
+- [`Markdown`](https://crates.io/crates/tui-markdown) (styled lines, bound `offset`)
 - [`AnsiText`](https://crates.io/crates/ansi-to-tui) (ANSI escapes → styled spans)
 - `Terminal` (ANSI screen → TestBackend grid, `offset` scrollback)
+- `TermGrid` (`forge_term` emulator grid — `feed_term_frame` or bound `frame` feeds, `pane` id, `cursor`/`selection`, bound `offset` scrollback)
 - [`ScrollView`](https://crates.io/crates/tui-scrollview) (virtual `width`x`height`, bound `offset`)
 - [`CodeEditor`](https://crates.io/crates/ratatui-code-editor) (tree-sitter highlight, `original` diff — native-only (C grammars))
-- [`Toast`](https://crates.io/crates/ratatui-toaster) (`type` tints)
+- [`Toast`](https://crates.io/crates/ratatui-comfy-toaster) (`type` tints, `progress` bar)
 - [`Popup`](https://crates.io/crates/tui-popup) (children float centered, `width`/`height`)
 - [`WidgetList`](https://crates.io/crates/tui-widget-list) (mixed-height items, bound `selected`)
 - [`Nodes`](https://crates.io/crates/tui-nodes) (`edges` port links, auto layout)
@@ -1436,6 +1437,36 @@ Every component set Forge understands, what each provides, and how to enable it.
 - [`PieChart`](https://crates.io/crates/tui-piechart) (`data`/`labels`/`hole` — native-only (crossterm))
 - [`BigText`](https://crates.io/crates/tui-big-text) (8x8 pixel font, `size` density — native-only (crossterm))
 - [`Globe`](https://crates.io/crates/tui-globe) (embedded mesh, bound `yaw` rotates — native-only (crossterm))
+- [`Picker`](https://crates.io/crates/nucleo-matcher) (fuzzy pick, bound `query`/`selected`)
+- [`MenuBar`](https://crates.io/crates/tui-menu) (`MenuGroup`/`MenuItem` children, bound `selected`)
+- `MenuGroup` (`MenuBar` dropdown — `name`)
+- `MenuItem` (`MenuBar` leaf — `data` is the pick value)
+- [`HexView`](https://crates.io/crates/ratatui-binary-data-widget) (hex editor, bound `selected` address)
+- [`Skeleton`](https://crates.io/crates/tui-skeleton) (`kind`/`mode` shimmer shapes, bound `elapsed`)
+- [`Overlay`](https://crates.io/crates/tui-overlay) (`anchor`/`slide`/`backdrop` layer, `open` gates)
+- `Drawer` (`Overlay` preset — left slide-in)
+- `Modal` (`Overlay` preset — centered with backdrop)
+- [`Code`](https://crates.io/crates/tui-syntax-highlight) (syntect highlight, `language`/`theme`/`numbers`)
+- [`Link`](https://crates.io/crates/hyperrat) (styled link, `click` event)
+- [`Plot`](https://crates.io/crates/malevich) (`kind` picks line/scatter/bars/hist/heatmap/boxplot)
+- [`WidgetTable`](https://crates.io/crates/ratatui-widgettable) (`WidgetRow` cells hold any element)
+- `WidgetRow` (`WidgetTable` child row — `height`)
+- [`FileTree`](https://crates.io/crates/ratatui-explorer) (`cwd`/`show-hidden`, bound `selected` path — native-only (crossterm default features))
+- [`DataGrid`](https://crates.io/crates/ratagrid) (sortable/filterable grid, bound `selected`/`query` — native-only (crossterm))
+- [`Prompt`](https://crates.io/crates/tui-prompts) (text/password/select prompts — native-only (crossterm))
+- [`Wireframe`](https://crates.io/crates/ratatui-wireframe) (rotating mesh, `model`/`pitch`/`yaw`/`roll`)
+- [`Equalizer`](https://crates.io/crates/tui-equalizer) (band levels from `data`, `brightness` scales)
+- [`PlayingCard`](https://crates.io/crates/tui-cards) (`rank`/`suit` card face)
+- [`Hypertile`](https://crates.io/crates/ratatui-hypertile) (BSP tiling, child per pane, bound `selected`)
+- [`Flow`](https://crates.io/crates/rataflow) (node graph, `edges`/`direction`, bound `selected` node id)
+- [`Viewport3D`](https://crates.io/crates/ratatui-3d) (shaded mesh, `shape`/`mode`, bound `yaw` orbits — native-only (ratatui default backend))
+- [`Bracket`](https://crates.io/crates/ratatui-tournament) (elimination bracket, `matches` rows — native-only (ratatui default backend))
+- [`TextDialog`](https://crates.io/crates/tui-dialog) (`open` gated text entry, `submit`/`abort` — native-only (crossterm))
+- [`VimEditor`](https://crates.io/crates/edtui) (modal editor, `mode`/`numbers`, bound `value` — native-only (crossterm))
+- [`Paginator`](https://crates.io/crates/ratatui-cheese) (`total`/`per-page`/`mode`, bound `page` — native-only (ratatui default backend))
+- [`KeyHelp`](https://crates.io/crates/ratatui-cheese) (`key: description` help bar, `full` — native-only (ratatui default backend))
+- [`Diff`](https://github.com/joshka/ratatui-diff) (unified or split diff view, `patch`/`from`/`to`, `mode`, `numbers`, word highlights, folds, bound `hunk`/`offset`)
+- `Buffer` (app-owned text view, `lines`/`value`, `cursor`/`selection`/`markers` maps, `numbers` gutter, bound `offset`)
 
 </details>
 

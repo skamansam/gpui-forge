@@ -120,7 +120,7 @@ Layout and text helpers the core set lacks.
 | `Viewport3D` | [ratatui-3d](https://crates.io/crates/ratatui-3d) | Native-only. Shaded 3D scene. `shape` picks the mesh, `mode` the raster. A bound `yaw` orbits the camera |
 | `PlayingCard` | [tui-cards](https://crates.io/crates/tui-cards) | Playing card face. `rank` and `suit` pick the card |
 | `KeyHelp` | [ratatui-cheese](https://crates.io/crates/ratatui-cheese) | Native-only. Shortcut help bar. `bindings` lists `key: description` lines. `full` shows every group |
-| `Diff` | ratatui-diff (vendored) | Navigable unified or split diff. `patch` parses a unified or multi-file patch, `from`/`to` build one (`context` radius). `mode: split` draws side-by-side panes. `numbers`, `word-highlights`, `wrap`, `whitespace`, `tab-width`, `fold`, `sticky-headers`, `stats`, `theme`. A bound `hunk` scrolls to a hunk — arrows move it, fires `select`. A bound `offset` scrolls rows |
+| `Diff` | [ratatui-diff](https://crates.io/crates/ratatui-diff) | Navigable unified or split diff. `patch` parses a unified or multi-file patch, `from`/`to` build one (`context` radius). `mode: split` draws side-by-side panes. `numbers`, `word-highlights`, `wrap`, `whitespace`, `tab-width`, `fold`, `sticky-headers`, `stats`, `theme`. A bound `hunk` scrolls to a hunk — arrows move it, fires `select`. A bound `offset` scrolls rows |
 
 ## Extension widgets — lists and data
 

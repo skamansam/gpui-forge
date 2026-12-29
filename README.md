@@ -152,7 +152,7 @@ Six core pillars drive the project:
   to select nodes, and edit ratatui props in the inspector.
 - **Project-aware Studio**. A `forge.Files` sidebar browses the project
   (bounded scan). Right-click offers *New document here*, *Reveal in file
-  manager* and *Rename…*. Opened files land in the Document tab. Window
+  manager* and *Rename…*. Opened files land in the Anvil tab. Window
   geometry persists between sessions.
 - **Real app output** — `forge build` scaffolds a native crate and compiles
   it (`--codegen` bakes the document into Rust). `forge skeleton` emits a
@@ -183,12 +183,12 @@ Every panel you interact with is a runtime element doing its day job:
 
 | What you see in Studio | The element | What it proves |
 |---|---|---|
-| Canvas | `forge.Preview` | embeds a live document render inside another document |
+| Mold | `forge.Preview` | embeds a live document render inside another document |
 | Palette | `forge.Palette` | serves the element catalog with drag payloads |
 | Structure outline | `forge.Outline` | renders a document's tree into state |
 | Inspector | `forge.Inspector` | two-way edits typed props on the selected node |
 | Project sidebar | `forge.Files` | lists `*.forge.yaml` with select/reveal/rename hooks |
-| State tab | `forge.Vars` | introspects live document state |
+| Temper tab | `forge.Vars` | introspects live document state |
 | Showcase tabs | nested `forge.Preview` | other bases' demos render inside the shell doc |
 
 `on click: save_document()` in the menu bar dispatches to Rust hooks

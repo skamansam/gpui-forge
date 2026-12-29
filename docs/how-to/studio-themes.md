@@ -10,10 +10,10 @@ The title-bar **Select** lists every registered theme, grouped under
 `--- Light Themes ---` / `--- Dark Themes ---` separators. Choosing one calls
 `apply_theme_name` and repaints everything live — no restart.
 
-The Preferences dialog (**File → Preferences…**) has a Theme page with the
+The Preferences dialog (**Edit → Preferences…**) has a Theme page with the
 same picker, which is also where theme choice gets persisted.
 
-## The Theme tab
+## The Oxide tab
 
 A live theme workbench:
 
@@ -40,6 +40,27 @@ showcase says so under each foreign card:
   pin, sent as `{"cmd":"theme","dark":…}` to that pane only.
 - **unmapped** — ratatui's card shows the raw terminal stream. ANSI colors
   come from the app, not the theme.
+
+## The Files page
+
+**Preferences → Files** holds the tree's icon and hidden-file switches
+plus the **File associations** list. Each row is a glob, a color, a bold
+checkbox, an action dropdown and a remove button:
+
+- **Glob** — the file pattern the row matches (`*.rs`, `docs/*.md`).
+- **Color / bold** — how matching rows paint in the file trees.
+- **Action** — what a double-click does: *Open in Source View*,
+  *Open in Doc Editor*, *Open in Image Viewer* or *Open With…*. The last
+  opens the app chooser, and the picked app's name sticks in the
+  dropdown. An empty action means highlight only.
+- **×** removes the row. **+ add association** appends one. **reset to
+  defaults** restores the shipped set.
+
+Rows persist in `~/.gpui-forge/settings.toml` under `files_highlights` —
+the shorthand `"*.rs = #f76707 bold source"` carries the action as a
+trailing token. Older `open_with.<ext>` keys fold into `*.ext` rows and
+migrate on the next save. Open routing checks associations first, then
+`open_with.<ext>`, then the built-in per-type routes.
 
 ## Persisted preferences
 

@@ -44,6 +44,7 @@ const CATEGORY_ORDER: [id: string, title: string, blurb: string][] = [
 	['tutorials', 'Tutorials', 'Learn Forge by building — guided lessons from your first document to a full multi-library app.'],
 	['how-to', 'How-to guides', 'Task-oriented recipes — validate documents in your editor, write adapters, drive Studio.'],
 	['reference', 'Reference', 'The technical specs — document format, style model, catalogs, built-ins, CLI, manifest.'],
+	['cheatsheet', 'Cheat sheets', 'Complete, working example files with every key commented — .forge.yaml, forge.toml and catalog manifests.'],
 	['explanation', 'Explanation', 'Why Forge works the way it does — Studio internals, preview hosts, the web canvas.']
 ];
 
@@ -88,6 +89,7 @@ const PAGE_ORDER: Record<string, string[]> = {
 		'forge-cli',
 		'forge-toml'
 	],
+	cheatsheet: ['myApp.forge.yaml', 'my.project.toml', 'myWidgets.catalog.yaml', 'glossary'],
 	explanation: ['studio', 'studio-preview', 'studio-tui', 'preview', 'web-examples']
 };
 
@@ -103,6 +105,15 @@ export type Doc = {
 	/** h2/h3 outline for the "on this page" rail. */
 	toc: TocEntry[];
 };
+
+// Slugs that publish as pages — an `.md` link only rewrites in-app when it
+// names one. Anything else (ALL-COMPONENTS.md, notes/) falls through to the
+// repository-URL rewrite.
+const PUBLISHED_SLUGS = new Set(
+	Object.keys(files)
+		.filter((path) => CATEGORY_IDS.has(path.split('/').at(-2)!))
+		.map((path) => path.split('/').pop()!.replace(/\.md$/, '')),
+);
 
 export const docs: Doc[] = Object.entries(files)
 	// Only category directories publish — docs/notes/ and friends stay internal.
@@ -135,8 +146,10 @@ export const docs: Doc[] = Object.entries(files)
 			})
 			.replace(
 			// Doc links stay in-app: `foo.md`, `./foo.md`, `../<category>/foo.md`.
-			/href="(?:\.\.?\/)*([a-z0-9-]+)\.md(#[^"]*)?"/g,
-			(_, s, hash = '') => `href="${resolve('/docs/[slug]', { slug: s })}${hash}"`
+			// Repo-root `.md` files keep their path for the repository-URL rewrite.
+			/href="(?:\.\.?\/)*([a-zA-Z0-9_.-]+)\.md(#[^"]*)?"/g,
+			(m, s, hash = '') =>
+				PUBLISHED_SLUGS.has(s) ? `href="${resolve('/docs/[slug]', { slug: s })}${hash}"` : m
 		).replace(
 			// Other relative links point at files in the repository.
 			/href="((?:\.\.?\/)[^"]*)"/g,
