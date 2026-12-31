@@ -7305,11 +7305,12 @@ impl ForgeView {
                             }
                             self.preview_srcs.insert(id.clone(), spec);
                         }
-                        // A view element sizes to content in a flex column.
-                        // The `size_full` wrapper gives the nested view a
-                        // definite slot. The doc root's `grow` has space to
-                        // claim.
-                        let element = div()
+                        // A view element sizes to content inside a block
+                        // parent — `flex_1` only claims space when the
+                        // wrapper is itself a flex column. Block here left
+                        // the view at height 0, so `forge.Preview` painted
+                        // black.
+                        let element = v_flex()
                             .id("preview-fill")
                             .size_full()
                             .child(

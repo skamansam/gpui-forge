@@ -7,6 +7,17 @@ state:
   pal_cmd: bool
   pal_open: bool
   pal_switch: bool
+  ovl_action: bool
+  ovl_sheet: bool
+  ovl_drawer: bool
+  ovl_dialog: bool
+  ovl_alert: bool
+  ovl_confirm: bool
+  ovl_prompt: bool
+  ovl_update: bool
+  ovl_switcher: bool
+  ovl_backdrop: bool
+  ovl_floatpanel: bool
 
 root:
   WindowBorder:
@@ -122,14 +133,11 @@ root:
           children:
                 - Text: "in a HotkeyInput"
         - ely.Select:
-          children:
-                - Text: "in a Select"
+          options: [One, Two, Three]
         - ely.MultiSelect:
-          children:
-                - Text: "in a MultiSelect"
+          options: [One, Two, Three]
         - ely.ChoiceChips:
-          children:
-                - Text: "in a ChoiceChips"
+          options: [One, Two, Three]
         - ely.AvatarGroup:
         - ely.UserChip:
         - ely.CountBadge:
@@ -177,11 +185,20 @@ root:
         - ely.FloatingActionButton:
         - ely.ButtonGroup:
           children:
-                - Text: "in a ButtonGroup"
+                - ely.Button: "Left"
+                - ely.Button: "Right"
         - ely.ToggleGroup:
         - ely.QuickActions:
+          actions: ["zap|Run|now", "wrench|Fix", "copy|Duplicate"]
         - ely.ShareButton:
-        - ely.ActionSheet:
+        - Checkbox:
+          label: "open a ActionSheet"
+          checked: bind $ovl_action
+        - if: $ovl_action
+          children:
+            - ely.ActionSheet:
+              title: "Pick one"
+              actions: [Share, Duplicate, "danger:Delete"]
         - ely.Countdown:
         - ely.Timer:
         - ely.ConfirmationCard:
@@ -229,18 +246,35 @@ root:
         - ely.Dock:
           children:
                 - Text: "in a Dock"
-        - ely.Sheet:
+        - Checkbox:
+          label: "open a Sheet"
+          checked: bind $ovl_sheet
+        - if: $ovl_sheet
           children:
+            - ely.Sheet:
+              title: "a Sheet"
+              children:
                 - Text: "in a Sheet"
-        - ely.Drawer:
+        - Checkbox:
+          label: "open a Drawer"
+          checked: bind $ovl_drawer
+        - if: $ovl_drawer
           children:
+            - ely.Drawer:
+              children:
                 - Text: "in a Drawer"
-        - ely.FloatingPanel:
+        - Checkbox:
+          label: "open a FloatingPanel"
+          checked: bind $ovl_floatpanel
+        - if: $ovl_floatpanel
           children:
+            - ely.FloatingPanel:
+              children:
                 - Text: "in a FloatingPanel"
         - ely.SplitPane:
           children:
                 - Text: "in a SplitPane"
+                - Text: "the other pane"
         - ely.ScrollArea:
           children:
                 - Text: "in a ScrollArea"
@@ -288,12 +322,17 @@ root:
           checked: true
         - ely.CheckboxGroup:
         - ely.RadioGroup:
+          options: [Alpha, Beta]
         - ely.ListBox:
+          options: [Alpha, Beta, Gamma]
         - ely.Cascader:
+          tree: ["fruit/apple", "fruit/pear", "veg/carrot"]
         - ely.TagInput:
         - ely.RangeSlider:
         - ely.TransferList:
         - ely.UnitInput:
+          value: 12
+          units: [px, em, rem]
         - ely.FieldArray:
           children:
                 - Text: "in a FieldArray"
@@ -310,6 +349,7 @@ root:
         - ely.ColorPicker:
         - ely.ColorSwatch:
         - ely.GradientEditor:
+          stops: ["0|#3b82f6", "1|#8b5cf6"]
         - ely.Calendar:
         - ely.DatePicker:
         - ely.DateRangePicker:
@@ -357,6 +397,7 @@ root:
         - ely.Tree:
           open: []
         - ely.TreeSelect:
+          tree: ["src/main.rs", "src/lib.rs", "docs/readme.md"]
         - ely.DropdownMenu:
         - ely.OverflowMenu:
         - ely.ContextMenu:
@@ -365,10 +406,14 @@ root:
         - ely.SearchableMenu:
         - ely.SplitButton:
         - ely.PieMenu:
+          items: ["Cut|scissors", "Copy|copy", "Paste|clipboard", "Undo|undo"]
         - ely.Breadcrumb:
+          crumbs: ["home|Home", "docs|Docs", "page|Page"]
         - ely.EditorTabs:
         - ely.NavigationMenu:
         - ely.TabOverflowMenu:
+          options: [One, Two, Three, Four]
+          selected: One
         - ely.Steps:
         - ely.Wizard:
           children:
@@ -378,21 +423,57 @@ root:
                 - Text: "in a Tabs"
         - ely.GoToLine:
         - ely.BackForwardNavigation:
+          options: [Start, Middle, Here]
+          current: 2
         - ely.LoadMore:
         - ely.NavGroup:
           open: true
           children:
                 - Text: "in a NavGroup"
         - ely.TableOfContents:
+          items: ["0|intro|Introduction", "1|setup|Setup", "1|usage|Usage"]
         - ely.Anchor:
           children:
                 - Text: "in a Anchor"
-        - ely.Dialog:
+        # Modal dialogs — each is open while mounted, so a checkbox
+        # gates it. Toggle off to dismiss.
+        - Checkbox:
+          label: "open a Dialog"
+          checked: bind $ovl_dialog
+        - if: $ovl_dialog
           children:
+            - ely.Dialog:
+              title: "a Dialog"
+              actions: [Cancel, OK]
+              children:
                 - Text: "in a Dialog"
-        - ely.AlertDialog:
-        - ely.ConfirmDialog:
-        - ely.PromptDialog:
+        - Checkbox:
+          label: "open a AlertDialog"
+          checked: bind $ovl_alert
+        - if: $ovl_alert
+          children:
+            - ely.AlertDialog:
+              severity: Warning
+              title: "a AlertDialog"
+              message: "something needs a look"
+        - Checkbox:
+          label: "open a ConfirmDialog"
+          checked: bind $ovl_confirm
+        - if: $ovl_confirm
+          children:
+            - ely.ConfirmDialog:
+              title: "a ConfirmDialog"
+              message: "go ahead?"
+              confirm: "Yes"
+        - Checkbox:
+          label: "open a PromptDialog"
+          checked: bind $ovl_prompt
+        - if: $ovl_prompt
+          children:
+            - ely.PromptDialog:
+              title: "a PromptDialog"
+              label: "name"
+              submit: "Save"
         - ely.FloatingToolbar:
           children:
                 - Text: "in a FloatingToolbar"
@@ -404,6 +485,7 @@ root:
           children:
                 - Text: "in a HoverCard"
         - ely.Popover:
+          label: "a Popover"
           children:
                 - Text: "in a Popover"
         - ely.Lightbox:
@@ -430,10 +512,24 @@ root:
         - ely.CrashReporter:
         - ely.OfflineIndicator:
         - ely.ZoomControl:
-        - ely.WindowSwitcher:
+        - Checkbox:
+          label: "open a WindowSwitcher"
+          checked: bind $ovl_switcher
+        - if: $ovl_switcher
+          children:
+            - ely.WindowSwitcher:
         - ely.TabBar:
         - ely.UpdateBanner:
-        - ely.UpdateDialog:
+        - Checkbox:
+          label: "open a UpdateDialog"
+          checked: bind $ovl_update
+        - if: $ovl_update
+          children:
+            - ely.UpdateDialog:
+              name: "ely"
+              current: "0.1.0"
+              version: "0.2.0"
+              notes: ["faster", "smaller"]
         - ely.Vibrancy:
           children:
                 - Text: "in a Vibrancy"
@@ -444,6 +540,8 @@ root:
         - ely.HeatmapTable:
         - ely.DataTable:
         - ely.DataGrid:
+          headers: [Name, Kind]
+          rows: ["alpha|file", "beta|dir"]
         - ely.Spreadsheet:
         - ely.PivotTable:
         - ely.TreeTable:
@@ -538,8 +636,13 @@ root:
           children:
                 - Text: "in a TooltipTrigger"
         - ely.HelpTooltip:
-        - ely.Backdrop:
+        - Checkbox:
+          label: "open a Backdrop"
+          checked: bind $ovl_backdrop
+        - if: $ovl_backdrop
           children:
+            - ely.Backdrop:
+              children:
                 - Text: "in a Backdrop"
         - ely.Measure:
           children:
@@ -575,6 +678,7 @@ root:
         - ely.Terminal:
         - ely.TerminalToolbar:
         - ely.ShellSelector:
+          shells: "bash=/bin/bash; zsh=/bin/zsh"
         - Text: Ely Components
           style:
             size: xl

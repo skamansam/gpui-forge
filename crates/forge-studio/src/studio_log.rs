@@ -4,10 +4,11 @@
 //! and also appends to the file. File names carry the start timestamp —
 //! `finish()` writes the end timestamp as the last line.
 
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex, OnceLock};
 
 use jiff::Zoned;
 
@@ -99,10 +100,20 @@ pub fn newest() -> Option<PathBuf> {
 }
 
 fn install_panic_hook() {
+    // Caught widget panics fire again on every render. Log each unique
+    // panic once per run so a storm of repeats cannot bury the file.
+    static SEEN: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        write(&format!("PANIC: {info}"));
-        default(info);
+        let line = format!("PANIC: {info}");
+        let fresh = SEEN
+            .lock()
+            .map(|mut seen| seen.insert(line.clone()))
+            .unwrap_or(true);
+        if fresh {
+            write(&line);
+            default(info);
+        }
     }));
 }
 

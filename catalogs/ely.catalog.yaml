@@ -567,23 +567,29 @@ elements:
   Select:
     icon: square-chevron-down
     group: Forms
-    summary: "Select — `use: ely`."
+    summary: "Select — `use: ely`. `options` are the choices."
     component: ely_core::forms::Select
     children: any
+    props:
+      options: list<string>
 
   MultiSelect:
     icon: list-checks
     group: Forms
-    summary: "MultiSelect — `use: ely`."
+    summary: "MultiSelect — `use: ely`. `options` are the choices."
     component: ely_core::forms::MultiSelect
     children: any
+    props:
+      options: list<string>
 
   ChoiceChips:
     icon: tags
     group: Forms
-    summary: "ChoiceChips — `use: ely`."
+    summary: "ChoiceChips — `use: ely`. `options` are the choices."
     component: ely_core::forms::ChoiceChips
     children: any
+    props:
+      options: list<string>
 
 
   AvatarGroup:
