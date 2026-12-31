@@ -3594,34 +3594,11 @@ fn skeleton_cmd(rest: &[String]) -> i32 {
     rc
 }
 
-/// A `state:` entry's seed value — recognized type names get type defaults.
-/// anything else is a literal (`sel: gpui-kit` seeds `"gpui-kit"`,
-/// `count: 0` seeds `0`).
+/// A `state:` entry's seed value — `forge_spec::value::state_seed` is the
+/// canonical one: type names get type defaults, anything else is a literal
+/// (`sel: gpui-kit` seeds `"gpui-kit"`, `count: 0` seeds `0`).
 fn decl_seed(ty: &str) -> Json {
-    match ty {
-        "string" | "color" | "multiline" => Json::String(String::new()),
-        "bool" | "boolean" => Json::Bool(false),
-        "number" | "int" | "float" => Json::from(0),
-        "list" | "array" => Json::Array(vec![]),
-        "object" | "map" | "json" => Json::Object(serde_json::Map::new()),
-        t if t.starts_with("enum") => t
-            .strip_prefix("enum")
-            .and_then(|s| s.strip_prefix('('))
-            .and_then(|s| s.strip_suffix(')'))
-            .and_then(|s| s.split('|').next())
-            .map(|v| Json::String(v.trim().to_owned()))
-            .unwrap_or(Json::Null),
-        _ => ty
-            .parse::<f64>()
-            .map(Json::from)
-            .ok()
-            .or_else(|| match ty {
-                "true" => Some(Json::Bool(true)),
-                "false" => Some(Json::Bool(false)),
-                _ => None,
-            })
-            .unwrap_or_else(|| Json::String(ty.to_owned())),
-    }
+    gpui_forge_runtime::forge_spec::value::state_seed(ty)
 }
 
 /// Set `path`'s leaf inside `seed`, splitting on `.` into nested objects —

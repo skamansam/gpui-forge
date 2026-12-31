@@ -28,6 +28,20 @@ live values survive a reload. This is the same initialization
 `forge build --codegen` emits for a built app, and it's why the Vars table
 lists declared vars before anything writes them.
 
+A value that is not a type name is a literal seed. `ready: true` seeds
+`true`, `left_width: 28` seeds `28`, and `sel: gpui-kit` seeds the string
+`"gpui-kit"`. A YAML list or mapping seeds its JSON value, so a doc can
+ship a full fallback state for hosts that rewrite state every frame:
+
+```yaml
+state:
+  shell.ready: true        # not `bool` — seeds true, not false
+  layout:
+    left_width: 26
+  spans:
+    - {text: " File ", width: 6}
+```
+
 ## `forge.Vars` — the inspector
 
 ```yaml

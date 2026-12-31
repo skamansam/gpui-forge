@@ -240,7 +240,7 @@ impl Reader<'_> {
                 "use" => imports = self.imports(val),
                 "catalogs" => catalog_paths = self.catalog_paths(val),
                 "meta" => meta = self.meta(val),
-                "state" => state = self.meta(val),
+                "state" => state = self.state_decls(val),
                 "keymap" => keymap = self.keymap(val),
                 "menus" => menus = self.menus(val),
                 "windows" => windows = self.windows(val),
@@ -552,6 +552,29 @@ impl Reader<'_> {
             meta[i].1 = resolved;
         }
         meta
+    }
+
+    /// `state:` — `path: type` declares a var. Any other value is a literal
+    /// seed (`ready: true`, `left_width: 28`). A yaml list or mapping is a
+    /// literal too, kept as JSON text so every consumer reads one string.
+    /// Type-vs-literal resolution happens in `state_seed`.
+    fn state_decls(&mut self, val: YNode) -> Vec<(String, String)> {
+        let mut state = Vec::new();
+        for (key, val) in self.mapping(val, "`state`") {
+            match val {
+                YNode::Scalar(s) if !s.is_null() => state.push((key.text, s.text)),
+                YNode::Scalar(s) => self.error(s.pos, "expected a value"),
+                other => state.push((
+                    key.text,
+                    serde_json::to_string(&ynode_json(&other)).unwrap_or_default(),
+                )),
+            }
+        }
+        for i in 0..state.len() {
+            let resolved = subst_meta_refs(&state[i].1, &state);
+            state[i].1 = resolved;
+        }
+        state
     }
 
     /// The top-level `keymap:` block (#177) — `mode: $var` picks the state
@@ -1473,6 +1496,23 @@ fn subst_meta_refs(text: &str, meta: &[(String, String)]) -> String {
     out
 }
 
+/// A `state:` entry's yaml value → JSON. A list or mapping maps one level
+/// at a time. A scalar keeps its text, and the seed fn types it later.
+fn ynode_json(val: &YNode) -> serde_json::Value {
+    match val {
+        YNode::Scalar(s) if s.is_null() => serde_json::Value::Null,
+        YNode::Scalar(s) => serde_json::from_str(&s.text)
+            .unwrap_or_else(|_| serde_json::Value::String(s.text.clone())),
+        YNode::Seq(items, _) => serde_json::Value::Array(items.iter().map(ynode_json).collect()),
+        YNode::Map(entries, _) => serde_json::Value::Object(
+            entries
+                .iter()
+                .map(|(k, v)| (k.text.clone(), ynode_json(v)))
+                .collect(),
+        ),
+    }
+}
+
 /// Reads only the inheritable top-level keys — the `extends:` settings-file
 /// shape (docs/design/extends.md). `forge:` and `root:` are not required,
 /// and unknown keys drop quietly.
@@ -1498,7 +1538,7 @@ pub(crate) fn settings(src: &str) -> crate::extends::Settings {
             "use" => out.imports = reader.imports(val),
             "catalogs" => out.catalogs = reader.catalog_paths(val),
             "meta" => out.meta = reader.meta(val),
-            "state" => out.state = reader.meta(val),
+            "state" => out.state = reader.state_decls(val),
             "menus" => out.menus = reader.menus(val),
             "keymap" => out.keymap = reader.keymap(val),
             _ => {}

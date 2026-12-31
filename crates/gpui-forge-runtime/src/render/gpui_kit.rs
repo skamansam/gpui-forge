@@ -383,8 +383,8 @@ enum TuiOut {
     /// A doc `on <event>:` call, formatted `name(a, b)` — same wire shape
     /// the preview host emits.
     Call(String),
-    /// The pane's whole view state after a binding write.
-    State(Json),
+    /// The pane's whole view state after a binding write — (pane id, state).
+    State(String, Json),
 }
 
 /// Splits a `name(a, b)` wire call — the pane-twin of Studio's `parse_call`.
@@ -428,7 +428,7 @@ fn drain_tui_outbox(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
                     ));
                 }
             }
-            TuiOut::State(state) => {
+            TuiOut::State(id, state) => {
                 for key in ["document.selected", "studio.drop_target"] {
                     if let Ok(path) = parse_path(key) {
                         let value = get_path(&state, &path).cloned().unwrap_or(Json::Null);
@@ -436,6 +436,12 @@ fn drain_tui_outbox(view: &mut ForgeView, cx: &mut Context<ForgeView>) {
                             view.update_state(&path, value, cx);
                         }
                     }
+                }
+                // The whole snapshot also lands on the pane's preview
+                // entity — `bind` writes inside the card reach `forge.Vars`,
+                // and the next frame's mirror round-trips them.
+                if let Some(preview) = view.previews.get(0, &id) {
+                    preview.update(cx, |v, cx| v.merge_tui_state(&state, cx));
                 }
             }
         }
@@ -1233,6 +1239,28 @@ impl ForgeView {
         cx.notify();
     }
 
+    /// Merges a tui pane's state snapshot — its top-level keys overlay this
+    /// view's, so `bind` writes inside the card reach `forge.Vars`. The
+    /// `document`/`studio` subtrees are the pane's own (selection, drop
+    /// target) and skip the merge. The shell already mirrors them, and a
+    /// previewed doc may declare its own vars under the same names.
+    #[cfg(feature = "ratatui-embed")]
+    fn merge_tui_state(&mut self, from: &Json, cx: &mut Context<Self>) {
+        let (Json::Object(base), Json::Object(top)) = (self.state.clone(), from) else {
+            return;
+        };
+        let mut next = base;
+        for (k, v) in top {
+            if k != "document" && k != "studio" {
+                next.insert(k.clone(), v.clone());
+            }
+        }
+        let next = Json::Object(next);
+        if next != self.state {
+            self.set_state(next, cx);
+        }
+    }
+
     fn drop_adapter_state(&mut self) {
         for lib in &self.libraries {
             lib.reset_view(self.view_id);
@@ -1492,12 +1520,15 @@ impl ForgeView {
             }
             let calls = outbox.clone();
             let states = outbox.clone();
+            let pane = id.to_owned();
             view.set_sinks(
                 std::rc::Rc::new(move |call, _| {
                     calls.borrow_mut().push(TuiOut::Call(call.to_owned()));
                 }),
                 std::rc::Rc::new(move |state, _| {
-                    states.borrow_mut().push(TuiOut::State(state.clone()));
+                    states
+                        .borrow_mut()
+                        .push(TuiOut::State(pane.clone(), state.clone()));
                 }),
             );
             view
@@ -1507,6 +1538,20 @@ impl ForgeView {
         // there, and the pane mirrors whatever it holds each frame.
         if tui.document() != Some(&doc) {
             tui.set_document(doc);
+        }
+        // The pane's live state is the preview entity's — `state:` seeds
+        // and `forge.Vars` edits land there first. `document`/`studio`
+        // subtrees stay the pane's own: it writes `document.selected` and
+        // `studio.drop_target` itself, so a stale preview copy must not
+        // clobber them mid-echo.
+        let mut next = preview_view.state().clone();
+        for key in ["document", "studio"] {
+            if let Some(v) = tui.state().get(key).cloned() {
+                next[key] = v;
+            }
+        }
+        if tui.state() != &next {
+            tui.set_state(next);
         }
         // Outline/inspector selection arrives as `document.selected` —
         // echoed so the pane paints the frame it owns.
@@ -10398,27 +10443,12 @@ fn canon_ty(ty: &str) -> &str {
     }
 }
 
-/// The zero value a `state:` declaration seeds — `string`/`multiline`→`""`,
-/// `bool`/`boolean`→`false`, `number`/`slider`→`0`, `list`→`[]`,
-/// `object`/`map`→`{}`, `color`→`"#000000"`, `enum(a | b)`→first variant,
-/// anything else `null`.
+/// The value a `state:` declaration seeds — `forge_spec::value::state_seed`
+/// is canonical: a type name gives its zero value, anything else is a
+/// literal (`ready: true` → `true`, `sel: gpui-kit` → `"gpui-kit"`) the
+/// same as `forge build --codegen` emits.
 fn state_default(ty: &str) -> Json {
-    match canon_ty(ty) {
-        "string" => Json::String(String::new()),
-        "bool" => Json::Bool(false),
-        "number" | "slider" => Json::from(0),
-        "list" => Json::Array(Vec::new()),
-        "object" | "map" => Json::Object(Default::default()),
-        "color" => Json::String("#000000".into()),
-        t if t.starts_with("enum") => t
-            .strip_prefix("enum")
-            .and_then(|s| s.strip_prefix('('))
-            .and_then(|s| s.strip_suffix(')'))
-            .and_then(|s| s.split('|').next())
-            .map(|v| Json::String(v.trim().to_owned()))
-            .unwrap_or(Json::Null),
-        _ => Json::Null,
-    }
+    forge_spec::value::state_seed(ty)
 }
 
 /// What an unset style key seeds `document.edits.style.<key>` with —
@@ -12307,7 +12337,13 @@ mod tests {
         assert_eq!(state_default("int"), Json::from(0));
         assert_eq!(state_default("array"), Json::Array(vec![]));
         assert_eq!(state_default("multiline"), Json::String(String::new()));
-        assert_eq!(state_default("mystery"), Json::Null);
+        assert_eq!(state_default("true"), Json::Bool(true));
+        assert_eq!(state_default("28"), Json::from(28));
+        assert_eq!(state_default("mystery"), Json::String("mystery".into()));
+        assert_eq!(
+            state_default("[1, 2]"),
+            Json::Array(vec![Json::from(1), Json::from(2)])
+        );
     }
 
     #[test]

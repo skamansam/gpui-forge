@@ -273,8 +273,8 @@ pub fn document_schema(base: Option<&Base>, bases: &[Base], catalogs: &[Catalog]
             },
             "state": {
                 "type": "object",
-                "description": "Declared state vars — `path: type` (e.g. `slider: number`).",
-                "additionalProperties": { "type": ["string", "number", "boolean", "null"] },
+                "description": "Declared state vars — `path: type` (e.g. `slider: number`). A non-type value is a literal seed (`ready: true`, `width: 28`, a list or mapping).",
+                "additionalProperties": true,
             },
             "root": { "$ref": "#/definitions/node" },
             "windows": {

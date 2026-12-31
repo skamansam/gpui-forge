@@ -433,6 +433,19 @@ impl ForgeView {
 
     pub fn set_document(&mut self, doc: Document) {
         self.meta = doc_meta(&doc);
+        // Seed `state:` declarations — a declared-but-unwritten path gets
+        // its type's zero value (or literal seed, `state_seed`), the same
+        // as the gpui-kit view and `forge build --codegen`. Only absent/
+        // null paths seed: live values survive a reload.
+        for (path, ty) in &doc.state {
+            let Ok(p) = forge_spec::value::parse_path(path) else {
+                continue;
+            };
+            let missing = crate::render::get_path(&self.state, &p).is_none_or(|v| v.is_null());
+            if missing {
+                set_path(&mut self.state, &p, forge_spec::value::state_seed(ty));
+            }
+        }
         self.doc = Some(doc);
         self.reset_widget_caches();
     }
@@ -465,6 +478,19 @@ impl ForgeView {
 
     pub fn set_state(&mut self, state: Json) {
         self.state = state;
+        // Re-seed declared vars the snapshot lacks — `set_document`'s rule.
+        // Live values still win. Only absent/null paths take the seed.
+        if let Some(doc) = &self.doc {
+            for (path, ty) in &doc.state {
+                let Ok(p) = forge_spec::value::parse_path(path) else {
+                    continue;
+                };
+                let missing = crate::render::get_path(&self.state, &p).is_none_or(|v| v.is_null());
+                if missing {
+                    set_path(&mut self.state, &p, forge_spec::value::state_seed(ty));
+                }
+            }
+        }
         self.reset_widget_caches();
     }
 

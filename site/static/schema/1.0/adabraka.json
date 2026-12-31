@@ -22879,15 +22879,8 @@
       "$ref": "#/definitions/node"
     },
     "state": {
-      "additionalProperties": {
-        "type": [
-          "string",
-          "number",
-          "boolean",
-          "null"
-        ]
-      },
-      "description": "Declared state vars — `path: type` (e.g. `slider: number`).",
+      "additionalProperties": true,
+      "description": "Declared state vars — `path: type` (e.g. `slider: number`). A non-type value is a literal seed (`ready: true`, `width: 28`, a list or mapping).",
       "type": "object"
     },
     "use": {

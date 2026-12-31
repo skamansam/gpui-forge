@@ -7,7 +7,7 @@
 
 use crate::model::{BindingMode, Color, HandlerRef, Path, PathSegment, Segment, Unit, Value};
 
-/// How a scalar was written.
+/// The scalar's quoting form in the source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Quoting {
     Plain,
@@ -134,6 +134,42 @@ fn parse_number(text: &str) -> Option<Value> {
 
 fn all_digits(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The seed a `state:` entry gives its path.
+///
+/// A recognized type name (`string`, `bool`, `number`, `slider`, `list`,
+/// `object`, `map`, `color`, `enum(a | b)`, plus the alias set) seeds the
+/// type's zero value. Any other value is a literal seed — `ready: true`
+/// seeds `true`, `left_width: 28` seeds `28`, `sel: gpui-kit` seeds the
+/// string `"gpui-kit"`, and a JSON array/object seed parses to its value.
+/// The live views and `forge build --codegen` share this so a doc's
+/// `state:` means the same in Studio, `forge run` and a built app.
+pub fn state_seed(decl: &str) -> serde_json::Value {
+    let ty = match decl {
+        "boolean" => "bool",
+        "int" | "float" => "number",
+        "array" => "list",
+        "json" => "map",
+        "multiline" => "string",
+        t => t,
+    };
+    match ty {
+        "string" => serde_json::Value::String(String::new()),
+        "bool" => serde_json::Value::Bool(false),
+        "number" | "slider" => serde_json::Value::from(0),
+        "list" => serde_json::Value::Array(Vec::new()),
+        "object" | "map" => serde_json::Value::Object(Default::default()),
+        "color" => serde_json::Value::String("#000000".into()),
+        t if t.starts_with("enum") => t
+            .strip_prefix("enum")
+            .and_then(|s| s.strip_prefix('('))
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(|s| s.split('|').next())
+            .map(|v| serde_json::Value::String(v.trim().to_owned()))
+            .unwrap_or(serde_json::Value::Null),
+        _ => serde_json::from_str(ty).unwrap_or_else(|_| serde_json::Value::String(ty.to_owned())),
+    }
 }
 
 /// Parses a binding path (without the leading `$`), e.g. `form.items[0].name`.

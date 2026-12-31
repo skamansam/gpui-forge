@@ -855,3 +855,49 @@ fn use_list_rejects_bad_entries() {
     let out = errors("forge: \"1.0\"\nuse:\n  - my-widgets@^0.8@1\nroot:\n  Text: hi\n");
     assert!(out.contains("invalid import"), "{out}");
 }
+
+#[test]
+fn state_literal_seeds_parse() {
+    // A `state:` value that is not a type name is a literal seed. Scalar
+    // literals keep their text. yaml lists and maps land as JSON text.
+    let doc = read(
+        "forge: \"1.0\"\nstate:\n  ready: bool\n  armed: true\n  width: 28\n  sel: gpui-kit\nroot:\n  Text: hi\n",
+    );
+    let get = |k: &str| doc.state.iter().find(|(p, _)| p == k).unwrap().1.as_str();
+    assert_eq!(get("ready"), "bool");
+    assert_eq!(get("armed"), "true");
+    assert_eq!(get("width"), "28");
+    assert_eq!(get("sel"), "gpui-kit");
+    assert_eq!(
+        forge_spec::value::state_seed(get("ready")),
+        serde_json::json!(false)
+    );
+    assert_eq!(
+        forge_spec::value::state_seed(get("armed")),
+        serde_json::json!(true)
+    );
+    assert_eq!(
+        forge_spec::value::state_seed(get("width")),
+        serde_json::json!(28)
+    );
+    assert_eq!(
+        forge_spec::value::state_seed(get("sel")),
+        serde_json::json!("gpui-kit")
+    );
+}
+
+#[test]
+fn state_yaml_literal_values_parse() {
+    let doc = read(
+        "forge: \"1.0\"\nstate:\n  spans:\n    - {text: \" File \", width: 6}\n  layout:\n    left: true\nroot:\n  Text: hi\n",
+    );
+    let get = |k: &str| doc.state.iter().find(|(p, _)| p == k).unwrap().1.as_str();
+    assert_eq!(
+        forge_spec::value::state_seed(get("spans")),
+        serde_json::json!([{"text": " File ", "width": 6}])
+    );
+    assert_eq!(
+        forge_spec::value::state_seed(get("layout")),
+        serde_json::json!({"left": true})
+    );
+}
