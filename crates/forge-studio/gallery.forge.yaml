@@ -1,9 +1,15 @@
-# Every element the gpui-kit adapter renders, for a quick visual check.
+# Every widget set the runtime ships, for a quick visual check. The Select
+# swaps the set. gpui-kit renders inline below. The other sets preview their
+# showcase or demo document in a `forge.Preview`. Same-generation bases
+# draw natively. Foreign bases draw through `canvas:` analogues. Ratatui
+# draws on the in-canvas terminal card. The set list mirrors WIDGET_SETS in
+# `crates/forge-studio/src/main.rs`.
 $schema: https://gpui-forge.rudeboy.dev/schema/1.0/gpui-kit.json
 forge: "1.0"
 state:
   user.name: string
   gallery.switch: bool
+  gallery.set: gpui-kit
 
 base: gpui-kit
 use:
@@ -17,106 +23,194 @@ root:
     height: full
     padding: 24px
     gap: 16px
-    overflow: scroll
   children:
     - Label: Component gallery
-      secondary: "every element in the catalogs, rendered by gpui-forge-runtime"
+      secondary: "every supported widget set, rendered by gpui-forge-runtime"
       style:
         weight: semibold
-    - GroupBox: Layout
-      variant: Outline
+    - HStack:
+      style: {gap: 8px, align: center}
       children:
-        - HStack:
+        - Text: Widget set
+          style: {size: sm, color: $theme.muted_foreground}
+        - Select#gallery-set:
+          options: [gpui-kit, forge, ely, gflow, base, video, hig, pdf, wb, math, guise, bezel, ratatui, iced, adabraka]
+          value: bind $gallery.set
+          style: {width: 200px}
+    - match: $gallery.set
+      case forge:
+        - forge.Preview#gallery-forge:
+          doc: gallery.forge.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case ely:
+        - forge.Preview#gallery-ely:
+          doc: ../../examples/demos/ely-demo.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case gflow:
+        - forge.Preview#gallery-gflow:
+          doc: ../../examples/demos/gflow-demo.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case base:
+        - forge.Preview#gallery-base:
+          doc: ../../examples/showcases/base-gpui-showcase.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+        - Text: "theme: unmapped — base.* paints fixed default chrome"
+          style: {size: xs, color: $theme.muted_foreground}
+      case video:
+        - forge.Preview#gallery-video:
+          doc: ../../examples/demos/video-demo.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case hig:
+        - forge.Preview#gallery-hig:
+          doc: ../../examples/demos/hig-demo.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case pdf:
+        - forge.Preview#gallery-pdf:
+          doc: ../../examples/demos/pdf-demo.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case wb:
+        - forge.Preview#gallery-wb:
+          doc: ../../examples/demos/whiteboard-demo.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case math:
+        - forge.Preview#gallery-math:
+          doc: ../../examples/demos/math-demo.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+      case guise:
+        - forge.Preview#gallery-guise:
+          doc: ../../examples/showcases/guise-showcase.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+        - Text: "approximation — canvas: analogues stand in for the real guise widgets"
+          style: {size: xs, color: $theme.warning}
+      case bezel:
+        - forge.Preview#gallery-bezel:
+          doc: ../../examples/showcases/bezel-showcase.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+        - Text: "approximation — canvas: analogues stand in for the real bezel widgets"
+          style: {size: xs, color: $theme.warning}
+      case ratatui:
+        - forge.Preview#gallery-ratatui:
+          doc: ../../examples/showcases/ratatui-showcase.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+        - Text: "drawn on the in-canvas terminal card — the same renderer the preview host uses"
+          style: {size: xs, color: $theme.muted_foreground}
+      case iced:
+        - forge.Preview#gallery-iced:
+          doc: ../../examples/showcases/iced-showcase.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+        - Text: "approximation — canvas: analogues stand in for the real iced widgets"
+          style: {size: xs, color: $theme.warning}
+      case adabraka:
+        - forge.Preview#gallery-adabraka:
+          doc: ../../examples/showcases/adabraka-showcase.forge.yaml
+          style: {grow: true, min-height: 0, width: full}
+        - Text: "approximation — canvas: analogues stand in for the real adabraka widgets"
+          style: {size: xs, color: $theme.warning}
+      case gpui-kit:
+        - VStack:
           style:
-            gap: 8px
+            grow: true
+            min-height: 0
+            gap: 16px
+            overflow: scroll
           children:
-            - Tag: Box
-            - Tag: VStack
-            - Tag: HStack
-            - Tag: GroupBox
-            - Tag: forge.Preview
-    - GroupBox: Text
-      variant: Outline
-      children:
-        - Text: "Text element — interpolates {$user.name}"
-        - Label: Label
-          secondary: secondary line
-    - GroupBox: Inputs
-      variant: Outline
-      children:
-        - HStack:
-          style:
-            gap: 8px
-            wrap: true
-          children:
-            - Button: Default
-              size: Small
-            - Button: Primary
-              variant: Primary
-              size: Small
-            - Button: Ghost
-              variant: Ghost
-              size: Small
-            - Button: Danger
-              variant: Danger
-              size: Small
-        - Input:
-          placeholder: Input
-        - Textarea:
-          placeholder: Textarea
-          rows: 3
-        - Checkbox: Checkbox
-          checked: true
-        - Switch: Switch
-          checked: bind $gallery.switch
-        - RadioGroup:
-          selected: 1
-          children:
-            - Radio: One
-            - Radio: Two
-            - Radio: Three
-        - Select:
-          options: [Alpha, Beta, Gamma]
-          placeholder: Select
-        - Tabs:
-          variant: Pill
-          children:
-            - Tab: First
+            - GroupBox: Layout
+              variant: Outline
               children:
-                - Text: first panel
+                - HStack:
                   style:
-                    size: sm
-            - Tab: Second
+                    gap: 8px
+                  children:
+                    - Tag: Box
+                    - Tag: VStack
+                    - Tag: HStack
+                    - Tag: GroupBox
+                    - Tag: forge.Preview
+            - GroupBox: Text
+              variant: Outline
               children:
-                - Text: second panel
+                - Text: "Text element — interpolates {$user.name}"
+                - Label: Label
+                  secondary: secondary line
+            - GroupBox: Inputs
+              variant: Outline
+              children:
+                - HStack:
                   style:
-                    size: sm
-    - GroupBox: Display
-      variant: Outline
-      children:
-        - HStack:
-          style:
-            gap: 8px
-            align: center
-          children:
-            - Icon: star
-            - Icon: rocket
-            - Icon: flame
-            - Badge: 7
+                    gap: 8px
+                    wrap: true
+                  children:
+                    - Button: Default
+                      size: Small
+                    - Button: Primary
+                      variant: Primary
+                      size: Small
+                    - Button: Ghost
+                      variant: Ghost
+                      size: Small
+                    - Button: Danger
+                      variant: Danger
+                      size: Small
+                - Input:
+                  placeholder: Input
+                - Textarea:
+                  placeholder: Textarea
+                  rows: 3
+                - Checkbox: Checkbox
+                  checked: true
+                - Switch: Switch
+                  checked: bind $gallery.switch
+                - RadioGroup:
+                  selected: 1
+                  children:
+                    - Radio: One
+                    - Radio: Two
+                    - Radio: Three
+                - Select:
+                  options: [Alpha, Beta, Gamma]
+                  placeholder: Select
+                - Tabs:
+                  variant: Pill
+                  children:
+                    - Tab: First
+                      children:
+                        - Text: first panel
+                          style:
+                            size: sm
+                    - Tab: Second
+                      children:
+                        - Text: second panel
+                          style:
+                            size: sm
+            - GroupBox: Display
+              variant: Outline
               children:
-                - Icon: bell
-            - Tag: Tag
-            - Tag: Info
-              variant: Info
-            - Tag: Danger
-              variant: Danger
-              outline: true
-        - Separator:
-          label: Separator
-        - Separator:
-          orientation: Vertical
-        - Link: GPUI Forge on GitHub
-          href: https://github.com/skamansam/gpui-forge
-        - Empty: Nothing here yet
-          icon: ghost
-          description: an Empty placeholder with an icon
+                - HStack:
+                  style:
+                    gap: 8px
+                    align: center
+                  children:
+                    - Icon: star
+                    - Icon: rocket
+                    - Icon: flame
+                    - Badge: 7
+                      children:
+                        - Icon: bell
+                    - Tag: Tag
+                    - Tag: Info
+                      variant: Info
+                    - Tag: Danger
+                      variant: Danger
+                      outline: true
+                - Separator:
+                  label: Separator
+                - Separator:
+                  orientation: Vertical
+                - Link: GPUI Forge on GitHub
+                  href: https://github.com/skamansam/gpui-forge
+                - Empty: Nothing here yet
+                  icon: ghost
+                  description: an Empty placeholder with an icon
+      else:
+        - Text: "Pick a widget set."
+          style: {color: $theme.muted_foreground}

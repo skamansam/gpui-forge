@@ -1398,6 +1398,7 @@ elements:
     group: Layout
     summary: Scrollable region with styled scrollbar.
     component: guise::ScrollArea
+    canvas: VStack
     children: any
     props:
       max_height: number
