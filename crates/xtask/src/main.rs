@@ -296,7 +296,11 @@ fn main() {
             std::process::exit(!ste(base) as i32);
         }
         Some("studio") => {
-            std::process::exit(!run(&["run", "-p", "forge-studio"]) as i32);
+            // Proof in Host needs the sibling forge-preview binary — a
+            // `cargo run` on forge-studio alone never builds it.
+            let mut ok = run(&["build", "-p", "forge-preview"]);
+            ok &= run(&["run", "-p", "forge-studio"]);
+            std::process::exit(!ok as i32);
         }
         Some("cli") | Some("forge") | Some("run") => {
             let mut cargo = vec!["run", "-p", "forge-cli", "--"];

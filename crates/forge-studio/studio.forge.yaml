@@ -261,6 +261,9 @@ helpMenu: &helpMenu
     - MenuItem: Forge Studio Help
       icon: book-open
       on click: help_open()
+    - MenuItem: Console…
+      icon: terminal
+      on click: console_open()
     - MenuSeparator:
     - MenuItem: View Logs…
       icon: file-text
@@ -2483,6 +2486,46 @@ Dialog#logs:
             - Text#log_preview:
               text: "{$studio.log_text}"
               style: {grow: true, size: sm}
+
+
+# ============================================================================
+# THE CONSOLE DIALOG
+# ============================================================================
+# Project → Proof in Host… opens it automatically, Help → Console opens it
+# on demand. `studio.console` mirrors the log tail — the mirror task in
+# main.rs refreshes it while the app runs, so spawned-command output and
+# status messages stream in live.
+Dialog#console:
+  resizable: true
+  title: Console
+  style:
+    width: 760px
+    height: 420px
+    background: $theme.background
+    border: 1px
+    border-style: solid
+    border-color: $theme.border
+  children:
+    - VStack:
+      style: {grow: true, min-height: 0, padding: 12px, gap: 8px}
+      children:
+        - VStack:
+          style: {grow: true, min-height: 0, overflow: scroll}
+          children:
+            - Text#console_text:
+              text: "{$studio.console}"
+              style: {size: sm}
+        - HStack:
+          style: {justify: end, gap: 8px}
+          children:
+            - Button: View Logs…
+              variant: Ghost
+              size: Small
+              on click: logs_open()
+            - Button: Close
+              variant: Primary
+              size: Small
+              on click: close_dialog()
 
 
 # ============================================================================

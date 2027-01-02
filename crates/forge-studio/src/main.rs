@@ -649,6 +649,8 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
                         "doc_label": "no document",
                         "doc_text": "",
                         "diagnostics": "",
+                        // The Console dialog mirrors the log tail live.
+                        "console": "",
                         "widget_sets": WIDGET_SETS,
                         "spec": gpui_forge_runtime::forge_spec::SPEC_VERSION,
                         "base": BASE_ID,
@@ -712,6 +714,7 @@ fn build_shell(cx: &mut Context<ForgeView>) -> ForgeView {
         "logs_open",
         "logs_load",
         "logs_reveal",
+        "console_open",
         "check_updates",
         "install_update",
         "open_release",
@@ -1506,6 +1509,7 @@ fn dispatch(
         "pick_open" => pick_open(view, shared.clone(), cx),
         "help_open" => help_open(view, shared.clone(), cx),
         "logs_open" => logs_open(view, shared.clone(), cx),
+        "console_open" => console_open(view, shared.clone(), cx),
         "logs_load" => logs_load(view, args, cx),
         "logs_reveal" => logs_reveal(view, args, cx),
         "help_load" => help_load(view, args, cx),
@@ -3142,6 +3146,55 @@ fn logs_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeVi
     open_dialog(view, &["logs".into()], &shared, cx);
 }
 
+/// `console_open()` — seeds `studio.console` with the log tail and opens
+/// the Console dialog. `start_console_mirror` keeps it live — a command
+/// like Proof in Host opens it so the spawned process's output shows.
+fn console_open(view: &mut ForgeView, shared: SharedState, cx: &mut Context<ForgeView>) {
+    view.update_state(
+        &parse_path("studio.console").unwrap(),
+        Json::String(studio_log::tail().join("\n")),
+        cx,
+    );
+    open_dialog(view, &["console".into()], &shared, cx);
+    start_console_mirror(cx);
+}
+
+/// Mirrors the log tail into `studio.console` every 500 ms. Started lazily.
+/// The loop skips the state write when the tail has no new lines. An idle
+/// app pays nothing.
+fn start_console_mirror(cx: &mut Context<ForgeView>) {
+    static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if STARTED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    cx.spawn(async move |view, cx| {
+        let mut last: Option<String> = None;
+        loop {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(500))
+                .await;
+            let text = studio_log::tail().join("\n");
+            if last.as_deref() == Some(text.as_str()) {
+                continue;
+            }
+            last = Some(text.clone());
+            if view
+                .update(cx, |view, cx| {
+                    view.update_state(
+                        &parse_path("studio.console").unwrap(),
+                        Json::String(text),
+                        cx,
+                    );
+                })
+                .is_err()
+            {
+                return;
+            }
+        }
+    })
+    .detach();
+}
+
 /// `logs_load()` — a log row's `select`. The row already wrote its path to
 /// `studio.log_sel`. Load that file into `studio.log_text`.
 fn logs_load(view: &mut ForgeView, _args: &[String], cx: &mut Context<ForgeView>) {
@@ -3758,6 +3811,12 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
     // #156 — ratatui docs render in-process on the canvas card. No host —
     // it would only stream frames nothing paints.
     if base == "ratatui" {
+        status(
+            view,
+            "ratatui documents render in-canvas — there is no host to prove",
+            cx,
+        );
+        console_open(view, shared, cx);
         return;
     }
     let Some(binary) = find_preview_binary(&base) else {
@@ -3766,8 +3825,11 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
             &format!("no proof host for base `{base}` — build `forge-preview-{base}`"),
             cx,
         );
+        console_open(view, shared, cx);
         return;
     };
+    console_open(view, shared.clone(), cx);
+    studio_log::write(&format!("proof in host: spawning {}", binary.display()));
     let spawned = preview_command(&binary, &base)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -3776,7 +3838,11 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
     let mut child = match spawned {
         Ok(child) => child,
         Err(e) => {
-            status(view, &format!("cannot spawn forge-preview: {e}"), cx);
+            status(
+                view,
+                &format!("cannot spawn forge-preview: {e} — build it with `cargo xtask host`"),
+                cx,
+            );
             return;
         }
     };
@@ -3788,6 +3854,7 @@ fn preview_in_host(view: &mut ForgeView, shared: SharedState, cx: &mut Context<F
             for line in std::io::BufReader::new(stderr)
                 .lines()
                 .map_while(Result::ok)
+                .filter(|l| !l.trim().is_empty())
             {
                 studio_log::write(&format!("[preview] {line}"));
             }
@@ -10171,6 +10238,9 @@ fn doc_base(src: &str, current: &str) -> String {
 }
 
 fn status(view: &mut ForgeView, message: &str, cx: &mut Context<ForgeView>) {
+    // Status messages are the command feedback trail — the Console dialog
+    // and the log file show what a silent status bar would drop.
+    studio_log::write(message);
     view.update_state(
         &parse_path("status.message").unwrap(),
         Json::String(message.to_owned()),
