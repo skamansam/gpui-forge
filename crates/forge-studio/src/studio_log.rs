@@ -19,6 +19,15 @@ struct Log {
 
 static LOG: OnceLock<Option<Mutex<Log>>> = OnceLock::new();
 
+/// The newest lines, capped. The Console dialog mirrors this ring live —
+/// the same lines the file gets, without a file read per poll.
+static TAIL: LazyLock<Mutex<std::collections::VecDeque<String>>> =
+    LazyLock::new(|| Mutex::new(std::collections::VecDeque::new()));
+
+/// The ring's capacity — a panic storm drains through `write` but the
+/// dedup hook keeps unique lines, so 400 covers a long session.
+const TAIL_CAP: usize = 400;
+
 /// `~/.gpui-forge/logs/` — the same tree `settings.toml` lives under.
 pub fn dir() -> PathBuf {
     crate::home_dir().join(".gpui-forge").join("logs")
@@ -87,6 +96,19 @@ pub fn write(line: &str) {
         let _ = writeln!(log.writer, "[{ts}] {line}");
         let _ = log.writer.flush();
     }
+    if let Ok(mut tail) = TAIL.lock() {
+        tail.push_back(line.to_owned());
+        while tail.len() > TAIL_CAP {
+            tail.pop_front();
+        }
+    }
+}
+
+/// The newest lines, oldest first — the Console dialog joins them.
+pub fn tail() -> Vec<String> {
+    TAIL.lock()
+        .map(|t| t.iter().cloned().collect())
+        .unwrap_or_default()
 }
 
 /// Writes the end-of-run line and flushes. Called on app quit.
