@@ -29,8 +29,11 @@ site — see [the docs layout](../guides/docs-layout.md).
   Update it when an adapter arm lands.[^widgets]
 - `docs/notes/upstream-ports.md` — status of every upstream widget-library port,
   landed and planned.[^ports]
+- `docs/notes/acpilot-tui-widgets.md` — the widgets ACPilot still builds as
+  custom elements and the Forge ratatui widget gaps that block the move.[^acpilot]
 
-`docs/README.md`'s internal-documents table lists both.
+`docs/README.md`'s internal-documents table lists all three.
 
 [^widgets]: `docs/notes/adabraka-coverage.md`
 [^ports]: `docs/notes/upstream-ports.md`
+[^acpilot]: `docs/notes/acpilot-tui-widgets.md`

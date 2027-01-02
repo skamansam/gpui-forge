@@ -98,6 +98,7 @@ material for maintainers). `notes/` collects trackers.
 | [design/imports.md](design/imports.md) | Design — the `use:` grammar, catalog paths and conflict notices |
 | [notes/upstream-ports.md](notes/upstream-ports.md) | Tracker — library ports to registered bases |
 | [notes/adabraka-coverage.md](notes/adabraka-coverage.md) | Tracker — adabraka-ui widget coverage on the gpui-kit canvas |
+| [notes/acpilot-tui-widgets.md](notes/acpilot-tui-widgets.md) | Tracker — ACPilot TUI custom widgets and the Forge widget gaps |
 
 ## Writing documentation
 
